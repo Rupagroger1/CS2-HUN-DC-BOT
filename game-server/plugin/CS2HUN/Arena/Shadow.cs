@@ -1,16 +1,19 @@
-// Árnyék-próba: a páratlan létszámnál jövő bot a játékos saját felvett párbaját játssza (2026-12-22, a tulajdonos: „Jöhet az
-// árnyék-próba”; docs/arnyek-proba.md). Zárt próba: csak annak a párbajaira hat, aki bekapcsolta (root admin), adatbázisba és
-// fájlba semmi nem kerül, és a bot elleni párbaj eddig sem számított az ELO-ba.
+// Az árnyék: páratlan létszámnál a bot a játékos saját felvett párbaját játssza (2026-12-22, a tulajdonos: „Jöhet az
+// árnyék-próba”, a kipróbálás után: „Nem érződött botnak”, „Árnyék mindenkinek”; docs/arnyek-proba.md). A felvételek csak a
+// memóriában vannak, a kilépésig; a bot elleni párbaj eddig sem számított az ELO-ba.
 //
-//   !arnyek        – be- vagy kikapcsolás. Bekapcsolva a játékos párbajait a plugin felveszi, és ha a bot az ellenfele, a bot
-//                    az ő egyik felvételét játssza (ugyanaz az aréna, kezdőpont és fegyver), „<név> árnyéka” névvel.
-//   !arnyek rossz  – az utolsó árnyék-párbaj megjelölése a naplóban (botnak érződött).
-//   css_arnyekteszt <mp> – önellenőrzés két bottal, csak a szerverkonzolból és csak üres szerveren: az egyik botot felveszi, a
-//                    másik az ő árnyéka; a mérést a naplóba írja (0 = vége).
+//   ArenaConfig.ShadowsFrom – ettől az időponttól mindenkinek (a verseny vége után). Előtte csak a root admin próbálhatja.
+//   !arnyek        – a játékos ki- és visszakapcsolja a saját árnyékát (kikapcsolva a felvételei törlődnek, és sima bot jön).
+//                    ShadowsFrom előtt: a root admin zárt próbája, részletes naplóval.
+//   !arnyek rossz  – root admin: az utolsó árnyék-párbaj megjelölése a naplóban (botnak érződött).
+//   !arnyek ki / be – root admin: az egész kikapcsolása mindenkinél (a szerver újraindításáig), és vissza.
+//   css_arnyekteszt <mp> [botok] – önellenőrzés, csak a szerverkonzolból és csak üres szerveren: az egyik botot felveszi, a
+//                    másik az ő árnyéka; a mérést a naplóba írja (0 = vége). 2-nél több bottal az a terhelés mérése is:
+//                    mindenkit felvesz, mint élesben.
 //
 // A felvétel: ShadowRecording.cs, a döntések: ShadowPilot.cs (mindkettő a játéktól függetlenül is kipróbálható); itt csak a
-// játékból olvasás és a botba írás van. Ha bármi hibát dob, a párbajt a sima bot játssza tovább; MaxFailures hiba, vagy túl
-// sok képkockaidő után a próba magától kikapcsol. Amíg senki nem kapcsolta be, egyetlen figyelő sem fut.
+// játékból olvasás és a botba írás van. Ha bármi hibát dob, a párbajt a sima bot játssza tovább; MaxFailures hiba után annál
+// a játékosnál, MaxFailuresAll hiba vagy túl sok képkockaidő után mindenkinél magától kikapcsol.
 using System.Globalization;
 using System.Numerics;
 using CounterStrikeSharp.API;
@@ -37,8 +40,15 @@ public sealed partial class CS2HUNPlugin
     }
 
     private const int MaxFailures = 3;
-    // Ennél több idő képkockánként (2 mp átlaga) már a játékot lassíthatja.
+    private const int MaxFailuresAll = 10;
+    // Ennél több idő képkockánként már a játékot lassíthatja: ha a 2 mp-es átlag egymás után SlowWindows-szor ennyi, vége (egy
+    // kiugró képkocka, pl. a memória takarítása, még nem baj).
     private const double MaxShadowMs = 1.5;
+    private const int SlowWindows = 3;
+    // Mindenkinél nem párbajonként írunk a naplóba, hanem ennyi időnként egy összesítőt.
+    private const long ShadowTotalsEveryMs = 30 * 60 * 1000;
+    // Ennyi pálya felvételei maradnak meg játékosonként.
+    private const int ShadowMaps = 3;
     // Ennyi képkockányi eredménytelen ravaszhúzás után a következő lövési mód jön.
     private const int DryFireTicks = 48;
 
@@ -48,13 +58,27 @@ public sealed partial class CS2HUNPlugin
     {
         public required ulong Id { get; init; }
         public required string Name { get; init; }
-        public Dictionary<string, ShadowStore> Maps { get; } = new();
+        // Zárt próba (root admin, önellenőrzés): minden párbajt felveszünk, és mindegyikről van naplósor.
+        public required bool Own { get; init; }
+        private readonly List<(string Map, ShadowStore Store)> _maps = new();
         public int Duels { get; set; }
         public int Failures { get; set; }
         public bool ToldFirst { get; set; }
         public bool LastWasShadow { get; set; }
         public string LastDuel { get; set; } = "";
-        public ShadowStore Store(string map) => Maps.TryGetValue(map, out var store) ? store : Maps[map] = new ShadowStore();
+        public IEnumerable<ShadowRecording> All => _maps.SelectMany(m => m.Store.All);
+
+        public ShadowStore Store(string map)
+        {
+            foreach (var (name, known) in _maps)
+            {
+                if (name == map) return known;
+            }
+            if (_maps.Count >= ShadowMaps) _maps.RemoveAt(0);
+            var store = new ShadowStore();
+            _maps.Add((map, store));
+            return store;
+        }
     }
 
     // Egy párbaj, amelyben a bot árnyék.
@@ -103,6 +127,56 @@ public sealed partial class CS2HUNPlugin
         public int LastInterpolation { get; set; } = -1;
         public float Tilt { get; set; }
         public int KnifeTicks { get; set; }
+        // Ennyi képkockáig nem nyomunk mozgásgombot, hogy ne kapaszkodjon vissza a létrára.
+        public int OffLadder { get; set; }
+    }
+
+    // Több árnyék-párbaj mérése egy sorban.
+    private sealed class ShadowTotals
+    {
+        private readonly HashSet<ulong> _players = new();
+        private double _drift, _turn, _shotTurn;
+        private float _driftMax, _turnMax, _tilt, _ladderMax;
+        private int _follow, _steered, _jumps, _fire, _shots, _hits, _won, _lost, _ladder, _dropped, _alone, _fight;
+
+        // Az első párbaj ideje.
+        public long Since { get; private set; }
+        public int Duels { get; private set; }
+        public int Players => _players.Count;
+
+        public void Add(ShadowRun run, ulong? winner)
+        {
+            var pilot = run.Pilot;
+            _players.Add(run.Plan.Session.Id);
+            if (Duels == 0) Since = NowMs;
+            Duels += 1;
+            if (winner == run.Plan.Bot) _won += 1;
+            if (pilot.LostAt >= 0) _lost += 1;
+            _follow += pilot.FollowTicks;
+            _fight += pilot.FightTicks;
+            _alone += pilot.SearchTicks;
+            _drift += pilot.DriftSum;
+            _driftMax = MathF.Max(_driftMax, pilot.DriftMax);
+            _ladder += pilot.LadderTicks;
+            _ladderMax = MathF.Max(_ladderMax, pilot.LadderDriftMax);
+            _dropped += pilot.LadderDropped;
+            _steered += run.Steered;
+            _turn += run.TurnSum;
+            _turnMax = MathF.Max(_turnMax, run.TurnMax);
+            _shotTurn += run.ShotTurnSum;
+            _jumps += run.Jumps;
+            _tilt = MathF.Max(_tilt, run.Tilt);
+            _fire += pilot.FireTicks;
+            _shots += run.Shots;
+            _hits += run.Hits;
+        }
+
+        public string Text() =>
+            $"{Duels} párbaj (az árnyék {_won}-t nyert), eltérés átlag {Text1(_drift / Math.Max(1, _follow))} (legnagyobb {Text1(_driftMax)}) egység"
+            + $", nézés-eltérés átlag {Text2(_turn / Math.Max(1, _steered))} (legnagyobb {Text1(_turnMax)}, lövéskor {Text2(_shotTurn / Math.Max(1, _shots))}) fok"
+            + $", ugrás {_jumps}/{_steered}, dőlés {Text1(_tilt)} fok, ravasz {_fire} képkocka → {_shots} lövés, {_hits} találat, leszakadt {_lost}"
+            + $", létrán {_ladder} képkocka (legnagyobb eltérés {Text1(_ladderMax)}, elengedve {_dropped}×)"
+            + $", a játék botja az idő {100 * _alone / Math.Max(1, _follow + _fight + _alone)}%-ában";
     }
 
     // Lövés észlelése: ugyanabban a fegyverben fogyott a lőszer.
@@ -123,7 +197,10 @@ public sealed partial class CS2HUNPlugin
     private sealed class ShadowSelfTest
     {
         public required long EndsAt { get; init; }
-        public List<ShadowRun> Runs { get; } = new();
+        public required int Bots { get; init; }
+        public ShadowTotals Totals { get; } = new();
+        // Kettőnél több bottal: mint élesben, mindenkit felveszünk.
+        public bool Everyone => Bots > 2;
     }
 
     private readonly Dictionary<ulong, ShadowSession> _shadowSessions = new();
@@ -136,21 +213,40 @@ public sealed partial class CS2HUNPlugin
     private long _shadowTicks;
     private long _shadowSpent;
     private long _shadowSpentMax;
+    private long _shadowSpentAll;
+    private long _shadowTicksAll;
+    private int _shadowSlow;
+    private ShadowTotals _shadowTotals = new();
+    // Akiknek nem kell az árnyék (!arnyek), és akiknek már elmagyaráztuk: a szerver újraindításáig.
+    private readonly HashSet<ulong> _shadowOff = new();
+    private readonly HashSet<ulong> _shadowTold = new();
+    private int _shadowFailures;
+    private bool _shadowHalted;
 
-    [ConsoleCommand("css_arnyek", "Árnyék-próba: a bot a saját felvett párbajaidat játssza (újra beírva vége)")]
-    [CommandHelper(usage: "[rossz]", whoCanExecute: CommandUsage.CLIENT_ONLY)]
-    [RequiresPermissions("@css/root")]
+    private bool ShadowsForAll => !_shadowHalted && ShadowRules.Started(Config.Arena.ShadowsFrom, DateTimeOffset.UtcNow);
+
+    [ConsoleCommand("css_arnyek", "Az árnyékod (páratlan létszámnál a bot a saját korábbi párbajodat játssza): ki- és bekapcsolás")]
+    [CommandHelper(whoCanExecute: CommandUsage.CLIENT_ONLY)]
     public void OnShadowCommand(CCSPlayerController? player, CommandInfo command)
     {
         if (player is not { IsValid: true, IsBot: false } || !ArenaOn) return;
         ArenaSafely(() =>
         {
-            var id = ArenaId(player);
+            var root = AdminManager.PlayerHasPermissions(player, "@css/root");
             var word = command.ArgCount > 1 ? command.GetArg(1).Trim().ToLowerInvariant() : "";
-            _shadowSessions.TryGetValue(id, out var session);
-            if (word == "rossz")
-            {
-                if (session is not { LastDuel.Length: > 0 })
+            if (root && word.Length > 0) ShadowAdmin(player, word);
+            else if (ShadowsForAll) ToggleShadow(player);
+            else if (root) ToggleShadowTrial(player);
+            else player.PrintToChat(Msg("cs2hun.shadow_unavailable"));
+        });
+    }
+
+    private void ShadowAdmin(CCSPlayerController player, string word)
+    {
+        switch (word)
+        {
+            case "rossz":
+                if (!_shadowSessions.TryGetValue(ArenaId(player), out var session) || session.LastDuel.Length == 0)
                 {
                     player.PrintToChat($" {Prefix} Még nem volt árnyék-párbajod.");
                     return;
@@ -158,22 +254,66 @@ public sealed partial class CS2HUNPlugin
                 Logger.LogInformation("CS2HUN: árnyék: ROSSZ jelzés: {Duel}", session.LastDuel);
                 player.PrintToChat($" {Prefix} Megjelölve: a(z) {session.Duels}. árnyék-párbaj botnak érződött.");
                 return;
-            }
-            if (session != null)
-            {
-                StopShadow(session);
-                player.PrintToChat($" {Prefix} Árnyék-próba vége ({session.Duels} párbaj). A felvételeid törlődtek.");
+            case "ki":
+                HaltShadows("egy root admin kikapcsolta");
+                player.PrintToChat($" {Prefix} Az árnyék mindenkinél kikapcsolva a szerver újraindításáig. Vissza: !arnyek be");
                 return;
-            }
-            StartShadow(id, player.PlayerName);
-            Logger.LogInformation("CS2HUN: árnyék: bekapcsolva a(z) {Slot}. játékosnál ({Gear}).", player.Slot, _shadowFire);
-            player.PrintToChat($" {Prefix} Árnyék-próba bekapcsolva: mostantól felveszem a párbajaidat ezen a pályán.");
-            player.PrintToChat($" {Prefix} Ha bot az ellenfeled, a saját árnyékod ellen játszol. Vége: !arnyek");
-        });
+            case "be":
+                _shadowHalted = false;
+                _shadowFailures = 0;
+                _shadowSlow = 0;
+                Logger.LogInformation("CS2HUN: árnyék: egy root admin visszakapcsolta.");
+                player.PrintToChat(ShadowsForAll ? $" {Prefix} Az árnyék mindenkinél bekapcsolva."
+                    : $" {Prefix} Az árnyék visszakapcsolva, de mindenkinek csak ettől jár: {Config.Arena.ShadowsFrom}");
+                return;
+            default:
+                player.PrintToChat($" {Prefix} !arnyek · !arnyek rossz · !arnyek ki · !arnyek be");
+                return;
+        }
     }
 
-    [ConsoleCommand("css_arnyekteszt", "Árnyék-próba: önellenőrzés két bottal, üres szerveren (0 = vége)")]
-    [CommandHelper(minArgs: 1, usage: "<másodperc, 0 = vége>", whoCanExecute: CommandUsage.SERVER_ONLY)]
+    // A játékos a saját árnyékát kapcsolja.
+    private void ToggleShadow(CCSPlayerController player)
+    {
+        var id = ArenaId(player);
+        if (_shadowOff.Remove(id))
+        {
+            player.PrintToChat(Msg("cs2hun.shadow_on"));
+            return;
+        }
+        _shadowOff.Add(id);
+        if (_shadowSessions.TryGetValue(id, out var session)) StopShadow(session);
+        player.PrintToChat(Msg("cs2hun.shadow_off"));
+    }
+
+    // Zárt próba, amíg nem jár mindenkinek (root admin).
+    private void ToggleShadowTrial(CCSPlayerController player)
+    {
+        var id = ArenaId(player);
+        if (_shadowSessions.TryGetValue(id, out var session))
+        {
+            StopShadow(session);
+            player.PrintToChat($" {Prefix} Árnyék-próba vége ({session.Duels} párbaj). A felvételeid törlődtek.");
+            return;
+        }
+        StartShadow(id, player.PlayerName, own: true);
+        Logger.LogInformation("CS2HUN: árnyék: bekapcsolva a(z) {Slot}. játékosnál ({Gear}).", player.Slot, _shadowFire);
+        player.PrintToChat($" {Prefix} Árnyék-próba bekapcsolva: mostantól felveszem a párbajaidat ezen a pályán.");
+        player.PrintToChat($" {Prefix} Ha bot az ellenfeled, a saját árnyékod ellen játszol. Vége: !arnyek");
+    }
+
+    // Mindenkinél vége, a szerver újraindításáig vagy a „!arnyek be”-ig.
+    private void HaltShadows(string why)
+    {
+        _shadowHalted = true;
+        FlushShadowTotals();
+        foreach (var session in _shadowSessions.Values.ToList()) StopShadow(session);
+        if (_shadowTest != null) EndShadowTest(why);
+        Logger.LogWarning("CS2HUN: árnyék: mindenkinél kikapcsolva: {Why}.", why);
+    }
+
+    [ConsoleCommand("css_arnyekteszt", "Árnyék: önellenőrzés botokkal, üres szerveren (0 = vége)")]
+    [CommandHelper(minArgs: 1, usage: "<másodperc, 0 = vége> [botok, alapból 2]", whoCanExecute: CommandUsage.SERVER_ONLY)]
     public void OnShadowSelfTestCommand(CCSPlayerController? caller, CommandInfo command)
     {
         if (!ArenaOn || !int.TryParse(command.GetArg(1), out var seconds) || seconds < 0) return;
@@ -189,19 +329,35 @@ public sealed partial class CS2HUNPlugin
                 Logger.LogInformation("CS2HUN: árnyék: az önellenőrzés kimarad: játékos van fent, vagy más próba megy.");
                 return;
             }
-            _shadowTest = new ShadowSelfTest { EndsAt = NowMs + Math.Clamp(seconds, 30, 1800) * 1000L };
+            var bots = command.ArgCount > 2 && int.TryParse(command.GetArg(2), out var wanted) ? Math.Clamp(wanted, 2, Math.Max(2, Server.MaxPlayers - 1)) : 2;
+            seconds = Math.Clamp(seconds, 30, 1800);
+            _shadowTest = new ShadowSelfTest { EndsAt = NowMs + seconds * 1000L, Bots = bots };
+            (_shadowSpentMax, _shadowSpentAll, _shadowTicksAll) = (0, 0, 0);
             ListenShadow();
-            SetTestBots(2);
-            Logger.LogInformation("CS2HUN: árnyék: önellenőrzés indul két bottal, {Seconds} mp.", Math.Clamp(seconds, 30, 1800));
+            SetTestBots(bots);
+            Logger.LogInformation("CS2HUN: árnyék: önellenőrzés indul {Bots} bottal, {Seconds} mp.", bots, seconds);
         });
     }
 
     private static bool AnyHuman() => Utilities.GetPlayers().Any(p => p is { IsValid: true, IsBot: false, IsHLTV: false });
 
-    private void StartShadow(ulong id, string name)
+    private ShadowSession StartShadow(ulong id, string name, bool own)
     {
-        _shadowSessions[id] = new ShadowSession { Id = id, Name = name };
         ListenShadow();
+        return _shadowSessions[id] = new ShadowSession { Id = id, Name = name, Own = own };
+    }
+
+    // Akit fel kell venni: a zárt próba, vagy ha már mindenkinek jár, mindenki, aki nem kapcsolta ki.
+    private ShadowSession? ShadowSessionFor(CCSPlayerController player, ulong id)
+    {
+        if (_shadowSessions.TryGetValue(id, out var session)) return session;
+        if (player.IsBot ? _shadowTest is not { Everyone: true } : !ShadowsForAll || _shadowOff.Contains(id)) return null;
+        // Aki pályaváltás közben ment el, arról nem jön kilépés: a felvételei itt törlődnek.
+        if (_shadowSessions.Count >= 24)
+        {
+            foreach (var gone in _shadowSessions.Values.Where(s => ArenaPlayer(s.Id) == null).ToList()) StopShadow(gone);
+        }
+        return StartShadow(id, player.PlayerName, own: false);
     }
 
     // Az első bekapcsoláskor: a figyelő csak innentől fut.
@@ -230,11 +386,11 @@ public sealed partial class CS2HUNPlugin
         {
             if (Utilities.GetPlayerFromSlot(slot) is { IsValid: true } bot) RestoreShadowName(bot);
         }
-        Logger.LogInformation("CS2HUN: árnyék: kikapcsolva ({Duels} árnyék-párbaj).", session.Duels);
+        if (session.Own) Logger.LogInformation("CS2HUN: árnyék: kikapcsolva ({Duels} árnyék-párbaj).", session.Duels);
     }
 
     // --- A párbaj indulása és vége (InstantArena.cs hívja) ------------------------------------------------------------------
-    // Az új pár egyik tagja próbálja az árnyékot, a másik a bot, és van használható felvétel: a párbaj terve.
+    // Az új pár egyik tagjának van használható felvétele, a másik a bot: a párbaj terve.
     private ShadowPlan? PlanShadow(CCSPlayerController a, CCSPlayerController b)
     {
         if (_shadowSessions.Count == 0 && _shadowTest == null) return null;
@@ -243,7 +399,7 @@ public sealed partial class CS2HUNPlugin
             RestoreShadowName(a);
             RestoreShadowName(b);
             // Az önellenőrzésben az első bot a „játékos”.
-            if (_shadowTest != null && _shadowSessions.Count == 0 && a.IsBot && b.IsBot) StartShadow(ArenaId(a), "Próba");
+            if (_shadowTest is { Everyone: false } && _shadowSessions.Count == 0 && a.IsBot && b.IsBot) StartShadow(ArenaId(a), "Próba", own: true);
             var aTests = _shadowSessions.ContainsKey(ArenaId(a));
             var (tester, bot) = aTests ? (a, b) : (b, a);
             if (!bot.IsBot || !_shadowSessions.TryGetValue(ArenaId(tester), out var session)) return null;
@@ -271,30 +427,35 @@ public sealed partial class CS2HUNPlugin
         }
     }
 
-    // A helyére került (Equip): a próbálót felvesszük, a botot vezetni kezdjük.
+    // A helyére került (Equip): a játékost felvesszük, a botot vezetni kezdjük.
     private void ShadowPlaced(CCSPlayerController player, ArenaDuel duel)
     {
-        if (_shadowSessions.Count == 0) return;
+        if (_shadowSessions.Count == 0 && _shadowTest == null && !ShadowsForAll) return;
         ArenaSafely(() =>
         {
             var id = ArenaId(player);
             if (ArenaPlayer(duel.Other(id)) is not { } enemy) return;
-            if (_shadowSessions.TryGetValue(id, out var session) && _lastSpot.TryGetValue(id, out var spot))
+            _shadowTakes.RemoveAll(t => t.Id == id);
+            // Magát az árnyékot nem vesszük fel (csak önellenőrzésnél fordulhatna elő).
+            if (duel.Shadow?.Bot != id && ShadowSessionFor(player, id) is { } session && _lastSpot.TryGetValue(id, out var spot)
+                && (session.Own || ShadowRules.Record(session.Store(Server.MapName), _shadowTakes.Count, Random.Shared)))
             {
-                _shadowTakes.RemoveAll(t => t.Id == id);
                 _shadowTakes.Add(new ShadowTake { Session = session, Id = id, Duel = duel, Player = player, Enemy = enemy, Ct = spot.Ct, Spot = spot.Index });
             }
             if (duel.Shadow is not { } plan || plan.Bot != id) return;
             foreach (var old in _shadowRuns.Where(r => ArenaId(r.Bot) == id).ToList()) FreeShadow(old);
             var recording = plan.Recording;
-            var skill = new ShadowSkill(plan.Session.Maps.Values.SelectMany(m => m.All), recording.Weapon);
+            var skill = new ShadowSkill(plan.Session.All, recording.Weapon);
             _shadowRuns.Add(new ShadowRun
             {
                 Plan = plan, Duel = duel, Bot = player, Enemy = enemy, Fire = _shadowFire,
                 Pilot = new ShadowPilot(recording, skill, Random.Shared),
             });
             // Nincs chatüzenet párbajonként (2026-12-22, a tulajdonos: „ne spamelje szét igy a chatet”): a párbaj kártyája
-            // írja ki, hogy árnyék az ellenfél (ShowDuelCard), a felvétel száma a naplóban van.
+            // írja ki, hogy árnyék az ellenfél (ShowDuelCard), a felvétel száma a naplóban van. Hogy mi ez, azt mindenki
+            // egyszer kapja meg, az első árnyék-párbajánál.
+            if (plan.Session.Own || enemy.IsBot || !_shadowTold.Add(plan.Session.Id)) return;
+            enemy.PrintToChat(Msg("cs2hun.shadow_first"));
         });
     }
 
@@ -323,6 +484,7 @@ public sealed partial class CS2HUNPlugin
                 _shadowTakes.Remove(take);
                 if (take.Recorder.Finish(duel.Arena.Number, take.Ct, take.Spot, duel.Round, duel.Loadout) is not { } recording) continue;
                 take.Session.Store(Server.MapName).Add(recording);
+                if (!take.Session.Own) continue;
                 Logger.LogInformation("CS2HUN: árnyék: {Number}. felvétel: {Arena}. aréna, {Side}, {Weapon}, {Seconds} mp, {Shots} lövés ({Hits} talált), reakció {Reaction}, {Fights} tűzharc, létrán {Ladder} képkocka.",
                     recording.Number, recording.Arena, recording.Ct ? "CT" : "T", ArenaLoadouts.WeaponName(recording.Loadout), Text1(recording.Seconds),
                     recording.Shots.Count, recording.Shots.Count(s => s.Hit), recording.Reaction is { } r ? $"{r * 1000 / 64} ms" : "–", recording.Fights.Count, take.Ladder);
@@ -345,6 +507,7 @@ public sealed partial class CS2HUNPlugin
         _shadowTakes.Clear();
         if (newMap)
         {
+            FlushShadowTotals();
             _shadowRuns.Clear();
             _shadowNames.Clear();
             return;
@@ -365,21 +528,23 @@ public sealed partial class CS2HUNPlugin
     private void ShadowFrame()
     {
         var start = Stopwatch.GetTimestamp();
-        foreach (var take in _shadowTakes.ToList())
+        for (var i = _shadowTakes.Count - 1; i >= 0; i--)
         {
             try
             {
-                Record(take);
+                Record(_shadowTakes[i]);
             }
             catch (Exception error)
             {
                 // Ez a felvétel elmarad, a játék megy tovább.
-                _shadowTakes.Remove(take);
+                _shadowTakes.RemoveAt(i);
                 Logger.LogWarning("CS2HUN: árnyék: egy felvétel elmarad ({Kind}: {Text}).", LogSafe(error.GetType().Name), LogSafe(error.Message));
             }
         }
         foreach (var run in _shadowRuns.ToList())
         {
+            // Közben elengedtük (egy hiba mindenkinél kikapcsolta): a bothoz már nem nyúlunk.
+            if (!_shadowRuns.Contains(run)) continue;
             try
             {
                 Drive(run);
@@ -393,16 +558,18 @@ public sealed partial class CS2HUNPlugin
         _shadowSpent += spent;
         if (spent > _shadowSpentMax) _shadowSpentMax = spent;
         _shadowTicks += 1;
+        _shadowSpentAll += spent;
+        _shadowTicksAll += 1;
         if (_shadowTicks % 128 != 0) return;
         var averageMs = _shadowSpent * 1000.0 / Stopwatch.Frequency / 128;
         _shadowSpent = 0;
-        if (averageMs > MaxShadowMs)
+        _shadowSlow = averageMs > MaxShadowMs ? _shadowSlow + 1 : 0;
+        if (_shadowSlow >= SlowWindows)
         {
-            Logger.LogWarning("CS2HUN: árnyék: {Ms} ms képkockánként, ez túl sok: a próba kikapcsol.", Text1(averageMs));
-            foreach (var session in _shadowSessions.Values.ToList()) StopShadow(session);
-            if (_shadowTest != null) EndShadowTest("túl lassú");
+            HaltShadows($"túl lassú, {Text1(averageMs)} ms képkockánként");
             return;
         }
+        if (_shadowTotals.Duels > 0 && NowMs - _shadowTotals.Since > ShadowTotalsEveryMs) FlushShadowTotals();
         if (_shadowTest is not { } test) return;
         if (AnyHuman()) EndShadowTest("játékos lépett be");
         else if (NowMs > test.EndsAt) EndShadowTest("letelt az idő");
@@ -433,10 +600,15 @@ public sealed partial class CS2HUNPlugin
         if ((buttons & PlayerButtons.Attack2) != 0) keys |= ShadowKeys.Attack2;
         if ((buttons & PlayerButtons.Duck) != 0) keys |= ShadowKeys.Duck;
         if ((buttons & PlayerButtons.Jump) != 0) keys |= ShadowKeys.Jump;
+        if ((buttons & PlayerButtons.Forward) != 0) keys |= ShadowKeys.Forward;
+        if ((buttons & PlayerButtons.Back) != 0) keys |= ShadowKeys.Back;
+        if ((buttons & PlayerButtons.Moveleft) != 0) keys |= ShadowKeys.Left;
+        if ((buttons & PlayerButtons.Moveright) != 0) keys |= ShadowKeys.Right;
+        if (pawn.ActualMoveType == MoveType_t.MOVETYPE_LADDER) keys |= ShadowKeys.Ladder;
         var punch = PunchOf(player, pawn);
         take.Recorder.Add(new ShadowFrame(position, angles.X, angles.Y, keys, OnGround(pawn), duck, pawn.IsScoped, head, sees), fired,
             punch.Pitch, punch.Yaw);
-        if (pawn.ActualMoveType == MoveType_t.MOVETYPE_LADDER) take.Ladder += 1;
+        if ((keys & ShadowKeys.Ladder) != 0) take.Ladder += 1;
         take.Ticks += 1;
     }
 
@@ -496,6 +668,7 @@ public sealed partial class CS2HUNPlugin
         var yaw = ShadowMath.Radians(order.Yaw);
         var forward = next.X * MathF.Cos(yaw) + next.Y * MathF.Sin(yaw);
         var left = next.Y * MathF.Cos(yaw) - next.X * MathF.Sin(yaw);
+        (forward, left) = OnLadder(run, pawn, order.Keys) ?? (forward, left);
         bot.ForwardSpeed = forward;
         bot.LeftSpeed = left;
         bot.IsRunning = true;
@@ -520,6 +693,26 @@ public sealed partial class CS2HUNPlugin
             services.QueuedButtonChangeMask |= attack;
         }
         else services.QueuedButtonDownMask &= ~attack;
+    }
+
+    // Létrán a felvétel mozgásgombjai kellenek (null: nincs létrán, a sebesség szerint). Ha a felvétel szerint nem létrán van, de
+    // a játék szerint mégis odakapaszkodott, leveszi róla, és egy ideig nem nyom mozgásgombot: anélkül nem kapaszkodik vissza, a
+    // helyére pedig a kért sebesség viszi.
+    private (float Forward, float Left)? OnLadder(ShadowRun run, CCSPlayerPawn pawn, ShadowKeys keys)
+    {
+        if ((keys & ShadowKeys.Ladder) != 0)
+        {
+            run.OffLadder = 0;
+            const float speed = 250f;
+            return (((keys & ShadowKeys.Forward) != 0 ? speed : 0f) - ((keys & ShadowKeys.Back) != 0 ? speed : 0f),
+                ((keys & ShadowKeys.Left) != 0 ? speed : 0f) - ((keys & ShadowKeys.Right) != 0 ? speed : 0f));
+        }
+        var hangs = pawn.ActualMoveType == MoveType_t.MOVETYPE_LADDER;
+        if (hangs) SetMoveType(pawn, MoveType_t.MOVETYPE_WALK);
+        if (hangs || (keys & ShadowKeys.Detach) != 0) run.OffLadder = 16;
+        if (run.OffLadder == 0) return null;
+        run.OffLadder -= 1;
+        return (0f, 0f);
     }
 
     private static void SetView(CCSPlayerPawn pawn, float pitch, float yaw)
@@ -613,10 +806,17 @@ public sealed partial class CS2HUNPlugin
         FreeShadow(run);
         var session = run.Plan.Session;
         session.Failures += 1;
+        _shadowFailures += 1;
         Logger.LogWarning("CS2HUN: árnyék: hiba ({Kind}: {Text}, {Where}); a párbajt a sima bot játssza tovább ({Count}/{Max}).",
             LogSafe(error.GetType().Name), LogSafe(error.Message), error.TargetSite?.Name ?? "?", session.Failures, MaxFailures);
+        if (_shadowFailures >= MaxFailuresAll)
+        {
+            HaltShadows($"{_shadowFailures} hiba");
+            return;
+        }
         if (session.Failures < MaxFailures) return;
-        if (ArenaPlayer(session.Id) is { IsBot: false } player) player.PrintToChat($" {Prefix} Az árnyék-próba hiba miatt kikapcsolt; a bot a megszokott.");
+        if (!session.Own) _shadowOff.Add(session.Id);
+        else if (ArenaPlayer(session.Id) is { IsBot: false } player) player.PrintToChat($" {Prefix} Az árnyék-próba hiba miatt kikapcsolt; a bot a megszokott.");
         StopShadow(session);
     }
 
@@ -695,12 +895,25 @@ public sealed partial class CS2HUNPlugin
             + $" | ugrás {run.Jumps}/{run.Steered} képkocka, dőlés {Text1(run.Tilt)} fok, kés a kézben {run.KnifeTicks} képkocka"
             + $" | észlelés {pilot.Contacts}, reakció {(pilot.FirstReaction < 0 ? "–" : $"{pilot.FirstReaction * 1000 / 64} ms")}"
             + $" | harc {Text1(pilot.FightTicks / 64.0)} mp, ravasz {pilot.FireTicks} képkocka, {run.Shots} lövés, {run.Hits} találat"
-            + $" | a játék botja {Text1(pilot.SearchTicks / 64.0)} mp{(pilot.LeftBecause.Length > 0 ? $" ({pilot.LeftBecause}{(run.LostHow.Length > 0 ? $": {run.LostHow}" : "")})" : "")}, visszatalált {pilot.Rejoined}×";
+            + $" | a játék botja {Text1(pilot.SearchTicks / 64.0)} mp{(pilot.LeftBecause.Length > 0 ? $" ({pilot.LeftBecause}{(run.LostHow.Length > 0 ? $": {run.LostHow}" : "")})" : "")}, visszatalált {pilot.Rejoined}×"
+            + $" | létrán {pilot.LadderTicks} képkocka (legnagyobb eltérés {Text1(pilot.LadderDriftMax)}, elengedve {pilot.LadderDropped}×)";
         session.LastDuel = text;
-        Logger.LogInformation("CS2HUN: árnyék: {Text}", text);
-        if (_shadowTest is not { } test) return;
-        test.Runs.Add(run);
+        if (session.Own) Logger.LogInformation("CS2HUN: árnyék: {Text}", text);
+        if (_shadowTest is { } test) test.Totals.Add(run, winner);
+        else if (!session.Own) _shadowTotals.Add(run, winner);
     }
+
+    private void FlushShadowTotals()
+    {
+        var totals = _shadowTotals;
+        _shadowTotals = new ShadowTotals();
+        if (totals.Duels == 0 || _shadowTest != null) return;
+        Logger.LogInformation("CS2HUN: árnyék: összesítő, {Minutes} perc, {Players} játékos: {Text}; {Cost}.", (NowMs - totals.Since) / 60000, totals.Players, totals.Text(), ShadowCost());
+        (_shadowSpentMax, _shadowSpentAll, _shadowTicksAll) = (0, 0, 0);
+    }
+
+    private string ShadowCost() =>
+        $"képkockánként átlag {Text2(_shadowSpentAll * 1000.0 / Stopwatch.Frequency / Math.Max(1, _shadowTicksAll))}, legfeljebb {Text1(_shadowSpentMax * 1000.0 / Stopwatch.Frequency)} ms";
 
     private void EndShadowTest(string why)
     {
@@ -708,18 +921,9 @@ public sealed partial class CS2HUNPlugin
         _shadowTest = null;
         foreach (var session in _shadowSessions.Values.Where(s => !IsHumanId(s.Id)).ToList()) StopShadow(session);
         SetTestBots(0);
-        if (test.Runs is { Count: > 0 } runs)
-        {
-            var steered = Math.Max(1, runs.Sum(r => r.Steered));
-            var follow = Math.Max(1, runs.Sum(r => r.Pilot.FollowTicks));
-            Logger.LogInformation("CS2HUN: árnyék: önellenőrzés: {Duels} párbaj, eltérés átlag {Drift} (legnagyobb {DriftMax}) egység, nézés-eltérés átlag {Turn} (legnagyobb {TurnMax}, lövéskor {ShotTurn}) fok, ugrás {Jumps}/{Steered}, dőlés {Tilt} fok, ravasz {Fire} képkocka → {Shots} lövés, {Hits} találat, leszakadt {Lost}.",
-                runs.Count, Text1(runs.Sum(r => r.Pilot.DriftSum) / follow), Text1(runs.Max(r => r.Pilot.DriftMax)),
-                Text2(runs.Sum(r => r.TurnSum) / steered), Text1(runs.Max(r => r.TurnMax)), Text2(runs.Sum(r => r.ShotTurnSum) / Math.Max(1, runs.Sum(r => r.Shots))), runs.Sum(r => r.Jumps), steered, Text1(runs.Max(r => r.Tilt)),
-                runs.Sum(r => r.Pilot.FireTicks), runs.Sum(r => r.Shots), runs.Sum(r => r.Hits), runs.Count(r => r.Pilot.LeftBecause.StartsWith("leszakadt", StringComparison.Ordinal)));
-        }
-        Logger.LogInformation("CS2HUN: árnyék: önellenőrzés vége ({Why}), {Duels} árnyék-párbaj; a leghosszabb képkocka {Max} ms.",
-            why, test.Runs.Count, Text1(_shadowSpentMax * 1000.0 / Stopwatch.Frequency));
-        _shadowSpentMax = 0;
+        if (test.Totals.Duels > 0) Logger.LogInformation("CS2HUN: árnyék: önellenőrzés: {Text}; {Cost}.", test.Totals.Text(), ShadowCost());
+        Logger.LogInformation("CS2HUN: árnyék: önellenőrzés vége ({Why}), {Bots} bot, {Duels} árnyék-párbaj.", why, test.Bots, test.Totals.Duels);
+        (_shadowSpentMax, _shadowSpentAll, _shadowTicksAll) = (0, 0, 0);
     }
 
     // --- Segédek ---------------------------------------------------------------------------------------------------------

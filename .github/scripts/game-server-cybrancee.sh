@@ -44,8 +44,9 @@
 #                      és a konzol hibáit (a navigációs háló hibája: ott nem lesz bot), utána visszavált a gyűjteményre.
 #   load-test        - terheléses próba a létszámhoz (csak üres szerveren): ideiglenesen 64 hely, lépcsőnként N bot
 #                      (VALUE, alapból 10,20,30,40,50,60), CPU, memória és a plugin tick-mérése; a végén vissza (set-slots)
-#   shadow-test      - az árnyék-próba önellenőrzése két bottal (docs/arnyek-proba.md): csak üres szerveren, újraindítás nélkül.
-#                      VALUE: hány percig (1–15, alapból 5). Ha közben játékos lép be, a plugin azonnal abbahagyja.
+#   shadow-test      - az árnyék önellenőrzése botokkal (docs/arnyek-proba.md): csak üres szerveren, újraindítás nélkül.
+#                      VALUE: hány percig (1–15, alapból 5), és hány bottal, pl. „5x16” (2–24, alapból 2; 2 fölött a
+#                      terhelést is méri). Ha közben játékos lép be, a plugin azonnal abbahagyja.
 #   set-slots        - a létszám a game-server/configs/slots.json szerint: a panel MAX_PLAYERS-e = nyilvános + foglalt hely,
 #                      a server.cfg-ben sv_visiblemaxplayers = nyilvános (a szerverlistában ennyi látszik); a foglalt helyekre
 #                      csak VIP vagy admin léphet be (CS2HUN ReservedSlots.cs). Ha változott valami, újraindít és ellenőriz.
@@ -1712,15 +1713,20 @@ load_test() {
 }
 
 # --- Az árnyék-próba önellenőrzése (shadow-test) ---------------------------------------------------------------------------
-# Két bot párbajozik (css_arnyekteszt, Arena/Shadow.cs): az egyiket a plugin felveszi, a másik az ő árnyéka. A plugin a
+# A botok párbajoznak (css_arnyekteszt, Arena/Shadow.cs): az egyiket a plugin felveszi, a másik az ő árnyéka. A plugin a
 # mérést a naplóba írja; itt csak elindítjuk, megvárjuk, és kiírjuk. Nem indít újra.
 shadow_test() {
-  local minutes="${VALUE:-5}" address info players bots humans mark name skip content="" lines="" until
-  if [[ ! "$minutes" =~ ^[0-9]{1,2}$ ]] || (( 10#$minutes < 1 || 10#$minutes > 15 )); then
-    echo "::error::A „value” mezőbe a percek száma kell, 1 és 15 között (most: '${minutes}')."
+  local value="${VALUE:-5}" minutes test_bots=2 address info players bots humans mark name skip content="" lines="" until
+  if [[ ! "$value" =~ ^([0-9]{1,2})(x([0-9]{1,2}))?$ ]] || (( 10#${BASH_REMATCH[1]} < 1 || 10#${BASH_REMATCH[1]} > 15 )); then
+    echo "::error::A „value” mezőbe a percek száma kell, 1 és 15 között, utána lehet a botok száma, pl. 5x16 (most: '${value}')."
     exit 1
   fi
-  minutes=$(( 10#$minutes ))
+  minutes=$(( 10#${BASH_REMATCH[1]} ))
+  [[ -n "${BASH_REMATCH[3]:-}" ]] && test_bots=$(( 10#${BASH_REMATCH[3]} ))
+  if (( test_bots < 2 || test_bots > 24 )); then
+    echo "::error::A botok száma 2 és 24 között lehet (most: '${value}')."
+    exit 1
+  fi
   if [[ "$(state)" != "running" ]]; then
     echo "::error::A szerver nem fut: a próbához futnia kell."
     exit 1
@@ -1741,7 +1747,7 @@ shadow_test() {
     exit 1
   fi
   mark="$(test_mode_mark)"
-  send_command "css_arnyekteszt $(( minutes * 60 ))"
+  send_command "css_arnyekteszt $(( minutes * 60 ))$( (( test_bots > 2 )) && echo " ${test_bots}" || true)"
   [[ "$DRY_RUN" == "true" ]] && { echo "DRY_RUN: a próba kimarad."; return 0; }
   until=$(( SECONDS + minutes * 60 + ${SHADOWTEST_EXTRA_SECONDS:-60} ))
   while (( SECONDS < until )); do
@@ -2154,7 +2160,7 @@ show_probe_lines() {
   grep -vF 'próba: állás:' <<<"$lines" | tail -n 400 | mask_secrets | cut -c1-1400 | sed 's/^/  | /'
 }
 
-# Az árnyék-próba a mai naplóból (Arena/Shadow.cs, csak !arnyek vagy css_arnyekteszt után ír).
+# Az árnyék a mai naplóból (Arena/Shadow.cs): félóránként egy összesítő; párbajonként csak a zárt próba és az önellenőrzés ír.
 show_shadow_lines() {
   local lines
   lines="$(grep -F 'CS2HUN: árnyék:' <<<"$1" | tail -n 200 || true)"

@@ -32,6 +32,10 @@ public sealed class ArenaConfig
     // Páratlan létszámnál egy bot lép be (bot_quota 1), hogy mindenkinek legyen ellenfele; páros létszámnál kilép.
     [JsonPropertyName("FillBot")] public bool FillBot { get; set; } = true;
 
+    // Árnyék mindenkinek (Arena/Shadow.cs, docs/arnyek-proba.md; a tulajdonos, 2026-12-22): ettől az időponttól a bot a játékos
+    // saját korábbi párbaját játssza. A verseny december 26-án 23:59-ig tart, addig senkinek. Üres = csak a root admin próbája.
+    [JsonPropertyName("ShadowsFrom")] public string ShadowsFrom { get; set; } = "2026-12-27T00:00:00+01:00";
+
     // „ARÉNA 3” a név előtt (a CS2 szögletes zárójelbe teszi: „[ARÉNA 3] Rupa”).
     [JsonPropertyName("ClanTags")] public bool ClanTags { get; set; } = true;
 

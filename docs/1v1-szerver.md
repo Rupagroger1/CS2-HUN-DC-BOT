@@ -122,8 +122,8 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
   - A dupla fegyverelővétel próbájához (`!proba`, `RoundTest.cs`) nem kell: az az éles szerveren fut, csak annak a
     párbajaiban, aki (root adminként) bekapcsolta. Az eredménye a `console` művelet „Dupla fegyverelővétel: próba”
     részében.
-- `shadow-test` (2026-12-22, lásd `docs/arnyek-proba.md`): az árnyék-próba önellenőrzése két bottal, `value` percig
-  (1–15, alapból 5). Csak üres szerveren, újraindítás nélkül; ha közben játékos lép be, a plugin azonnal abbahagyja.
+- `shadow-test` (2026-12-22, lásd `docs/arnyek-proba.md`): az árnyék önellenőrzése botokkal, `value` percig
+  (1–15, alapból 5), több bottal is, pl. `5x16` (ekkor a terhelést is méri). Csak üres szerveren, újraindítás nélkül; ha közben játékos lép be, a plugin azonnal abbahagyja.
 - `show-config`: csak lekérdezés: a `server.cfg`, a CounterStrikeSharp `core.json`-ja, az `admins.json` és a K4-Arenas
   beállításai, a pluginok és beállítómappák listája, a letöltött Workshop-pályák (azonosító → pályanév és méret), a
   CounterStrikeSharp .NET-futtatójának verziója és a lemezhasználat. A jelszavakat, tokeneket (a napló-továbbítás

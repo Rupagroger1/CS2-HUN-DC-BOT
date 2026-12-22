@@ -2027,6 +2027,8 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     // Az árnyék önellenőrzése (shadow-test, 2026-12-22): rossz érték és játékos fent esetén piros, parancs nélkül.
     const badShadow = await runScript(panel, { action: 'shadow-test', value: '40', env: ENV });
     check('shadow-test: 15 perc fölött piros, parancs nélkül', badShadow.code !== 0 && /1 és 15 között/.test(badShadow.out) && panel.commands.length === 0, badShadow.out.slice(-400));
+    const manyBots = await runScript(panel, { action: 'shadow-test', value: '5x40', env: ENV });
+    check('shadow-test: 24 bot fölött piros, parancs nélkül', manyBots.code !== 0 && /2 és 24 között/.test(manyBots.out) && panel.commands.length === 0, manyBots.out.slice(-400));
     const busyShadow = await runScript(panel, { action: 'shadow-test', value: '1', env: ENV });
     check('shadow-test: ha játékos van fent, piros, és nem küld parancsot', busyShadow.code !== 0 && /csak üres szerveren/.test(busyShadow.out)
       && panel.commands.length === 0, busyShadow.out.slice(-400));
@@ -2035,7 +2037,10 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     const SHADOW_ENV = { ...ENV, SHADOWTEST_POLL_SECONDS: '1', SHADOWTEST_EXTRA_SECONDS: '-54' };
     const dryShadow = await runScript(panel, { action: 'shadow-test', env: SHADOW_ENV, dryRun: true });
     check('shadow-test, próbafutás: alapból 5 perc, kiírja a parancsot, de nem küldi el', dryShadow.code === 0
-      && /Konzolparancs: css_arnyekteszt 300/.test(dryShadow.out) && panel.commands.length === 0, dryShadow.out.slice(-400));
+      && /Konzolparancs: css_arnyekteszt 300\s/.test(dryShadow.out) && panel.commands.length === 0, dryShadow.out.slice(-400));
+    const dryMany = await runScript(panel, { action: 'shadow-test', value: '08x16', env: SHADOW_ENV, dryRun: true });
+    check('shadow-test, próbafutás: több bottal is (perc x botok)', dryMany.code === 0
+      && /Konzolparancs: css_arnyekteszt 480 16\s/.test(dryMany.out) && panel.commands.length === 0, dryMany.out.slice(-400));
     panel.shadowLines = ['árnyék: önellenőrzés indul két bottal, 60 mp.', 'aréna: nem ide tartozó sor',
       'árnyék: önellenőrzés, Teleport/Bot: 3 párbaj, eltérés átlag 0.4', 'árnyék: önellenőrzés vége (letelt az idő), 3 árnyék-párbaj; a leghosszabb képkocka 0.2 ms.'];
     const shadow = await runScript(panel, { action: 'shadow-test', value: '1', env: SHADOW_ENV });
