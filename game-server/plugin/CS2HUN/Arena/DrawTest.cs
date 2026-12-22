@@ -1,12 +1,12 @@
 // A dupla fegyverelővétel próbájának számlálója (2026-12-21, docs/ujraepites.md). A CounterStrikeSharp-tól független, hogy
 // kamu adatokkal kipróbálható legyen (scripts/arena-core-test); a játékba a RoundTest.cs köti be, csak annak a párbajaiban,
-// aki a próbát magának bekapcsolta (!proba).
+// aki a próbát magának bekapcsolta (!proba). Az eredménye: a P (2026-12-22: 0 dupla / 30), azóta ez az éles út (FrameStart.cs).
 //
 // Az első menet (2026-12-21 este, az első jelzéstől számolva): a mostani mód 6 dupla / 18, a körös (a CS2 új kört indít, és
 // ő éleszt újra mindenkit) 0 / 17. A módok azt keresik, a körös út melyik része számít, azonnali új ellenféllel:
-//   A – ahogy élesben: a plugin éleszt újra és ad fegyvert, a játék képkockája UTÁN (a CounterStrikeSharp minden időzítője és
+//   A – a régi út (2026-12-22-ig ez volt az éles): a plugin éleszt újra és ad fegyvert, a játék képkockája UTÁN (a CounterStrikeSharp minden időzítője és
 //       NextFrame-je a GameFrame utóhorgában fut);
-//   P – ugyanez a képkocka ELEJÉN, a játék saját lépésén belül (OnServerPreEntityThink), ahogy a körösnél;
+//   P – az éles út: ugyanez a képkocka ELEJÉN, a játék saját lépésén belül (OnServerPreEntityThink), ahogy a körösnél;
 //   E – mint az A, de a játékos gépe megkapja az új kör eseményét (round_start);
 //   N – mint az A, de az új kör értékeivel: az élve maradt győztes testét a plugin nem rendeli hozzá újra (a
 //       CounterStrikeSharp Respawn-ja előbb SetPawn-t hív), és a játékos következő lövésének ideje (NextAttack) nulla;

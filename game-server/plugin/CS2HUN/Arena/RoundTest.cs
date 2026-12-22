@@ -1,21 +1,18 @@
-// A dupla fegyverelővétel próbája az éles szerveren (2026-12-21; docs/ujraepites.md, a módok leírása: DrawTest.cs).
+// A dupla fegyverelővétel próbája az éles szerveren (2026-12-21/22; docs/ujraepites.md, a módok leírása: DrawTest.cs).
 //
-// Csak annál fut, aki bekapcsolja: !proba (root admin). A többi játékos egymás elleni párbajai az éles úton mennek (A mód);
-// amíg senki nem kapcsolja be, egy figyelő sem fut. Újabb !proba-ra vége; kilépés és pályaváltás után folytatódik.
+// A próba megtalálta: a kezdés a képkocka elején (P) dupla nélkül ment, ezért 2026-12-22 óta ez az éles út (FrameStart.cs).
+// A !proba (root admin) az összehasonlításhoz maradt; csak annak a párbajaira hat, aki bekapcsolta. Kilépés és pályaváltás
+// után folytatódik, újabb !proba-ra vége.
 //
-//   !proba          – a játékos minden párbaja a P módon megy. Jelezni nem kell: a végén elég tudni, kb. hány dupla volt;
-//   !proba a|e|n|m  – ugyanígy, a megadott módon;
-//   !proba vegyes   – a módok véletlen sorrendben (DrawTest.cs), és minden duplát jelezni kell.
+//   !proba a        – a játékos minden párbaja a régi módon (2026-12-22-ig ez volt az éles). A végén elég tudni, kb. hány
+//                     dupla volt;
+//   !proba p|e|n|m  – ugyanígy, a megadott módon;
+//   !proba vegyes   – a módok véletlen sorrendben (DrawTest.cs), és minden duplát jelezni kell: egérgörgő-kattintás (a CS2
+//                     alapból oda teszi a jelölést, player_ping), !dupla, vagy bind F6 css_dupla. A számlálás csak egy
+//                     próbakattintás után indul.
 //
-// Miért így: a tulajdonos kétszer is látott duplát, de játék közben nem jelezte (2026-12-21 és 22), így a vegyes próbából
-// semmi nem derült ki. Azt viszont meg tudta mondani, hogy 30 párbajból kb. 3–5 volt az éles úton (2026-12-22): ehhez mérhető
-// egy végig egyforma módú próba.
-//
-// Jelzés: egérgörgő-kattintás (a CS2 alapból oda teszi a jelölést, player_ping), !dupla, vagy bind F6 css_dupla. A vegyes
-// próbánál a számlálás csak egy próbakattintás után indul.
-//
-// Mérés: minden kiosztásnál, hogy a képkocka melyik pontján történt, és a kézben lévő fegyver elővételi állapota a kiosztáskor
-// és utána MeasureTicks képkockán át (csak a változások).
+// Mérés: a próbázó minden kiosztásánál, hogy a képkocka melyik pontján történt, és a kézben lévő fegyver elővételi állapota a
+// kiosztáskor és utána MeasureTicks képkockán át (csak a változások).
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
 using CounterStrikeSharp.API.Core.Attributes.Registration;
@@ -32,10 +29,6 @@ namespace CS2HUN;
 
 public sealed partial class CS2HUNPlugin
 {
-    // Ennyivel a fegyverek után nézzük meg, rendben van-e minden (a játékos ennyi idő alatt ~60 egységet tud futni).
-    private const float TestCheckAfterSeconds = 0.25f;
-    private const float TestCheckDistance = 200f;
-    private const float RunSpeed = 250f;
     // Ennyi kiosztásonként emlékeztet, hány duplát jelzett.
     private const int TestReminderEvery = 10;
 
@@ -59,12 +52,6 @@ public sealed partial class CS2HUNPlugin
     // Kiosztásonként: élve volt-e a párbaj előtt, oldalt váltott-e, és mikor ért véget az előző párbaja.
     private readonly Dictionary<ulong, (bool Alive, bool Switched)> _testBefore = new();
     private readonly Dictionary<ulong, long> _testEndedAt = new();
-
-    // A képkocka elejére (OnServerPreEntityThink) váró helyére tevések és késleltetett fegyverek (P, M).
-    private bool _runningFrameStart;
-    private readonly List<(ArenaDuel Duel, Action Place, long At)> _frameStart = new();
-    // A képkocka melyik pontján járunk (a méréshez).
-    private string _framePhase = "képkocka után";
 
     private const int MeasureTicks = 20;
 
@@ -90,7 +77,7 @@ public sealed partial class CS2HUNPlugin
     }
 
     [ConsoleCommand("css_proba", "Próba: a dupla fegyverelővétel keresése a saját párbajaidban (újra beírva vége)")]
-    [CommandHelper(usage: "[p|a|e|n|m|vegyes]", whoCanExecute: CommandUsage.CLIENT_ONLY)]
+    [CommandHelper(usage: "[a|p|e|n|m|vegyes]", whoCanExecute: CommandUsage.CLIENT_ONLY)]
     [RequiresPermissions("@css/root")]
     public void OnDrawTestCommand(CCSPlayerController? player, CommandInfo command)
     {
@@ -107,13 +94,12 @@ public sealed partial class CS2HUNPlugin
                 player.PrintToChat($" {Prefix} Próba vége: {tester.Gives} párbaj. Jegyezd meg, hányszor jött elő kétszer a fegyver!");
                 if (word.Length == 0) return;
             }
-            DrawMode? mode = DrawMode.P;
-            if (word == "vegyes") mode = null;
-            else if (word.Length > 0)
+            DrawMode? mode = null;
+            if (word != "vegyes")
             {
                 if (word.Length != 1 || !Enum.TryParse<DrawMode>(word, ignoreCase: true, out var chosen) || !Enum.IsDefined(chosen) || char.IsDigit(word[0]))
                 {
-                    player.PrintToChat($" {Prefix} Használat: !proba, vagy !proba a / p / e / n / m / vegyes");
+                    player.PrintToChat($" {Prefix} Összehasonlítás a régi kezdéssel: !proba a (vége: !proba). További módok: p, e, n, m, vegyes.");
                     return;
                 }
                 mode = chosen;
@@ -149,21 +135,12 @@ public sealed partial class CS2HUNPlugin
             return HookResult.Continue;
         });
         RegisterEventHandler<EventRoundStart>((_, _) => { _roundStartedAt = NowMs; return HookResult.Continue; });
-        RegisterListener<Listeners.OnServerPreEntityThink>(() =>
-        {
-            _framePhase = "képkocka eleje";
-            if (_frameStart.Count > 0) ArenaSafely(() => RunFrameStart(late: false));
-            _framePhase = "játék lépése";
-        });
         RegisterListener<Listeners.OnServerPostEntityThink>(() => _framePhase = "entitások után");
         RegisterListener<Listeners.OnTick>(() =>
         {
-            _framePhase = "képkocka után";
-            // Ha a képkocka eleje nem jönne meg, a párbaj akkor sem marad el (de nem számít).
-            if (_frameStart.Count > 0 && NowMs - _frameStart[0].At > 200) ArenaSafely(() => RunFrameStart(late: true));
             if (_measures.Count > 0) ArenaSafely(MeasureTick);
         });
-        Logger.LogInformation("CS2HUN: próba: a dupla fegyverelővétel próbája elindult (A = mostani, P = képkocka eleje, E = kör eleji esemény, N = az új kör értékei, M = P+E+N).");
+        Logger.LogInformation("CS2HUN: próba: a dupla fegyverelővétel próbája elindult (A = régi, P = képkocka eleje, az éles, E = kör eleji esemény, N = az új kör értékei, M = P+E+N).");
         return new DrawTest(Random.Shared);
     }
 
@@ -172,7 +149,6 @@ public sealed partial class CS2HUNPlugin
     // Új pálya: aki próbál, folytatja, a félbemaradt részletek nem kellenek.
     private void ResetRoundTest()
     {
-        _frameStart.Clear();
         _measures.Clear();
         _testBefore.Clear();
         _testEndedAt.Clear();
@@ -181,57 +157,13 @@ public sealed partial class CS2HUNPlugin
     private Tester? TesterOf(CCSPlayerController player) =>
         !player.IsBot && _testers.TryGetValue(ArenaId(player), out var tester) && tester.Armed ? tester : null;
 
-    // Az új párbaj módja: ha egyik játékos sem próbál, mindig A.
+    // Az új párbaj módja: ha egyik játékos sem próbál, mindig P (az éles út).
     private DrawMode TestModeFor(CCSPlayerController a, CCSPlayerController b) =>
-        _drawTest is { } test && (TesterOf(a) ?? TesterOf(b)) is { } tester ? tester.Fixed ?? test.Next() : DrawMode.A;
+        _drawTest is { } test && (TesterOf(a) ?? TesterOf(b)) is { } tester ? tester.Fixed ?? test.Next() : DrawMode.P;
 
-    // A StartDuel hívja a két játékos helyére tevése előtt: igaz, ha az a képkocka elejére vár (P, M).
-    private bool PlaceAtFrameStart(ArenaDuel duel, Action place)
-    {
-        if (!DrawTest.AtFrameStart(duel.Mode)) return false;
-        _frameStart.Add((duel, place, NowMs));
-        return true;
-    }
-
-    // A GiveLoadout hívja: ha a fegyver a kesztyű miatt később jön (időzítőből, a képkocka után), a P és az M módnál az is a
-    // következő képkocka elejére vár. Igaz: majd onnan jön.
-    private bool GiveAtFrameStart(ArenaDuel duel, Action give)
-    {
-        if (_runningFrameStart || !DrawTest.AtFrameStart(duel.Mode)) return false;
-        _frameStart.Add((duel, give, NowMs));
-        return true;
-    }
-
-    private void RunFrameStart(bool late)
-    {
-        _runningFrameStart = true;
-        try
-        {
-            RunFrameStartQueue(late);
-        }
-        finally
-        {
-            _runningFrameStart = false;
-        }
-    }
-
-    private void RunFrameStartQueue(bool late)
-    {
-        var waiting = _frameStart.ToList();
-        _frameStart.Clear();
-        foreach (var (duel, place, _) in waiting)
-        {
-            // Közben (egy képkocka alatt) véget érhetett: valaki kilépett vagy nézőnek ment.
-            if (duel.Over || !InTeam(ArenaPlayer(duel.A)) || !InTeam(ArenaPlayer(duel.B))) continue;
-            if (late) duel.Repaired = true;
-            ArenaSafely(place);
-        }
-    }
-
-    // A PlaceDuel hívja, amikor mindkét játékos a helyén van, fegyverrel.
+    // A PlaceDuel hívja, amikor mindkét játékos a helyén van: ami az E, az N és az M módnál még kell.
     private void AfterTestPlaced(ArenaDuel duel, CCSPlayerController a, CCSPlayerController b)
     {
-        if (duel.Mode == DrawMode.A) return;
         if (DrawTest.RoundValues(duel.Mode))
         {
             foreach (var player in new[] { a, b })
@@ -253,7 +185,6 @@ public sealed partial class CS2HUNPlugin
                 start.Free();
             }
         }
-        CheckTestDuelLater(duel);
     }
 
     // Az újraélesztés a mód szerint: élesben a CounterStrikeSharp Respawn-ja (SetPawn, majd a játék újraélesztése); az N-nél az
@@ -265,50 +196,6 @@ public sealed partial class CS2HUNPlugin
             VirtualFunction.CreateVoid<IntPtr>(player.Handle, GameData.GetOffset("CCSPlayerController_Respawn"))(player.Handle);
         }
         else player.Respawn();
-    }
-
-    // A fegyverek a kesztyű miatt később is jöhetnek (LoadoutDelay): az ellenőrzés mindig utánuk van.
-    private void CheckTestDuelLater(ArenaDuel duel) => AfterThisMap(duel.LoadoutDelay + TestCheckAfterSeconds, () => ArenaSafely(() => CheckTestDuel(duel)));
-
-    // A próba párbajozói (az A kivételével) a helyükön vannak-e, élnek-e, és van-e fegyverük; ha nem, most pótoljuk, és a párbaj
-    // nem számít bele a próbába.
-    private void CheckTestDuel(ArenaDuel duel)
-    {
-        foreach (var id in new[] { duel.A, duel.B })
-        {
-            if (duel.Over) return;
-            if (ArenaPlayer(id) is not { } player) continue;
-            string? problem = null;
-            if (!player.PawnIsAlive)
-            {
-                // Nem éledt újra: a párbaj döntetlenül véget ér, és a két játékos a megszokott módon kap újat.
-                problem = "nem éledt újra";
-                EndDuel(duel, winner: null, requeueDelay: 0);
-            }
-            else if (_placeOnSpawn.ContainsKey(id))
-            {
-                problem = "nem került a helyére";
-                duel.Repaired = true;
-                Equip(player);
-            }
-            else if (player.PlayerPawn.Value is { IsValid: true } pawn)
-            {
-                if (pawn.WeaponServices is not { } services || !services.MyWeapons.Any(w => w.IsValid))
-                {
-                    problem = "nem kapott fegyvert";
-                    foreach (var weapon in ArenaRules.GiveOrder(duel.Loadout.Primary, duel.Loadout.Secondary, duel.Loadout.Knife)) player.GiveNamedItem(weapon);
-                }
-                if (_duelTarget.TryGetValue(id, out var spot) && pawn.AbsOrigin is { } at
-                    && MathF.Sqrt((at.X - spot.X) * (at.X - spot.X) + (at.Y - spot.Y) * (at.Y - spot.Y)) > TestCheckDistance + RunSpeed * duel.LoadoutDelay)
-                {
-                    problem = problem == null ? "nem a helyén volt" : $"{problem}, nem a helyén volt";
-                    pawn.Teleport(new Vector(spot.X, spot.Y, spot.Z), new QAngle(0, spot.Yaw, 0), new Vector(0, 0, 0));
-                }
-            }
-            if (problem == null) continue;
-            foreach (var give in duel.TestGives.Values) give.Counts = false;
-            Logger.LogWarning("CS2HUN: próba: {Mode} párbajban a(z) {Slot}. játékos {Problem}; javítva, ez a párbaj nem számít.", duel.Mode.ToString(), player.Slot, problem);
-        }
     }
 
     // --- Mérés ---------------------------------------------------------------------------------------------------------
