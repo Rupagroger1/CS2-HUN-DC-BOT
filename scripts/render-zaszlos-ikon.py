@@ -1,13 +1,15 @@
-"""A végleges, zászlós szerverikon (2026-12-22): lobogó magyar selyemzászló, előtte fekete acélból a C – katona – S jel.
+"""A végleges, zászlós szerverikon és a bot profilképe (2026-12-22): lobogó magyar selyemzászló, előtte fekete acélból a
+C – katona – S jel, illetve a botnál ugyanez a katona közelről.
 
-Minden saját rajz: a jel a scripts/brand/katona.py-ban van, a selyem a scripts/brand/selyem.py-ban, a 3D-s testek és a
-fémek a scripts/brand/dombormu.py-ból jönnek. Az arányok a régi szerverikonéi, mert a szerverlista 40 képpontján is
+Minden saját rajz: a jelek a scripts/brand/katona.py-ban és mellkep.py-ban vannak, a selyem a scripts/brand/selyem.py-ban,
+a 3D-s testek és a fémek a scripts/brand/dombormu.py-ból jönnek. Az arányok a régi szerverikonéi, mert a szerverlista 40 képpontján is
 működnek.
 
 Futtatás (telepítés: a scripts/render-tulipan.py elején):
 
-    ~/blender-venv/bin/python scripts/render-zaszlos-ikon.py ikon        az állókép (1024x1024), kb. 2 perc
-    ~/blender-venv/bin/python scripts/render-zaszlos-ikon.py animacio    az animált ikon (GIF), kb. 20 perc
+    ~/blender-venv/bin/python scripts/render-zaszlos-ikon.py ikon        az állókép (1024x1024), kb. 8 perc
+    ~/blender-venv/bin/python scripts/render-zaszlos-ikon.py animacio    az animált ikon (GIF), kb. 30 perc
+    ... bot, illetve bot-animacio                                        ugyanez a bot profilképéhez
 
     --proba       kicsi, gyors próbakép
     --ki=mappa    ide írjon az assets/branding/zaszlos helyett
@@ -124,7 +126,7 @@ def gear(name, color, rough, grain, bump, edge):
 def amber():
     """A szemüveg lencséje: belülről világító borostyán. Vissza: az anyag és a fénye."""
     from blender3d import Nodes, material, shader
-    m = material('borostyan', (.12, .025, .002), 0, .10, 1)
+    m = material('borostyan', (.12, .025, .002), 0, .10, .3)
     n, b = Nodes(m), shader(m)
     x, y = n.new('SeparateXYZ', Vector=n.coords()).outputs[:2]
     left, top, k = mellkep.HEAD
@@ -147,7 +149,7 @@ def bot_emblem(mark, steel):
         hold[name] = add(name, None)
         hold[name].parent = mark
         hold[name].location = (*place(x, y), FRONT)
-    cloth = gear('ruha', (.0085, .009, .0118), .60, 95, .30, (.095, .098, .108))
+    cloth = gear('ruha', (.0085, .009, .0118), .60, 170, .28, (.095, .098, .108))
     rubber = gear('gumi', (.0125, .013, .0155), .44, 60, .10, (.14, .144, .155))
     gold = metal('arany', (.86, .47, .10), .24)
     glass, light = amber()
@@ -156,7 +158,7 @@ def bot_emblem(mark, steel):
     plain = chamfer(1.8, 2.0, .4, 2.6) + [(7, 3.2), (12, 3.6)]
     profiles = {'torzs': sewn(4, 40), 'kar': sewn(4.5, 30), 'hatso kar': plain, 'nyak': plain, 'arc': dome(12, 5), 'melleny': sewn(1.5, 40), 'alkar': sewn(3.5, 20), 'heveder': plain, 'tarzseb': plain,
                 'mandzsetta': plain, 'hatso kez': plain, 'elso kez': plain, 'konyok': plain, 'mikrofon': dome(2.8, 2.8), 'antenna': dome(2.8, 2.8),
-                'sisak': chamfer(1.8, 2.2, .4, 3) + [(7, 4.2), (12, 5.8), (18, 7.0), (26, 7.8), (36, 8.2)], 'fulhallgato': dome(6, 5), 'keret': dome(4.5, 4),
+                'sisak': chamfer(1.8, 2.2, .4, 3) + [(8, 3.8), (15, 4.8), (24, 5.8), (34, 6.6), (46, 7.2)], 'fulhallgato': dome(6, 5), 'keret': dome(4.5, 4),
                 'rogzito': chamfer(2.2, 2.2, .4)}
     matte = ('torzs', 'melleny', 'kar', 'alkar', 'hatso kar', 'nyak', 'arc', 'heveder', 'tarzseb', 'mandzsetta')
     grip = ('hatso kez', 'elso kez', 'konyok', 'mikrofon', 'antenna', 'markolat')
@@ -176,7 +178,7 @@ def bot_emblem(mark, steel):
         solid(part_of(name), name, shape, profiles.get(name) or chamfer(1.7, 1.8, .3), mat, level, 6 + level * BOT_LAYER)
     for name, shape, level in mellkep.details():
         part = 'fej' if name in ('perem', 'gomb', 'csavar') else 'test' if name in ('sor', 'fedel') else 'fegyver'
-        style = {'ujj': (dome(3.8, 3.4, 5), rubber), 'parna': (plain, rubber), 'sor': (dome(2, 1.6, 4), cloth), 'fedel': (plain, cloth), 'redo': (dome(2.6, 1.5, 5), cloth)}
+        style = {'ujj': (dome(3.8, 3.4, 5), rubber), 'parna': (plain, rubber), 'sor': (dome(2, 1.6, 4), cloth), 'fedel': (plain, cloth)}
         profile, mat = style.get(name) or (chamfer(.9, 1.0, .2, 1.2), steel)
         solid(part, name, shape, profile, mat, level, 4)
     solid('fej', 'lencse', mellkep.lens(), dome(10, 4), glass, 3.0, 2)
