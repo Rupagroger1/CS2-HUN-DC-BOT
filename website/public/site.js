@@ -1123,7 +1123,7 @@
   // A belépési kulcs a böngészőben marad (localStorage), az x-skins-session fejlécben megy; süti nincs. A név, a kép és
   // a saját profil címe (slug) csak megjelenítéshez van eltéve: minden művelet a kulccsal, a szerveren ellenőrződik.
 
-  const RETURN_PATHS = /^\/(?:|kozosseg|1v1|1v1-toplista|1v1-elo|toplista|skins|kartya|frissitesek|parancsok|biztonsag|tamogatas|csapattars-keresese|jatekos(?:\/[0-9a-f]{10})?)$/;
+  const RETURN_PATHS = /^\/(?:|kozosseg|1v1|1v1-toplista|1v1-elo|toplista|skins|kartya|parancsok|biztonsag|tamogatas|csapattars-keresese|jatekos(?:\/[0-9a-f]{10})?)$/;
   const storage = {
     get(area, key) {
       try { return window[area].getItem(key); } catch { return null; }

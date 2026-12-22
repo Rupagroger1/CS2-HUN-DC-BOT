@@ -20,7 +20,6 @@ export const PAGES = {
   '1v1-toplista.html': '1v1-toplista',
   '1v1-elo.html': '1v1-elo',
   'skins.html': 'skins',
-  'frissitesek.html': 'frissitesek',
   'biztonsag.html': 'biztonsag',
   'tamogatas.html': 'tamogatas',
   'csapattars-keresese.html': 'csapattars',

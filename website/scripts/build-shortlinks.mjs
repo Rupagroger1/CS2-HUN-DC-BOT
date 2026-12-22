@@ -8,7 +8,6 @@
 // Az oldalak nem kerülnek a keresőkbe (noindex), a Community oldal a kanonikus. A megosztási képek a scripts/og-split.html
 // sablonból készülnek (PAGES táblázat; node scripts/render-og.mjs <név>); a kép neve minden cseréhez új legyen (a Discord URL szerint
 // gyorsítótáraz). Új rövid linknél a public/_routes.json "include" listájába is vedd fel (a www → cs2hun.hu átirányítás miatt).
-// A /frissitesek nem rövid link, hanem önálló oldal (public/frissitesek.html, mind a 15 frissítés): azt kézzel szerkeszd.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
