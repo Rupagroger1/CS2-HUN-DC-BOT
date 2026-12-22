@@ -98,7 +98,7 @@ megjelenik, az elrendezés nem ugrik (CLS 0–0,01), és betöltés után 5 mp-c
 
 - **Nyitókép**: „Magyarország CS2-közössége” és Magyarország térképe, pontosan annyi ponttal, ahány tagja a Discordnak
   (`stats.members`); a világosak az online tagok, a pirosak a hangszobákban beszélgetők. A jelmagyarázat a három élő szám:
-  egy sorára állva csak a hozzá tartozó pontok maradnak fényesek. A pontok helye véletlenszerű (ezt az oldal is kiírja).
+  egy sorára állva csak a hozzá tartozó pontok maradnak fényesek. A pontok helye véletlenszerű.
   A határ, a Duna, a Tisza és a Balaton a Natural Earth közkincs adataiból (`dots.js`: `MAP`). Ha az élő adat nem ér ide
   időben, az előző oldalon látott létszámmal rajzol. Télen a pontok hóesésként érkeznek (`data-season="xmas"`).
 - **Fejezetek** (`.chapter`, a magyar zászló sorrendjében: piros, fehér, zöld): görgetve ugyanezek a pontok rendeződnek át. A

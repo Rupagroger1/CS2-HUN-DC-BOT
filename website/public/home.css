@@ -28,33 +28,34 @@ main[data-field] > .field {
   padding-top: var(--nav-h);
 }
 
-/* A cím az ország északnyugati, a számok a délnyugati sarkánál futnak: a térkép a köztük lévő helyre illeszkedik. */
+/* Asztali nézet: a cím teljes szélességben, alatta balra a szöveg és a gombok, mellettük jobbra a térkép, legalul a számok.
+   A térkép a saját rácscellájában marad, így sem a szövegre, sem a gombokra, sem a számokra nem lóg rá. */
 .hero__inner {
-  --map-w: min(68vw, 1080px, calc((100svh - var(--nav-h) - 40px) * 1.6));
   display: grid;
-  grid-template-rows: auto 1fr auto auto;
+  grid-template-columns: minmax(0, 30rem) minmax(0, 1fr);
+  grid-template-rows: auto auto auto 1fr auto;
+  column-gap: clamp(32px, 4vw, 72px);
   min-height: min(calc(100svh - var(--nav-h)), 900px);
-  padding-block: clamp(28px, 6vh, 72px) clamp(20px, 3.4vh, 36px);
-}
-
-.hero__map {
-  position: absolute;
-  right: calc(var(--gutter) * 0.5);
-  top: 54%;
-  width: var(--map-w);
-  aspect-ratio: 1000 / 613;
-  transform: translateY(-50%);
+  padding-block: clamp(28px, 6vh, 72px) clamp(28px, 4.4vh, 48px);
 }
 
 .hero__copy {
-  position: relative;
-  z-index: 3;
-  max-width: 860px;
-  pointer-events: none;
+  display: contents;
 }
 
-.hero__copy a {
-  pointer-events: auto;
+.hero__title { grid-column: 1 / -1; grid-row: 1; }
+.hero__lead { grid-column: 1; grid-row: 2; }
+.hero__actions { grid-column: 1; grid-row: 3; }
+
+.hero__map {
+  grid-column: 2;
+  grid-row: 2 / 5;
+  align-self: center;
+  justify-self: end;
+  width: min(100% + var(--gutter) * 0.5, 900px, calc((min(100svh - var(--nav-h), 900px) - 360px) * 1.63));
+  min-width: min(100%, 360px);
+  margin: 24px calc(var(--gutter) * -0.5) 28px 0;
+  aspect-ratio: 1000 / 613;
 }
 
 .hero__title {
@@ -83,7 +84,9 @@ main[data-field] > .field {
 .crowd {
   position: relative;
   z-index: 3;
-  grid-row: 3;
+  grid-column: 1 / -1;
+  grid-row: 5;
+  align-self: end;
   display: flex;
   flex-wrap: wrap;
   gap: 18px clamp(28px, 4vw, 64px);
@@ -126,15 +129,6 @@ main[data-field] > .field {
   font: 700 clamp(28px, 2.7vw, 42px)/1 var(--display);
   letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
-}
-
-.hero__note {
-  position: relative;
-  z-index: 3;
-  grid-row: 4;
-  margin-top: 14px;
-  font-size: 13.5px;
-  color: var(--dim);
 }
 
 /* --- A három projekt sávja ------------------------------------------------------------------------------------------ */
@@ -463,12 +457,14 @@ a.htop__name:hover {
     padding-block: 34px 40px;
   }
 
+  .hero__copy {
+    display: block;
+  }
+
   .hero__map {
-    position: relative;
-    inset: auto;
     width: 100%;
+    min-width: 0;
     margin: 30px 0 26px;
-    transform: none;
   }
 
   .hero__title {
