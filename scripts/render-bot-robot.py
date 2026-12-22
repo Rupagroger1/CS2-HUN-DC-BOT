@@ -125,7 +125,7 @@ def move(stage, frame):
         shut = max(close(BLINK, .5), close(WINK, 4) if side < 0 else 0)
         for arm, c, s in arms:      # csukva a két vízszintes szár vonallá ér össze, a függőlegesek belelapulnak
             arm.location = ((.029 * spread - 16 * UNIT * shut) * c, .029 * spread * s, 0)
-            arm.scale = (1, 1 - .75 * shut if s else 1, 1)
+            arm.scale = (1, 1 - .82 * shut if s else 1, 1)
     hot = min(1, spread)
     stage['light'].inputs['Emission Color'].default_value = (1, 1 - .97 * hot, 1 - .94 * hot, 1)
     stage['light'].inputs['Emission Strength'].default_value = 1
