@@ -30,7 +30,7 @@ DRAFT = '--proba' in ARGS
 option = lambda name, default: next((a[len(name) + 3:] for a in ARGS if a.startswith(f'--{name}=')), default)
 OUT = os.path.abspath(option('ki', os.path.join(ROOT, 'assets', 'branding', 'bot')))
 
-UNIT, CX, CY = 1 / 256, 256, 260    # a rajz 512x512-es, a kép fele 1
+UNIT, CX, CY = 1 / 256, 256, 302    # a rajz 512x512-es, a kép fele 1
 RED, WHITE, GREEN, BLACK = (.60, .004, .020), (.84, .86, .90), (0, .24, .075), (.016, .017, .021)
 FPS, FRAMES = 20, 80
 BLINK, SHOTS, WINK = 14, (28, 32, 36), 58
@@ -76,7 +76,7 @@ def pillow(x, y, a, b, n, mat, z, wide, high, crown=3):
 def band(start, end, half, high, mat, z, bevel=0):
     """A pánt egy szakasza: ellipszis keresztmetszet az ív mentén (fok), bevel sugárral lekerekített, sima végekkel."""
     t = np.radians(np.linspace(start, end, 400))
-    x, y = CX + 212 * np.cos(t), CY - 10 - 222 * np.sin(t)
+    x, y = CX + 208 * np.cos(t), CY - 24 - 244 * np.sin(t)
     dx, dy = np.gradient(x), np.gradient(y)
     step = np.hypot(dx, dy)
     along = np.concatenate([[0], np.cumsum((step[1:] + step[:-1]) / 2)])
@@ -95,7 +95,7 @@ def eye(x, y, mat):
     root.location = ((x - 256) * UNIT, (256 - y) * UNIT, 0)
     arms = []
     for c, s in ((1, 0), (0, 1), (-1, 0), (0, -1)):
-        bar = box(14, -11.5, 55, 11.5).buffer(-3.5).buffer(3.5, 10)
+        bar = box(15, -13, 57, 13).buffer(-3.5).buffer(3.5, 10)
         loop = [(u * c - v * s, -(u * s + v * c)) for u, v in list(bar.exterior.coords)[:-1]]
         arm = relief('szar', [loop], [(0, 0), (1.5, 1.5), (4, 1.7)], mat, UNIT, z=.428, depth=2)
         arm.parent = root
@@ -108,7 +108,7 @@ def scene(size, samples):
     view.render.film_transparent = True
     view.render.image_settings.color_mode = 'RGBA'
     lens = bpy.data.cameras.new('kamera')
-    lens.lens, lens.sensor_width = 80.5, 36
+    lens.lens, lens.sensor_width = 81.5, 36
     camera = add('kamera', lens)
     aim(camera, (0, 0, 2 * 85 / 36), (0, 0, 0))
     view.camera = camera
@@ -117,12 +117,12 @@ def scene(size, samples):
     black, glass = paint('fekete', BLACK, .26, .75, .6), paint('uveg', (.004, .0045, .006), .12, 0, 1)
     parts = [band(-6, 186, 17, 19, black, .05)]     # a sötét mag köti össze a pánt színes szakaszait
     parts += [band(a, b, 23, 27, m, .05, 9) for a, b, m in ((116.5, 186, red), (64.5, 115.5, white), (-6, 63.5, green))]
-    parts.append(pillow(CX, CY, 186, 160, 3, white, .12, 62, 66))
-    parts.append(pillow(CX, CY + 4, 150, 112, 3.4, black, .36, 14, 8))
-    parts.append(pillow(CX, CY + 4, 136, 98, 3.4, glass, .40, 10, 4))
-    parts += [pillow(CX + x, CY + 4, 42, 88, 3, m, .16, 24, 44) for x, m in ((-204, red), (204, green))]
+    parts.append(pillow(CX, CY, 178, 192, 2.8, white, .12, 62, 66))
+    parts.append(pillow(CX, CY + 4, 147, 138, 3.2, black, .36, 14, 8))
+    parts.append(pillow(CX, CY + 4, 133, 124, 3.2, glass, .40, 10, 4))
+    parts += [pillow(CX + x, CY - 12, 41, 86, 2.8, m, .16, 24, 44) for x, m in ((-201, red), (201, green))]
     light = material('szem', (0, 0, 0), 0, .4)
-    eyes = [eye(CX + x, CY + 4, light) for x in (-68, 68)]
+    eyes = [eye(CX + x, CY + 4, light) for x in (-67, 67)]
     head = add('fej', None)
     for part in parts + [e[0] for e in eyes]:
         part.parent = head
@@ -154,7 +154,7 @@ def move(stage, frame):
     for (_, arms), side in zip(stage['eyes'], (-1, 1)):
         shut = max(close(BLINK, .5), close(WINK, 4) if side < 0 else 0)
         for arm, c, s in arms:      # csukva a két vízszintes szár vonallá ér össze, a függőlegesek belelapulnak
-            arm.location = ((.029 * spread - 16 * UNIT * shut) * c, .029 * spread * s, 0)
+            arm.location = ((.021 * spread - 17 * UNIT * shut) * c, .021 * spread * s, 0)
             arm.scale = (1, 1 - .82 * shut if s else 1, 1)
     hot = min(1, spread)
     stage['light'].inputs['Emission Color'].default_value = (1, 1 - .97 * hot, 1 - .94 * hot, 1)
