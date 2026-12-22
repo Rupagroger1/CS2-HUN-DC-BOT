@@ -10,8 +10,8 @@ Nem kell senkinek SteamID-t küldeni, és nem kell kézzel felvenni:
 
 1. A Discordon admin rangod van (Próbaidős Admin, Admin vagy FőAdmin).
 2. A Discordon a `/párosítás` paranccsal összekötötted a Steam-fiókodat (Steam-belépéssel, egyszer kell).
-3. Legfeljebb 1 percen belül admin vagy a játékszerveren is. Belépéskor a chat kiírja a rangodat:
-   „Admin vagy a szerveren: Admin. Menü: !admin · súgó: !adminhelp”.
+3. Legfeljebb 1 percen belül admin vagy a játékszerveren is. Belépéskor a chat kiírja a rangodat
+   („Admin vagy: Admin · menü: !admin · súgó: !adminhelp”; a szerver újraindításáig egyszer).
 
 Ha a Discordon leveszik a rangodat, a játékszerveren is 1 percen belül megszűnik.
 
@@ -148,6 +148,8 @@ kör húzása: `!team <név> spec`, ismétlésnél `!kick`.
 
 ## 11. Fellebbezés és nyilvántartás
 
+- Ha olyan játékos lép be, akinek már volt büntetése, a chat egy sorban kiírja nektek („X korábbi büntetései: 1 kitiltás ·
+  2 figyelmeztetés”). Akinek nem volt, arról nem jön sor.
 - Minden büntetés a szerver adatbázisában marad (`!history`), a játékos a sajátját a `!penalties` paranccsal látja.
 - Fellebbezni a Discordon, ticketben lehet. Feloldani FőAdmin tud (`!unban`, `!ungag`, `!unmute`, `!unsilence`).
 - Saját vitádban ne büntess: hívj egy másik admint.

@@ -8,6 +8,10 @@
 // és ez a szűrő a jelölős chat-üzeneteket nem engedi ki. Ha a szűrő valamiért nem indul el, a sorok ugyanúgy
 // megjelennek, mint eddig (a jelölő nem látszik): a játék nem romlik el.
 //
+// 2026-12-22 óta más pluginok fölösleges sorai is így maradnak el (a pályaszavazásé: game-server/lang/RockTheVote/hu.json),
+// és itt van az ismétlés elleni védőháló is (ChatRepeatGuard, ChatRules.cs): ugyanaz a sor ugyanannak a játékosnak 1 mp-en
+// belül csak egyszer megy ki, bármelyik plugin küldi; a számláló 15 percenként a naplóba kerül (Chat.cs, ReportChat).
+//
 // Az első változat (#156) a szűrőt a plugin betöltésekor kapcsolta be, és élesben nem nyelt el semmit. A CounterStrikeSharp
 // leírása szerint az üzenettípus azonosítóját a betöltéskor még nem szabad lekérdezni (a hálózati üzenetek rendszere
 // akkor még nincs kész), ezért a szűrő most a pálya betöltésekor kapcsol be, és a naplóba is beírja, hogy bekapcsolt.
@@ -22,6 +26,9 @@ public sealed partial class CS2HUNPlugin
 {
     // Nulla szélességű szóköz + szóösszekötő: a chatben nem látszik, más plugin nem használja.
     internal const string HiddenChatMarker = "​⁠";
+
+    // A TextMsg „dest” mezője: 3 = chat (HudDestination.Chat).
+    private const int ChatDestination = 3;
 
     private bool _chatFilterOn;
 
@@ -71,15 +78,21 @@ public sealed partial class CS2HUNPlugin
         return probe.Id;
     }
 
-    private static HookResult OnTextMessage(UserMessage message)
+    private HookResult OnTextMessage(UserMessage message)
     {
         try
         {
             var count = message.GetRepeatedFieldCount("param");
+            var text = "";
             for (var i = 0; i < count; i++)
             {
-                if (message.ReadString("param", i).Contains(HiddenChatMarker)) return HookResult.Stop;
+                var part = message.ReadString("param", i);
+                if (part.Contains(HiddenChatMarker)) return HookResult.Stop;
+                if (i == 0) text = part;
             }
+            // Csak a chat (a konzolba és a képernyő közepére írt sor nem): ugyanaz a sor ugyanannak nem megy ki kétszer.
+            if (count > 0 && message.ReadInt("dest") == ChatDestination
+                && _chatRepeats.IsRepeat(text, message.Recipients.GetRecipientMask(), NowMs)) return HookResult.Stop;
         }
         catch (Exception)
         {

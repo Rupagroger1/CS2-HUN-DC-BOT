@@ -130,7 +130,7 @@ public sealed partial class CS2HUNPlugin
             if (pawn.MoveType != FrozenMoveType) SetMoveType(pawn, FrozenMoveType);
             if (!_voteFrozen.Add(ArenaId(player))) continue;
             pawn.Teleport(null, null, new Vector(0, 0, 0));
-            player.PrintToChat(Msg("cs2hun.arena_vote_frozen", vote.VoteOf(slot) ?? "?"));
+            player.PrintToChat(Msg("cs2hun.arena_vote_frozen", ChatText.Name(vote.VoteOf(slot), 24)));
         }
     }
 

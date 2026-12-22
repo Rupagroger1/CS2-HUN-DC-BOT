@@ -1168,8 +1168,9 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     // PlayerErasure.cs); a szerveren felvett admin megmarad.
     check('kiegészítők: a repó listája a meglévő adminok mellé kerül, a szerveren felvett admin megmaradt',
       JSON.stringify(Object.keys(admins)) === JSON.stringify(['Haver']) && admins.Haver?.identity === '76561190000000001', JSON.stringify(admins));
-    check('kiegészítők: a hirdetések a repó magyar szövegei (nem a plugin angolja)', panel.files.get(ADV_CONFIG)?.content === REPO_FILE('configs', 'Advertisement.json')
-      && /discord\.gg\/cs2hun/.test(panel.files.get(ADV_CONFIG).content));
+    // 2026-12-22: a mindenkinek szóló hirdetések helyett a CS2HUN személyes tippjei (Chat.cs); a plugin az országadatbázis miatt marad.
+    check('kiegészítők: a hirdetések ki vannak kapcsolva (a plugin gyári angol szövegei sem jönnek)', panel.files.get(ADV_CONFIG)?.content === REPO_FILE('configs', 'Advertisement.json')
+      && JSON.parse(panel.files.get(ADV_CONFIG).content).Ads.length === 0);
     const maplist = panel.files.get(`${CSS_DIR}/configs/plugins/RockTheVote/maplist.txt`)?.content ?? '';
     check('kiegészítők: pályalista a gyűjteményből, mindkét helyen', /^redline:3139172262$/m.test(maplist) && /^am_blackline:3172439876$/m.test(maplist)
       && /^am_forgotten_yard:3356301765$/m.test(maplist) && !/de_dust2/.test(maplist) && panel.files.get(`${CSS_DIR}/plugins/RockTheVote/maplist.txt`)?.content === maplist, maplist);
@@ -1179,7 +1180,7 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     const rtvHu = JSON.parse(panel.files.get(`${RTV_LANG}/hu.json`).content);
     check('kiegészítők: a pályaszavazás magyar szövegei a repóból (a hibás gyári „{zöldre}” helyett), [CS2-HUN] előtaggal',
       panel.files.get(`${RTV_LANG}/hu.json`).content === REPO_FILE('lang', 'RockTheVote', 'hu.json') && !/zöldre/.test(panel.files.get(`${RTV_LANG}/hu.json`).content)
-      && rtvHu['rtv.prefix'] === '{silver}[ {lime}CS2-HUN {silver}]{default}' && rtvHu['extendtime.prefix'] === rtvHu['rtv.prefix'] && rtvHu['general.changing-map'] === 'Pályaváltás: {green}{0}', JSON.stringify(rtvHu));
+      && rtvHu['rtv.prefix'] === '{silver}[ {lime}CS2-HUN {silver}]{default}' && rtvHu['extendtime.prefix'] === rtvHu['rtv.prefix'] && rtvHu['general.changing-map'] === 'Pályaváltás: {gold}{0}', JSON.stringify(rtvHu));
     const rtvEn = JSON.parse(panel.files.get(`${RTV_LANG}/en.json`).content.replace(/^\uFEFF/, '').replace(/^\s*\/\/.*$/gm, ''));
     check('kiegészítők: a többi nyelvi fájlban (BOM-os, megjegyzéses gyári fájl) csak az előtag változik',
       rtvEn['votemap.prefix'] === rtvHu['rtv.prefix'] && rtvEn['rtv.prefix'] === rtvHu['rtv.prefix'] && rtvEn.nextmap === 'Next map: {0}', JSON.stringify(rtvEn));
@@ -1187,6 +1188,8 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     check('kiegészítők: az admin plugin a játékszerver MySQL-adatbázisát használja, magyar idővel',
       sa.DatabaseConfig?.DatabaseType === 'MySQL' && sa.DatabaseConfig.DatabaseName === 's7_arena' && sa.DatabaseConfig.DatabaseUser === 'u7_kamu'
       && sa.DatabaseConfig.DatabasePassword === DB_PASSWORD && sa.DatabaseConfig.DatabasePort === 3306 && sa.Timezone === 'Europe/Budapest', JSON.stringify(sa));
+    check('kiegészítők: az admin plugin a belépő büntetéseit nem írja ki (kétszer írta; a CS2HUN egyszer)',
+      sa.OtherSettings?.NotifyPenaltiesToAdminOnConnect === false, JSON.stringify(sa.OtherSettings));
     // Az !admin „Pályaváltás” menüje a gyűjtemény pályáival, a pályalista sorrendjében (2026-12-01).
     const maplistEntries = maplist.split('\n').filter((l) => l && !l.startsWith('//')).map((l) => l.split(':'));
     check('kiegészítők: az admin pályaváltó menüje a gyűjtemény pályáit mutatja, sorrendben (WorkshopMaps)',

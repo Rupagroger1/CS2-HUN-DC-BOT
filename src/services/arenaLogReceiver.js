@@ -32,6 +32,8 @@ const PATH_PREFIX = '/cs2-log/';
 const API_PREFIX = '/cs2-api/';
 const MAX_API_IDS = 64;
 const MAX_API_TOP = 20;
+// Legfeljebb ennyi játékidővel még „először jár itt” (lásd newcomers).
+const FIRST_VISIT_SECONDS = 60;
 const STEAM_ID64_PATTERN = /^7656\d{13}$/;
 const MAX_BODY_BYTES = 512 * 1024;
 // 16 KB a pályalista (type: maps, legfeljebb 100 pálya) miatt; a többi jelzés ennél jóval kisebb.
@@ -365,6 +367,19 @@ function publicPlayer(player) {
   };
 }
 
+// Aki most jár itt először (a plugin üdvözli, Chat.cs): se párbaja, se FIRST_VISIT_SECONDS-nál több játékideje (a mostani
+// belépés első másodpercei már benne lehetnek). Ha a játékidő nem kérdezhető le, inkább senkit nem köszöntünk újként.
+ArenaLogReceiver.prototype.newcomers = async function newcomers(ids) {
+  if (!ids.length || typeof this.presence?.playtimeOf !== 'function') return new Set();
+  try {
+    const times = await this.presence.playtimeOf(ids);
+    return new Set(ids.filter((id) => (times.get(id) ?? 0) <= FIRST_VISIT_SECONDS));
+  } catch (error) {
+    console.warn(`1v1 plugin-végpont: a játékidő nem kérdezhető le: ${error.message}`);
+    return new Set();
+  }
+};
+
 ArenaLogReceiver.prototype.handleApi = async function handleApi(req, res, url) {
   req.resume();
   const parsed = new URL(url, 'http://localhost');
@@ -431,8 +446,12 @@ ArenaLogReceiver.prototype.handleApi = async function handleApi(req, res, url) {
       .filter((id) => STEAM_ID64_PATTERN.test(id))
       .slice(0, MAX_API_IDS);
     const found = ids.length ? await this.api.getPlayers(ids) : new Map();
+    const newcomers = await this.newcomers(ids.filter((id) => !found.get(id)));
     const players = {};
-    for (const id of ids) players[id] = publicPlayer(found.get(id) ?? null);
+    for (const id of ids) {
+      players[id] = publicPlayer(found.get(id) ?? null);
+      if (newcomers.has(id)) players[id].first = true;
+    }
     // Az egymás elleni mérleg a fent lévők között (a párbaj kártyáján, Arena/HeadToHead.cs): hiba esetén null, a plugin
     // ilyenkor a mérleget nem mutatja (az ELO attól még megy).
     let h2h = null;

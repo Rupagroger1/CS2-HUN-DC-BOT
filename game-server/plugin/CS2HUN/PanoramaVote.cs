@@ -125,6 +125,8 @@ public sealed partial class CS2HUNPlugin
         if (result is PanoramaVoteResult.OutOfRange or PanoramaVoteResult.Failed) return false;
         _panoramaVoteRecent[player.Slot] = (number, now);
         _voteNumberAt[player.Slot] = now;
+        // Aki az arénában áll, annak a megállításkor jön a visszajelzés (MapVotePause.cs, FreezeVoters): itt ne legyen kettő.
+        if (result == PanoramaVoteResult.Voted && ArenaOn && InTeam(player) && player.PawnIsAlive && RtvVote() != null) return true;
         player.PrintToChat(Msg(result switch
         {
             PanoramaVoteResult.Voted => "cs2hun.vote_panorama_voted",

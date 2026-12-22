@@ -272,11 +272,9 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
     módosítható, az újrafuttatás csak a fenti értékeket állítja vissza. Magyar szövegek: `game-server/lang/RockTheVote/hu.json`
     (a gyári gépi fordításban `{zöldre}` állt a `{green}` színkód helyén: a pályaváltás üzenete kivételt dobott, a pálya
     nem váltott, a 15. perc végén a CS2 saját szavazása váltott pályát, és utána senki nem tudott csapatba lépni);
-  - **hirdetések** (Advertisement): `game-server/configs/Advertisement.json` – 5 percenként egy rövid magyar tipp, körbe
-    (2026-12-09 óta, a tulajdonos kérése: kevesebb üzenet; előtte 2 percenként, hosszabb szövegekkel, és külön 10
-    percenként a béta-figyelmeztetés): skinek (`!ws`, `!knife`, `!gloves`, cs2hun.hu/skins), `!guns`, `!párbaj`, ELO
-    (`!elo`, `!top`, `!parancsok`), `rtv`/`nominate`, `!afk`, Discord (`/párosítás`, hibát Zsoltnak), kedvencek (IP),
-    támogatás. **Üdvözlés nincs** (`"WelcomeMessage":
+  - **hirdetések** (Advertisement): `game-server/configs/Advertisement.json` – 2026-12-22 óta nincs egy sem (`"Ads": []`): az
+    5 percenként mindenkinek menő sorok helyett a CS2HUN ad személyes tippet két párbaj között (`Chat.cs`,
+    `docs/chat-uzenetek.md`). A plugin az országadatbázis (GeoLite2) miatt marad fent. **Üdvözlés nincs** (`"WelcomeMessage":
     null`, a tulajdonos kérése, 2026-11-07 este: belépéskor csak egy sor legyen, lásd lent); ha valaki visszatenné, a
     telepítő feltöltés előtt piros. Ha egyszer mégis kellene: az üdvözlésben a `{SILVER}`/`{BLUEGREY}` szín kódja maga is
     sortörés (2026-10-30-án ezért esett szét az első sor);
@@ -360,7 +358,7 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
         az új ranggal („▲ MASTER GUARDIAN I”; `CenterShow.cs`, `ShowRankUpWithDuel`). Egyedül 4 mp; ha utána 15 mp-en belül
         jön a következő kártya, annak a felső sorában is ott az új rang. Eddig a kártya megállt, és a 4 mp-es ranglépés után
         folytatódott: két külön panel egymás után;
-      - és egy sort ír a chatbe. Kikapcsolás: `RankUpEffect: false`. Kipróbálás (root): `!ranglepes [rang 1–17]`.
+      - és egy sort ír a chatbe (Gold Nova I-től mindenkinek, alatta csak neki). Kikapcsolás: `RankUpEffect: false`. Kipróbálás (root): `!ranglepes [rang 1–17]`.
 
       A CS2 a rangokat csak akkor rajzolja ki, ha a szerver „felfedi” őket, és csak 10 győzelemtől.
       - **Felfedés:** amíg valaki nyomva tartja a TAB-ot, a plugin minden képkockán elküldi neki a
@@ -415,15 +413,18 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
 
       Zászlót a CS2 táblája nem tud mutatni: nincs rá oszlop, és saját képet a szerver nem tud a játékosnak küldeni. Az
       ország a belépési üzenetben látszik.
-    - **Belépés** (a tulajdonos döntése, 2026-11-01): „Rupa csatlakozott · Magyarország · 868 ELO · 7. hely” (vagy „új
-      játékos”). Az ország az IP-címből jön, a szerveren már meglévő GeoLite2 országadatbázisból (az Advertisement plugin
+    - **Belépés** (a tulajdonos döntése, 2026-11-01): „Rupa csatlakozott · Magyarország · 868 ELO · 7. hely” (aki még
+      nem járt itt: „X most jár itt először”). Az ország az IP-címből jön, a szerveren már meglévő GeoLite2 országadatbázisból (az Advertisement plugin
       csomagjáé, `plugins/Advertisement/GeoLite2-Country.mmdb`; `GeoIp.cs`, `MmdbReader.cs`): az IP nem megy ki a gépről,
       és nem jelenik meg, csak az ország neve (magyarul, ha ismert). A CS2 chatje képet nem tud mutatni, ezért zászló
       helyett az ország neve áll. Ha nem tudni (pl. LAN), ország nélkül. `ShowCountry: false`-szal kikapcsolható; akkor:
       „Rupa csatlakozott · 868 ELO · 7. hely”. SteamID nincs benne;
       a gyári be- és kilépő, valamint csapatváltó üzenetek nem jelennek meg (a K4-Arenas minden körben csapatot vált).
+    - **A chat üzenetei** (a tulajdonos kérése, 2026-12-22: átvizsgálás és nagyobb frissítés): a teljes leltár, az elvek és az
+      ismétlődések okai: `docs/chat-uzenetek.md`.
     - **Belépéskor egyetlen chat-sor** (a tulajdonos kérése, 2026-11-07 este: „Csak egy sor legyen!”): a belépési
-      üzenet mindenkinek (fent). Az Advertisement üdvözlése ki van kapcsolva.
+      üzenet mindenkinek (fent). Az Advertisement üdvözlése ki van kapcsolva. Aki először jár itt, 2026-12-22 óta három
+      sornyi üdvözlést kap, csak ő látja.
 
       A K4-Arenas belépéskor még három sort írna ki (várólista, AFK, `!guns`/`!rounds`), és minden kör elején egy
       „Aréna: 1 · ellenfél: … · kör: …” sort. Ezeket nem lehet kikapcsolni.
@@ -698,8 +699,8 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           - menü (ugyanaz, mint a `!ws`-é: WASD + E): „RIFLE – 5/5 bekapcsolva”, „PISTOL – 3/3 …”, „EGYÉB KÖRÖK – 3/3 …”,
             „Alapértelmezés (minden be)”; a kategóriában „Összes bekapcsolása”, „Összes kikapcsolása”, a fegyverek és
             körök egyenként „[BE] AK-47” / „[KI] Késkör”, „« Vissza”. Minden változás után a menü frissül („– mentve” a
-            címben), és a chatben egy sor mondja meg, mi maradt bekapcsolva (pl. „Mentve. RIFLE: AK-47, AWP bekapcsolva. A
-            következő párbajtól érvényes.”);
+            címben), és a kattintások után a chatben egyetlen sor jön („Mentve: 18/19 fegyver és kör be · a
+            következő párbajtól”; 2026-12-22-ig minden kattintásra külön);
           - alapból mindenkinél minden be; aki egy kategóriában mindent kikapcsol, ilyen kört nem kap. Mindent kikapcsolni
             nem lehet (2026-12-09): ha a kattintás után egy kör sem maradna, a választás nem mentődik („Legalább egy kör
             maradjon bekapcsolva”);
@@ -712,8 +713,8 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
             körből sorsolt, a kikapcsoltakat is beleértve. Azóta (`ArenaLoadouts.ChooseRound`): a **párosító** az ilyen
             párt `IncompatiblePenalty`-val (500, mint egy 500 ELO-s különbség) drágábbnak veszi, így ha van más szabad
             ellenfél, azt kapják (a várakozás nem nő); ha mégis összekerülnek, a kör véletlenül **az egyikük bekapcsolt
-            köreiből** jön (sosem olyan, amit mindketten kikapcsoltak), és a másik egy chat-sort kap: „X és te nem
-            kapcsoltatok be közös kört (!guns), ezért ez a kör az ő választásából jött.” (ugyanazzal az ellenféllel 10
+            köreiből** jön (sosem olyan, amit mindketten kikapcsoltak), és a másik egy chat-sort kap: „Nincs közös
+            körötök, X választott · !guns” (ugyanazzal az ellenféllel 10
             percenként legfeljebb egyszer). Kamu adatos próba: 3000 véletlen beállításpárral egyszer sem jött a választás
             által nem engedett kör (`scripts/arena-core-test`);
           - mentés: `plugins/CS2HUN/weapon-prefs.json` (SteamID → a kikapcsolt fegyverek és egyéb körök), változáskor, 2 mp-es
@@ -855,9 +856,9 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
             játékosnév levágva;
           - leáll, ha a párbaj véget ér, vagy a játékos chat-parancsot ír (`!guns`, `!ws`, `!knife` …), hogy ne takarja
             a menüt (ugyanabban a dobozban jelenik meg);
-          - **télen** (nov. 15. – jan. 6., mint a weboldal téli témája; `Season.cs`, `SeasonCalendar.cs`) 15 percenként (`Season.GreetingMinutes`;
-            0 = nincs), ha van fent játékos, egy ünnepi sor megy a chatbe: „★ Kellemes ünnepeket kíván a CS2 HUN
-            csapata!”, dec. 27-től „★ Boldog új évet…”. Belépéskor nincs külön sor (belépéskor csak egy sor), a szervernév
+          - **télen** (nov. 15. – jan. 6., mint a weboldal téli témája; `Season.cs`, `SeasonCalendar.cs`) egy
+            ünnepi sor megy a chatbe: „★ Kellemes ünnepeket kíván a CS2 HUN csapata!”, dec. 27-től „★ Boldog új évet…”;
+            2026-12-22 óta játékosonként egyszer, két párbaj között (addig 15 percenként mindenkinek). A szervernév
             nem változik (a tulajdonos döntése, 2026-11-13). `Season.Mode`: `auto` (a naptár szerint), `xmas` (mindig,
             kipróbáláshoz), `off`. A napok magyar idő szerint számítanak (UTC+1);
         - **váltakozó helyszín, 1-től számolt aréna-szám** (2026-12-06, a tulajdonos: „mindig csak egy helyre dobja be az
@@ -1022,7 +1023,7 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
         megúszható): aki a párbajban már sérült (az ellenfele eltalálta), és kilép, nézőnek megy (`!afk` is) vagy megöli
         magát (a világ öli meg, pl. leesik), **vereséget kap**. A plugin szól a botnak (`POST <ApiBase>/duel`,
         `type: forfeit`, egyedi azonosítóval, így egy feladás csak egyszer számít), a bot a szokásos ELO-val rögzíti
-        („feladta” fegyverrel; a chatben és a weboldalon is így látszik). Csak két ember párbajában;
+        („feladta” fegyverrel; a weboldalon is így látszik, a chatben az ELO-sor végén). Csak két ember párbajában;
         sértetlenül kilépni továbbra is szabad (nincs ELO). A győztes sorozata nő, a vesztesé nullázódik.
       - **Tétlen játékos** (`Arena/DuelWatch.cs`, `Arena.AfkSeconds`, alapból 30; 2026-11-10, átnézés): aki a párbajaiban
         összesen 30 mp-ig egyáltalán nem mozdul (nem nyom gombot, nem fordul 3°-ot, nem lép 24 egységet), szünetre kerül
@@ -1058,11 +1059,12 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
       kérése, az 1v1 oldal újratervezése). (Az adatbázisban megvan, a toplista-feltétel – `ARENA_TOPLIST_MIN_DUELS`,
       2026-12-05 óta alapból 1 párbaj – ebből számol.)
     - **Tiszta chat** (a tulajdonos kérése, 2026-12-09: „tisztább, letisztultabb, profibb legyen a chat”): a halálkori
-      sebzésjelentés (2026-11-01 óta) megszűnt; párbajonként egyetlen ELO-sor jön, a nem számító párbajnál is (pl.
-      „Nem számított X ellen · túl nagy különbség · ELO-d: 822”); a győzelmi sorozatot csak 5, 10, 15 … győzelemnél
+      sebzésjelentés (2026-11-01 óta) megszűnt; párbajonként egyetlen ELO-sor jön; a nem számító párbajról
+      2026-12-22 óta páronként félóránként egy; a győzelmi sorozatot csak 5, 10, 15 … győzelemnél
       hirdeti ki (a régi, ölésszámláló 3-as/5-ös kihirdetése és a mérföldkövek közötti saját sorozat-sor kikerült).
     - **Parancsok:** `!elo` / `!rank` [név], `!top`, `!dc` / `!discord`, `!web`, `!parancsok` / `!help` / `!commands`
-      (a szerver parancsai soronként, leírással – a Cybershoke listájának mintájára).
+      (a szerver parancsai témák szerint, 6–7 sorban), `!tippek` (a tippek ki- és bekapcsolása), `!vissza` (visszavágó a
+      legutóbbi ellenfélnek, `Arena/DuelChallenge.cs`).
     - **Előtag nélküli chat-parancsok** (`ChatTriggers.cs`, a tulajdonos kérése, 2026-11-01): ahogy a nagy szervereken,
       elég a chatbe annyit írni, hogy `rtv`, `nominate <pálya>` (`nom`), `timeleft` – a `!` vagy `/` nélkül is működik.
       A plugin a játékos nevében lefuttatja a pályaszavazó parancsát (`css_rtv`, `css_nominate`, `css_timeleft`), a
@@ -1075,7 +1077,7 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
       ELO-d: 984”. Előtte „ELO: 1017 [+8 győzelem · +1 fejlövés] · Ленгер ellen” volt, de a tulajdonos képén (2026-12-09)
       az „1017 [+8” rész csillagokká vált: valószínűleg a játékos gépén a Steam szövegszűrője a szóközzel, zárójellel, pluszjellel
       elválasztott számsort (telefonszámnak, linknek nézve) kitakarja. Azóta két szám között mindig szó áll („ELO”,
-      „fejlövés”, „ELO-d”). Ha a napi párkorlát miatt, vagy mert a vesztes AFK volt (ELO 2), nem számított, azt írja ki. A plugin `DuelFeedSeconds` (alap 2) másodpercenként kéri le a bottól
+      „fejlövés”). 2026-12-22 óta: „Győzelem Ленгер ellen · 1008 ELO (+8,6) · ebben +1 fejlövés”, egyetlen sorba férve. Ha a napi párkorlát miatt, vagy mert a vesztes AFK volt (ELO 2), nem számított, azt írja ki. A plugin `DuelFeedSeconds` (alap 2) másodpercenként kéri le a bottól
       (`GET /cs2-api/<ARENA_LOG_TOKEN>/duels?after=<sorszám>`; a bot a memóriában tartja az utolsó 10 perc párbajait, csak
       SteamID-vel, játékbeli névvel és ELO-val), és a táblán is azonnal frissíti az ELO-t. Az első kéréskor és a bot
       újraindulása után régi párbajt nem ír ki. Üres szervernél nem kérdez. Kikapcsolható: `ShowDuelElo: false`.
@@ -1179,7 +1181,7 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           játékos; az R-rel bármikor kiléphet.
         - KitsuneMenu (a K4-Arenas menüje, ha a K4 aréna fut): `game-server/configs/KitsuneMenu` (lásd lent).
       - **Két menü egyszerre:** ha a játékosnak nyitva van egy menüje (pl. `!knife`), és megnyílik a pályaszavazás, a
-        CS2HUN menüőre (`MenuGuard.cs`) ötödmásodpercen belül bezárja a másikat, és a chatben szól; különben mindkettő
+        CS2HUN menüőre (`MenuGuard.cs`) ötödmásodpercen belül bezárja a másikat; különben mindkettő
         ugyanarra a gombra lépne, és felváltva rajzolnának.
       - A `!guns` kategóriáiból a Shift (vagy a „« Vissza” sor) a főmenübe visz.
     - **Pályaszavazás: minden pálya, a gyűjtemény sorrendjében** (a tulajdonos kérése, 2026-12-01): nincs pihentetett
