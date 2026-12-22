@@ -52,7 +52,9 @@ const { boot, createRunner, src } = require('../economy-test/harness.js');
     return channel;
   };
   const log = makeChannel(LOG_ID);
-  const manager = new TicketManager({ user: { id: BOT_ID }, guilds: { cache: new Map([[GUILD_ID, guild]]) } }, {
+  const dms = [];
+  let dmClosed = false;
+  const manager = new TicketManager({ user: { id: BOT_ID }, users: { fetch: async (id) => ({ send: async (payload) => { if (dmClosed) throw new Error('zárt DM'); dms.push({ id, payload }); } }) }, guilds: { cache: new Map([[GUILD_ID, guild]]) } }, {
     guildId: GUILD_ID, supportRoleIds: [STAFF_ROLE], logChannelId: LOG_ID,
   });
 
@@ -182,6 +184,81 @@ const { boot, createRunner, src } = require('../economy-test/harness.js');
     check('a túl nagy fájl jelölve van', text.includes('nagy.mp4 (túl nagy, 60 MB: nincs elmentve)') && /1 túl nagy csatolmány/.test(JSON.stringify(sent[2].components[0].toJSON())));
     check('az 1100 üzenet mind benne van', text.includes('sor 0') && text.includes('sor 1099'));
     await env.advance(9_000);
+  });
+
+  await section('TL6 a nyitó privát üzenetben megkapja az eredményt', async () => {
+    dms.length = 0;
+    const channel = await openTicket();
+    await close(channel);
+    const sent = JSON.stringify(dms[0]?.payload.components[0].toJSON() ?? {});
+    check('más zárta le: egy üzenet, az eredménnyel', dms.length === 1 && dms[0].id === owner.id && /megoldva/.test(sent) && /Új ticket nyitása/.test(sent), sent);
+    await settled(manager.closeTicket({ guild, channelId: (await openTicket()).id, closedBy: owner }));
+    check('ha ő maga zárta le: nincs üzenet', dms.length === 1);
+    dmClosed = true;
+    const result = await close(await openTicket());
+    check('zárt privát üzenet: a lezárás így is sikeres', result.success && !result.archiveError);
+    dmClosed = false;
+    logged();
+  });
+
+  await section('TL7 átvétel és leadás', async () => {
+    const channel = await openTicket();
+    const press = async (customId, staff = true) => {
+      const it = {
+        customId, guild, channelId: channel.id, channel, user: admin,
+        member: { displayName: 'Admin', roles: { cache: { some: () => staff } } }, memberPermissions: { has: () => staff },
+        async update(payload) { it.card = JSON.stringify(payload.components[0].toJSON()); },
+        async reply(payload) { it.answer = payload.content; },
+      };
+      await manager.handleButton(it);
+      return it;
+    };
+    const claimed = await press('ticket:claim');
+    check('átvétel: „Folyamatban”, Leadom gombbal', /Folyamatban/.test(claimed.card) && /ticket:release/.test(claimed.card));
+    check('tag nem adhatja le', /csak adminisztrátor/.test((await press('ticket:release', false)).answer));
+    const released = await press('ticket:release');
+    check('leadás: újra adminisztrátorra vár, átvehető', /Adminisztrátorra vár/.test(released.card) && /ticket:claim/.test(released.card)
+      && !(await getTicketByChannel(GUILD_ID, channel.id)).claimed_by);
+    check('kétszer nem adható le', /senki nem kezeli/.test((await press('ticket:release')).answer));
+    await close(channel);
+    logged();
+  });
+
+  await section('TL8 emlékeztetők az elfelejtett ticketekről', async () => {
+    await manager.remindWaitingTickets();
+    logged();
+    const HOUR = 3_600_000;
+    const channel = await openTicket();
+    say(channel, owner, 'Segítség!');
+    await env.advance(23 * HOUR);
+    check('23 óra: még nem szól', (await manager.remindWaitingTickets()).staff === 0);
+    await env.advance(2 * HOUR);
+    const first = await manager.remindWaitingTickets();
+    const sent = logged();
+    check('25 óra: a stáb kap jelzést a naplóban, pinggel', first.staff === 1 && sent.length === 1 && /Válaszra vár/.test(JSON.stringify(sent[0].components.map((c) => c.toJSON())))
+      && sent[0].allowedMentions.roles.includes(STAFF_ROLE));
+    await env.advance(30 * HOUR);
+    check('ugyanarról nem szól újra', (await manager.remindWaitingTickets()).staff === 0 && !logged().length);
+    say(channel, admin, 'Küldenél képet?');
+    channel.sent.length = 0;
+    await env.advance(47 * HOUR);
+    check('a tagra várunk, 47 óra: még nem szól', (await manager.remindWaitingTickets()).members === 0);
+    await env.advance(2 * HOUR);
+    check('49 óra: a tag kap jelzést a ticketben', (await manager.remindWaitingTickets()).members === 1 && channel.sent.length === 1
+      && channel.sent[0].allowedMentions.users[0] === owner.id);
+    check('a ticket nyitva marad', (await getTicketByChannel(GUILD_ID, channel.id)).status === 'open' && !channel.deleted);
+  });
+
+  await section('TL9 a panel és az ötlet kategória', async () => {
+    const panel = manager.buildPanelPayload(manager.buildPanelModel(Buffer.from('x'))).toJSON();
+    const buttons = panel.components.filter((part) => part.accessory).map((part) => part.accessory);
+    check('négy téma, saját feliratú gombokkal', buttons.map((button) => button.label).join() === 'Kérdezek,Jelentek,Ötletem van,Ajánlatom van', JSON.stringify(buttons));
+    let modal;
+    for (const id of ['general', 'cheater-report', 'idea', 'partnership', 'suspension']) {
+      // eslint-disable-next-line no-await-in-loop
+      await manager.presentCreateModal({ showModal: async (built) => { modal = built.toJSON(); } }, id);
+      check(`${id}: érvényes űrlap`, modal.title.length <= 45 && modal.components.every((row) => row.components[0].label.length <= 45 && row.components[0].placeholder.length <= 100));
+    }
   });
 
   finish();
