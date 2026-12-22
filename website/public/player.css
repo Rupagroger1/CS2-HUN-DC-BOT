@@ -379,6 +379,331 @@
   font-size: inherit;
 }
 
+/* --- Egymás ellen (player.js: setupRivals) ------------------------------------------------------------------------------------------- */
+
+.ptops {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 28px clamp(20px, 3vw, 48px);
+  margin: 0;
+}
+
+.ptop {
+  min-width: 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--line-2);
+}
+
+.ptop dt {
+  font-weight: 600;
+}
+
+.ptop dt small {
+  display: block;
+  font-size: 14.5px;
+  font-weight: 400;
+  color: var(--mute);
+}
+
+.ptop dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 14px;
+  margin: 12px 0 0;
+}
+
+.ptop__score {
+  font: 700 clamp(26px, 2.6vw, 38px)/1.1 var(--display);
+  letter-spacing: -0.024em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ptop__name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+a:is(.ptop__name, .prival__name, .pvs__name):hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.ptop__none {
+  max-width: 30ch;
+  color: var(--mute);
+}
+
+.pvs-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 48px clamp(36px, 5vw, 88px);
+  margin-top: clamp(40px, 4.4vw, 64px);
+}
+
+.pvs-grid__title {
+  margin: 0 0 16px;
+  font: 700 21px/1.2 var(--display);
+  letter-spacing: -0.02em;
+}
+
+/* Győzelem–vereség egy sávban, mint a szezon mérlege fent. */
+.pbalance {
+  display: block;
+  height: 6px;
+  background: var(--flag-red);
+}
+
+.pbalance::before {
+  content: "";
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform: scaleX(var(--rate, 0));
+  transform-origin: left;
+}
+
+.prival-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.prival {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(48px, 96px) 72px auto;
+  align-items: center;
+  gap: 16px;
+  min-height: 48px;
+  border-top: 1px solid var(--line);
+}
+
+.prival__name {
+  justify-self: start;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.prival__score {
+  text-align: right;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.prival__vs {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 15px;
+  text-decoration: underline;
+  text-decoration-color: var(--line-2);
+  text-underline-offset: 4px;
+  color: var(--text-2);
+  cursor: pointer;
+}
+
+.prival__vs:hover,
+.prival__vs[aria-pressed="true"] {
+  color: var(--text);
+  text-decoration-color: currentColor;
+}
+
+.pvs {
+  scroll-margin-top: 16px;
+}
+
+.pvs__form {
+  position: relative;
+  display: flex;
+  gap: 10px;
+}
+
+.pvs__input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 48px;
+  padding: 0 14px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font: 500 16px/1 var(--body);
+}
+
+.pvs__input::placeholder {
+  color: var(--mute);
+  opacity: 1;
+}
+
+.pvs__input:focus {
+  outline: 2px solid var(--text);
+  outline-offset: -1px;
+}
+
+.pvs__form .btn {
+  min-height: 48px;
+}
+
+.pvs__found {
+  position: absolute;
+  inset: calc(100% + 6px) 0 auto;
+  z-index: 6;
+  max-height: 340px;
+  margin: 0;
+  padding: 6px;
+  overflow-y: auto;
+  border-radius: var(--radius);
+  background: var(--flag-white);
+  color: var(--ink);
+  list-style: none;
+}
+
+.pvs__found button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pvs__found button:hover,
+.pvs__found button:focus-visible {
+  background: var(--ink);
+  color: #fff;
+  outline: 0;
+}
+
+.pvs__found-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.pvs__found-elo {
+  flex: none;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.pvs__found-none {
+  padding: 10px 12px;
+  color: #4c5a52;
+}
+
+.pvs__status {
+  margin-top: 12px;
+  color: var(--mute);
+}
+
+.pvs__status:empty {
+  display: none;
+}
+
+.pvs__result {
+  margin-top: 26px;
+}
+
+.pvs__head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.pvs__side {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.pvs__side:last-child {
+  flex-direction: row-reverse;
+  text-align: right;
+}
+
+.pvs__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.pvs__score {
+  font: 700 clamp(30px, 3vw, 44px)/1 var(--display);
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.pvs__none {
+  color: var(--mute);
+  text-align: center;
+}
+
+.pvs__table {
+  width: 100%;
+  margin-top: 14px;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-variant-numeric: tabular-nums;
+}
+
+.pvs__table tbody tr {
+  border-top: 1px solid var(--line);
+}
+
+.pvs__table tbody tr:first-child {
+  border-top: 0;
+}
+
+.pvs__table :is(td, th) {
+  padding: 10px 0;
+  font-weight: 400;
+}
+
+.pvs__table td {
+  color: var(--text-2);
+}
+
+.pvs__table td:last-child {
+  text-align: right;
+}
+
+.pvs__table tbody th {
+  width: 40%;
+  text-align: center;
+  font-size: 15px;
+  color: var(--mute);
+}
+
+.pvs__table .is-better {
+  font-weight: 700;
+  color: var(--text);
+}
+
 /* --- Legutóbbi párbajok -------------------------------------------------------------------------------------------------------------- */
 
 .precent .feed {
@@ -601,6 +926,10 @@ a.pduel__name:hover {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
+  .pvs-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .pindex__box {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -651,9 +980,54 @@ a.pduel__name:hover {
   }
 }
 
+@media (max-width: 640px) {
+  .ptops {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+
+  .ptop {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .ptop dd {
+    flex-direction: column;
+    align-items: flex-end;
+    margin: 0;
+    text-align: right;
+  }
+}
+
 @media (max-width: 480px) {
   .pstats__grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .prival {
+    grid-template-columns: minmax(0, 1fr) 32px 66px auto;
+    gap: 10px;
+  }
+
+  .pvs__head {
+    align-items: end;
+    gap: 12px;
+  }
+
+  .pvs__side,
+  .pvs__side:last-child {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .pvs__side:last-child {
+    align-items: flex-end;
+  }
+
+  .pvs__name {
+    max-width: 100%;
   }
 
   .psearch__row {

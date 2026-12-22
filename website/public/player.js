@@ -5,6 +5,9 @@
 // Állapotok: data-profile="" (a /jatekos kezdőoldal), "missing" (nincs ilyen játékos), egyébként JSON (a profil).
 // A saját profilon (Steammel belépve, a fiók slugja egyezik) a rangkártya-szerkesztő gombja: a bot a /párosítás paranccsal
 // összekötött Discord-tagnak küldi el privát üzenetben a linket (a böngésző a linket nem kapja meg).
+// 2026-12-22 óta (a tulajdonos kérése) az ellenfelek elleni mérleg és két játékos összevetése is itt van (profile.rivals;
+// setupRivals). Az összevetéshez a másik játékos adatlapja külön kérés (/api/arena/profile), csak ha a látogató kéri; a
+// választás a címbe kerül (?vs=<slug>), így elküldhető.
 // Minden név és szöveg textContent-ként kerül be; a görbe SVG, animáció nélkül.
 (() => {
   'use strict';
@@ -433,6 +436,254 @@
     }));
   }
 
+  // --- Egymás ellen: a szezon mérlege az ellenfelek ellen, és két játékos összevetése --------------------------------
+  // profile.rivals (a bot arenaWebsite.buildRivals-a): { count, top, best, worst, all } – top/best/worst: { slug, name,
+  // wins, losses } a profil gazdájának szemszögéből, all: slug → [győzelem, vereség].
+
+  const SLUG_RE = /^[0-9a-f]{10}$/;
+  const VS_FOUND = 8;
+  const isCount = (value) => Number.isInteger(value) && value >= 0;
+  const validRival = (row) => Boolean(row) && SLUG_RE.test(row.slug) && typeof row.name === 'string' && isCount(row.wins) && isCount(row.losses);
+
+  // „12–8”, a győzelem elöl.
+  const score = (wins, losses) => `${wins}–${losses}`;
+
+  // A mérleg két játékos között [győzelem, vereség] az „a” szemszögéből. Mindkét profilban benne van; a frissebb (amelyikben
+  // több a párbaj) számít. null: egyik profil sem tudja (régi profil), [0, 0]: még nem párbajoztak.
+  function headToHead(a, b) {
+    const own = a.rivals?.all ? a.rivals.all[b.slug] ?? [0, 0] : null;
+    const other = b.rivals?.all ? [...(b.rivals.all[a.slug] ?? [0, 0])].reverse() : null;
+    const valid = [own, other].filter((pair) => Array.isArray(pair) && pair.length === 2 && pair.every(isCount));
+    return valid.sort((x, y) => (y[0] + y[1]) - (x[0] + x[1]))[0] ?? null;
+  }
+
+  function balanceBar(h, wins, losses) {
+    const bar = h.el('span', 'pbalance');
+    bar.setAttribute('aria-hidden', 'true');
+    bar.style.setProperty('--rate', wins + losses ? (wins / (wins + losses)).toFixed(3) : '0.5');
+    return bar;
+  }
+
+  function setupRivals(h, profile) {
+    const box = $('[data-p-rivals]');
+    const rivals = profile.rivals;
+    if (!box || !rivals || !isCount(rivals.count) || !rivals.count || typeof rivals.all !== 'object') return;
+    const top = (Array.isArray(rivals.top) ? rivals.top : []).filter(validRival);
+    if (!top.length) return;
+    box.hidden = false;
+    $('[data-p-rivals-count]').textContent = `${h.formatNumber(rivals.count)} ellenfél ebben a szezonban`;
+
+    // A három kiemelt ellenfél.
+    const tops = [
+      ['Legnagyobb rivális', 'a legtöbb közös párbaj', top[0]],
+      ['Kedvenc ellenfél', 'a legjobb mérleg', rivals.best],
+      ['Legnehezebb ellenfél', 'a legrosszabb mérleg', rivals.worst],
+    ];
+    $('[data-p-rival-tops]').replaceChildren(...tops.map(([label, note, row]) => {
+      const item = h.el('div', 'ptop');
+      const dt = h.el('dt', '', label);
+      dt.append(h.el('small', '', note));
+      const dd = h.el('dd');
+      if (validRival(row)) dd.append(h.el('b', 'ptop__score', score(row.wins, row.losses)), h.playerName(row.name, row.slug, 'ptop__name'));
+      else dd.append(h.el('span', 'ptop__none', 'Még nincs: legalább 5 közös párbaj kell hozzá.'));
+      item.append(dt, dd);
+      return item;
+    }));
+
+    const result = $('[data-p-vs-result]');
+    const status = $('[data-p-vs-status]');
+    const buttons = new Map();
+    let asked = 0;
+
+    $('[data-p-rival-list]').replaceChildren(...top.map((row) => {
+      const li = h.el('li', 'prival');
+      const button = h.el('button', 'prival__vs', 'Összevetés');
+      button.type = 'button';
+      button.setAttribute('aria-label', `Összevetés: ${row.name}`);
+      button.addEventListener('click', () => compare(row.slug, { reveal: true }));
+      buttons.set(row.slug, button);
+      const scoreNode = h.el('span', 'prival__score', score(row.wins, row.losses));
+      scoreNode.setAttribute('aria-label', `${row.wins} győzelem, ${row.losses} vereség`);
+      li.append(h.playerName(row.name, row.slug, 'prival__name'), balanceBar(h, row.wins, row.losses), scoreNode, button);
+      return li;
+    }));
+
+    const setAddress = (slug) => {
+      const url = new URL(location.href);
+      url.searchParams.set('vs', slug);
+      history.replaceState(history.state, '', url);
+    };
+
+    // A két játékos egymás mellett. A jobbik érték vastag; a párbajok számánál és a játékidőnél nincs „jobbik”.
+    function drawComparison(other) {
+      const rateOf = (p) => (h.isNum(p.wins) && h.isNum(p.losses) && p.wins + p.losses > 0 ? p.wins / (p.wins + p.losses) : null);
+      const number = (value) => (h.isNum(value) ? h.formatNumber(value) : '–');
+      const rows = [
+        ['ELO', (p) => p.elo, number, 1],
+        ['Helyezés', (p) => p.rank, (value) => (h.isNum(value) ? `#${value}` : '–'), -1],
+        ['Legjobb ELO', (p) => p.bestElo, number, 1],
+        ['Győzelmi arány', rateOf, (value) => (h.isNum(value) ? `${Math.round(value * 100)}%` : '–'), 1],
+        ['Fejlövés', (p) => p.hs, (value) => (h.isNum(value) ? `${value}%` : '–'), 1],
+        ['Párbaj', (p) => p.duels, number, 0],
+        ['Játékidő', (p) => p.playtime, (value) => playtimeText(h, value), 0],
+      ];
+      const pair = headToHead(profile, other);
+      const head = h.el('div', 'pvs__head');
+      const side = (p) => {
+        const node = h.el('div', 'pvs__side');
+        const name = h.playerName(p.name, p.slug, 'pvs__name');
+        node.append(h.avatarNode({ name: p.name, avatarUrl: p.avatarUrl }), name);
+        return node;
+      };
+      const middle = h.el('p', 'pvs__score', pair ? score(pair[0], pair[1]) : '–');
+      if (pair) middle.setAttribute('aria-label', `${profile.name} ${pair[0]} győzelem, ${other.name} ${pair[1]} győzelem`);
+      head.append(side(profile), middle, side(other));
+
+      const table = h.el('table', 'pvs__table');
+      const thead = h.el('thead', 'sr-only');
+      const headRow = h.el('tr');
+      for (const label of [profile.name, 'Adat', other.name]) {
+        const th = h.el('th', '', label);
+        th.scope = 'col';
+        headRow.append(th);
+      }
+      thead.append(headRow);
+      const body = h.el('tbody');
+      for (const [label, get, format, better] of rows) {
+        const [a, b] = [get(profile), get(other)];
+        const winner = better && h.isNum(a) && h.isNum(b) && format(a) !== format(b) ? Math.sign(a - b) * better : 0;
+        const tr = h.el('tr');
+        const middleCell = h.el('th', '', label);
+        middleCell.scope = 'row';
+        tr.append(h.el('td', winner > 0 ? 'is-better' : '', format(a)), middleCell, h.el('td', winner < 0 ? 'is-better' : '', format(b)));
+        body.append(tr);
+      }
+      table.append(thead, body);
+      const parts = [head];
+      if (pair && pair[0] + pair[1] > 0) parts.push(balanceBar(h, pair[0], pair[1]));
+      else if (pair) parts.push(h.el('p', 'pvs__none', 'Még nem párbajoztak egymással ebben a szezonban.'));
+      parts.push(table);
+      result.replaceChildren(...parts);
+      result.hidden = false;
+    }
+
+    async function compare(slug, { reveal = false } = {}) {
+      if (!SLUG_RE.test(slug) || slug === profile.slug) return;
+      asked += 1;
+      const mine = asked;
+      for (const [key, button] of buttons) button.setAttribute('aria-pressed', String(key === slug));
+      status.textContent = 'Betöltés…';
+      const panel = $('[data-p-vs]');
+      if (reveal) {
+        const area = panel.getBoundingClientRect();
+        if (area.top < 80 || area.top > window.innerHeight * 0.6) {
+          panel.scrollIntoView({ behavior: document.documentElement.dataset.motion === 'off' ? 'auto' : 'smooth', block: 'start' });
+        }
+      }
+      let message = '';
+      try {
+        const response = await fetch(`/api/arena/profile?slug=${slug}`, { headers: { accept: 'application/json' } });
+        const data = await response.json().catch(() => null);
+        if (mine !== asked) return;
+        if (response.ok && data?.ok && typeof data.profile?.name === 'string' && h.isNum(data.profile.elo)) {
+          drawComparison({ ...data.profile, slug, rank: data.rank ?? null, total: data.total ?? null });
+          setAddress(slug);
+        } else {
+          message = response.status === 404 ? 'Ennek a játékosnak nincs profilja.' : 'Most nem érhető el, próbáld újra kicsit később.';
+        }
+      } catch {
+        if (mine !== asked) return;
+        message = 'Most nem érhető el, próbáld újra kicsit később.';
+      }
+      if (message) result.hidden = true;
+      status.textContent = message;
+    }
+
+    // Kereső: ugyanaz a játékoslista, mint a kezdőoldalon, csak az első kattintáskor töltődik le.
+    const form = $('[data-p-vs-form]');
+    const input = $('input', form);
+    const found = $('[data-p-vs-found]');
+    let players = null;
+    const close = () => {
+      found.hidden = true;
+      found.replaceChildren();
+    };
+    const choose = (player) => {
+      input.value = player.name;
+      close();
+      compare(player.slug);
+    };
+    const show = () => {
+      const query = fold(input.value);
+      if (!players || !query) {
+        close();
+        return;
+      }
+      const hits = searchPlayers(players.filter((p) => p.slug !== profile.slug), query).slice(0, VS_FOUND);
+      found.replaceChildren(...(hits.length ? hits.map((player) => {
+        const li = h.el('li');
+        const button = h.el('button', '');
+        button.type = 'button';
+        button.append(h.el('span', 'pvs__found-name', player.name), h.el('span', 'pvs__found-elo', `${h.formatNumber(player.elo)} ELO`));
+        button.addEventListener('click', () => choose(player));
+        li.append(button);
+        return li;
+      }) : [h.el('li', 'pvs__found-none', 'Nincs ilyen nevű játékos.')]));
+      found.hidden = false;
+    };
+    const load = async () => {
+      if (players) return;
+      try {
+        players = await loadPlayers(h);
+        show();
+      } catch {
+        status.textContent = 'A játékoslista most nem érhető el, próbáld újra kicsit később.';
+      }
+    };
+    input.addEventListener('focus', () => {
+      load();
+      show();
+    });
+    input.addEventListener('input', () => {
+      if (players) show();
+      else load();
+    });
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      $('button', found)?.click();
+    });
+    form.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && !found.hidden) {
+        event.preventDefault();
+        input.focus();
+        close();
+        return;
+      }
+      if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+      const items = Array.from(found.querySelectorAll('button'));
+      if (!items.length) return;
+      event.preventDefault();
+      const next = items.indexOf(document.activeElement) + (event.key === 'ArrowDown' ? 1 : -1);
+      (items[next] ?? (next < 0 ? input : items[items.length - 1])).focus();
+    });
+    document.addEventListener('click', (event) => {
+      if (!form.contains(event.target)) close();
+    });
+
+    // Steammel belépve, más profilján: „Velem”.
+    const me = $('[data-p-vs-me]');
+    const sync = (info) => {
+      me.hidden = !(h.account.token && SLUG_RE.test(info?.slug ?? '') && info.slug !== profile.slug);
+    };
+    h.account.onChange(sync);
+    sync(h.account.info);
+    me.addEventListener('click', () => compare(h.account.info?.slug ?? ''));
+
+    // Elküldött összevetés linkje (?vs=<slug>): azonnal betölt, és odagörget.
+    const wanted = new URL(location.href).searchParams.get('vs') ?? '';
+    if (SLUG_RE.test(wanted) && wanted !== profile.slug) compare(wanted, { reveal: true });
+  }
+
   // --- Megosztás ----------------------------------------------------------------------------------------------------
 
   function setupShare(h, profile) {
@@ -596,6 +847,25 @@
   const SEARCH_LIMIT = 12;
   const fold = (text) => String(text).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 
+  let playersRequest = null;
+  function loadPlayers(h) {
+    playersRequest ??= fetch('/api/arena/players', { headers: { accept: 'application/json' } })
+      .then((response) => (response.ok ? response.json() : Promise.reject(new Error(String(response.status)))))
+      .then((data) => (Array.isArray(data?.players) ? data.players : [])
+        .filter((p) => p && typeof p.slug === 'string' && /^[0-9a-f]{10}$/.test(p.slug) && typeof p.name === 'string' && h.isNum(p.elo))
+        .map((p) => ({ ...p, key: fold(p.name) })))
+      .catch((error) => {
+        // A hiba ne maradjon meg: a következő próbálkozás újra lekéri.
+        playersRequest = null;
+        throw error;
+      });
+    return playersRequest;
+  }
+
+  const searchPlayers = (players, query) => players
+    .filter((p) => p.key.includes(query))
+    .sort((a, b) => Number(!a.key.startsWith(query)) - Number(!b.key.startsWith(query)));
+
   function setupSearch(h) {
     const form = $('[data-player-search]');
     if (!form) return;
@@ -615,12 +885,9 @@
     const load = () => {
       if (players || loading) return loading;
       status.textContent = 'A játékosok betöltése…';
-      loading = fetch('/api/arena/players', { headers: { accept: 'application/json' } })
-        .then((response) => (response.ok ? response.json() : Promise.reject(new Error(String(response.status)))))
-        .then((data) => {
-          players = (Array.isArray(data?.players) ? data.players : [])
-            .filter((p) => p && typeof p.slug === 'string' && /^[0-9a-f]{10}$/.test(p.slug) && typeof p.name === 'string' && h.isNum(p.elo))
-            .map((p) => ({ ...p, key: fold(p.name) }));
+      loading = loadPlayers(h)
+        .then((list) => {
+          players = list;
           render();
         })
         .catch(() => {
@@ -656,9 +923,7 @@
         status.textContent = players.length ? `${h.formatNumber(players.length)} játékos közül keresel.` : 'Még nincs játékosprofil.';
         return;
       }
-      const found = players
-        .filter((p) => p.key.includes(query))
-        .sort((a, b) => Number(!a.key.startsWith(query)) - Number(!b.key.startsWith(query)));
+      const found = searchPlayers(players, query);
       results.replaceChildren(...found.slice(0, SEARCH_LIMIT).map(row));
       if (!found.length) status.textContent = 'Nincs ilyen nevű játékos. Profilja annak van, aki már párbajozott a szerveren.';
       else if (found.length > SEARCH_LIMIT) status.textContent = `${found.length} találat, az első ${SEARCH_LIMIT} látszik: írj be többet a névből.`;
@@ -690,7 +955,7 @@
     }
     $('[data-p-index]').hidden = true;
     $('[data-p-body]').hidden = false;
-    const steps = [renderHead, renderStats, renderChart, renderTrack, renderRecent, renderSeasons, setupShare, setupOwn];
+    const steps = [renderHead, renderStats, renderChart, renderTrack, setupRivals, renderRecent, renderSeasons, setupShare, setupOwn];
     for (const step of steps) {
       try {
         step(h, profile);

@@ -186,6 +186,39 @@ const DAY = 24 * HOUR;
         && [body.even.win, body.even.loss].every((value) => Math.abs(value * 10 - Math.round(value * 10)) < 1e-9), JSON.stringify(body.even));
     });
 
+    await section('AW2b a mérleg az ellenfelek ellen (rivals)', async () => {
+      const profiles = new Map(of('/api/arena/profiles').flatMap((item) => item.body.profiles).map((item) => [item.slug, item.body]));
+      const won = async (a, b) => Number((await raw().get(
+        'SELECT COUNT(*) AS n FROM arena_duels WHERE guild_id = ? AND winner_steam_id64 = ? AND loser_steam_id64 = ?', guildId, ID(a), ID(b),
+      )).n);
+      const problems = [];
+      for (const a of [1, 2, 3, 4]) {
+        const { rivals } = profiles.get(slug(a));
+        for (const b of [1, 2, 3, 4].filter((n) => n !== a)) {
+          // eslint-disable-next-line no-await-in-loop
+          const expected = [await won(a, b), await won(b, a)];
+          if (JSON.stringify(rivals.all[slug(b)]) !== JSON.stringify(expected)) problems.push([a, b, rivals.all[slug(b)], expected]);
+          const mirror = profiles.get(slug(b)).rivals.all[slug(a)];
+          if (mirror[0] !== expected[1] || mirror[1] !== expected[0]) problems.push(['tükör', a, b, mirror]);
+        }
+      }
+      check('mindenki ellen a naplóban lévő győzelmek és vereségek, a két profil egymás tükre', problems.length === 0, JSON.stringify(problems));
+      const { rivals } = profiles.get(slug(1));
+      check('csak akinek profilja van: a rejtett tag és az újonc nincs benne', rivals.count === 3 && rivals.top.length === 3
+        && Object.keys(rivals.all).sort().join() === [slug(2), slug(3), slug(4)].sort().join() && !JSON.stringify(rivals).includes('Rejtett'),
+      JSON.stringify(rivals));
+      check('a lista a legtöbb közös párbajjal kezdődik, a profilon látható névvel', rivals.top.every((row, index) => index === 0
+        || row.wins + row.losses <= rivals.top[index - 1].wins + rivals.top[index - 1].losses)
+        && rivals.top.every((row) => row.name === profiles.get(row.slug).name), JSON.stringify(rivals.top));
+      const net = Object.entries(rivals.all).filter(([, [w, l]]) => w + l >= 5).map(([key, [w, l]]) => [key, w - l]);
+      const best = Math.max(...net.map(([, value]) => value));
+      const worst = Math.min(...net.map(([, value]) => value));
+      check('kedvenc és legnehezebb ellenfél: a legnagyobb különbség oda és vissza (vagy senki)',
+        (best > 0 ? rivals.best.wins - rivals.best.losses === best : rivals.best === null)
+        && (worst < 0 ? rivals.worst.wins - rivals.worst.losses === worst : rivals.worst === null), JSON.stringify({ net, best: rivals.best, worst: rivals.worst }));
+      check('SteamID nincs a mérlegben', !/7656119\d{10}/.test(JSON.stringify(rivals)));
+    });
+
     await section('AW3 profilképek: a valódi rajzolóval, JPEG-ben, a helyezés sorrendjében', async () => {
       const cards = of('/api/arena/card');
       check('mind a 4 profilnak van képe', cards.length === 4, String(cards.length));
@@ -209,6 +242,9 @@ const DAY = 24 * HOUR;
       const cili = of('/api/arena/profiles').flatMap((item) => item.body.profiles).find((item) => item.slug === slug(3))?.body;
       check('Cili legfrissebb párbaja a győzelem Béla ellen, fejlövéssel', cili?.recent[0].won === true && cili.recent[0].hs === true
         && cili.recent[0].opponent.slug === slug(2), JSON.stringify(cili?.recent[0]));
+      const bela = of('/api/arena/profiles').flatMap((item) => item.body.profiles).find((item) => item.slug === slug(2))?.body;
+      check('az új párbaj mindkét mérlegben benne van', cili.rivals.all[slug(2)][0] === bela.rivals.all[slug(3)][1]
+        && cili.rivals.all[slug(2)][1] === bela.rivals.all[slug(3)][0], JSON.stringify([cili.rivals.all, bela.rivals.all]));
     });
 
     await section('AW5 élő adat: online, hangban, aréna, párbajfolyam', async () => {

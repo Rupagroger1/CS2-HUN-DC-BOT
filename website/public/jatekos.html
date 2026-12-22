@@ -36,10 +36,10 @@
   <script src="/boot.js?v=1f06dfe273"></script>
   <link rel="stylesheet" href="/styles.css?v=fd568923a9">
   <link rel="stylesheet" href="/arena.css?v=fb25ec7779">
-  <link rel="stylesheet" href="/player.css?v=68640fb386">
+  <link rel="stylesheet" href="/player.css?v=11b245d029">
   <script src="/site.js?v=84c38de42d" defer></script>
   <script src="/dots.js?v=3680bf8ac3" defer></script>
-  <script src="/player.js?v=13aa6389ff" defer></script>
+  <script src="/player.js?v=6051436f3c" defer></script>
 </head>
 <body data-tone="green">
   <a class="skip" href="#top">Ugrás a tartalomra</a>
@@ -207,6 +207,33 @@
         <div class="ptrack">
           <div class="ptrack__bar" data-p-track aria-hidden="true"></div>
           <p class="ptrack__next" data-p-next></p>
+        </div>
+      </section>
+
+      <!-- Egymás ellen (2026-12-22, a tulajdonos kérése; player.js: setupRivals): a szezon mérlege az ellenfelek ellen, és két
+           játékos összevetése. Régi profilnál (nincs benne rivals) vagy ellenfél nélkül rejtve marad. -->
+      <section class="privals" id="egymas-ellen" data-p-rivals hidden aria-labelledby="rivals-title">
+        <header class="pchart__head">
+          <h2 class="ptitle" id="rivals-title">Egymás ellen</h2>
+          <p class="pchart__range" data-p-rivals-count></p>
+        </header>
+        <dl class="ptops" data-p-rival-tops></dl>
+        <div class="pvs-grid">
+          <div>
+            <h3 class="pvs-grid__title">A leggyakoribb ellenfelek</h3>
+            <ol class="prival-list" data-p-rival-list></ol>
+          </div>
+          <div class="pvs" id="osszevetes" data-p-vs role="region" aria-labelledby="vs-title">
+            <h3 class="pvs-grid__title" id="vs-title">Összevetés</h3>
+            <form class="pvs__form" role="search" data-p-vs-form>
+              <label class="sr-only" for="vs-q">Kivel vessük össze?</label>
+              <input class="pvs__input" id="vs-q" type="search" name="q" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="40" placeholder="Játékos neve" aria-describedby="vs-status">
+              <button class="btn btn--ghost btn--sm" type="button" data-p-vs-me hidden>Velem</button>
+              <ul class="pvs__found" data-p-vs-found hidden></ul>
+            </form>
+            <p class="pvs__status" id="vs-status" data-p-vs-status aria-live="polite">Válassz a listából, vagy keress rá egy játékosra.</p>
+            <div class="pvs__result" data-p-vs-result hidden></div>
+          </div>
         </div>
       </section>
 

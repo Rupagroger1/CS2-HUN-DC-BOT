@@ -13,7 +13,9 @@
 //    (összekötött tagnál), ELO, legjobb ELO, párbajok száma, a 90 napos ELO-görbe (napi zárás) és az utolsó 8 párbaj.
 //    Csak a megváltozott profil megy fel. A győzelem–vereség mérleg eleinte szándékosan nem volt benne; 2026-12-07 óta
 //    (a tulajdonos kérése: győzelmi arány, játékidő) a profilban a győzelmek és vereségek száma, a fejlövés-arány, a
-//    kedvenc fegyver és a játékidő is (arenaSiteStats.js, arenaPresence.js).
+//    kedvenc fegyver és a játékidő is (arenaSiteStats.js, arenaPresence.js). 2026-12-22 óta (a tulajdonos kérése) az
+//    ellenfelek elleni mérleg is (rivals; arenaRatings.getRivals): csak azok, akiknek van profiljuk, így a rejtett tag és
+//    a törölt játékos nincs benne.
 // 1b. Az élő adat aréna-részében (2026-12-07): roster – kik vannak most az arénákban (a plugin 3 mp-enkénti jelzéséből,
 //    SteamID szerint; az aréna száma az A2S-lekérdezés pontszámából, név szerint párosítva), és activity – a párbajok
 //    száma az elmúlt órában és 24 órában. A név ugyanúgy, mint a toplistán (rejtett tagnál „Rejtett tag”).
@@ -40,6 +42,11 @@ const DAY_MS = 24 * 60 * 60_000;
 const HISTORY_DAYS = 90;
 const RECENT_LIMIT = 8;
 const CHUNK = 25;
+// Az ellenfelek elleni mérleg: ennyi látszik névvel, ennyi közös párbajtól lehet valaki „kedvenc” vagy „legnehezebb”, és
+// legfeljebb ennyi ellenfél megy fel (a weboldal profilonként 24 KB-ot fogad: functions/api/arena/profiles.js).
+const RIVALS_SHOWN = 10;
+const RIVAL_MIN_DUELS = 5;
+const RIVALS_MAX = 400;
 const MAX_CARDS_PER_RUN = 12;
 const STEP_TIMEOUT_MS = 20_000;
 const REQUEST_TIMEOUT_MS = 15_000;
@@ -95,6 +102,8 @@ class ArenaWebsiteSync {
     this.online = { value: null, at: 0 };
     // SteamID → slug azoknál, akiknek van profiljuk (a párbajfolyam és a profilok ellenfél-linkjeihez).
     this.eligible = new Map();
+    // SteamID → a profilján látható név (ugyanekkor): az ellenfelek listájához, külön lekérdezés nélkül.
+    this.nameById = new Map();
     // slug → a legutóbb feltöltött profil jellemzője (csak a változást küldjük újra) és a kártyához kellő adat.
     this.signatures = new Map();
     this.cardData = new Map();
@@ -332,6 +341,36 @@ class ArenaWebsiteSync {
     return levels;
   }
 
+  // A mérleg az ellenfelek ellen: { count, top, best, worst, all }, vagy null, ha nem kérdezhető le.
+  //  - top: a legtöbb közös párbaj (az első a „legnagyobb rivális”): [{ slug, name, wins, losses }]
+  //  - best / worst: akit a legtöbbel többször győzött le, mint ahányszor kikapott tőle, és fordítva; csak legalább
+  //    RIVAL_MIN_DUELS közös párbajtól, különben null
+  //  - all: slug → [győzelem, vereség] (két játékos összevetéséhez; a név a játékoslistából jön)
+  async buildRivals(steamId64) {
+    if (!this.ratings.getRivals) return null;
+    const rows = (await this.ratings.getRivals(steamId64))
+      .filter((row) => this.eligible.has(row.opponentId))
+      .slice(0, RIVALS_MAX);
+    const describe = (row) => ({
+      slug: this.eligible.get(row.opponentId),
+      name: this.nameById.get(row.opponentId) ?? UNNAMED,
+      wins: row.wins,
+      losses: row.losses,
+    });
+    const known = rows.filter((row) => row.wins + row.losses >= RIVAL_MIN_DUELS);
+    const leader = (score) => {
+      const [first] = known.filter((row) => score(row) > 0).sort((a, b) => score(b) - score(a));
+      return first ? describe(first) : null;
+    };
+    return {
+      count: rows.length,
+      top: rows.slice(0, RIVALS_SHOWN).map(describe),
+      best: leader((row) => row.wins - row.losses),
+      worst: leader((row) => row.losses - row.wins),
+      all: Object.fromEntries(rows.map((row) => [this.eligible.get(row.opponentId), [row.wins, row.losses]])),
+    };
+  }
+
   async buildProfile(guild, entry, now) {
     const { player, info } = entry;
     const [points, recentRaw] = [
@@ -370,6 +409,7 @@ class ArenaWebsiteSync {
       }))
       : [];
     const extra = entry.extra ?? {};
+    const rivals = await this.buildRivals(player.steamId64);
     return {
       v: 1,
       name: info.name,
@@ -394,6 +434,7 @@ class ArenaWebsiteSync {
       even: even ? { win: even.win, loss: even.loss, calibrating: even.calibrating } : null,
       season,
       seasons,
+      rivals,
       updatedAt: now,
     };
   }
@@ -419,6 +460,7 @@ class ArenaWebsiteSync {
       : new Map();
     const rankById = new Map();
     const eligible = new Map();
+    const nameById = new Map();
     const ranks = {};
     const entries = [];
     const cache = new Map();
@@ -429,6 +471,7 @@ class ArenaWebsiteSync {
       ranks[slug] = player.rank;
       // eslint-disable-next-line no-await-in-loop
       const who = await this.describePlayer(guild, player.name, player.discordId, cache);
+      nameById.set(player.steamId64, who.name);
       const info = {
         name: who.name,
         linked: Boolean(who.member),
@@ -451,6 +494,7 @@ class ArenaWebsiteSync {
       entries.push({ player, slug, info, signature, extra });
     }
     this.eligible = eligible;
+    this.nameById = nameById;
     this.rankById = rankById;
     return { entries, ranks: { generatedAt: now, total: ranked.length, ranks } };
   }

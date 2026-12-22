@@ -530,6 +530,14 @@ ha a `WEBSITE_SYNC_URL` és a `WEBSITE_SYNC_TOKEN` meg van adva). Állapot a Dis
   fegyver és a játékidő is (`[data-p-stats]`, `player.js`: `renderStats`; a törzsben `wins, losses, hs, weapon, playtime`). A cím nem a SteamID, hanem egy 10 jegyű kód: `HMAC-SHA256(WEBSITE_SYNC_TOKEN,
   'cs2hun-profile:' + SteamID)` első 10 hexa jegye (`src/services/arenaProfileSlug.js`) – állandó, de a SteamID nem fejthető
   vissza belőle. A profilok nem kerülnek a keresőkbe (`noindex`), és a sitemapben sincsenek.
+- **Egymás ellen** (`#egymas-ellen`; 2026-12-22, a tulajdonos kérése): a futó szezon mérlege az ellenfelek ellen. A törzsben
+  `rivals: { count, top, best, worst, all }` (`src/services/arenaWebsite.js`: `buildRivals`, az adat az
+  `arenaRatings.getRivals`-ból): `top` a tíz leggyakoribb ellenfél (`{ slug, name, wins, losses }`), `best` / `worst` a legjobb és
+  a legrosszabb mérleg (győzelem mínusz vereség; legalább 5 közös párbajtól, különben `null`), `all` minden ellenfél
+  (`slug → [győzelem, vereség]`, legfeljebb 400). Ugyanúgy számol, mint a játékbeli „MÉRLEG”: a pont nélküli párbaj is benne
+  van. Csak az szerepel, akinek van profilja, így az elrejtett tag és a törölt játékos nem. **Összevetés** (`player.js`:
+  `setupRivals`): a listából, keresővel, vagy belépve a „Velem” gombbal; a másik profil a `/api/arena/profile`-ból jön, csak
+  kérésre. A választás a címbe kerül (`/jatekos/<slug>?vs=<slug>`), a link elküldhető.
 - **Feltöltés**: a bot 5 percenként (és másfél perccel indulás után) összegyűjti a profilokat, és csak a változottakat tölti
   fel (`/api/arena/profiles`, 25-ösével); a kikerülteket (pl. elrejtett tag) azonnal törli, 6 óránként pedig mindent újra
   feltölt, és a listán nem szereplőket a weboldalon is törli (`prune`). A helyezések egy sorban mennek (`site_live` → `arena_ranks`).

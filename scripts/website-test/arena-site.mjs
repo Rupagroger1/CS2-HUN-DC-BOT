@@ -277,6 +277,41 @@ section('Játékoskereső (/api/arena/players)');
 }
 
 // --- Megosztási kép ----------------------------------------------------------------------------------------------------
+// --- Az ellenfelek elleni mérleg (rivals) és a különleges nevek -------------------------------------------------------
+section('Egymás elleni mérleg a profilban, és „$” a nevekben');
+{
+  const decode = (text) => text.replaceAll('&quot;', '"').replaceAll('&#39;', "'").replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&');
+  const readBack = (html) => {
+    try {
+      return JSON.parse(decode(/<main[^>]* data-profile="([^"]*)"/.exec(html)?.[1] ?? ''));
+    } catch {
+      return null;
+    }
+  };
+  const rival = (name) => ({ slug: SLUG_B, name, wins: 12, losses: 8 });
+  const names = ['ca$h', 'x$"y', '$&', "a$'b", '$$', '$`', '$<b>', '$1'];
+  const broken = names.filter((name) => {
+    const rivals = { count: 1, top: [rival(name)], best: rival(name), worst: null, all: { [SLUG_B]: [12, 8] } };
+    const html = arenaApi.renderProfilePage(template, { slug: SLUG_A, profile: profileBody(name, 500, { rivals }) });
+    const parsed = readBack(html);
+    const title = decode(/<title>([^<]*)<\/title>/.exec(html)?.[1] ?? '');
+    return parsed?.name !== name || JSON.stringify(parsed.rivals) !== JSON.stringify(rivals) || !title.startsWith(`${name} –`);
+  });
+  check('M1 a név és az ellenfelek neve bármilyen jellel ép marad a lapon', broken.length === 0, broken.join(' | '));
+
+  // A legnagyobb mérleg, amit a bot küldhet (400 ellenfél, 10 névvel), belefér a profilonkénti korlátba.
+  const all = Object.fromEntries(Array.from({ length: 400 }, (_, i) => [i.toString(16).padStart(10, '0'), [1234, 1234]]));
+  const long = rival('Á'.repeat(40));
+  const big = { count: 400, top: new Array(10).fill(long), best: long, worst: long, all };
+  const sent = await jsonOf(await profiles.onRequestPost({
+    request: request('/api/arena/profiles', bot({ v: 1, generatedAt: clock, profiles: [{ slug: SLUG_B, steamid: STEAM_B, body: profileBody('Bence', 1180, { rivals: big }) }] })),
+    env,
+  }));
+  const kept = JSON.parse((await env.CARD_DB.prepare('SELECT body FROM arena_profiles WHERE slug = ?1').bind(SLUG_B).first())?.body ?? '{}');
+  check('M2 a legnagyobb mérleg is belefér a profil korlátjába', sent.status === 200 && Object.keys(kept.rivals?.all ?? {}).length === 400,
+    JSON.stringify(sent).slice(0, 300));
+}
+
 section('Megosztási kép (/api/arena/card, /og/jatekos/<slug>.jpg)');
 {
   const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4, 0xff, 0xd9]).toString('base64');
