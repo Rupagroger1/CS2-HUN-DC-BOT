@@ -1132,7 +1132,7 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
       Az adatbázist a WeaponPaints beállításából olvassa (új titok nem kell). Hogy mit vitt már át, a
       `plugins/CS2HUN/skin-sync.json` őrzi, így újraindítás után sem írja felül újra a játékban azóta választottat. Ha a
       weboldal vagy az adatbázis nem érhető el, egyszer figyelmeztet a naplóban, és később újrapróbálja. A pluginnal
-      együtt a `MySqlConnector.dll` is felkerül (ugyanaz a változat, mint a WeaponPaints-é).
+      együtt a `MySqlConnector.dll` is felkerül (a WeaponPaints a sajátját hozza a saját mappájában, a kettő változata eltérhet).
     A bot olvasó végpontjáról kérdez (`GET /cs2-api/<ARENA_LOG_TOKEN>/players`, `/top`): ugyanaz a cím és kulcs, mint a
     napló-továbbításé, ezért az `install-addons` a `server.cfg` `logaddress_add_http` sorából írja be a plugin
     beállításába (`configs/plugins/CS2HUN/CS2HUN.json` → `ApiBase`; a kulcs nem kerül a kimenetbe). Ha nincs
