@@ -1659,10 +1659,9 @@ a Részletesen rész”).
   másold át: a csatolmány nevében a kép ujjlenyomata van, így a kint lévő kártya a következő induláskor magától cserél.
 
 **A nyitási nullázás megtörtént magától** (a tulajdonos kérése, 2026-12-05: „mindenkinek nullázd az ELO-ját a toplistában
-mindenhol”): a bot a telepítés utáni első indulásakor egyszer lefuttatja (`src/services/arenaLaunchReset.js`, jelzője az
-`app_state` `arena_launch_reset:<szerver>` kulcsa), utána azonnal frissíti az állapotkártyát, a weboldal toplistáját és a
-profilokat. Ha előtte már volt kézi nullázás, kimarad. Az `/admin aréna elo-nullázás` ezután is használható, és ugyanígy
-mindenhol azonnal frissít.
+mindenhol”), a tesztidőszak törlése pedig 2026-12-10-én. Az ezeket végző, minden induláskor lefutó egyszeri kód
+2026-12-22-én kikerült: ha a „már lefutott” jelzője egyszer elveszne, újra nullázott volna mindenkit. Az `/admin aréna
+elo-nullázás` ezután is használható, és mindenhol azonnal frissít (`src/services/arenaRefresh.js`).
 
 ## 4. Kihívás (`/kihívás`)
 

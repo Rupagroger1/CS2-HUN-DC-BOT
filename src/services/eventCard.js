@@ -9,7 +9,7 @@
 //   alatta a következő cél.
 // - Csempék: üzenet-pont, voice (idő és pont), érvényes meghívottak, jegyek.
 // - Lábléc: hányan vannak bent, hány jegy van összesen, és a tag esélye (ha bent van).
-const { createCanvas, loadImage } = require('@napi-rs/canvas');
+const { createCanvas } = require('@napi-rs/canvas');
 const { drawSeasonDecor } = require('./seasonDecor');
 const {
   IMAGE_FONT,

@@ -20,7 +20,8 @@ const {
   EmbedBuilder,
   MessageFlags,
 } = require('discord.js');
-const { addCredits, removeCredits, getCreditBalance } = require('../services/economy');
+const { getCreditBalance } = require('../services/economy');
+const { openPot } = require('../services/stakeLedger');
 const { cardDisplayName } = require('../services/cardText');
 const roulette = require('../services/rouletteGame');
 const { renderRouletteCard } = require('../services/rouletteCard');
@@ -33,7 +34,6 @@ const FRAME_MS = 1100;
 const REPLAY_MS = 60_000;
 const SESSION_MAX_MS = 30 * 60_000;
 const MAX_BETS_PER_USER = 8;
-const GRANT_RETRY_DELAY_MS = 400;
 
 const OUTSIDE_ROWS = [
   [['red', 'Piros', ButtonStyle.Danger], ['black', 'Fekete', ButtonStyle.Secondary], ['even', 'Páros', ButtonStyle.Primary], ['odd', 'Páratlan', ButtonStyle.Primary]],
@@ -50,23 +50,6 @@ function getMaxStake() {
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-async function grantCredits(guildId, userId, amount, context) {
-  for (let attempt = 1; attempt <= 2; attempt += 1) {
-    try {
-      await addCredits(guildId, userId, amount);
-      return true;
-    } catch (error) {
-      if (attempt === 2) {
-        console.error(`Rulett: nem sikerült jóváírni ${amount} kreditet (${context}, userId=${userId}): ${error.message}`);
-        return false;
-      }
-      // eslint-disable-next-line no-await-in-loop
-      await sleep(GRANT_RETRY_DELAY_MS);
-    }
-  }
-  return false;
 }
 
 // A kártyára kerülő név: díszbetűs becenévnél a Discord-felhasználónév (cardText.js).
@@ -180,6 +163,8 @@ module.exports = {
       round: 0,
       phase: 'betting',
       bets: [],
+      // A kör bent lévő tétjei (services/stakeLedger.js).
+      pot: openPot({ guildId, game: 'Rulett' }),
       pending: new Map(),
       closesAt: 0,
       frameNo: 0,
@@ -228,11 +213,8 @@ module.exports = {
 
     // Minden tét visszatérítése (félbeszakadt kör).
     const refundAll = async (reason) => {
-      const byUser = new Map();
-      for (const bet of table.bets) byUser.set(bet.userId, (byUser.get(bet.userId) ?? 0) + bet.stake);
       table.bets = [];
-      const results = await Promise.all([...byUser].map(([userId, amount]) => grantCredits(guildId, userId, amount, `visszatérítés (${reason})`)));
-      return results.every(Boolean);
+      return (await table.pot.refund(`visszatérítés (${reason})`)).ok;
     };
 
     const spin = async () => {
@@ -260,19 +242,19 @@ module.exports = {
         // eslint-disable-next-line no-await-in-loop
         await sleep(FRAME_MS);
       }
-      // Elszámolás: tétenként a kifizetés, tagonként összevonva egy jóváírás.
+      // Elszámolás: tétenként a kifizetés, tagonként összevonva; minden jóváírás egy tranzakcióban.
       const byUser = new Map();
       for (const bet of bets) {
         bet.payout = roulette.payoutFor(bet.key, bet.stake, pocket);
         if (bet.payout > 0) byUser.set(bet.userId, (byUser.get(bet.userId) ?? 0) + bet.payout);
       }
-      const grants = await Promise.all([...byUser].map(([userId, amount]) => grantCredits(guildId, userId, amount, `rulett nyeremény (${pocket})`)));
+      const settled = await table.pot.settle([...byUser].map(([userId, amount]) => ({ userId, amount })), `nyeremény (${pocket})`);
       table.phase = 'result';
       const totalPaid = bets.reduce((sum, bet) => sum + bet.payout, 0);
       const view = {
         phase: 'result', stake, bets, pocket, totalStake: totals(), totalPaid,
         winners: bets.filter((bet) => bet.payout > 0).length, rotation: 0.6,
-        notice: grants.every(Boolean) ? '' : '⚠️ Egy nyeremény jóváírásánál hiba történt, kérlek jelezd egy adminnak!',
+        notice: settled.ok ? '' : '⚠️ A nyeremények jóváírásánál hiba történt, kérlek jelezd egy adminnak!',
       };
       await edit(await buildPayload(table, view));
       table.lastView = view;
@@ -284,6 +266,7 @@ module.exports = {
       table.round += 1;
       table.phase = 'betting';
       table.bets = [];
+      table.pot = openPot({ guildId, game: 'Rulett' });
       table.pending = new Map();
       table.openerId = openerId;
       table.closesAt = Date.now() + BETTING_MS;
@@ -341,8 +324,9 @@ module.exports = {
         await component.deferReply({ flags: MessageFlags.Ephemeral }).catch(() => {});
         const answer = (content) => component.editReply({ content }).catch(() => {});
         let charged = false;
+        const betPot = openPot({ guildId, game: 'Rulett' });
         try {
-          await removeCredits(guildId, userId, stake);
+          await betPot.stake(userId, stake);
           charged = true;
         } catch {
           // fedezethiány: lent
@@ -355,10 +339,11 @@ module.exports = {
         }
         if (table.phase !== 'betting' || table.round !== roundAtBet) {
           // A levonás a fogadás lezárása után teljesült: a tét visszajár, és nem vesz részt a pörgetésben.
-          const ok = await grantCredits(guildId, userId, stake, 'visszatérítés: késve érkezett tét');
+          const { ok } = await betPot.refund('visszatérítés: késve érkezett tét');
           await answer(ok ? 'A fogadás közben lezárult, a téted visszajárt.' : '⚠️ A tét visszatérítésénél hiba történt, kérlek jelezd egy adminnak!');
           return;
         }
+        table.pot.absorb(betPot);
         const name = displayName(component.member, component.user);
         table.bets.push({ userId, name, key: info.key, label: info.label, stake, payout: 0 });
         const mine = table.bets.filter((bet) => bet.userId === userId).length;

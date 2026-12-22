@@ -664,15 +664,6 @@ function buildRecordKpis(records) {
   ];
 }
 
-// A legmagasabb átlagú elem indexe (null, ha nincs adat).
-function peakIndex(values) {
-  let index = null;
-  values.forEach((value, i) => {
-    if (value !== null && value > 0 && (index === null || value > values[index])) index = i;
-  });
-  return index;
-}
-
 function recordsFooterNote(records) {
   return records.fromDay ? 'A rekordokban a mai nap is számít, az átlagokban csak a lezárt napok' : 'Még nincs elég adat';
 }

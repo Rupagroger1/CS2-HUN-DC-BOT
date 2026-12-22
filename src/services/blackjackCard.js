@@ -17,7 +17,6 @@ const {
   fillRoundedRect,
   drawAmbientBackground,
   truncateToWidth,
-  formatCompactNumber,
 } = require('./leaderboardCard');
 const { DISPLAY_FONT, ensureDisplayFont, rgba } = require('./levelUpCard');
 const { drawPanel } = require('./cardWidgets');

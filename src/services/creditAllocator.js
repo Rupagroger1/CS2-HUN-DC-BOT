@@ -75,27 +75,33 @@ class CreditAllocator {
     await initDatabase();
     await this.ensureSnapshots();
     if (this.intervalMs > 0) {
-      this.start();
+      this.start(await this.firstRunDelay());
     }
   }
 
-  start() {
-    if (this.timer || !this.guildId) {
+  // Az első osztás ideje induláskor: az előző osztás után egy teljes időköz. Újrainduláskor (naponta többször is van) nem
+  // indulhat azonnal, mert az minden alkalommal egy plusz teljes keretet osztana ki.
+  async firstRunDelay(now = Date.now()) {
+    const db = await initDatabase();
+    const row = await db.get('SELECT MAX(run_at) AS lastRunAt FROM credit_payout_runs WHERE guild_id = ?', this.guildId);
+    const lastRunAt = Number(row?.lastRunAt ?? 0);
+    const remaining = lastRunAt > 0 ? lastRunAt + this.intervalMs - now : 0;
+    return Math.min(Math.max(this.initialDelayMs, remaining), Math.max(this.intervalMs, this.initialDelayMs));
+  }
+
+  start(firstDelayMs = this.initialDelayMs) {
+    if (this.timer || this.initialTimer || !this.guildId) {
       return;
-    }
-    this.timer = setInterval(() => {
-      this.runSafe();
-    }, this.intervalMs);
-    if (typeof this.timer.unref === 'function') {
-      this.timer.unref();
     }
     this.initialTimer = setTimeout(() => {
       this.initialTimer = null;
+      this.timer = setInterval(() => {
+        void this.runSafe();
+      }, this.intervalMs);
+      this.timer.unref?.();
       void this.runSafe();
-    }, this.initialDelayMs);
-    if (typeof this.initialTimer.unref === 'function') {
-      this.initialTimer.unref();
-    }
+    }, firstDelayMs);
+    this.initialTimer.unref?.();
   }
 
   stop() {

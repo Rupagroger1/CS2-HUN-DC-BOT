@@ -11,7 +11,6 @@ const { createCanvas, loadImage } = require('@napi-rs/canvas');
 const {
   IMAGE_FONT,
   IMAGE_MUTED,
-  IMAGE_TEXT,
   drawRoundedRect,
   fillRoundedRect,
   drawAmbientBackground,

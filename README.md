@@ -72,7 +72,10 @@ A weboldal ugyanígy, magától frissül, ha a `website/` mappa változik ([webs
 
 **Indítás és alapok**
 - `index.js` – a bot indítása és az események szétosztása (üzenet, gomb, belépés…) a megfelelő részekhez.
-- `database.js` – az adatbázis (MySQL a szerveren, SQLite a próbáknál): kapcsolat, táblák, hibák összesítése.
+- `database.js` – az adatbázis (MySQL a szerveren, SQLite a próbáknál): kapcsolat, táblák, hibák összesítése. Próba:
+  `scripts/database-test/mysql.js`.
+- `services/homeGuild.js` – a bot csak a saját szerverét szolgálja ki; `services/staleComponents.js` – érthető válasz az
+  újraindulás előtti üzenetek gombjaira.
 - `services/botConfig.js` – a beállítások beolvasása a `.env`-ből.
 - `services/deployIntegrity.js` – induláskor ellenőrzi, hogy a szerver fájljai a GitHubról telepített változattal egyeznek-e.
 
@@ -96,7 +99,8 @@ A weboldal ugyanígy, magától frissül, ha a `website/` mappa változik ([webs
   `cardAccent.js` (saját kiemelőszín).
 
 **Kredit, bolt, játékok**
-- `services/economy.js` (egyenlegek, kaszinó, raktár), `creditAllocator.js` (óránkénti kreditosztás),
+- `services/economy.js` (egyenlegek, kaszinó, raktár), `stakeLedger.js` (a játékokban bent lévő tétek: újraindulás után
+  visszajárnak), `creditAllocator.js` (óránkénti kreditosztás),
   `crateService.js` (ládák), `slotGame.js` (nyerőgép szabályai).
 - Bolt: `activeEffects.js` és `activeEffectShop.js` (boosterek), `cardThemeShop.js` (témák), `avatarDecoShop.js` (díszek),
   `cardEditor.js` és `cardEditorRelay.js` (rangkártya-szerkesztő a weboldalon).
@@ -114,7 +118,8 @@ A weboldal ugyanígy, magától frissül, ha a `website/` mappa változik ([webs
   munkafolyamattal telepíthetők (GitHub → Actions).
 
 **Közösségi rendszerek**
-- `tempVoiceManager.js` (ideiglenes hangszobák), `ticketManager.js` és `tickets.js` (ticketek),
+- `tempVoiceManager.js` (ideiglenes hangszobák), `ticketManager.js`, `tickets.js` és `services/ticketArchive.js` (ticketek,
+  a lezártak átirata és csatolmányai), `services/serverAudit.js` (`/admin csatorna átvizsgálás`),
   `giveawayManager.js` és `giveaways.js` (nyereményjáték), `services/selfRoles.js` (rangválasztó), `rulesMessages.js` (szabályzat).
 
 **Naplózás (#log)**
@@ -153,7 +158,9 @@ A próbák kamu Discord-szerveren, memóriában futó adatbázissal dolgoznak: n
 adatbázis, és semmit nem módosítanak a szerveren.
 
 ```
-npm test                    # minden próba: gazdasági, PUG, csapatkereső, indítási
+node scripts/economy-test/run-all.js  # a pénzt mozgató parancsok
+node scripts/lfg-test/run-all.js      # a csapatkereső (kb. 1 perc)
+node scripts/boot-test/boot.js        # elindul-e a teljes bot
 npm run test:osszevetes     # a bot ugyanúgy viselkedik-e, mint az éles változat (átalakítás után)
 node scripts/website-test/weekly.js   # a weboldal heti toplistája (hétváltás, nullázás, feltöltés)
 node scripts/arena-test/arena.js      # az 1v1 szerver figyelése (kamu CS2 szerverrel), és a kártya
@@ -187,6 +194,11 @@ node scripts/card-test/check.js /tmp/kartyak.jsonl
 | [automod.md](docs/automod.md) | A Discord AutoMod-szabályai |
 | [csapatkereso.md](docs/csapatkereso.md) | A `/csapattárs` csapatkereső |
 | [1v1-szerver.md](docs/1v1-szerver.md) | A közösségi 1v1 szerver: a játékszerver beállítása, az állapotkártya, az ELO-toplista és a `/kihívás` |
+| [1v1-pontozas.md](docs/1v1-pontozas.md) | Az 1v1 ELO és a rangok számolása |
+| [admin-kezikonyv.md](docs/admin-kezikonyv.md) | Kézikönyv a játékszerver adminjainak |
+| [aktivitasi-nyeremenyjatek.md](docs/aktivitasi-nyeremenyjatek.md) | Az aktivitási event: pontok, jegyek, sorsolás, emlékeztetők |
+| [vip-szobak.md](docs/vip-szobak.md) | A VIP-hangszobák és a vezérlőpultjuk |
+| [ujraepites.md](docs/ujraepites.md) | A játékszerver újraépítése (2026. december) |
 | [gazdasagi-tesztek.md](docs/gazdasagi-tesztek.md) | A pénzt mozgató parancsok próbái |
 | [inditasi-proba.md](docs/inditasi-proba.md) | Az indítási próba és összevetés |
 | [arculat.md](docs/arculat.md) | Az arculat (logó: trikolór célkereszt; színek, bannerek, karácsonyi kiadás): a képek előállítása és amit a Discordban kézzel kell cserélni |

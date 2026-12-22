@@ -134,6 +134,10 @@ class LogManager {
     if (!entry) {
       return;
     }
+    // Egy idegen szerver eseménye (a bot nyilvános, máshová is meghívható) nem kerül a mi naplónkba és archívumunkba.
+    if (this.guildId && entry.guildId && String(entry.guildId) !== String(this.guildId)) {
+      return;
+    }
 
     // Az archívum a csatorna-kézbesítéstől függetlenül ír: hiba itt sem akaszthatja meg a naplózást.
     try {

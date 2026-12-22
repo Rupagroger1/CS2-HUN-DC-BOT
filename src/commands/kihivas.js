@@ -16,7 +16,8 @@ const {
   EmbedBuilder,
   MessageFlags,
 } = require('discord.js');
-const { addCredits, removeCredits, getCreditBalance } = require('../services/economy');
+const { getCreditBalance } = require('../services/economy');
+const { openPot } = require('../services/stakeLedger');
 const { cardDisplayName } = require('../services/cardText');
 const { getLinkedSteamId } = require('../services/steamLinkService');
 const { renderChallengeCard } = require('../services/challengeCard');
@@ -25,7 +26,6 @@ const { formatNumber, loadAvatarImage } = require('../services/leaderboardCard')
 
 const ACCEPT_TIMEOUT_MS = 5 * 60_000;
 const AVATAR_TIMEOUT_MS = 2500;
-const GRANT_RETRY_DELAY_MS = 400;
 
 const pendingUsers = new Set();
 const messages = new Map(); // kihívás azonosító → Discord-üzenet (ha a bot ezt a példányt küldte vagy már előkereste)
@@ -36,27 +36,6 @@ let attachedService = null;
 function getMaxStake() {
   const parsed = Number.parseInt(process.env.CASINO_MAX_STAKE ?? '25000', 10);
   return Number.isFinite(parsed) && parsed > 0 ? parsed : Infinity;
-}
-
-function sleep(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-async function grantCredits(guildId, userId, amount, context) {
-  for (let attempt = 1; attempt <= 2; attempt += 1) {
-    try {
-      await addCredits(guildId, userId, amount);
-      return true;
-    } catch (error) {
-      if (attempt === 2) {
-        console.error(`Kihívás: nem sikerült jóváírni ${amount} kreditet (${context}, userId=${userId}): ${error.message}`);
-        return false;
-      }
-      // eslint-disable-next-line no-await-in-loop
-      await sleep(GRANT_RETRY_DELAY_MS);
-    }
-  }
-  return false;
 }
 
 // A kártyára kerülő név: díszbetűs becenévnél a Discord-felhasználónév (cardText.js).
@@ -311,8 +290,9 @@ module.exports = {
       pendingUsers.delete(opponentUser.id);
     };
 
+    const pot = openPot({ guildId, game: 'Kihívás' });
     try {
-      await removeCredits(guildId, challengerUser.id, stake);
+      await pot.stake(challengerUser.id, stake);
     } catch {
       release();
       const balance = await getCreditBalance(guildId, challengerUser.id).catch(() => null);
@@ -338,7 +318,7 @@ module.exports = {
       message = await interaction.fetchReply();
     } catch (error) {
       console.error(`Kihívás: a kihívás nem küldhető el (${error.message}), a tét visszajár.`);
-      await grantCredits(guildId, challengerUser.id, stake, 'visszatérítés: a kihívás nem ment ki');
+      await pot.refund('visszatérítés: a kihívás nem ment ki');
       release();
       return;
     }
@@ -351,7 +331,8 @@ module.exports = {
     });
     const closeWithRefund = async (reason) => {
       phase = 'closed';
-      const ok = await grantCredits(guildId, challengerUser.id, stake, `visszatérítés (${reason})`);
+      // Minden bent lévő tét visszajár (elfogadás előtt csak a kihívóé van bent).
+      const { ok } = await pot.refund(`visszatérítés (${reason})`);
       release();
       messages.delete(id);
       await message.edit(await buildPayload(client, id, pendingView('closed', { reason }), {
@@ -391,7 +372,7 @@ module.exports = {
       phase = 'accepting';
       await btn.deferUpdate().catch(() => {});
       try {
-        await removeCredits(guildId, opponentUser.id, stake);
+        await pot.stake(opponentUser.id, stake);
       } catch {
         const balance = await getCreditBalance(guildId, opponentUser.id).catch(() => null);
         await btn.followUp({
@@ -404,13 +385,14 @@ module.exports = {
       try {
         const challenge = await service.create({ id, a, b, stake, firstTo, channelId: message.channelId ?? message.channel?.id ?? null, messageId: message.id });
         phase = 'accepted';
+        // Innentől a sorozat (arenaChallenges.js, az adatbázisban) felel a két tétért: a nyilvántartott tétek lezárulnak.
+        await pot.settle([], 'átadva a sorozatnak');
         release();
         collector.stop('accepted');
         ensureCollector(client, service, challenge, message);
       } catch (error) {
         // Nem jött létre a sorozat: mindkét tét visszajár.
         console.error(`Kihívás: a sorozat nem indítható (${error.message}), mindkét tét visszajár.`);
-        await grantCredits(guildId, opponentUser.id, stake, 'visszatérítés: a sorozat nem indult');
         await closeWithRefund('failed');
       }
     });

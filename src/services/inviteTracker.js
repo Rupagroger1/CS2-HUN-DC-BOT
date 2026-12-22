@@ -4,6 +4,8 @@ const DEFAULT_FETCH_COOLDOWN_MS = 1500;
 const DEFAULT_RECENT_DELETE_WINDOW_MS = 15000;
 const DEFAULT_DISBOARD_BOT_ID = '302050872383242240';
 const DEPARTED_SOURCE_TTL_MS = 60_000;
+// A Discord és a szerver órája közti megengedett eltérés, amikor a belépés idejét a lekérdezés idejéhez mérjük.
+const PENDING_CLOCK_SKEW_MS = 3_000;
 
 function parseIdList(rawValue) {
   if (!rawValue) {
@@ -58,7 +60,7 @@ class InviteTracker {
     this.client = client;
     this.cache = new Map(); // guildId -> { invites, vanity, updatedAt }
     this.lastFetchAt = new Map(); // guildId -> timestamp
-    this.pendingAttributions = new Map(); // guildId -> source[]
+    this.pendingAttributions = new Map(); // guildId -> { sources, detectedAt }
     this.recentDeletedInvites = new Map(); // guildId -> Map(code -> { snapshot, deletedAt })
     this.memberQueues = new Map(); // guildId -> Promise
     this.memberSourceLookups = new Map(); // guildId:memberId -> Promise
@@ -454,13 +456,26 @@ class InviteTracker {
     return this.classifySource(candidates[0], currentState.vanity, { sourceType: 'expired' });
   }
 
-  getPendingQueue(guildId) {
-    return this.pendingAttributions.get(guildId) ?? [];
+  // Egy lekérdezés több új belépőt is mutathat (egyszerre érkeztek); a többi forrás a következő belépőkre vár. Aki már a
+  // lekérdezés után lépett be, annak a meghívója nem lehetett benne: a maradék ilyenkor elavult, és eldobjuk. (Enélkül egy
+  // sikertelen lekérdezés után minden további belépő az előtte lévő forrását kapta volna, a következő újraindulásig.)
+  takePendingAttribution(member) {
+    const guildId = member.guild.id;
+    const pending = this.pendingAttributions.get(guildId);
+    if (!pending) return null;
+    const joinedAt = member.joinedTimestamp ?? Date.now();
+    if (joinedAt > pending.detectedAt + PENDING_CLOCK_SKEW_MS) {
+      this.pendingAttributions.delete(guildId);
+      return null;
+    }
+    const source = pending.sources.shift();
+    if (!pending.sources.length) this.pendingAttributions.delete(guildId);
+    return source;
   }
 
-  setPendingQueue(guildId, queue) {
-    if (queue.length > 0) {
-      this.pendingAttributions.set(guildId, queue);
+  setPendingAttributions(guildId, sources, detectedAt) {
+    if (sources.length > 0) {
+      this.pendingAttributions.set(guildId, { sources, detectedAt });
     } else {
       this.pendingAttributions.delete(guildId);
     }
@@ -627,12 +642,10 @@ class InviteTracker {
 
     const lookupPromise = this.queueMemberJoin(member, async () => {
       const guildId = member.guild.id;
-      const pending = [...this.getPendingQueue(guildId)];
-      if (pending.length > 0) {
-        const source = pending.shift();
-        this.setPendingQueue(guildId, pending);
-        await this.saveMemberSource(member, source);
-        return source;
+      const waiting = this.takePendingAttribution(member);
+      if (waiting) {
+        await this.saveMemberSource(member, waiting);
+        return waiting;
       }
 
       const previousState = this.cloneState(this.getGuildState(guildId));
@@ -660,7 +673,7 @@ class InviteTracker {
       }
 
       const source = detected.shift();
-      this.setPendingQueue(guildId, detected);
+      this.setPendingAttributions(guildId, detected, currentState.updatedAt);
       await this.saveMemberSource(member, source);
       return source;
     });

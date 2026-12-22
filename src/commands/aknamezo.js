@@ -24,7 +24,8 @@ const {
   TextDisplayBuilder,
   MessageFlags,
 } = require('discord.js');
-const { addCredits, removeCredits, getCreditBalance } = require('../services/economy');
+const { getCreditBalance } = require('../services/economy');
+const { openPot } = require('../services/stakeLedger');
 const { cardDisplayName } = require('../services/cardText');
 const mines = require('../services/minesGame');
 const { renderMinesCard, formatMultiplier } = require('../services/minesCard');
@@ -32,7 +33,6 @@ const { formatNumber } = require('../services/leaderboardCard');
 
 const IDLE_MS = 60_000;
 const SESSION_MAX_MS = 20 * 60_000;
-const GRANT_RETRY_DELAY_MS = 400;
 
 const activeGames = new Set();
 
@@ -43,24 +43,6 @@ function getMaxStake() {
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-// Jóváírás egyszeri újrapróbálással: { ok, balance }.
-async function grantCredits(guildId, userId, amount, context) {
-  for (let attempt = 1; attempt <= 2; attempt += 1) {
-    try {
-      const balance = await addCredits(guildId, userId, amount);
-      return { ok: true, balance };
-    } catch (error) {
-      if (attempt === 2) {
-        console.error(`Aknamező: nem sikerült jóváírni ${amount} kreditet (${context}, userId=${userId}): ${error.message}`);
-        return { ok: false, balance: null };
-      }
-      // eslint-disable-next-line no-await-in-loop
-      await sleep(GRANT_RETRY_DELAY_MS);
-    }
-  }
-  return { ok: false, balance: null };
 }
 
 // A kártya adatai a kör állapotából.
@@ -228,8 +210,9 @@ module.exports = {
       return true;
     };
 
+    let pot = openPot({ guildId, game: 'Aknamező' });
     try {
-      await removeCredits(guildId, userId, stake);
+      await pot.stake(userId, stake);
     } catch {
       release();
       const balance = await getCreditBalance(guildId, userId).catch(() => null);
@@ -251,7 +234,7 @@ module.exports = {
     } catch (error) {
       // Ha a játék meg sem jelent, a tét visszajár.
       console.error(`Aknamező: az indító üzenet nem küldhető el (${error.message}), a tét visszajár.`);
-      await grantCredits(guildId, userId, stake, 'visszatérítés: nem indult el');
+      await pot.refund('visszatérítés: nem indult el');
       release();
       return;
     }
@@ -274,7 +257,7 @@ module.exports = {
         round.status = 'cashed';
         round.refunded = true;
         release();
-        const refund = await grantCredits(guildId, userId, round.stake, 'visszatérítés: lépés nélkül lejárt');
+        const refund = await pot.refund('visszatérítés: lépés nélkül lejárt');
         return {
           balance: refund.balance,
           notice: refund.ok
@@ -286,7 +269,7 @@ module.exports = {
       round.status = 'cashed';
       release();
       const payout = mines.payoutFor(round.stake, mines.currentMultiplier(round));
-      const grant = await grantCredits(guildId, userId, payout, `kiszállás (${reason})`);
+      const grant = await pot.settle([{ userId, amount: payout }], `kiszállás (${reason})`);
       return {
         balance: grant.balance,
         notice: grant.ok ? null : '⚠️ A nyeremény jóváírásánál hiba történt, kérlek jelezd egy adminnak!',
@@ -330,8 +313,9 @@ module.exports = {
             }).catch(() => {});
             return;
           }
+          const nextPot = openPot({ guildId, game: 'Aknamező' });
           try {
-            await removeCredits(guildId, userId, round.stake);
+            await nextPot.stake(userId, round.stake);
           } catch {
             release();
             const balance = await getCreditBalance(guildId, userId).catch(() => null);
@@ -341,6 +325,7 @@ module.exports = {
             }).catch(() => {});
             return;
           }
+          pot = nextPot;
           round = mines.createRound({ stake: round.stake, bombs: round.bombs });
           await show();
           return;
@@ -367,6 +352,7 @@ module.exports = {
         const step = mines.reveal(round, cell);
         if (step.result === 'bomb') {
           release();
+          await pot.settle([], 'bomba');
           const balance = await getCreditBalance(guildId, userId).catch(() => null);
           await show({ balance });
           return;

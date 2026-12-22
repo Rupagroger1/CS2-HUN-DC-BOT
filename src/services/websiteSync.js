@@ -64,7 +64,7 @@ function toCount(value) {
 function cleanGroupName(value) {
   const text = String(value ?? '')
     .normalize('NFKC')
-    .replace(/[^\p{L}\p{N}\s&+'’.\-]/gu, ' ')
+    .replace(/[^\p{L}\p{N}\s&+'’.-]/gu, ' ')
     .replace(/\s+/g, ' ')
     .replace(/^[\s.\-'’&+]+|[\s.\-'’&+]+$/g, '')
     .slice(0, 32)

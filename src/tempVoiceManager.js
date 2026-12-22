@@ -1275,7 +1275,6 @@ class TempVoiceManager {
       }
     }
 
-    const matcher = config.nameMatcher;
     for (const channel of guild.channels.cache.values()) {
       if (this.shouldTrackChannel(channel, config)) {
         const number = this.extractChannelNumber(channel.name, config);

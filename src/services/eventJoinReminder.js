@@ -10,8 +10,8 @@
 //   privát üzenetei zárva vannak, vagy a Discord szerint nincs közös szerverük a bottal (pl. közben kilépett), azt is
 //   megjegyzi (nem próbálja újra, és a sorban utána következőket sem tartja fel); hálózati hibánál a következő kör
 //   újrapróbálja.
-// - Az üzenetben nincs jelentkezés gomb: a bot csak a saját szerveréről fogad gombnyomást (RESTRICT_GUILD_ID), ezért egy
-//   linkgomb visz a nyereményjáték posztjára, ott egy kattintás a jelentkezés.
+// - Az üzenetben nincs jelentkezés gomb: a bot a feltételeket a szerveren, a poszt gombjánál ellenőrzi, ezért egy linkgomb
+//   visz a nyereményjáték posztjára, ott egy kattintás a jelentkezés.
 // - Egy körről egy sor kerül a #log-ba (kik kapták meg).
 const { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder } = require('discord.js');
 const { getGiveawayById, listEntries } = require('../giveaways');

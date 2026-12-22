@@ -85,8 +85,8 @@ linkgomb a nyereményjáték posztjára, ahol a „Jelentkezés / állásom” g
   így újraindítás után sem megy ki újra. Zárt privát üzenetnél, és ha a Discord szerint nincs közös szerverük (pl. a tag
   közben kilépett), is megjegyzi: nem próbálja újra, és a sorban utána következőket sem tartja fel. Hálózati hibánál a
   következő kör újrapróbálja.
-- Az üzenetben nincs jelentkezés gomb, csak link a posztra: a bot csak a saját szerveréről fogad gombnyomást
-  (`RESTRICT_GUILD_ID`), a privát üzenetben nyomott gombot elutasítaná.
+- Az üzenetben nincs jelentkezés gomb, csak link a posztra: a bot a feltételeket a szerveren, a poszt gombjánál
+  ellenőrzi.
 - Körönként egy sor a #log-ba: „Event-emlékeztető kiküldve” (kik kapták meg, kinek zárt vagy nem elérhető a privát
   üzenete).
 
