@@ -6,13 +6,17 @@ main[data-field] {
   position: relative;
 }
 
-/* A vászon a képernyőnél kicsit magasabb (140%), a tartalommal együtt görög (a böngésző görgeti, nem a szkript), és a dots.js csak akkor
-   teszi arrébb, amikor a képernyő a széléhez ér. Így görgetés közben nincs képkockánkénti újrarajzolás. */
+/* A vászon a képernyőnél kicsit magasabb (140%), a tartalommal együtt görög (a böngésző görgeti, nem a szkript), és a
+   dots.js csak akkor teszi arrébb, amikor a képernyő a széléhez ér (két vászon váltja egymást, lásd dots.js: workerSurface).
+   Így görgetés közben nincs képkockánkénti újrarajzolás. */
 main[data-field] > .field {
   inset: 0 0 auto 0;
   height: 140vh;
   height: 140lvh;
   max-height: 100%;
+}
+
+main[data-field] > .field canvas {
   will-change: transform;
 }
 

@@ -1,4 +1,5 @@
 /*
+  Speculation-Rules: "/speculation-rules.json"
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
   Referrer-Policy: strict-origin-when-cross-origin
@@ -41,3 +42,9 @@
 
 /*.js
   Cache-Control: public, max-age=31536000, immutable
+
+# Oldalváltás: ha az egér 0,2 mp-ig egy belső link fölött áll (telefonon érintéskor), a böngésző előre letölti a következő
+# oldalt (Speculation Rules, csak prefetch: szkript nem fut előre). A szabályok: speculation-rules.json.
+/speculation-rules.json
+  Content-Type: application/speculationrules+json
+  Cache-Control: public, max-age=3600
