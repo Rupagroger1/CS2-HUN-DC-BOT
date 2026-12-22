@@ -159,6 +159,9 @@ jobs:
       - name: Csapatkereső
         run: node scripts/lfg-test/run-all.js
 
+      - name: Telepítő (kamu Cybrancee-panellel – feltöltés, újraindítás, a szerver csomagjainak ellenőrzése)
+        run: node scripts/deploy-test/run.js
+
   # A játékszerver-telepítő (.github/scripts/game-server-cybrancee.sh) próbája kamu Cybrancee-panellel. Ez a leghosszabb
   # próba (sok kamu újraindítás és várakozás; egymás után ~18 perc, a csoportok 4-esével párhuzamosan ~5 perc), ezért külön
   # fut, és csak akkor, ha a PR olyan fájlhoz nyúl, amit a telepítő használ: maga a szkript és a segédei, a próba, ez a

@@ -50,8 +50,17 @@ A bot indításkor elsőként összeveti a fájljait a telepítési jegyzékkel 
 ## Hasznos tudnivalók
 
 - Egy futás eredménye (feltöltött és törölt fájlok, az egyeztetés, az indulás) az Actions futás összefoglalójában látszik.
-- Ha a `package.json` megváltozik, a futás figyelmeztet: ha **új** csomag került be, a panel Startup oldalán kapcsold be
-  az **NPM INSTALL** kapcsolót, hogy települjön.
+- **Csomagok (node_modules):** a telepítés csak a `package.json`-t és a `package-lock.json`-t tölti fel, a csomagokat nem
+  cseréli le. Minden telepítés és minden 6 órás ellenőrzés összeveti a szerver csomagjait a `package-lock.json`-nal, és
+  figyelmeztet, ha régiek vagy hiányoznak. Ilyenkor:
+  1. a panel Startup oldalán kapcsold be az **NPM INSTALL** kapcsolót;
+  2. indítsd újra a botot (az első indulás ilyenkor hosszabb);
+  3. kapcsold vissza az NPM INSTALL-t;
+  4. ellenőrzés: Actions → „Szerver-ellenőrzés (Cybrancee)” → Run workflow; a naplóban ez álljon: „A szerver csomagjai
+     frissek”.
+
+  A bot addig a régi csomagokkal fut tovább. Ha viszont **új** csomag került be, nélküle el sem indul: ilyenkor a kapcsolót
+  még a telepítés előtt kapcsold be. A telepítő próbája: `node scripts/deploy-test/run.js` (kamu panellel).
 - Ha a kulcs lejár vagy kiszivárog, a panelen töröld, hozz létre újat, és frissítsd a secretet.
 - A Cybrancee panel IP-szűréssel vagy bot-védelemmel megakadályozhatja az API-hívásokat; ilyenkor a futás 403-mal hibázik.
 
