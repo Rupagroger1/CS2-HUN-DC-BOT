@@ -193,8 +193,11 @@ internal static class ShadowScenarios
             && alone.Pilot.LeftBecause == "vége a felvételnek", string.Join(",", alone.Phases));
         var pushed = Play(recording, skill, _ => null, 120, push: new Vector3(20, 0, 0), pushAt: 30);
         check("árnyék: kis lökés után visszatalál a felvételre", pushed.Pilot.Phase == ShadowPhase.Follow && pushed.Pilot.LeftBecause == "", pushed.Pilot.LeftBecause);
+        var ahead = Play(recording, skill, _ => null, 120, push: new Vector3(0, 150, 0), pushAt: 10);
+        check("árnyék: ha messzebb lökik a felvétel útján, onnan folytatja, nem fordul vissza", ahead.Pilot.Phase == ShadowPhase.Follow && ahead.Pilot.Rejoined == 1
+            && ahead.Pilot.LostAt < 0, $"{ahead.Pilot.Rejoined}, {ahead.Pilot.LeftBecause}");
         var stuck = Play(recording, skill, _ => null, 128, wallY: 30f);
-        check("árnyék: ha elállják az útját, a játék botja veszi át", stuck.Pilot.Phase == ShadowPhase.Search && stuck.Pilot.LeftBecause.StartsWith("leszakadt"), stuck.Pilot.LeftBecause);
+        check("árnyék: ha elállják az útját, a játék botja veszi át", stuck.Pilot.Phase == ShadowPhase.Search && stuck.Pilot.LeftBecause.StartsWith("leszakadt") && stuck.Pilot.LostAt > 0, stuck.Pilot.LeftBecause);
 
         // --- Észlelés és harc ---
         var foe = new Vector3(150, 1200, 0);

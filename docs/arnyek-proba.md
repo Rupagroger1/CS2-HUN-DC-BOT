@@ -44,21 +44,30 @@ játék saját mozgása viszi. Így nem megy át a falon, és az ellenfél gép�
 
 A bot nézését nem elég a testén átírni: a játék botja minden képkockában a saját mezőiből (merre néz előre, melyik pontra
 néz) újraszámolja, mielőtt lépne és lőne. Az első önellenőrzésen (2026-12-22) emiatt átlagosan 50–160 fokkal máshová nézett.
-Ezért a plugin ezeket a mezőket írja, és a maradék eltérést képkockánként korrigálja. Ugyanez a mérés mutatta, hogy a mozgás
-jó (átlag 0,2 egység eltérés, ugrás nélkül, 64-es tick), hogy az áthelyező hívás megdöntötte a testet, és hogy az elaltatott
-bot nem mozdul; ez a két mód ezért kikerült.
+Ezért a plugin ezeket a mezőket is írja, a test nézését pedig a képkocka végén is: a bot a következő parancsát abból indítja.
+A mérések a szerveren, két bottal (2026-12-22):
+
+| Mód | Nézés-eltérés átlag / lövéskor | Eredmény |
+| --- | --- | --- |
+| csak a test nézése, a képkocka elején | 50–160 fok / – | rossz irányba néz |
+| a bot mezői is, a képkocka elején | 60 fok / 17 fok | rossz irányba néz |
+| a bot mezői is, a képkocka végén is | 0,9 fok / 0,4 fok | **ez az alap**, 50 lövésből 19 talált |
+
+A mozgás mindegyiknél jó volt (jellemzően 0,1–0,2 egység eltérés, ugrás nélkül, 64-es tick). Kikerült az áthelyező hívás (megdöntötte a
+testet) és az elaltatott bot (nem mozdult).
 
 ## Ha valami nem jó
 
 - Hiba esetén azt a párbajt a sima bot játssza tovább; 3 hiba után a próba magától kikapcsol.
 - Akkor is kikapcsol, ha képkockánként átlagosan 1,5 ms-nál többet visz el (egy képkocka 15,6 ms).
+- Ha arrébb lökik vagy elakad, és a felvétel következő 2,5 mp-ében van hozzá közeli hely, onnan folytatja.
 - Ha az árnyék 48 egységnél messzebb kerül a felvételtől (elállták az útját), a játék botja veszi át.
 - Ha a ravaszhúzásra nem megy el lövés, a plugin a következő lövési módra vált, és ezt a naplóba írja.
 
 ## Mérés
 
 - `shadow-test` művelet („Game server (Cybrancee)” munkafolyamat, `value`: percek): üres szerveren két bot párbajozik, az egyik a
-  másik árnyéka, és minden mozgatási és lövési mód sorra kerül. A végén módonként egy sor.
+  másik árnyéka. A végén egy összesítő sor.
 - `console` művelet, „Árnyék-próba” rész: a felvételek és az árnyék-párbajok sorai. Név és SteamID nincs bennük.
 
 Mit jelentenek a számok egy párbaj sorában:
