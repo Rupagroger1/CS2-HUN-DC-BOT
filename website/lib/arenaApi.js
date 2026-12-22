@@ -148,7 +148,7 @@ export function mergeLive(snapshot, live, now = Date.now()) {
 
 const ORIGIN = 'https://cs2hun.hu';
 // Ugyanaz, mint a public/_headers CSP-je (a website-check figyeli): a függvények válaszaira a _headers nem vonatkozik.
-export const FALLBACK_CSP = "default-src 'self'; img-src 'self' https://cdn.discordapp.com https://raw.githubusercontent.com https://avatars.fastly.steamstatic.com data:; style-src 'self'; font-src 'self'; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'none'";
+export const FALLBACK_CSP = "default-src 'self'; img-src 'self' https://cdn.discordapp.com https://raw.githubusercontent.com https://avatars.fastly.steamstatic.com https://*.google-analytics.com https://*.googletagmanager.com data:; style-src 'self'; font-src 'self'; script-src 'self' https://static.cloudflareinsights.com https://*.googletagmanager.com; connect-src 'self' https://cloudflareinsights.com https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'none'";
 
 
 function setMeta(html, attr, key, value) {

@@ -1982,6 +1982,72 @@ a.kf__name:hover {
   color: var(--text);
 }
 
+.footer__tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+}
+
+/* ---------------------------------------------------------------------------------------------------
+   Sütisáv (site.js: setupConsent). Csak akkor jelenik meg, ha be van állítva a Google Analytics, és még nem
+   választottál. Nem takarja ki az oldalt és nem fogja meg a fókuszt; a két gomb egyforma súlyú.
+   --------------------------------------------------------------------------------------------------- */
+
+.consent {
+  position: fixed;
+  left: var(--gutter);
+  bottom: 20px;
+  z-index: 90;
+  width: min(440px, calc(100% - 2 * var(--gutter)));
+  padding: 20px 22px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--text);
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity 0.3s, transform 0.45s var(--ease-out);
+}
+
+.consent.is-in {
+  opacity: 1;
+  transform: none;
+}
+
+html[data-calm="on"] .consent {
+  transform: none;
+}
+
+.consent__text {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.consent__more {
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.consent__actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.consent__actions .btn {
+  flex: 1 1 0;
+}
+
+@media (max-width: 560px) {
+  .consent {
+    bottom: 12px;
+    padding: 16px 18px;
+  }
+}
+
 @media (max-width: 900px) {
   .footer__top {
     grid-template-columns: repeat(3, minmax(0, 1fr));

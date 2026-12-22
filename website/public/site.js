@@ -24,6 +24,11 @@
   const STALE_LIVE_MS = 3 * 60_000;
   const AVATAR_ORIGIN = 'https://cdn.discordapp.com/';
   const MOTION_KEY = 'cs2hun-motion';
+  // Google Analytics 4 mérési azonosító (G-…). Üresen nincs se sütisáv, se mérés. A mérés csak a sütisáv „Elfogadom”
+  // gombja után indul; a választás 12 hónapig él (localStorage), a láblécben a „Sütik” gombbal bármikor módosítható.
+  const GA_ID = 'G-QKBNJV0S8V';
+  const CONSENT_KEY = 'cs2hun-consent';
+  const CONSENT_MAX_AGE_MS = 365 * 24 * 60 * 60_000;
   // Csak ilyen alakú cím kerülhet a steam:// linkbe: host:port, IPv6 szögletes zárójelben.
   const ADDRESS_RE = /^(?:\[[0-9a-f:]+\]|[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?):\d{1,5}$/i;
 
@@ -303,6 +308,129 @@
       }
       location.reload();
     });
+  }
+
+  // --- Süti-hozzájárulás és látogatottságmérés (Google Analytics 4) ----------------------------------------------
+  // A gtag.js csak elfogadás után töltődik be (előtte a Google felé semmi nem megy). Hirdetési célra nem használjuk:
+  // a hirdetési hozzájárulások mindig „denied”, a Google Signals ki van kapcsolva. Visszavonáskor a _ga sütiket töröljük.
+
+  const consent = { banner: null, loaded: false };
+
+  function readConsent() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(CONSENT_KEY) || 'null');
+      if (!saved || (saved.choice !== 'granted' && saved.choice !== 'denied')) return null;
+      if (!Number.isFinite(saved.at) || Date.now() - saved.at > CONSENT_MAX_AGE_MS) return null;
+      return saved.choice;
+    } catch {
+      return null;
+    }
+  }
+
+  function saveConsent(choice) {
+    try {
+      localStorage.setItem(CONSENT_KEY, JSON.stringify({ choice, at: Date.now() }));
+    } catch {
+      // Tiltott tárhely: a választás csak erre az oldalbetöltésre szól.
+    }
+  }
+
+  function loadAnalytics() {
+    if (consent.loaded) return;
+    consent.loaded = true;
+    window[`ga-disable-${GA_ID}`] = false;
+    window.dataLayer = window.dataLayer || [];
+    // A gtag.js az arguments objektumot várja, nem tömböt.
+    window.gtag = function gtag() { window.dataLayer.push(arguments); }; // eslint-disable-line prefer-rest-params
+    window.gtag('consent', 'default', {
+      analytics_storage: 'granted', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied',
+    });
+    window.gtag('js', new Date());
+    window.gtag('config', GA_ID, { allow_google_signals: false, allow_ad_personalization_signals: false });
+    const script = document.createElement('script');
+    script.async = true;
+    script.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(GA_ID)}`;
+    document.head.append(script);
+  }
+
+  // A GA a sütit a fő domainre (.cs2hun.hu) teszi: minden lehetséges domainen töröljük.
+  function clearAnalyticsCookies() {
+    const host = location.hostname;
+    const parts = host.split('.');
+    const domains = ['', host, `.${host}`];
+    for (let i = 1; i < parts.length - 1; i += 1) domains.push(`.${parts.slice(i).join('.')}`);
+    for (const pair of document.cookie.split(';')) {
+      const name = pair.split('=')[0].trim();
+      if (!/^_ga(_|$)|^_gid$|^_gat/.test(name)) continue;
+      for (const domain of domains) {
+        document.cookie = `${name}=; Max-Age=0; path=/${domain ? `; domain=${domain}` : ''}`;
+      }
+    }
+  }
+
+  function hideConsentBanner() {
+    const banner = consent.banner;
+    if (!banner) return;
+    consent.banner = null;
+    if (reduced) {
+      banner.remove();
+      return;
+    }
+    banner.classList.remove('is-in');
+    banner.addEventListener('transitionend', () => banner.remove(), { once: true });
+    setTimeout(() => banner.remove(), 600);
+  }
+
+  function choose(choice) {
+    const before = readConsent();
+    saveConsent(choice);
+    hideConsentBanner();
+    if (choice === 'granted') {
+      loadAnalytics();
+      return;
+    }
+    window[`ga-disable-${GA_ID}`] = true;
+    if (window.gtag) window.gtag('consent', 'update', { analytics_storage: 'denied' });
+    clearAnalyticsCookies();
+    // Ha már futott a mérés, újratöltve a gtag.js sem marad az oldalon.
+    if (before === 'granted' || consent.loaded) location.reload();
+  }
+
+  function showConsentBanner() {
+    if (consent.banner) {
+      $('button', consent.banner)?.focus();
+      return;
+    }
+    const banner = el('section', 'consent');
+    banner.setAttribute('aria-label', 'Sütik');
+    const text = el('p', 'consent__text', 'A látogatottságot a Google Analytics sütijeivel mérnénk. Csak akkor indul el, ha elfogadod. ');
+    const more = el('a', 'consent__more', 'Részletek');
+    more.href = '/biztonsag#adatkezeles';
+    text.append(more);
+    const actions = el('div', 'consent__actions');
+    const accept = el('button', 'btn btn--sm btn--primary', 'Elfogadom');
+    const reject = el('button', 'btn btn--sm btn--ghost', 'Elutasítom');
+    accept.type = 'button';
+    reject.type = 'button';
+    accept.addEventListener('click', () => choose('granted'));
+    reject.addEventListener('click', () => choose('denied'));
+    actions.append(accept, reject);
+    banner.append(text, actions);
+    document.body.append(banner);
+    consent.banner = banner;
+    if (reduced) banner.classList.add('is-in');
+    else requestAnimationFrame(() => requestAnimationFrame(() => banner.classList.add('is-in')));
+  }
+
+  function setupConsent() {
+    if (!/^G-[A-Z0-9]{4,16}$/.test(GA_ID)) return;
+    for (const button of $$('[data-consent-open]')) {
+      button.hidden = false;
+      button.addEventListener('click', () => showConsentBanner());
+    }
+    const choice = readConsent();
+    if (choice === 'granted') loadAnalytics();
+    else if (choice === null) showConsentBanner();
   }
 
   // --- Discord számai -------------------------------------------------------------------------------------------
@@ -1417,7 +1545,7 @@
   function init() {
     const steps = [
       setupHashGuard, setupReveal, setupTopbar, setupAccount, setupBrandLinks, setupShowcase, setupBoardTabs, setupCopy, setupCopyText,
-      setupMotionToggle, setupJumpNav,
+      setupMotionToggle, setupJumpNav, setupConsent,
     ];
     for (const step of steps) {
       // Egy hibás lépés ne vigye magával a többit (és a tartalom se maradjon láthatatlan).
