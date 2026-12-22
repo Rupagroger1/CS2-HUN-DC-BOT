@@ -139,7 +139,8 @@
       bar.classList.toggle('is-scrolled', next);
     };
     window.addEventListener('scroll', update, { passive: true });
-    update();
+    // Az első képkockában olvas görgetést, nem betöltés közben (az kényszerített elrendezés-számolás lenne).
+    requestAnimationFrame(update);
 
     // Telefonon és tableten a menü teljes képernyős panel: nyitva a lap többi része nem érhető el (inert), a lap nem
     // görög, és a fókusz a menüben marad; Escape vagy egy link bezárja.

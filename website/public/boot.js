@@ -22,6 +22,10 @@
     window.addEventListener('pageswap', skip);
     window.addEventListener('pagereveal', skip);
   }
+  // Az oldalváltás vége: a pontmező (dots.js) csak utána indul, hogy a nyitó animáció ne az átúszással egy időben fusson.
+  window.addEventListener('pagereveal', (event) => {
+    if (event.viewTransition) window.cs2hunTransition = event.viewTransition.finished.catch(() => {});
+  }, { once: true });
 
   // Tél: november 15-től január 6-ig. Más évszakos díszítés nincs (a tulajdonos kérése, 2026-12-21).
   // Kipróbálni bármikor lehet a ?xmas címmel, kikapcsolni a ?xmas=0-val.
