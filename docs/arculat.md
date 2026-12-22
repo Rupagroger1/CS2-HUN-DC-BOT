@@ -45,7 +45,9 @@ katona és a betűk újra összeállnak. Ez a történet maradt, minden más új
 
 - **A zászló** három fémlap, köztük a felirat betűiből ismert keskeny csatorna; a piroson és a zöldön a banner
   dombornyomott mintája, alig láthatóan.
-- **A C és az S** a CS2 HUN felirat betűi, 14 fokkal megdöntve. A katona körvonala mentén egyenletes rés vágja ki őket.
+- **A C és az S** a CS2 HUN felirat betűi, 14 fokkal megdöntve, teljes formájukban. Az első változatban a katona
+  körvonala vágta ki a C-t, és a tulajdonos szerint túl közel volt hozzá; azóta a két betű pontosan mért távolságra áll
+  (`katona.py`: `GAP_C`, `GAP_S`), és a fehér sáv közepén ül.
 - **A katona** saját rajz (`scripts/brand/katona.py`). A hivatalos logó katonáját (a Valve védjegye) nem vettük át és nem
   rajzoltuk körbe: ennek AK van a kezében, magasan vágott sisakja és fülhallgatója van, és előredőlve lép. Tizennyolc
   rétegből áll, mindegyik a maga magasságában, így a fekete sziluetten belül is látszik a formája. Nagyobb, mint a régi: a
