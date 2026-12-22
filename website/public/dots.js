@@ -482,34 +482,61 @@
       gl.attachShader(program, shader);
     }
     gl.linkProgram(program);
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return null;
-    gl.useProgram(program);
-    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-    const look = gl.getAttribLocation(program, 'a_look');
-    const dot = gl.getAttribLocation(program, 'a_dot');
-    gl.enableVertexAttribArray(dot);
-    gl.enableVertexAttribArray(look);
-    gl.vertexAttribPointer(dot, 4, gl.FLOAT, false, 24, 0);
-    gl.vertexAttribPointer(look, 2, gl.FLOAT, false, 24, 16);
-    gl.enable(gl.BLEND);
-    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    gl.clearColor(0, 0, 0, 0);
-    const at = (name) => gl.getUniformLocation(program, name);
-    const u = { view: at('u_view'), origin: at('u_origin'), shift: at('u_shift'), dpr: at('u_dpr'), edges: at('u_edges'), kinds: at('u_kinds'), gain: at('u_gain') };
-    gl.uniform4fv(at('u_palette'), PALETTE_FLAT);
-    return (scene, data, changed) => {
-      gl.viewport(0, 0, canvas.width, canvas.height);
-      gl.clear(gl.COLOR_BUFFER_BIT);
-      if (changed) gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
-      gl.uniform2f(u.view, scene.width, scene.height);
-      gl.uniform2f(u.origin, scene.x, scene.y);
-      gl.uniform2f(u.shift, scene.shiftX, scene.shiftY);
-      gl.uniform1f(u.dpr, scene.dpr);
-      gl.uniform1fv(u.edges, scene.edges);
-      gl.uniform1fv(u.kinds, scene.kinds);
-      gl.uniform1fv(u.gain, scene.gain);
-      gl.drawArrays(gl.POINTS, 0, data.length / 6);
+    // A rajzoló kész, ha a shaderek lefordultak. A KHR_parallel_shader_compile-lal a fordítás a háttérben fut (Windowson,
+    // ANGLE/D3D alatt ez akár 50–100 ms), és az oldal közben nem áll meg; nélküle a ready azonnal eldől.
+    let draw = null;
+    const finish = () => {
+      if (gl.isContextLost() || !gl.getProgramParameter(program, gl.LINK_STATUS)) return false;
+      draw = setup();
+      return true;
     };
+    const render = (scene, data, changed) => {
+      if (draw) draw(scene, data, changed);
+    };
+    const parallel = gl.getExtension('KHR_parallel_shader_compile');
+    render.ready = new Promise((resolve) => {
+      if (!parallel) {
+        resolve(finish());
+        return;
+      }
+      const poll = () => {
+        if (gl.isContextLost()) resolve(false);
+        else if (gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR)) resolve(finish());
+        else setTimeout(poll, 16);
+      };
+      poll();
+    });
+    return render;
+
+    function setup() {
+      gl.useProgram(program);
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+      const look = gl.getAttribLocation(program, 'a_look');
+      const dot = gl.getAttribLocation(program, 'a_dot');
+      gl.enableVertexAttribArray(dot);
+      gl.enableVertexAttribArray(look);
+      gl.vertexAttribPointer(dot, 4, gl.FLOAT, false, 24, 0);
+      gl.vertexAttribPointer(look, 2, gl.FLOAT, false, 24, 16);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      gl.clearColor(0, 0, 0, 0);
+      const at = (name) => gl.getUniformLocation(program, name);
+      const u = { view: at('u_view'), origin: at('u_origin'), shift: at('u_shift'), dpr: at('u_dpr'), edges: at('u_edges'), kinds: at('u_kinds'), gain: at('u_gain') };
+      gl.uniform4fv(at('u_palette'), PALETTE_FLAT);
+      return (scene, data, changed) => {
+        gl.viewport(0, 0, canvas.width, canvas.height);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        if (changed) gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
+        gl.uniform2f(u.view, scene.width, scene.height);
+        gl.uniform2f(u.origin, scene.x, scene.y);
+        gl.uniform2f(u.shift, scene.shiftX, scene.shiftY);
+        gl.uniform1f(u.dpr, scene.dpr);
+        gl.uniform1fv(u.edges, scene.edges);
+        gl.uniform1fv(u.kinds, scene.kinds);
+        gl.uniform1fv(u.gain, scene.gain);
+        gl.drawArrays(gl.POINTS, 0, data.length / 6);
+      };
+    }
   }
 
   // WebGL nélkül: ugyanaz a kép sima vászonra (állókép, mozgás nélkül).
@@ -546,13 +573,7 @@
       host.prepend(this.layer);
       this.render = createRenderer(this.canvas);
       this.frozen = still || !this.render;
-      if (!this.render) {
-        // Egy vászon csak egyféle rajzolót adhat: a sikertelen WebGL után új kell.
-        const fresh = document.createElement('canvas');
-        this.canvas.replaceWith(fresh);
-        this.canvas = fresh;
-        this.render = createFlatRenderer(fresh);
-      }
+      if (!this.render) this.flat();
       if (!this.render) return;
       this.scene = {
         width: 1, height: 1, x: 0, y: 0, dpr: 1, shiftX: 0, shiftY: 0,
@@ -569,6 +590,15 @@
       this.animating = false;
       this.scrollY = window.scrollY;
       this.frame = this.frame.bind(this);
+    }
+
+    // WebGL nélkül (vagy ha a shader nem fordult le) állókép sima vászonra. Egy vászon csak egyféle rajzolót adhat, ezért új kell.
+    flat() {
+      const fresh = document.createElement('canvas');
+      this.canvas.replaceWith(fresh);
+      this.canvas = fresh;
+      this.render = createFlatRenderer(fresh);
+      this.frozen = true;
     }
 
     // Az élő létszámok (a főoldalon): hány pont legyen, és ebből mennyi világos (online), mennyi piros (hangban).
@@ -1064,6 +1094,14 @@
     return crowd;
   }
 
+  // Ha az oldal oldalváltással (View Transitions) érkezett, megvárja a végét (legfeljebb 1 mp-ig). A pagereveal az első
+  // képkocka előtt fut le, ezért egy képkockányi várakozás után már biztosan tudni, volt-e átúszás (boot.js).
+  async function transitionDone() {
+    await new Promise((resolve) => { requestAnimationFrame(resolve); });
+    if (!window.cs2hunTransition) return;
+    await Promise.race([window.cs2hunTransition, new Promise((resolve) => { setTimeout(resolve, 1000); })]);
+  }
+
   async function setupField(host) {
     const field = new Field(host);
     if (!field.render || !field.slots.length) return;
@@ -1089,6 +1127,11 @@
     } else {
       await ready;
       field.allocate(clamp(Number(host.dataset.count) || 1500, 100, 8000));
+    }
+    await transitionDone();
+    if (field.render.ready && !(await field.render.ready)) {
+      field.flat();
+      if (!field.render) return;
     }
     field.start();
     host.classList.add('has-field');

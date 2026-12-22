@@ -79,6 +79,9 @@ szív, kés), ott nincs is felirat. Az egér célkereszt lesz fölötte, kattint
   a rács körüli kis eltérés pontonként állandó). A főoldal vászna nem ragad a képernyőhöz: 140% magas, a tartalommal görög
   (a böngésző görgeti), és a `dots.js` csak akkor teszi arrébb, ha a képernyő a széléhez ér (`nextAnchor`). Így görgetés
   közben nincs képkockánkénti újrarajzolás, és a pontok nem késnek a szöveg mögött. Ezt ne állítsd vissza `sticky`-re.
+- A mező csak az oldalváltás (View Transitions) vége után indul (`boot.js`: `window.cs2hunTransition`, `dots.js`:
+  `transitionDone`), és a shaderek a `KHR_parallel_shader_compile`-lal a háttérben fordulnak: így a főoldalra lépéskor az
+  átúszás nem akad meg.
 
 ## Akadásmentesség: animációs szabályok
 
