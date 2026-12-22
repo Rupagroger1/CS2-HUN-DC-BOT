@@ -28,8 +28,9 @@ main[data-field] > .field {
   padding-top: var(--nav-h);
 }
 
-/* Asztali nézet: a cím teljes szélességben, alatta balra a szöveg és a gombok, mellettük jobbra a térkép, legalul a számok.
-   A térkép a saját rácscellájában marad, így sem a szövegre, sem a gombokra, sem a számokra nem lóg rá. */
+/* Asztali nézet: a cím teljes szélességben, alatta balra a szöveg és a gombok, jobbra a térkép, legalul a számok.
+   A térkép a cím mellé felfelé, széles képernyőn a tartalomsávon túl jobbra is nőhet: Magyarország északnyugati sarka
+   alacsonyan van, így a cím vége fölé nem ér. A próba (pontonként) minden szélességen ellenőrzi, hogy semmire nem lóg rá. */
 .hero__inner {
   display: grid;
   grid-template-columns: minmax(0, 30rem) minmax(0, 1fr);
@@ -49,12 +50,13 @@ main[data-field] > .field {
 
 .hero__map {
   grid-column: 2;
-  grid-row: 2 / 5;
-  align-self: center;
+  --map-out: min(max(var(--gutter), (100vw - var(--container)) / 2) - 24px, 220px);
+  grid-row: 1 / 5;
+  align-self: end;
   justify-self: end;
-  width: min(100% + var(--gutter) * 0.5, 900px, calc((min(100svh - var(--nav-h), 900px) - 360px) * 1.63));
+  width: min(100% + var(--map-out), 1100px, calc((min(100svh - var(--nav-h), 900px) - 250px) * 1.63));
   min-width: min(100%, 360px);
-  margin: 24px calc(var(--gutter) * -0.5) 28px 0;
+  margin: 0 calc(var(--map-out) * -1) 28px 0;
   aspect-ratio: 1000 / 613;
 }
 
