@@ -52,9 +52,9 @@ public sealed partial class CS2HUNPlugin
         // A kezdés ideje a szerver órája szerint, a naplósor alakjában (a bot ebből tudja, melyik párbajról szól a jelzés).
         public string? StartClock { get; set; }
         public bool Forfeited { get; set; }
-        // Csak a dupla fegyverelővétel próbájában más, mint A (RoundTest.cs, DrawTest.cs): a párbaj módja; kellett-e javítani;
-        // és a próbázó kiosztása a számlálóban.
-        public DrawMode Mode { get; init; } = DrawMode.A;
+        // Hogyan indul: élesben P, a képkocka elején (FrameStart.cs); más csak a !proba-val (RoundTest.cs, DrawTest.cs).
+        // Kellett-e a kezdésén javítani, és a próbázó kiosztása a számlálóban.
+        public DrawMode Mode { get; init; } = DrawMode.P;
         public bool Repaired { get; set; }
         public Dictionary<ulong, DrawTest.Give> TestGives { get; } = new();
         public ulong Other(ulong id) => id == A ? B : A;
@@ -225,7 +225,8 @@ public sealed partial class CS2HUNPlugin
         LoadDuelWatch();
         // !párbaj, !duel, !challenge: kihívás a játékban (DuelChallenge.cs).
         LoadDuelChallenge();
-        // A dupla fegyverelővétel próbája (RoundTest.cs): csak annál fut, aki bekapcsolja (!proba, root admin).
+        // A párbajok kezdése a képkocka elején (FrameStart.cs), és az összehasonlító próbája (!proba, root admin; RoundTest.cs).
+        LoadFrameStart();
         LoadRoundTest();
         // A pályák, ahol tud / nem tud bot belépni (NoBotMaps.cs).
         LoadBotMaps();
@@ -336,6 +337,7 @@ public sealed partial class CS2HUNPlugin
         _mapEnding = false;
         _mapVoteSince = 0;
         ResetMapVotePause();
+        _frameStart.Clear();
         ResetRoundTest();
         // Pályaváltáskor a CS2 kiteszi a botot: nulláról indulunk, hogy a bot_quota tényleg változzon (BotFiller.cs).
         _botFiller.Reset();
@@ -655,8 +657,8 @@ public sealed partial class CS2HUNPlugin
         _arenaReportAt = now + 60_000;
         var players = ArenaPlayers().ToList();
         if (players.Count == 0 && _duelsStarted == 0) return;
-        Logger.LogInformation("CS2HUN: aréna az utolsó percben: {Duels} párbaj indult, {Decals} folttörlés, {Rescued} kimentés a kezdődobozból, {Commence} kimaradt újraindítás; most {Active} párbaj, {Waiting} várakozó, {Players} játékos ({Bots} bot, bot_quota {Quota}), {Arenas} aréna (ebből {Used} különbözőben indult párbaj), {KnifeFixes} késről fegyverre váltás; várakozás a sorban (emberek, a halál utáni {Respawn:0.0} mp nélkül): {Waits} párosítás, átlag {WaitAvg:0.0} mp, leghosszabb {WaitMax:0.0} mp, {Target:0} mp fölött {WaitsOverTarget}, {Limit:0} mp fölött {WaitsLong}; visszavágó {Rematches} ({ThirdInRow} harmadszor egymás után, {HumanDuels} emberi párbajból); pálya: {Map}.",
-            _duelsStarted, _decalClears, _rescued, _commenceSkipped, _duelOf.Values.Distinct().Count(d => !d.Over), _matchmaker.Count, players.Count, players.Count(p => p.IsBot), BotQuota(), _arenaList.Count, _arenasUsed.Count, _knifeFixes,
+        Logger.LogInformation("CS2HUN: aréna az utolsó percben: {Duels} párbaj indult, {Decals} folttörlés, {Rescued} kimentés a kezdődobozból, {Commence} kimaradt újraindítás; most {Active} párbaj, {Waiting} várakozó, {Players} játékos ({Bots} bot, bot_quota {Quota}), {Arenas} aréna (ebből {Used} különbözőben indult párbaj), {KnifeFixes} késről fegyverre váltás, {Repaired} javított párbajkezdés, {Late} párbajnál kesztyű miatt később jövő fegyver; várakozás a sorban (emberek, a halál utáni {Respawn:0.0} mp nélkül): {Waits} párosítás, átlag {WaitAvg:0.0} mp, leghosszabb {WaitMax:0.0} mp, {Target:0} mp fölött {WaitsOverTarget}, {Limit:0} mp fölött {WaitsLong}; visszavágó {Rematches} ({ThirdInRow} harmadszor egymás után, {HumanDuels} emberi párbajból); pálya: {Map}.",
+            _duelsStarted, _decalClears, _rescued, _commenceSkipped, _duelOf.Values.Distinct().Count(d => !d.Over), _matchmaker.Count, players.Count, players.Count(p => p.IsBot), BotQuota(), _arenaList.Count, _arenasUsed.Count, _knifeFixes, _startsRepaired, _lateLoadouts,
             Math.Max(0.05f, Config.Arena.RespawnDelaySeconds), _waits, _waits > 0 ? _waitSumMs / 1000.0 / _waits : 0.0, _waitMaxMs / 1000.0,
             TargetWaitMs / 1000.0, _waitsOverTarget, LongWaitMs / 1000.0, _waitsLong, _rematches, _thirdInRow, _humanDuels, Server.MapName);
         _duelsStarted = 0;
@@ -673,6 +675,8 @@ public sealed partial class CS2HUNPlugin
         _commenceSkipped = 0;
         _arenasUsed.Clear();
         _knifeFixes = 0;
+        _startsRepaired = 0;
+        _lateLoadouts = 0;
     }
 
     // Mennyit várt az ember a sorban a párbaja előtt (a percenkénti naplósorba). A két határ a tulajdonosé (2026-12-08):
@@ -791,8 +795,8 @@ public sealed partial class CS2HUNPlugin
             ? ArenaRules.SpawnLoadoutDelay
             : ArenaRules.LoadoutDelayFor(RespawnsWithGloves(playerA, teamA) || RespawnsWithGloves(playerB, teamB));
         void PlaceBoth() => PlaceDuel(duel, playerA, teamA, playerB, teamB);
-        // A próba egyes módjai a következő képkocka elejére várnak (RoundTest.cs); máskor rögtön.
-        if (!PlaceAtFrameStart(duel, PlaceBoth)) PlaceBoth();
+        // A következő képkocka elején, a játék saját lépésében (FrameStart.cs): így nem jön elő kétszer a fegyver.
+        if (!AtFrameStart(duel, PlaceBoth)) PlaceBoth();
     }
 
     private void PlaceDuel(ArenaDuel duel, CCSPlayerController playerA, CsTeam teamA, CCSPlayerController playerB, CsTeam teamB)
@@ -805,6 +809,8 @@ public sealed partial class CS2HUNPlugin
         EquipAtSpawn(playerA);
         EquipAtSpawn(playerB);
         AfterTestPlaced(duel, playerA, playerB);
+        if (duel.LoadoutDelay > 0f) _lateLoadouts += 1;
+        CheckStartLater(duel);
     }
 
     private void EquipAtSpawn(CCSPlayerController player)
@@ -944,8 +950,8 @@ public sealed partial class CS2HUNPlugin
             After(left, () => ArenaSafely(() => GiveLoadout(player, duel, token, placedAt)));
             return;
         }
-        // A próba egyes módjainál (RoundTest.cs) a késve jövő fegyver is a képkocka elején jár; máskor rögtön.
-        if (GiveAtFrameStart(duel, () => GiveLoadout(player, duel, token, placedAt))) return;
+        // A kesztyű miatt később jövő fegyver időzítőből, a képkocka után érne ide: az is a képkocka elején jár (FrameStart.cs).
+        if (AtFrameStart(duel, () => GiveLoadout(player, duel, token, placedAt))) return;
         _equipToken.Remove(id);
         var loadout = duel.Loadout;
         // Sorrend: kés, pisztoly, elsődleges fegyver (ArenaRules.GiveOrder): az utoljára kapott kerül kézbe.
@@ -1346,6 +1352,7 @@ public sealed partial class CS2HUNPlugin
         _returning.Clear();
         _placeOnSpawn.Clear();
         _equipToken.Clear();
+        _frameStart.Clear();
         _matchmaker.Clear();
         foreach (var player in ArenaPlayers()) JoinArena(player);
         // A kör újraindítása a plugin entitásait is törli: a felirat újra (a pálya entitásai a következő pillanatra készek).

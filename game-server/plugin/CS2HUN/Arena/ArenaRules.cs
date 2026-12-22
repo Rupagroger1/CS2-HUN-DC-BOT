@@ -129,6 +129,7 @@ internal static class ArenaRules
     // kiosztásnál kettőt, nagyobb pingnél gyakrabban, skin, kártya, kés és újraéledés nélkül is. A hivatalos játék és a
     // deathmatch pluginok a fegyvert a születés képkockájában adják: a gép a születést és a kézben lévő fegyvert egy
     // frissítésben kapja. Ha a születéskor a kesztyűhöz nem kell a WeaponPaints-nek nyúlnia (nincs „lastinv”), így megy.
+    // Ez magában nem volt elég: az is számít, hogy a képkocka melyik pontján történik (2026-12-22, FrameStart.cs).
     public const float SpawnLoadoutDelay = 0f;
 
     // Kesztyű újraéledéskor (2026-12-14, a tulajdonos két videója: újraéledő vesztesként és újraéledő győztesként is

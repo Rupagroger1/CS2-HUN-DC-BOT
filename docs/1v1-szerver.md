@@ -678,6 +678,11 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           gépnek, ami a már ott lévő kést venné elő, ezért ilyenkor maradt a 0,4 mp (mindkét játékosnál). Ha a WeaponPaints
           születéskori kezelőjének átvétele nem sikerül, minden a régi módon (0,2 / 0,4 mp). Ha a teste valamiért mégsem él
           a Respawn után, a `player_spawn` utáni képkocka teszi a helyére, ahogy eddig.
+          **A kezdés a képkocka elején** (2026-12-22, `FrameStart.cs`): a fenti változat után is maradt dupla (30 párbajból kb.
+          3–5). A plugin időzítői a képkocka szimulációja után futnak, ezért az ott újraélesztett test születése csak a
+          következő képkockában zárult le, miközben a fegyver már a kezében volt. A helyére tevés, az újraélesztés és a fegyver
+          azóta a következő képkocka elején, a játék saját lépésében megy (`OnServerPreEntityThink`): a tulajdonos így 30
+          párbajból egy duplát sem látott, ugyanolyan gyors újrakezdéssel. A próbák és a mérések: `docs/ujraepites.md`.
           A fegyverek neve mindenhol (kártya, menü, weboldal) a játékbeli: **SSG 08**,
           **Desert Eagle** (2026-11-10, átnézés: korábban helyenként „Scout” és „Deagle” állt);
         - **EGYÉB KÖRÖK** (2026-11-10, átnézés): a Desert Eagle-, a kés- és (2026-12-04 óta) az R8 Revolver-kör a
