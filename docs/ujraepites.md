@@ -231,7 +231,8 @@ után) a 30 párbajban nem fordult elő; annak a kiosztása is a képkocka elej�
 - **Biztonság:** ha a képkocka eleje 0,2 mp-ig nem jönne meg, a párbaj a régi módon indul. A kezdés után 0,25 mp-cel a
   plugin ellenőrzi, hogy mindkét játékos él-e, a helyére került-e és van-e fegyvere, és pótolja, ami hiányzik.
 - **Figyelés:** a naplóban a percenkénti „aréna az utolsó percben” sor mutatja, hány párbajkezdést kellett javítani, és
-  hánynál jött a fegyver a kesztyű miatt később. A javításokról külön sor is van („párbajkezdés javítva”).
+  hánynál jött a fegyver a kesztyű miatt később. A javításokról külön sor is van („párbajkezdés javítva”). A `console` művelet az
+  egész napot összesíti („Párbajkezdés a képkocka elején”). A duplát a szerver nem látja, azt csak a játékosok.
 - **Ha mégis előjönne:** `!proba a` a régi utat kapcsolja vissza a saját párbajainkra, hogy össze lehessen vetni a kettőt.
   Utána az M jön (`!proba m`), lásd lent.
 

@@ -867,6 +867,9 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
       `${stamp(3)} [INFO] plugin:CS2HUN CS2HUN: próba: mérés 11 (M, játék lépése): ${Array.from({ length: 9 }, (_, i) => `+${i} ak47 elő DEPLOY@${i * 16}/${i} lő 64 köv 0 szül 00/3 óra ${i}`).join(' | ')} | mérés-vége`,
       `${stamp(3)} [INFO] plugin:CS2HUN CS2HUN: próba: állás: A: 1 dupla / 6 kiosztás`,
       `${stamp(2)} [INFO] plugin:CS2HUN CS2HUN: aréna az utolsó percben: 3 párbaj indult, 0 folttörlés, 0 kimentés a kezdődobozból, 0 kimaradt újraindítás; most 1 párbaj, 0 várakozó, 2 játékos (1 bot, bot_quota 1), 16 aréna (ebből 1 különbözőben indult párbaj), 0 késről fegyverre váltás; pálya: aim_redline.`,
+      // A párbajkezdések napi összesítése (FrameStart.cs): a percsorokból, a javítások külön.
+      ...[[12, 1, 2], [9, 0, 1]].map(([duels, repaired, late]) => `${stamp(2)} [INFO] plugin:CS2HUN CS2HUN: aréna az utolsó percben: ${duels} párbaj indult, 0 folttörlés, 0 kimentés a kezdődobozból, 0 kimaradt újraindítás; most 1 párbaj, 0 várakozó, 2 játékos (0 bot, bot_quota 0), 16 aréna (ebből 1 különbözőben indult párbaj), 0 késről fegyverre váltás, ${repaired} javított párbajkezdés, ${late} párbajnál kesztyű miatt később jövő fegyver; várakozás a sorban (emberek, a halál utáni 1.0 mp nélkül): ${duels} párosítás, átlag 0.1 mp, leghosszabb 0.4 mp, 2 mp fölött 0, 5 mp fölött 0; visszavágó 0 (0 harmadszor egymás után, ${duels} emberi párbajból); pálya: aim_redline.`),
+      `${stamp(2)} [WARN] plugin:CS2HUN CS2HUN: aréna: párbajkezdés javítva: a(z) 1. játékos nem kapott fegyvert (mód: P).`,
       `${stamp(2)} [INFO] plugin:CS2HUN CS2HUN: weboldali skinek betöltve: Kamu (most T) – T oldalon nincs kesztyű, CT oldalon kesztyű 5030 [festés 10006, minta 0, kopás 0.01]; a következő párbajától látszik.`,
       '',
     ].join('\n'), Date.now() - 1000);
@@ -877,6 +880,9 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
       /hiba-jellegű: 11 – ismert, ártalmatlan: 10, figyelendő: 1/.test(out) && /1× a botok útkeresése/.test(out) && /2× textúra\/lightmap/.test(out) && /1× librenderdoc\.so/.test(out) && /1× egy könyvtár betöltése nem sikerült/.test(out) && !/\| L 10\/27\/2026/.test(out), out);
     check('konzol: az ismeretlen hiba figyelendőként, szó szerint', /Figyelendő sorok:\n {2}\| Host_Error: kamu motorhiba a próbához/.test(out), out);
     check('konzol: a titkok (RCON, GSLT, napló-kulcs) rejtve', !out.replace(`::add-mask::${GSLT}`, '').includes(GSLT) && !out.includes('rcon-titok-55') && !out.includes(LOG_KEY), out);
+    check('napló: a párbajkezdések napi összesítése, a javítással, és a párosításé is megmarad',
+      /21 párbaj indult, 1 kezdést kellett javítani, 3 párbajnál jött a fegyver a kesztyű miatt később\n {2}[0-9:]{5} {2}párbajkezdés javítva: a\(z\) 1\. játékos nem kapott fegyvert \(mód: P\)\./.test(out)
+      && /2 perc párosítással, 21 párosítás;/.test(out), out);
     check('napló: a hibák csoportosítva, az okkal (a belső kivétel), az újak jelölve',
       /CounterStrikeSharp-napló: 7 hiba \(6 féle\), ebből az utolsó 3 órában: 5/.test(out) && /2× \(utoljára [0-9:]+, ÚJ\) \[EROR\] \(cssharp:Core\) Error invoking callback\n {6}↳ System\.FormatException: Input string/.test(out)
       && /1× \(utoljára [0-9:]+\) \[EROR\] plugin:Regi/.test(out) && /Napló: log-all20261027\.txt/.test(out), out);

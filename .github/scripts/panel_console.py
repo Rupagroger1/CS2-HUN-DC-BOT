@@ -471,6 +471,10 @@ ARENA_LINE = re.compile(
     r"leghosszabb (?P<max>[\d.,]+) mp, (?:2 mp fölött (?P<target>\d+), )?5 mp fölött (?P<over>\d+)"
     r"(?:; visszavágó (?P<rematch>\d+) \((?P<third>\d+) harmadszor egymás után, (?P<human>\d+) emberi párbajból\))?")
 
+# A percsor párbajkezdési része (2026-12-22 óta, FrameStart.cs: a kezdés a képkocka elején), és a javítások külön sorai.
+START_PART = re.compile(r"(?P<repaired>\d+) javított párbajkezdés, (?P<late>\d+) párbajnál kesztyű miatt később jövő fegyver")
+START_LINE = re.compile(r"CS2HUN: aréna: (?P<what>párbajkezdés javítva: .*|a képkocka eleje nem jött meg.*)")
+
 
 # A percsor állapota a perc végén: „most 1 párbaj, 0 várakozó, 2 játékos (1 bot, bot_quota 1)”.
 ARENA_NOW = re.compile(r"most \d+ párbaj, \d+ várakozó, \d+ játékos \([^)]*\)")
@@ -502,7 +506,7 @@ def ping_total(rows):
 
 def perf_report(text, limit=150):
     """A CS2HUN plugin teljesítmény-, akadás- és párosítási sorai egy CounterStrikeSharp-naplóból, összesítve."""
-    rows, hitches, arena = [], [], []
+    rows, hitches, arena, starts, fixes = [], [], [], [], []
     for line in text.splitlines():
         entry = CSS_ENTRY.match(line)
         if not entry:
@@ -521,8 +525,15 @@ def perf_report(text, limit=150):
         if match:
             hitches.append((stamp, {key: number(value) for key, value in match.groupdict().items()}))
             continue
+        match = START_LINE.search(message)
+        if match:
+            fixes.append((stamp, match.group("what")))
+            continue
         match = ARENA_LINE.search(message)
         if match:
+            start = START_PART.search(message)
+            if start:
+                starts.append((int(match.group("duels")), int(start.group("repaired")), int(start.group("late"))))
             values = {key: number(value) for key, value in match.groupdict().items() if value is not None}
             now = ARENA_NOW.search(message)
             values["now"] = now.group(0) if now else ""
@@ -556,6 +567,16 @@ def perf_report(text, limit=150):
     print(f"Akadás-figyelmeztetés (250 ms-nál hosszabb szünet, játékossal): {len(hitches)} db")
     for stamp, h in hitches[-10:]:
         print(f"  {stamp}  {h['gap']:.0f} ms, {h['players']:.0f} játékos; plugin {h['plugin']:.1f} ms, GC {h['gc']:.1f} ms")
+
+    # A duplát a szerver nem látja: ez csak azt mutatja, hogy a kezdés maga rendben ment-e.
+    print("=== Párbajkezdés a képkocka elején (a percenkénti aréna-sorokból) ===")
+    if starts:
+        print(f"{sum(s[0] for s in starts)} párbaj indult, {sum(s[1] for s in starts)} kezdést kellett javítani, "
+              f"{sum(s[2] for s in starts)} párbajnál jött a fegyver a kesztyű miatt később")
+    else:
+        print("  (nincs ilyen sor ebben a naplóban)")
+    for stamp, what in fixes[-20:]:
+        print(f"  {stamp}  {what}")
 
     print("=== Párosítás (a percenkénti aréna-sorok, emberek; a halál utáni 1 mp nélkül) ===")
     busy = [(stamp, a) for stamp, a in arena if a["pairs"] > 0]
