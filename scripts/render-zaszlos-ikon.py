@@ -23,6 +23,7 @@ import tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'scripts', 'brand'))
 import katona  # noqa: E402
+import mellkep  # noqa: E402
 
 ARGS = sys.argv[1:]
 DRAFT = '--proba' in ARGS
@@ -68,12 +69,128 @@ def black_steel():
     return m, where
 
 
-def scene(size, samples, **fabric):
-    """Az ikon jelenete; fabric: a selyem beállításai. Vissza: a mozgatható részek."""
+def server_emblem(mark, steel):
+    """A szerverikon jele: C, álló katona, S. Vissza: fogópontok név szerint, a testek, és a többi mozgatható rész."""
+    from blender3d import add
+    from dombormu import chamfer, relief
+    hold, objects = {}, []
+    for name, x, y in (('katona', 252, 349), ('C', 134, 269), ('S', 366, 269)):  # részenként egy fogópont: e körül billen
+        hold[name] = add(name, None)
+        hold[name].parent = mark
+        hold[name].location = (*place(x, y), FRONT)
+
+    def solid(part, name, shape, profile, level=0.0, depth=6):
+        for loops in katona.loops(shape):
+            obj = relief(name, loops, profile, steel, UNIT, AT, FRONT + level * LAYER * UNIT, depth=depth + level * LAYER)
+            obj.parent = hold[part]
+            obj.location = -hold[part].location
+            objects.append(obj)
+
+    for name, shape, level in katona.soldier():
+        thin = name == 'fegyver'
+        solid('katona', name, shape, chamfer(.7 if thin else 1.0, .8 if thin else 1.1, .18), level)
+    for name, shape, level in katona.soldier_details():
+        solid('katona', name, shape, chamfer(.35, .4, .1, .5), level, 2)
+    # a betűk élén széles letörés, beljebb egy vékony, a körvonalat követő vésett vonal
+    edge = chamfer(1.7, 1.9, .28, 3.2)
+    groove = [(5.6, 3.2), (6.5, 2.86), (7.4, 3.2)]
+    for name, shape in katona.letters().items():
+        solid(name, name, shape, edge + groove, depth=6)
+    return hold, objects, {}
+
+
+# --- A bot profilképének jele: a katona közelről ---------------------------------------------------------------------------------
+
+BOT_LAYER = 5.0             # a mellkép rétegei közti lépcső, képpontban
+
+
+def dome(width, height, steps=7):
+    """Domborodó felület: a peremtől befelé negyed ellipszis, a közepe sík."""
+    return [(width * (1 - math.cos(a)), height * math.sin(a)) for a in (math.pi / 2 * i / steps for i in range(steps + 1))]
+
+
+def gear(name, color, rough, grain, bump, edge):
+    """Matt szövet vagy gumi: a peremén, ahol elfordul, enyhén világosabb, így a rétegek feketén is elválnak."""
+    from blender3d import Nodes, material, shader
+    m = material(name, color, 0, rough)
+    n, b = Nodes(m), shader(m)
+    b.inputs['Specular IOR Level'].default_value = .30
+    slope = n.new('SeparateXYZ', Vector=n.new('TexCoord').outputs['Normal']).outputs[2]
+    n.put(b.inputs['Base Color'], n.mix(n.remap(slope, .55, .98, 1, 0, smooth=True), (*color, 1), (*edge, 1)))
+    n.put(b.inputs['Normal'], n.bump(n.noise(n.coords(), grain, 3), bump, .004))
+    return m
+
+
+def amber():
+    """A szemüveg lencséje: belülről világító borostyán. Vissza: az anyag és a fénye."""
+    from blender3d import Nodes, material, shader
+    m = material('borostyan', (.12, .025, .002), 0, .10, 1)
+    n, b = Nodes(m), shader(m)
+    x, y = n.new('SeparateXYZ', Vector=n.coords()).outputs[:2]
+    left, top, k = mellkep.HEAD
+    at = place(left + 76 * k, top + 60 * k)      # a lencse közepe
+    x, y = n.math('SUBTRACT', x, at[0]), n.math('SUBTRACT', y, at[1])
+    color = n.mix(n.remap(y, -10 * k * UNIT, 10 * k * UNIT, 0, 1), (.95, .22, .008, 1), (1, .62, .10, 1))
+    streak = n.math('ABSOLUTE', n.math('SUBTRACT', n.math('SUBTRACT', x, n.math('MULTIPLY', y, .55)), .035))
+    n.put(b.inputs['Emission Color'], n.mix(n.remap(streak, .018, .024, .62, 0, smooth=True), color, (1, .86, .50, 1)))
+    b.inputs['Emission Strength'].default_value = .85
+    return m, b.inputs['Emission Strength']
+
+
+def bot_emblem(mark, steel):
+    """A bot jele: a rádiós katona mellképe, világító szemüveggel, a vállán arany tulipánnal."""
+    from blender3d import add
+    from dombormu import chamfer, metal, relief
+    hold, objects = {}, []
+    mark.scale, mark.location = (.96, .96, .96), (-.012, 0, .01)    # hogy a kör alakú vágásban a csőszájnak is maradjon helye
+    for name, x, y in (('test', 160, 512), ('fej', *mellkep.NECK), ('fegyver', 230, 330)):
+        hold[name] = add(name, None)
+        hold[name].parent = mark
+        hold[name].location = (*place(x, y), FRONT)
+    cloth = gear('ruha', (.0085, .009, .0118), .60, 95, .30, (.095, .098, .108))
+    rubber = gear('gumi', (.0125, .013, .0155), .44, 60, .10, (.14, .144, .155))
+    gold = metal('arany', (.86, .47, .10), .24)
+    glass, light = amber()
+    # varrott szövet: letört él, vele párhuzamosan egy bemélyedő varrás, befelé enyhe domborodás
+    sewn = lambda puff=3.0, reach=24: chamfer(2.2, 2.4, .45, 3) + [(7.6, 3.1), (8.4, 2.5), (9.2, 3.1), (13, 3.5), (reach * .7 + 4, 3 + puff * .85), (reach + 9, 3 + puff)]
+    plain = chamfer(1.8, 2.0, .4, 2.6) + [(7, 3.2), (12, 3.6)]
+    profiles = {'torzs': sewn(4, 40), 'kar': sewn(4.5, 30), 'hatso kar': plain, 'nyak': plain, 'arc': dome(12, 5), 'melleny': sewn(1.5, 40), 'alkar': sewn(3.5, 20), 'heveder': plain, 'tarzseb': plain,
+                'mandzsetta': plain, 'hatso kez': plain, 'elso kez': plain, 'konyok': plain, 'mikrofon': dome(2.8, 2.8), 'antenna': dome(2.8, 2.8),
+                'sisak': chamfer(1.8, 2.2, .4, 3) + [(7, 4.2), (12, 5.8), (18, 7.0), (26, 7.8), (36, 8.2)], 'fulhallgato': dome(6, 5), 'keret': dome(4.5, 4),
+                'rogzito': chamfer(2.2, 2.2, .4)}
+    matte = ('torzs', 'melleny', 'kar', 'alkar', 'hatso kar', 'nyak', 'arc', 'heveder', 'tarzseb', 'mandzsetta')
+    grip = ('hatso kez', 'elso kez', 'konyok', 'mikrofon', 'antenna', 'markolat')
+    head = ('arc', 'mikrofon', 'keret', 'sisak', 'sin', 'rogzito', 'fulhallgato')
+    body = ('antenna', 'torzs', 'melleny', 'nyak', 'heveder', 'tarzseb')
+
+    def solid(part, name, shape, profile, mat, level, depth=6):
+        for loops in katona.loops(shape):
+            obj = relief(name, loops, profile, mat, UNIT, AT, FRONT + level * BOT_LAYER * UNIT, depth=depth)
+            obj.parent = hold[part]
+            obj.location = -hold[part].location
+            objects.append(obj)
+
+    part_of = lambda name: 'fej' if name in head else 'test' if name in body else 'fegyver'
+    for name, shape, level in mellkep.layers():
+        mat = rubber if name in grip else cloth if name in matte else steel
+        solid(part_of(name), name, shape, profiles.get(name) or chamfer(1.7, 1.8, .3), mat, level, 6 + level * BOT_LAYER)
+    for name, shape, level in mellkep.details():
+        part = 'fej' if name in ('perem', 'gomb', 'csavar') else 'test' if name in ('sor', 'fedel') else 'fegyver'
+        style = {'ujj': (dome(3.8, 3.4, 5), rubber), 'parna': (plain, rubber), 'sor': (dome(2, 1.6, 4), cloth), 'fedel': (plain, cloth), 'redo': (dome(2.6, 1.5, 5), cloth)}
+        profile, mat = style.get(name) or (chamfer(.9, 1.0, .2, 1.2), steel)
+        solid(part, name, shape, profile, mat, level, 4)
+    solid('fej', 'lencse', mellkep.lens(), dome(10, 4), glass, 3.0, 2)
+    for loops in mellkep.patch().values():
+        solid('fegyver', 'jelveny', katona.Polygon(loops[0], loops[1:]), chamfer(.7, .8, .15, 1), gold, 6.1, 3)
+    return hold, objects, dict(lens=light)
+
+
+def scene(size, samples, emblem=server_emblem, **fabric):
+    """Az ikon jelenete; emblem: a jel, fabric: a selyem beállításai. Vissza: a mozgatható részek."""
     import bpy
     from blender3d import add, aim, area, new_scene
     import numpy as np
-    from dombormu import card, chamfer, group, relief, smoothstep
+    from dombormu import card, group, smoothstep
     from selyem import Silk, silk_material
 
     view = new_scene(size, size, samples, (.03, .031, .034))
@@ -87,31 +204,8 @@ def scene(size, samples, **fabric):
     silk = Silk(cloth)
     steel, shine = black_steel()
     mark = add('jel', None)     # ez fogja össze a jel részeit, ennek a forgatásával dől meg az egész
-    parts, hold = {'katona': [], 'C': [], 'S': []}, {}
-    for name, x, y in (('katona', 252, 349), ('C', 134, 269), ('S', 366, 269)):  # részenként egy fogópont: e körül billen
-        hold[name] = add(name, None)
-        hold[name].parent = mark
-        hold[name].location = (*place(x, y), FRONT)
-
-    def solid(part, name, shape, profile, level=0.0, depth=6):
-        for loops in katona.loops(shape):
-            obj = relief(name, loops, profile, steel, UNIT, AT, FRONT + level * LAYER * UNIT, depth=depth + level * LAYER)
-            obj.parent = hold[part]
-            obj.location = -hold[part].location
-            parts[part].append(obj)
-
-    for name, shape, level in katona.soldier():
-        thin = name == 'fegyver'
-        solid('katona', name, shape, chamfer(.7 if thin else 1.0, .8 if thin else 1.1, .18), level)
-    for name, shape, level in katona.soldier_details():
-        solid('katona', name, shape, chamfer(.35, .4, .1, .5), level, 2)
-    # a betűk élén széles letörés, beljebb egy vékony, a körvonalat követő vésett vonal
-    edge = chamfer(1.7, 1.9, .28, 3.2)
-    groove = [(5.6, 3.2), (6.5, 2.86), (7.4, 3.2)]
-    for name, shape in katona.letters().items():
-        solid(name, name, shape, edge + groove, depth=6)
-
-    only = group([o for objects in parts.values() for o in objects], 'acel')
+    hold, objects, extra = emblem(mark, steel)
+    only = group(objects, 'acel')
     # a redőket alacsonyról jövő fény rajzolja ki; ennek a jel nem vet árnyékot, mert az hosszan elnyúlna a fehér sávon
     folds = area((-6.4, 5.6, 4.9), (0, 0, 0), 2.6, (1, .985, .96), 520)
     folds.light_linking.blocker_collection = group([silk.obj], 'redok')
@@ -125,7 +219,7 @@ def scene(size, samples, **fabric):
     # a sík lapokon ferde, puha fénysáv tükröződik (csak tükröződésben látszik, a színeket nem világosítja ki)
     glint = card((0, 0, 8.5), (0, 0, 0), (9, 9), lambda x, y: np.exp(-((x - .55 * y + 1.5) / .7) ** 2) * np.exp(-(y / 3.2) ** 4), GLOSS, over=True)
     glint[0].visible_diffuse = False
-    return dict(silk=silk, ember=ember, mark=mark, hold=hold, shine=shine)
+    return dict(silk=silk, ember=ember, mark=mark, hold=hold, shine=shine, **extra)
 
 
 def picture(render_size, size):
@@ -137,11 +231,11 @@ def picture(render_size, size):
     return finish(img, size / 512, glow=((4, .05),), sharpen=30)
 
 
-def icon():
+def icon(name='szerverikon.png', emblem=server_emblem):
     size, up, samples = (512, 1, 16) if DRAFT else (1024, 2, 48)
-    scene(size * up, samples)
+    scene(size * up, samples, emblem)
     os.makedirs(OUT, exist_ok=True)
-    out = os.path.join(OUT, 'szerverikon.png')
+    out = os.path.join(OUT, name)
     picture(size * up, size).save(out, optimize=True)
     print(f'{out}  {size}x{size}  {os.path.getsize(out) / 1e6:.2f} MB')
 
@@ -221,27 +315,40 @@ def actors(stage):
     return stage
 
 
-def move(stage, frame):
-    """Beállítja az adott kockát."""
-    import numpy as np
-    turn = 2 * math.pi
-    t = frame / FRAMES
-    since = ((frame - SHOT) % FRAMES) / FPS     # ennyi másodperc telt el a lövés óta
-    quiet = 1 - min(1, max(0, (since - 1.9) / .8))  # a lövés hatásai a kör végéig biztosan elülnek
+def ripple(stage, frame, cx, cy, high=.060):
+    """A selyem: állandó hullámzás, és a (cx, cy) pontból a SHOT kockában szétfutó gyűrű, nyomában a felizzó mintával.
 
-    # a selyem: állandó hullámzás és a csőtől szétfutó lökéshullám
-    cx, cy = place(*katona.MUZZLE)
+    Vissza: a gyűrű indulása óta eltelt másodpercek, és egy szorzó, amivel a hatásai a kör végéig elülnek.
+    """
+    import numpy as np
+    since = ((frame - SHOT) % FRAMES) / FPS
+    quiet = 1 - min(1, max(0, (since - 1.9) / .8))
     front = SPEED * since
 
     def gust(u, v):
         r = np.hypot(u - cx, v - cy)
         k = (r - front) / .17
-        return .060 * np.exp(-k * k) * np.cos(2.1 * k) * math.exp(-.75 * since) * np.clip(r / .12, 0, 1) * quiet
-    stage['silk'].pose(t, gust)
+        return high * np.exp(-k * k) * np.cos(2.1 * k) * math.exp(-.75 * since) * np.clip(r / .12, 0, 1) * quiet
+    stage['silk'].pose(frame / FRAMES, gust)
     ember = stage['ember']
     ember['x'].default_value, ember['y'].default_value = cx, cy
     ember['radius'].default_value = front
     ember['power'].default_value = 1.35 * quiet * math.exp(-.35 * since)
+    return since, quiet
+
+
+def shine(stage, frame):
+    """A fénycsík balról jobbra átfut a jelen."""
+    g = min(1, max(0, (frame - SHINE[0]) / (SHINE[1] - SHINE[0])))
+    stage['shine'].default_value = AWAY + 2 * abs(AWAY) * (.6 * g + .4 * g * g * (3 - 2 * g))
+
+
+def move(stage, frame):
+    """Beállítja az adott kockát."""
+    turn = 2 * math.pi
+    t = frame / FRAMES
+    cx, cy = place(*katona.MUZZLE)
+    since, quiet = ripple(stage, frame, cx, cy)     # a lövés óta eltelt idő; a lökéshullám a csőtől indul
 
     # a jel egésze lassan himbálózik, a betűk megbillennek, amikor eléri őket a hullám
     stage['mark'].rotation_euler = (math.radians(-1.6) * math.sin(turn * t), math.radians(4) * math.sin(turn * t), 0)
@@ -272,9 +379,47 @@ def move(stage, frame):
     hull.location = (x + .34 * q, y + 1.02 * q - 1.75 * q * q, FRONT + .05 + .42 * q)
     hull.rotation_euler = (math.radians(78 + 190 * q), math.radians(560 * q), math.radians(-70 - 420 * q))
 
-    # a fénycsík balról jobbra átfut a jelen
-    g = min(1, max(0, (frame - SHINE[0]) / (SHINE[1] - SHINE[0])))
-    stage['shine'].default_value = AWAY + 2 * abs(AWAY) * (.6 * g + .4 * g * g * (3 - 2 * g))
+    shine(stage, frame)
+
+
+# --- A bot animációja ------------------------------------------------------------------------------------------------------------
+# Ugyanaz a lobogó selyem, de lövés helyett rádiójel: a szemüveg fénye egy pillanatra elhalkul, aztán felfénylik, és a
+# fejhallgatóból induló gyűrű fut végig a zászlón. A katona közben lélegzik.
+
+def bot_actors(stage):
+    import bpy
+    from blender3d import add
+    lamp = bpy.data.lights.new('lencsefeny', 'POINT')
+    lamp.color, lamp.shadow_soft_size = (1, .48, .10), .08
+    stage['lamp'] = add('lencsefeny', lamp)
+    left, top, k = mellkep.HEAD
+    x, y = place(left + 92 * k, top + 62 * k)
+    stage['lamp'].location = (x + .05, y - .02, FRONT + .42)
+    stage['home'] = {name: tuple(o.location) for name, o in stage['hold'].items()}
+    return stage
+
+
+def bot_move(stage, frame):
+    turn = 2 * math.pi
+    t = frame / FRAMES
+    left, top, k = mellkep.HEAD
+    since, _ = ripple(stage, frame, *place(left + 33 * k, top + 66 * k), .052)
+
+    # lélegzés: a mellkas alig emelkedik, a fegyver és a fej ezt kissé késve követi
+    stage['mark'].rotation_euler = (math.radians(-.8) * math.sin(turn * t), math.radians(2.4) * math.sin(turn * t), 0)
+    for name, rise, tilt, late in (('test', .005, 0, 0), ('fegyver', .009, .55, .06), ('fej', .010, -.7, .10)):
+        x, y, z = stage['home'][name]
+        breath = math.sin(turn * (2 * t - late)) + math.sin(turn * late)    # az első kocka az állókép
+        stage['hold'][name].location = (x, y + rise * breath, z)
+        stage['hold'][name].rotation_euler = (0, 0, math.radians(tilt) * breath)
+
+    # a szemüveg: elhalkul, felfénylik, lassan visszaáll
+    before = (SHOT - frame) / FPS
+    dim = max(0, 1 - abs(before - .16) / .16) if before > 0 else 0
+    pulse = math.exp(-3.2 * since) * min(1, max(0, (1.6 - since) / .5))
+    stage['lens'].default_value = .85 * (1 - .72 * dim) + .75 * pulse
+    stage['lamp'].data.energy = 5.5 * pulse
+    shine(stage, frame)
 
 
 def gif(frames, out, step):
@@ -286,11 +431,11 @@ def gif(frames, out, step):
                     '-filter_complex', graph, '-loop', '0', out], check=True)
 
 
-def animation():
+def animation(name='szerverikon.gif', emblem=server_emblem, cast=actors, step_to=move):
     size, up, samples, step = (256, 1, 8, 2) if DRAFT else (512, 2, 12, 1)
     only = [int(f) for f in option('csak', '').split(',') if f]
     # a szövés szálai ekkora képen már nem látszanak, a GIF-et viszont a duplájára növelnék
-    stage = actors(scene(size * up, samples, weave=0))
+    stage = cast(scene(size * up, samples, emblem, weave=0))
     with tempfile.TemporaryDirectory() as tmp:
         frames = option('kockak', tmp)
         os.makedirs(frames, exist_ok=True)
@@ -298,18 +443,19 @@ def animation():
             path = os.path.join(frames, f'{i:03}.png')
             if os.path.exists(path) or only and frame not in only:
                 continue
-            move(stage, frame)
+            step_to(stage, frame)
             picture(size * up, size).save(path)
         if only:
             return
-        out = os.path.join(OUT, 'szerverikon.gif')
+        out = os.path.join(OUT, name)
         os.makedirs(OUT, exist_ok=True)
         gif(frames, out, step)
         print(f'{out}  {size}x{size}  {os.path.getsize(out) / 1e6:.2f} MB')
 
 
 if __name__ == '__main__':
-    commands = {'ikon': icon, 'animacio': animation}
+    commands = {'ikon': icon, 'animacio': animation, 'bot': lambda: icon('bot-ikon.png', bot_emblem),
+                'bot-animacio': lambda: animation('bot-ikon.gif', bot_emblem, bot_actors, bot_move)}
     chosen = [a for a in ARGS if not a.startswith('--')]
     if len(chosen) != 1 or chosen[0] not in commands:
         sys.exit(f'Használat: render-zaszlos-ikon.py {"|".join(commands)} [--proba] [--ki=mappa] [--kockak=mappa]')
