@@ -8,7 +8,7 @@ lent *Játékosprofilok, élő adat, Discord-kattintások*.
 ## Felépítés
 
 A márka három projektje a három fő irány, és mindegyiknek saját színe van (lásd *Kinézet*): **Közösség** (`/kozosseg`, piros:
-a Discord-szerver), **bot** (`/parancsok`, `/frissitesek`, papírfehér) és **1v1 Aréna** (`/1v1`, zöld: a saját CS2-szerver).
+a Discord-szerver), **bot** (`/parancsok`, papírfehér) és **1v1 Aréna** (`/1v1`, zöld: a saját CS2-szerver).
 A **főoldal** a hármat mutatja be egymás után.
 
 | Fájl | Mit csinál |
@@ -27,7 +27,6 @@ A **főoldal** a hármat mutatja be egymás után.
 | `public/boot.js` | azonnal fut: `js` osztály, mozgás-mód (`data-motion`, `data-calm`) és az évszak (`data-season`) – ettől nem villan fel a tartalom betöltéskor; kikapcsolt animációknál az oldalátmenetet is átugorja |
 | `public/img/bot/*.webp` | a bot saját kártyái (rang, kredit, szintlépés) a bot-bemutatóhoz: az `assets/kartyak-bemutato.png` kivágásai, kicsinyítve |
 | `scripts/layout.mjs` + `scripts/build-layout.mjs` | a közös felső sáv, lábléc és ikonkészlet **egy helyen**: a kézzel szerkesztett oldalakba a `<!-- layout:… -->` jelölők közé írja be (`node scripts/build-layout.mjs`), a `/parancsok` oldalt a `build-commands.mjs` ugyanebből építi. Menüpont vagy láblécelem módosítása csak itt, utána futtasd mindkettőt. A deploy előtti ellenőrzés (`.github/scripts/website-check.mjs`) elavult közös résznél megáll |
-| `public/frissitesek.html` + `public/updates.css` | a „Frissítések” oldal (`/frissitesek`), lásd lent |
 | `public/biztonsag.html` + `public/security.css` | a „Biztonság” oldal (`/biztonsag`): védelmi rétegek, egy támadás útja, adatkezelési táblázat. Tartalma a bot tényleges működését írja le (`docs/biztonsagi-vedelem.md`), ezért a bot biztonsági funkcióinak változásakor ezt is frissíteni kell. Szándékosan nem tartalmaz küszöbértékeket és belső részleteket. Az adatkezelési táblázat számai a `.env` alapértékei (`AUDIT_LOG_ARCHIVE_DAYS=180`, `MESSAGE_SNAPSHOT_DAYS=14`): ha ezeket vagy a `SECURITY_*_ENABLED` kapcsolókat módosítják, az oldalt is frissíteni kell. A szóhasználat a szerver ranglétráját követi (Próbaidős Admin → Admin → FőAdmin → Tulajdonos), „moderátor” nem szerepelhet. Ha a szerver `.env`-jébe `ANTHROPIC_API_KEY` kerül, bekapcsol az MI-képellenőrzés (az új tagok képeit külső szolgáltatás értékeli): ekkor az adatkezelési táblázatot ki kell egészíteni. |
 | `public/parancsok.html` | **generált** oldal: a bot összes parancsa (`/parancsok`) – ne szerkeszd kézzel, lásd lent „A parancsok oldala” |
 | `public/commands.css`, `public/commands.js` | a `/parancsok` oldal stílusa, keresője és kategóriaszűrője |
@@ -149,29 +148,10 @@ megjelenik, az elrendezés nem ugrik (CLS 0–0,01), és betöltés után 5 mp-c
   szemléltetések, nem élő adatok. Ha a bot számai (árak, jutalmak, pályák) változnak, itt is frissíteni kell.
 - A bot része a `/parancsok` oldalra mutat (ezt a `build-commands.mjs` ellenőrzi).
 
-## Frissítések (`/frissitesek`)
+## Frissítések (megszűnt)
 
-- Az oldal a bot, az 1v1 Aréna és a weboldal újdonságairól szól (2026-11-15 óta; előtte csak a botéról). Legfelül a kiemelt
-  sáv (`.upd-feature`, zöld) a mostani vagy következő nagy esemény (most: fut az 1. ELO-szezon, az `/1v1#toplista`-ra mutat;
-  ha jön a következő nagy újdonság, cseréld le). Alatta az **1v1 Aréna heti naplója** (lásd lent), utána a **dátumos napló** (`.updlog`, „Legutóbbi frissítések”, a
-  legújabb elöl): dátum (`<time datetime>`), címke (Weboldal / 1v1 Aréna / Bot: `updlog__tag--web|arena|bot`), cím, egy-két
-  mondat. A napló szűrhető (`li.updlog__item[data-kind="web|arena|bot"]`, CSS-ből, a `:has()`-szel), a fejléc pontjai az év hetének
-  számát írják ki. A dátumok a git előzményeiből (a PR-ok összevonásának napja); a 2026. november előtti előzmények nincsenek meg, ezért
-  a napló november 1-jével kezdődik. Végül „A bot nagy frissítése” (a 6 000. tag ünneplésére): a nagyobb újdonságok listája
-  (`.upd-grid`): cím, leírás, parancsok. A korábbi élő
-  mini-jelenetek (kb. 100 KB animáció) a 2026. novemberi átalakításkor kikerültek; a főoldalon nincs Frissítések rész.
-- **Új frissítés**: a napló elejére másolj egy `li.updlog__item`-et a `frissitesek.html`-ben, és írd át (dátum, `data-kind`, címke, cím,
-  szöveg); ha nagy újdonság, a kiemelt kártyát (`.upd-feature`) is cseréld. A számok (árak, jutalmak, esélyek) a bot tényleges adataiból jönnek
-  (`scripts/render-szint-skala.js`, `src/services/cardThemeShop.js`, `data/crates.json`, `src/services/pugManager.js`); ha ott
-  változnak, itt is frissíteni kell. Az oldal leírását a `llms.txt` is tartalmazza.
-- **1v1 Aréna – heti napló** (`#arena-naplo`, 2026-12-09, a tulajdonos kérése: „minden héten legyen egy frissítési napló”):
-  hetente egy kártya (`article.weeklog__week`, a legújabb elöl) az előző hét (hétfő–vasárnap, magyar idő) 1v1-es
-  változásairól: a hét száma (ISO), a dátumtartomány (`<time datetime>`), és 4–8 rövid sor (`<b>Cím.</b>` + egy mondat,
-  játékosnyelven, belső részletek nélkül). A még tartó hét címkéje „folyamatban” (`.weeklog__live`). Hét, amelyen az
-  1v1-en nem változott semmi, kimarad. **Forrás**: az `audit` ág összevont PR-jai, amelyek a `game-server/`, a
-  `src/services/arena*`, a `src/commands/kihivas.js`, az `/1v1` oldal vagy a játékszerver munkafolyamata fájljaihoz nyúltak
-  (`git log --since … -- <útvonalak>`, a PR-ok leírása). **Hétfőnként** egy ütemezett Claude-munkamenet megírja az előző
-  hetet (PR, összevonás, a telepítés automatikus). 8 hétnél régebbi kártyák törölhetők.
+A `/frissitesek` oldal (dátumos napló és az 1v1 Aréna heti naplója) 2026-12-22-én a tulajdonos kérésére megszűnt; a cím
+301-gyel a főoldalra visz (`public/_redirects`). Heti naplót már nem kell írni.
 
 ## Heti toplista (`#heti-toplista`)
 
@@ -342,7 +322,7 @@ fájlok (HTML, CSS, JS, képek, betűk) kiszolgálása korlátlan és ingyenes. 
 - **Kattintási célok** (WCAG 2.5.8, legalább 24×24 px): a morzsamenü linkjei, az önálló szöveglinkek (`.textlink`), a
   parancsok oldalának kódcímkéi (`a.cmdref`) és a Toplisták „tovább” linkjei láthatatlan belső margóval nagyobbak, a sorok
   magassága nem változik. A mondaton belüli szövegközi linkekre a szabály kivételt ad.
-- **Felső sáv** (minden oldalon ugyanaz, `layout.mjs`): logó, Közösség, 1v1 Aréna, Skinek, Parancsok, Frissítések, Toplisták; a
+- **Felső sáv** (minden oldalon ugyanaz, `layout.mjs`): logó, Közösség, 1v1 Aréna, Skinek, Parancsok, Toplisták; a
   mostani oldal alatt az oldal színe húz vonalat. Jobbra Támogatás (szív), a fiókgomb (kilépve „Belépés”, belépve profilkép és
   név) és a „Discord” gomb. 1240 px alatt a Támogatás és a fiók csak ikon.
 - **Menü** (1024 px alatt): teljes képernyős, a három projekt három színes sávja a saját aloldalaival, alattuk a többi link, a
@@ -374,7 +354,7 @@ fájlok (HTML, CSS, JS, képek, betűk) kiszolgálása korlátlan és ingyenes. 
   Aréna ELO-toplistája (a TAB-tábla, a nevek a profilra mutatnak). Ugyanazt a `/api/stats` adatot használja, mint a többi
   oldal (`site.js`: `data-board-*`, `data-arena-rows`); a Community és az arena stílusát is betölti. A menüben az 1v1 Aréna után.
 - **Rövid linkek a Community oldal szekcióihoz** (megosztáshoz): `cs2hun.hu/rolunk`, `/miert`, `/modok`, `/bot`,
-  `/heti-toplista` (ez a `/toplista#heti-toplista`-ra visz), `/szabalyzat`, `/gyik` (a `/frissitesek` és a `/toplista` önálló oldal, nem rövid link). Mindegyik egy kis statikus oldal (`public/<név>.html`) saját megosztási képpel
+  `/heti-toplista` (ez a `/toplista#heti-toplista`-ra visz), `/szabalyzat`, `/gyik` (a `/toplista` önálló oldal, nem rövid link). Mindegyik egy kis statikus oldal (`public/<név>.html`) saját megosztási képpel
   és szöveggel, amely azonnal továbbvisz a Community oldal megfelelő részére (`/kozosseg#toplista` …; a `/heti-toplista` a
   heti nézetet nyitja). Nem kerülnek a keresőkbe (`noindex`). Generált fájlok: a `scripts/build-shortlinks.mjs` táblázatában
   szerkeszd őket, majd `node scripts/build-shortlinks.mjs`; a képek: `node scripts/render-og.mjs <név>`. Új rövid linket a
