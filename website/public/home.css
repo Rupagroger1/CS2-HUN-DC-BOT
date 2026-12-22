@@ -26,7 +26,14 @@ main[data-field] > .field {
 /* --- Nyitókép ------------------------------------------------------------------------------------------------------ */
 
 .hero {
+  /* A nyitókép magassága: a képernyő a felső sáv nélkül. Amíg a sütisáv kérdez (boot.js), az ő helye nélkül, hogy a számokat
+     ne takarja ki. Választás után a következő oldalbetöltésig így marad, hogy a kattintásra ne ugorjon a lap. */
+  --fold: calc(100svh - var(--nav-h));
   padding-top: var(--nav-h);
+}
+
+html[data-consent="ask"] .hero {
+  --fold: calc(100svh - var(--nav-h) - var(--consent-h));
 }
 
 /* Asztali nézet: a cím teljes szélességben, alatta balra a szöveg és a gombok, jobbra a térkép, legalul a számok.
@@ -37,7 +44,7 @@ main[data-field] > .field {
   grid-template-columns: minmax(0, 30rem) minmax(0, 1fr);
   grid-template-rows: auto auto auto 1fr auto;
   column-gap: clamp(32px, 4vw, 72px);
-  min-height: min(calc(100svh - var(--nav-h)), 900px);
+  min-height: min(var(--fold), 900px);
   padding-block: clamp(28px, 6vh, 72px) clamp(28px, 4.4vh, 48px);
 }
 
@@ -55,7 +62,7 @@ main[data-field] > .field {
   grid-row: 1 / 5;
   align-self: end;
   justify-self: end;
-  width: min(100% + var(--map-out), 1100px, calc((min(100svh - var(--nav-h), 900px) - 250px) * 1.63));
+  width: min(100% + var(--map-out), 1100px, calc((min(var(--fold), 900px) - 250px) * 1.63));
   min-width: min(100%, 360px);
   margin: 0 calc(var(--map-out) * -1) 28px 0;
   aspect-ratio: 1000 / 613;

@@ -69,6 +69,8 @@
   --ease: cubic-bezier(0.2, 0.75, 0.2, 1);
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --nav-h: 68px;
+  /* A sütisáv magassága (lásd lent): ennyi helyet hagy ki neki a lap. */
+  --consent-h: 62px;
 
   color-scheme: dark;
 }
@@ -1989,23 +1991,26 @@ a.kf__name:hover {
 }
 
 /* ---------------------------------------------------------------------------------------------------
-   Sütisáv (site.js: setupConsent). Csak akkor jelenik meg, ha be van állítva a Google Analytics, és még nem
-   választottál. Nem takarja ki az oldalt és nem fogja meg a fókuszt; a két gomb egyforma súlyú.
+   Sütisáv (site.js: setupConsent): keskeny sáv a képernyő alján, teljes szélességben. Csak akkor jelenik meg, ha be van
+   állítva a Google Analytics, és még nem választottál (boot.js: html[data-consent="ask"]). Nem fogja meg a fókuszt. A
+   helyét (--consent-h) a főoldal nyitóképe és a lap alja kihagyja, így nem takar ki semmit.
    --------------------------------------------------------------------------------------------------- */
 
 .consent {
   position: fixed;
-  left: var(--gutter);
-  bottom: 20px;
+  inset: auto 0 0;
   z-index: 90;
-  width: min(440px, calc(100% - 2 * var(--gutter)));
-  padding: 20px 22px;
-  border: 1px solid var(--line-2);
-  border-radius: var(--radius);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 32px;
+  min-height: var(--consent-h);
+  padding: 9px max(var(--gutter), (100vw - var(--container)) / 2) calc(9px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--line-2);
   background: var(--panel);
   color: var(--text);
   opacity: 0;
-  transform: translateY(14px);
+  transform: translateY(100%);
   transition: opacity 0.3s, transform 0.45s var(--ease-out);
 }
 
@@ -2018,11 +2023,20 @@ html[data-calm="on"] .consent {
   transform: none;
 }
 
+body:has(> .consent) {
+  padding-bottom: var(--consent-h);
+}
+
+/* Nyitott telefonos menünél ne üljön rá a menü alsó gombjaira. */
+html.menu-open .consent {
+  visibility: hidden;
+}
+
 .consent__text {
   margin: 0;
   color: var(--text-2);
   font-size: 15px;
-  line-height: 1.5;
+  line-height: 1.4;
 }
 
 .consent__more {
@@ -2033,18 +2047,32 @@ html[data-calm="on"] .consent {
 
 .consent__actions {
   display: flex;
+  flex: none;
   gap: 10px;
-  margin-top: 16px;
 }
 
 .consent__actions .btn {
-  flex: 1 1 0;
+  min-width: 124px;
 }
 
-@media (max-width: 560px) {
+@media (max-width: 760px) {
+  :root {
+    --consent-h: 112px;
+  }
+
   .consent {
-    bottom: 12px;
-    padding: 16px 18px;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: center;
+  }
+
+  .consent__text {
+    font-size: 14px;
+  }
+
+  .consent__actions .btn {
+    flex: 1 1 0;
+    min-width: 0;
   }
 }
 

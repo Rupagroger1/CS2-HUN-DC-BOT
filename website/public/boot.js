@@ -16,6 +16,17 @@
   root.dataset.motion = choice === 'off' ? 'off' : 'on';
   root.dataset.calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'on' : 'off';
 
+  // Aki még nem választott a sütikről (site.js: setupConsent; ugyanaz a kulcs és ugyanaz a 12 hónap), annak alul megjelenik a
+  // sütisáv. A helyét már az első kirajzolás előtt kihagyjuk a főoldal nyitóképéből, így nem takar ki semmit és nem ugrik a lap.
+  let asked = false;
+  try {
+    const saved = JSON.parse(localStorage.getItem('cs2hun-consent') || 'null');
+    asked = (saved?.choice === 'granted' || saved?.choice === 'denied') && Date.now() - saved.at <= 365 * 24 * 60 * 60_000;
+  } catch {
+    // Tiltott tárhely: minden oldalon kérdezünk.
+  }
+  if (!asked) root.dataset.consent = 'ask';
+
   // Kikapcsolt animációknál az oldalváltás (View Transitions) is azonnali: a régi és az új oldal is átugorja.
   if (root.dataset.motion === 'off') {
     const skip = (event) => event.viewTransition?.skipTransition();
