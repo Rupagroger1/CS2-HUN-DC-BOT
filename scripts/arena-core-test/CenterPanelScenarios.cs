@@ -99,9 +99,13 @@ internal static class CenterPanelScenarios
         var bot = card with { Opponent = "Orin", Elo = null, Bot = true, Record = null };
         check("bot ellen: „VS Orin”, alul „BOT · NEM SZÁMÍT AZ ELO-BA” (ELO-szám és mérleg nélkül)", Meta(bot) == "BOT  ·  NEM SZÁMÍT AZ ELO-BA"
             && Plain(Lines(ArenaBanner.Frames(bot, DuelKind.Normal, null, 2)[^1].Html)[2]) == "VS  Orin", Meta(bot));
+        // Az árnyék-próbában (Arena/Shadow.cs) a kártya mondja meg, hogy árnyék az ellenfél (a chat nem ír párbajonként).
+        var shadow = bot with { Opponent = ArenaBanner.Safe("Kovács Bence árnyéka"), Labels = labels with { Bot = "ÁRNYÉK" } };
+        check("árnyék ellen: alul „ÁRNYÉK · NEM SZÁMÍT AZ ELO-BA”, akkor is, ha a hosszú név végéről az „árnyéka” lemarad",
+            Meta(shadow) == "ÁRNYÉK  ·  NEM SZÁMÍT AZ ELO-BA", Meta(shadow));
         var worst = new[]
         {
-            card with { Elo = 2999, Record = (0, 0) }, card with { Elo = 2999, Record = (123, 99) }, card with { Elo = null, NewPlayer = true, Record = (0, 0) }, bot,
+            card with { Elo = 2999, Record = (0, 0) }, card with { Elo = 2999, Record = (123, 99) }, card with { Elo = null, NewPlayer = true, Record = (0, 0) }, bot, shadow,
         };
         check("az adatsor a leghosszabb esetben is elfér egy sorban (a méret a hosszhoz igazodik)", worst.All(c =>
         {

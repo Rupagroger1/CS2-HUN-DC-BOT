@@ -5,14 +5,16 @@ A tulajdonos kérése (2026-12-22): „Jöhet az árnyék-próba”. Páratlan l
 kört kapja, és úgy megy, ahogy a játékos ment. Ha meglátja az ellenfelét, a játékos mért reakcióidejével fordul rá, és oda lő,
 ahová a játékos szokott.
 
-Ez zárt próba. A kérdés, amit eldönt: botnak érződik-e. Amíg ez nincs meg, mások nem kapnak árnyékot.
+Ez zárt próba. A kérdés, amit eldönt: botnak érződik-e. A tulajdonos válasza 22 árnyék-párbaj után (2026-12-22): „Nem
+érződött botnak, szerintem ez rendben van”. Hogy mások is kapjanak-e árnyékot, az külön döntés; addig csak a root admin
+kapcsolhatja be, magának.
 
 ## Kipróbálás
 
 1. `!arnyek` a chatbe (root admin). Innentől a plugin felveszi a párbajaidat.
 2. Játssz legalább egy párbajt, bárki vagy a bot ellen. Az első használható felvételnél üzenet jön.
-3. A következő bot elleni párbajod már a saját árnyékod ellen megy; a neve „<neved> árnyéka”, és a chat írja, melyik
-   felvétel.
+3. A következő bot elleni párbajod már a saját árnyékod ellen megy; a neve „<neved> árnyéka”, a párbaj kártyáján pedig
+   „BOT” helyett „ÁRNYÉK” áll. A chatbe párbajonként nem ír semmit; hogy melyik felvétel volt, a naplóban van.
    Amíg 4-nél kevesebb arénából van felvétel, minden második bot elleni párbaj sima (abból is új felvétel lesz), utána
    minden ötödik.
 4. Ha egy párbaj botnak érződött: `!arnyek rossz`. Ez a naplóban megjelöli az utolsót.
