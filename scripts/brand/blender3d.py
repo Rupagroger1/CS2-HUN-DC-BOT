@@ -119,6 +119,13 @@ class Nodes:
                         From_Min=from_min, From_Max=from_max, To_Min=to_min, To_Max=to_max)
         return node.outputs[0]
 
+    def math(self, operation, a, b=None):
+        node = self.new('Math', {'operation': operation})
+        self.put(node.inputs[0], a)
+        if b is not None:
+            self.put(node.inputs[1], b)
+        return node.outputs[0]
+
     def bump(self, height, strength, dist=.02):
         return self.new('Bump', Height=height, Strength=strength, Distance=dist).outputs[0]
 
