@@ -80,6 +80,11 @@ szív, kés), ott nincs is felirat. Az egér célkereszt lesz fölötte, kattint
   a rács körüli kis eltérés pontonként állandó). A főoldal vászna nem ragad a képernyőhöz: 140% magas, a tartalommal görög
   (a böngésző görgeti), és a `dots.js` csak akkor teszi arrébb, ha a képernyő a széléhez ér (`nextAnchor`). Így görgetés
   közben nincs képkockánkénti újrarajzolás, és a pontok nem késnek a szöveg mögött. Ezt ne állítsd vissza `sticky`-re.
+- **Külön szálon rajzol** (2026-12-22, `dots-worker.js`): a WebGL-vászon első képkockája a fő szálon minden oldalváltáskor
+  50–200 ms-ra megállította az oldalt (mérve: pontmező nélkül nincs ilyen). A `dots.js` számolja a pontokat, a kész tömböt
+  átadja a szálnak, az rajzol (OffscreenCanvas). A főoldal vándorló vásznánál két vászon váltja egymást: az új helyére előbb
+  a rejtett rajzolódik meg, és csak utána cserélnek. A szál címe a `<link rel="prefetch" href="/dots-worker.js" data-dots-worker>`
+  -ből jön (ujjlenyomattal); ahol ez nincs, vagy a szál nem indul, a fő szálon rajzol, végül állókép.
 - A mező csak az oldalváltás (View Transitions) vége után indul (`boot.js`: `window.cs2hunTransition`, `dots.js`:
   `transitionDone`), és a shaderek a `KHR_parallel_shader_compile`-lal a háttérben fordulnak: így a főoldalra lépéskor az
   átúszás nem akad meg.
@@ -98,6 +103,9 @@ megjelenik, az elrendezés nem ugrik (CLS 0–0,01), és betöltés után 5 mp-c
 - **Görgetéskor** a JS csak egy osztályt vált a felső sávon; a pontmező azt nézi, melyik ábra van középen. Az ugrósáv
   (`.jumpnav`) `position: sticky`, az aktív részt IntersectionObserver jelöli (`site.js`: `setupJumpNav`).
 - **Oldalátmenet**: a böngésző saját View Transitions-e (`@view-transition`, csak CSS; a többi böngészőben sima oldalbetöltés).
+- **Előre letöltés**: a `_headers` `Speculation-Rules` fejléce a `speculation-rules.json`-ra mutat: ha az egér 0,2 mp-ig egy
+  belső link fölött áll (telefonon érintéskor), a böngésző előre letölti a következő oldalt (csak prefetch, szkript nem fut).
+  Az `/api/*`, `/og/*`, `/kartya`, `/parositas` és `/discord` kimarad.
 - **Mozgás kikapcsolva**: a láblécben lévő gomb az összes animációt kikapcsolja (`sessionStorage`, csak az adott munkamenetre,
   `data-motion="off"`); a `prefers-reduced-motion` beállításnál (`data-calm="on"`) a beúszás csak áttűnés, a pontmező állókép.
 - **Mérés újra**: egy helyi kamu szerver kell, ami a `public` mappát a valódi `_headers`-szel (CSP) szolgálja ki, és kamu

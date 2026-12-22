@@ -558,6 +558,114 @@
     };
   }
 
+  // --- Rajzolófelületek -----------------------------------------------------------------------------------------
+  // A mező ezeken át rajzol: size(szélesség, magasság eszközpixelben), place(y): a vándorló vászon új helye a mezőben,
+  // draw(scene, data, changed). A ready ígéret dönti el, sikerült-e elindulni.
+  //
+  // Elsőként külön szálon (dots-worker.js): a WebGL első képkockája a fő szálon 50–200 ms-ra megállította az oldalt minden
+  // oldalváltáskor; a szálon ez nem érinti az oldalt. Ahol ez nem megy (régebbi böngésző), ugyanaz a rajzoló a fő szálon,
+  // végső esetben sima vászon (állókép).
+
+  const offset = (y) => `translate3d(0, ${y}px, 0)`;
+
+  function workerSurface(layer, canvas) {
+    const url = document.querySelector('link[data-dots-worker]')?.href;
+    if (!url || typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined' || !canvas.transferControlToOffscreen) return null;
+    // A második vászon a vándorló vászon (főoldal) cseréjéhez kell: az új helyén előbb ez rajzolódik meg, utána látszik.
+    const back = document.createElement('canvas');
+    back.style.visibility = 'hidden';
+    layer.append(back);
+    const canvases = [canvas, back];
+    let worker;
+    let offscreen;
+    try {
+      worker = new Worker(url);
+      offscreen = canvases.map((item) => item.transferControlToOffscreen());
+    } catch {
+      worker?.terminate();
+      back.remove();
+      return null;
+    }
+    const spare = [];
+    let front = 0;
+    let y = 0;
+    let shown = false;
+    let pending = null;
+    let serial = 0;
+    let settle;
+    const ready = new Promise((resolve) => { settle = resolve; });
+    worker.onmessage = ({ data: message }) => {
+      if (message.type === 'ready') settle(message.ok);
+      else if (message.type === 'buffer') spare.push(message.data);
+      else if (message.type === 'drawn' && pending?.id === message.id) {
+        // A rejtett vászon már az új helyén, kész képpel áll: most cserélünk.
+        canvases[pending.target].style.visibility = '';
+        canvases[front].style.visibility = 'hidden';
+        front = pending.target;
+        y = pending.y;
+        pending = null;
+      }
+    };
+    worker.onerror = () => settle(false);
+    worker.postMessage({ type: 'init', canvases: offscreen, vertex: VERTEX, fragment: FRAGMENT, palette: PALETTE_FLAT }, offscreen);
+    setTimeout(() => settle(false), 5000);
+    const sceneAt = (scene, at) => ({ ...scene, y: at });
+    return {
+      ready,
+      worker,
+      canvases,
+      size(width, height) {
+        worker.postMessage({ type: 'size', width, height });
+      },
+      place(next) {
+        if (!shown) {
+          y = next;
+          canvas.style.transform = offset(next);
+          return;
+        }
+        if (next === (pending ? pending.y : y)) return;
+        const target = 1 - front;
+        canvases[target].style.transform = offset(next);
+        serial += 1;
+        pending = { target, y: next, id: serial, sent: false };
+      },
+      draw(scene, data, changed) {
+        let copy = null;
+        if (changed) {
+          copy = spare.pop();
+          if (!copy || copy.length !== data.length) copy = new Float32Array(data.length);
+          copy.set(data);
+        }
+        worker.postMessage({ type: 'draw', target: front, scene: sceneAt(scene, y), data: copy }, copy ? [copy.buffer] : []);
+        shown = true;
+        if (pending && !pending.sent) {
+          pending.sent = true;
+          worker.postMessage({ type: 'draw', target: pending.target, scene: sceneAt(scene, pending.y), reveal: true, id: pending.id });
+        }
+      },
+    };
+  }
+
+  // A fő szálon rajzoló felület (WebGL vagy sima vászon).
+  function directSurface(canvas, render) {
+    let y = 0;
+    return {
+      ready: render.ready,
+      size(width, height) {
+        canvas.width = width;
+        canvas.height = height;
+      },
+      place(next) {
+        y = next;
+        canvas.style.transform = offset(next);
+      },
+      draw(scene, data, changed) {
+        scene.y = y;
+        render(scene, data, changed);
+      },
+    };
+  }
+
   // --- A mező ----------------------------------------------------------------------------------------------------
 
   class Field {
@@ -571,10 +679,10 @@
       this.canvas = document.createElement('canvas');
       this.layer.append(this.canvas);
       host.prepend(this.layer);
-      this.render = createRenderer(this.canvas);
-      this.frozen = still || !this.render;
-      if (!this.render) this.flat();
-      if (!this.render) return;
+      this.surface = workerSurface(this.layer, this.canvas) ?? this.direct();
+      this.frozen = still;
+      if (!this.surface) this.flat();
+      if (!this.surface) return;
       this.scene = {
         width: 1, height: 1, x: 0, y: 0, dpr: 1, shiftX: 0, shiftY: 0,
         edges: new Float32Array(8).fill(1e9), kinds: new Float32Array(8), gain: new Float32Array(6).fill(1),
@@ -592,13 +700,37 @@
       this.frame = this.frame.bind(this);
     }
 
-    // WebGL nélkül (vagy ha a shader nem fordult le) állókép sima vászonra. Egy vászon csak egyféle rajzolót adhat, ezért új kell.
+    // Egy vászon csak egyféle rajzolót adhat (és a külön szálnak átadott vászon már a fő szálon sem használható): minden
+    // tartalék rajzoló új vásznat kap.
+    newCanvas() {
+      const canvas = document.createElement('canvas');
+      this.layer.replaceChildren(canvas);
+      this.canvas = canvas;
+      return canvas;
+    }
+
+    // A fő szálon rajzoló WebGL (ha a külön szál nem indul).
+    direct() {
+      const render = createRenderer(this.canvas);
+      return render ? directSurface(this.canvas, render) : null;
+    }
+
+    // WebGL nélkül (vagy ha a shader nem fordult le) állókép sima vászonra.
     flat() {
-      const fresh = document.createElement('canvas');
-      this.canvas.replaceWith(fresh);
-      this.canvas = fresh;
-      this.render = createFlatRenderer(fresh);
+      const render = createFlatRenderer(this.newCanvas());
+      this.surface = render ? directSurface(this.canvas, render) : null;
       this.frozen = true;
+    }
+
+    // Ha a választott rajzoló nem indult el: előbb a fő szálon próbál WebGL-t, végül állókép.
+    async fallback() {
+      this.surface.worker?.terminate();
+      if (this.surface.worker) {
+        this.newCanvas();
+        this.surface = this.direct();
+        if (this.surface && (await this.surface.ready ?? true)) return;
+      }
+      this.flat();
     }
 
     // Az élő létszámok (a főoldalon): hány pont legyen, és ebből mennyi világos (online), mennyi piros (hangban).
@@ -657,8 +789,7 @@
       const height = Math.round(layer.height);
       if (width !== scene.width || height !== scene.height || dpr !== scene.dpr) {
         Object.assign(scene, { width, height, dpr });
-        this.canvas.width = Math.round(width * dpr);
-        this.canvas.height = Math.round(height * dpr);
+        this.surface.size(Math.round(width * dpr), Math.round(height * dpr));
       }
       const bands = this.host.matches('[data-band]') ? [this.host] : [...this.host.querySelectorAll('[data-band]')];
       scene.edges.fill(1e9);
@@ -862,9 +993,13 @@
       const max = Math.max(0, this.hostHeight - height);
       const at = this.anchor;
       if (at !== null) {
+        // A görgetés irányában mindig maradjon tartalék: a csere (dots-worker.js) pár képkockát vesz igénybe.
         const above = top - at;
         const below = at + height - (top + view);
-        if ((above >= pad / 3 || at <= 0) && (below >= pad / 3 || at >= max)) return null;
+        const ahead = this.up ? above : below;
+        const behind = this.up ? below : above;
+        const end = this.up ? at <= 0 : at >= max;
+        if ((ahead >= pad * 0.8 || end) && behind >= 0) return null;
       }
       // A tartalék nagyobbik része a görgetés irányába kerül.
       const next = clamp(Math.round(top - pad * 2 * (this.up ? 0.75 : 0.25)), 0, max);
@@ -877,9 +1012,8 @@
       const next = this.nextAnchor();
       if (next !== null) {
         this.anchor = next;
-        this.layer.style.transform = `translate3d(0, ${next}px, 0)`;
+        this.surface.place(next);
       }
-      scene.y = this.roam ? this.anchor : 0;
     }
 
     frame(now) {
@@ -913,7 +1047,7 @@
       }
       if (this.dirty) this.pack();
       this.place();
-      this.render(this.scene, this.data, this.dirty);
+      this.surface.draw(this.scene, this.data, this.dirty);
       this.dirty = false;
       if (moving) this.wake(true);
       else {
@@ -1104,7 +1238,7 @@
 
   async function setupField(host) {
     const field = new Field(host);
-    if (!field.render || !field.slots.length) return;
+    if (!field.surface || !field.slots.length) return;
     const ready = field.prepare();
     if (field.live) {
       // A nyitókép az élő létszámmal rajzol; ha az nem ér ide időben, az előző oldalon látottal, végső esetben 6000 ponttal.
@@ -1129,9 +1263,9 @@
       field.allocate(clamp(Number(host.dataset.count) || 1500, 100, 8000));
     }
     await transitionDone();
-    if (field.render.ready && !(await field.render.ready)) {
-      field.flat();
-      if (!field.render) return;
+    if (!(await field.surface.ready ?? true)) {
+      await field.fallback();
+      if (!field.surface) return;
     }
     field.start();
     host.classList.add('has-field');
