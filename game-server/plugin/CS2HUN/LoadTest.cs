@@ -48,6 +48,13 @@ public sealed partial class CS2HUNPlugin
     {
         if (!int.TryParse(command.GetArg(1), out var bots) || bots < 0) return;
         bots = Math.Min(bots, Math.Max(0, Server.MaxPlayers - 1));
+        SetTestBots(bots);
+        Logger.LogInformation("CS2HUN: terhelés: próba {State} ({Bots} bot, férőhely {Max}).", bots > 0 ? "indul" : "vége", bots, Server.MaxPlayers);
+    }
+
+    // Az árnyék önellenőrzése is ezzel hozza a két botját (Arena/Shadow.cs).
+    private void SetTestBots(int bots)
+    {
         _loadTestBots = bots;
         Server.ExecuteCommand("bot_quota_mode normal");
         // A CS2 alapból csak akkor enged be botot, ha már van fent ember (bot_join_after_player 1): az üres szerveren a
@@ -56,7 +63,6 @@ public sealed partial class CS2HUNPlugin
         Server.ExecuteCommand($"bot_quota {bots}");
         _perfLast = 0;
         _perfWindowStart = 0;
-        Logger.LogInformation("CS2HUN: terhelés: próba {State} ({Bots} bot, férőhely {Max}).", bots > 0 ? "indul" : "vége", bots, Server.MaxPlayers);
     }
 
     // A FillBot helyett, amíg a próba tart: a bot_quota a próba száma.

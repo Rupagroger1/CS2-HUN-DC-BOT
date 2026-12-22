@@ -1,0 +1,764 @@
+// Árnyék-próba: a páratlan létszámnál jövő bot a játékos saját felvett párbaját játssza (2026-12-22, a tulajdonos: „Jöhet az
+// árnyék-próba”; docs/arnyek-proba.md). Zárt próba: csak annak a párbajaira hat, aki bekapcsolta (root admin), adatbázisba és
+// fájlba semmi nem kerül, és a bot elleni párbaj eddig sem számított az ELO-ba.
+//
+//   !arnyek        – be- vagy kikapcsolás. Bekapcsolva a játékos párbajait a plugin felveszi, és ha a bot az ellenfele, a bot
+//                    az ő egyik felvételét játssza (ugyanaz az aréna, kezdőpont és fegyver), „<név> árnyéka” névvel.
+//   !arnyek rossz  – az utolsó árnyék-párbaj megjelölése a naplóban (botnak érződött).
+//   css_arnyekteszt <mp> – önellenőrzés két bottal, csak a szerverkonzolból és csak üres szerveren: az egyik botot felveszi, a
+//                    másik az ő árnyéka; minden mozgatási és lövési módot kipróbál, és a mérést a naplóba írja (0 = vége).
+//
+// A felvétel: ShadowRecording.cs, a döntések: ShadowPilot.cs (mindkettő a játéktól függetlenül is kipróbálható); itt csak a
+// játékból olvasás és a botba írás van. Ha bármi hibát dob, a párbajt a sima bot játssza tovább; MaxFailures hiba, vagy túl
+// sok képkockaidő után a próba magától kikapcsol. Amíg senki nem kapcsolta be, egyetlen figyelő sem fut.
+using System.Globalization;
+using System.Numerics;
+using CounterStrikeSharp.API;
+using CounterStrikeSharp.API.Core;
+using CounterStrikeSharp.API.Core.Attributes.Registration;
+using CounterStrikeSharp.API.Modules.Admin;
+using CounterStrikeSharp.API.Modules.Commands;
+using CounterStrikeSharp.API.Modules.Utils;
+using CS2HUN.Arena;
+using Microsoft.Extensions.Logging;
+using Stopwatch = System.Diagnostics.Stopwatch;
+using Vector = CounterStrikeSharp.API.Modules.Utils.Vector;
+
+namespace CS2HUN;
+
+public sealed partial class CS2HUNPlugin
+{
+    // Hogyan kapja a bot a sebességet és a nézést: a játék áthelyező hívásával (hely nélkül), vagy közvetlenül a mezőibe írva.
+    private enum ShadowSteer
+    {
+        Teleport,
+        Fields,
+    }
+
+    // Hogyan húzza meg a ravaszt: a bot saját gombjaival, a test gombjaival, vagy a játék botja lő, és mi csak a célzást adjuk.
+    private enum ShadowFire
+    {
+        Bot,
+        Buttons,
+        Ai,
+    }
+
+    // Dormant: amíg mi vezetjük, a játék botja ne gondolkodjon.
+    private sealed record ShadowGear(ShadowSteer Steer, ShadowFire Fire, bool Dormant)
+    {
+        public string Text => $"{Steer}/{Fire}{(Dormant ? "/alvó" : "")}";
+    }
+
+    // Az önellenőrzés ezeket próbálja végig, párbajonként a következőt.
+    private static readonly ShadowGear[] ShadowGears =
+    {
+        new(ShadowSteer.Teleport, ShadowFire.Bot, false),
+        new(ShadowSteer.Fields, ShadowFire.Bot, false),
+        new(ShadowSteer.Teleport, ShadowFire.Buttons, false),
+        new(ShadowSteer.Teleport, ShadowFire.Ai, false),
+        new(ShadowSteer.Teleport, ShadowFire.Bot, true),
+        new(ShadowSteer.Fields, ShadowFire.Buttons, true),
+    };
+
+    private const int MaxFailures = 3;
+    // Ennél több idő képkockánként (2 mp átlaga) már a játékot lassíthatja.
+    private const double MaxShadowMs = 1.5;
+    // Ennyi képkockányi eredménytelen ravaszhúzás után a következő lövési mód jön.
+    private const int DryFireTicks = 48;
+
+    private ShadowGear _shadowGear = ShadowGears[0];
+
+    private sealed class ShadowSession
+    {
+        public required ulong Id { get; init; }
+        public required string Name { get; init; }
+        public Dictionary<string, ShadowStore> Maps { get; } = new();
+        public int Duels { get; set; }
+        public int Failures { get; set; }
+        public bool ToldFirst { get; set; }
+        public string LastDuel { get; set; } = "";
+        public ShadowStore Store(string map) => Maps.TryGetValue(map, out var store) ? store : Maps[map] = new ShadowStore();
+    }
+
+    // Egy párbaj, amelyben a bot árnyék.
+    private sealed record ShadowPlan(ShadowSession Session, ulong Bot, ShadowRecording Recording, ShadowGear Gear);
+
+    private sealed class ShadowTake
+    {
+        public required ShadowSession Session { get; init; }
+        public required ulong Id { get; init; }
+        public required ArenaDuel Duel { get; init; }
+        public required CCSPlayerController Player { get; init; }
+        public required CCSPlayerController Enemy { get; init; }
+        public required bool Ct { get; init; }
+        public required int Spot { get; init; }
+        public ShadowRecorder Recorder { get; } = new();
+        public Vector3[] EnemyHeads { get; } = new Vector3[32];
+        public int Ticks { get; set; }
+        public ShadowGun Gun { get; } = new();
+        public (float Pitch, float Yaw) Punch { get; set; }
+    }
+
+    private sealed class ShadowRun
+    {
+        public required ShadowPlan Plan { get; init; }
+        public required ArenaDuel Duel { get; init; }
+        public required CCSPlayerController Bot { get; init; }
+        public required CCSPlayerController Enemy { get; init; }
+        public required ShadowPilot Pilot { get; init; }
+        public required ShadowGear Gear { get; set; }
+        public ShadowGun Gun { get; } = new();
+        public bool Hurt { get; set; }
+        public bool Controlled { get; set; }
+        public ShadowOrder Last { get; set; }
+        public int Dry { get; set; }
+        // Mérések.
+        public int Shots { get; set; }
+        public int Hits { get; set; }
+        public int Steered { get; set; }
+        public double TurnSum { get; set; }
+        public float TurnMax { get; set; }
+        public double SpeedOffSum { get; set; }
+        public int Jumps { get; set; }
+        public int LastInterpolation { get; set; } = -1;
+        public float Tilt { get; set; }
+        public int KnifeTicks { get; set; }
+    }
+
+    // Lövés észlelése: ugyanabban a fegyverben fogyott a lőszer.
+    private sealed class ShadowGun
+    {
+        private uint _weapon;
+        private int _clip;
+
+        public bool Fired(uint weapon, int clip)
+        {
+            var fired = weapon == _weapon && clip >= 0 && clip < _clip;
+            _weapon = weapon;
+            _clip = clip;
+            return fired;
+        }
+    }
+
+    private sealed class ShadowSelfTest
+    {
+        public required long EndsAt { get; init; }
+        public int Next { get; set; }
+        public Dictionary<string, List<ShadowRun>> Runs { get; } = new();
+    }
+
+    private readonly Dictionary<ulong, ShadowSession> _shadowSessions = new();
+    private readonly List<ShadowTake> _shadowTakes = new();
+    private readonly List<ShadowRun> _shadowRuns = new();
+    // A bot eredeti neve, amíg árnyék (játékos-hely szerint).
+    private readonly Dictionary<int, (string Own, string Shadow)> _shadowNames = new();
+    private ShadowSelfTest? _shadowTest;
+    private bool _shadowListening;
+    private long _shadowTicks;
+    private long _shadowSpent;
+    private long _shadowSpentMax;
+
+    [ConsoleCommand("css_arnyek", "Árnyék-próba: a bot a saját felvett párbajaidat játssza (újra beírva vége)")]
+    [CommandHelper(usage: "[rossz]", whoCanExecute: CommandUsage.CLIENT_ONLY)]
+    [RequiresPermissions("@css/root")]
+    public void OnShadowCommand(CCSPlayerController? player, CommandInfo command)
+    {
+        if (player is not { IsValid: true, IsBot: false } || !ArenaOn) return;
+        ArenaSafely(() =>
+        {
+            var id = ArenaId(player);
+            var word = command.ArgCount > 1 ? command.GetArg(1).Trim().ToLowerInvariant() : "";
+            _shadowSessions.TryGetValue(id, out var session);
+            if (word == "rossz")
+            {
+                if (session is not { LastDuel.Length: > 0 })
+                {
+                    player.PrintToChat($" {Prefix} Még nem volt árnyék-párbajod.");
+                    return;
+                }
+                Logger.LogInformation("CS2HUN: árnyék: ROSSZ jelzés: {Duel}", session.LastDuel);
+                player.PrintToChat($" {Prefix} Megjelölve: a(z) {session.Duels}. árnyék-párbaj botnak érződött.");
+                return;
+            }
+            if (session != null)
+            {
+                StopShadow(session);
+                player.PrintToChat($" {Prefix} Árnyék-próba vége ({session.Duels} párbaj). A felvételeid törlődtek.");
+                return;
+            }
+            StartShadow(id, player.PlayerName);
+            Logger.LogInformation("CS2HUN: árnyék: bekapcsolva a(z) {Slot}. játékosnál ({Gear}).", player.Slot, _shadowGear.Text);
+            player.PrintToChat($" {Prefix} Árnyék-próba bekapcsolva: mostantól felveszem a párbajaidat ezen a pályán.");
+            player.PrintToChat($" {Prefix} Ha bot az ellenfeled, a saját árnyékod ellen játszol. Vége: !arnyek");
+        });
+    }
+
+    [ConsoleCommand("css_arnyekteszt", "Árnyék-próba: önellenőrzés két bottal, üres szerveren (0 = vége)")]
+    [CommandHelper(minArgs: 1, usage: "<másodperc, 0 = vége>", whoCanExecute: CommandUsage.SERVER_ONLY)]
+    public void OnShadowSelfTestCommand(CCSPlayerController? caller, CommandInfo command)
+    {
+        if (!ArenaOn || !int.TryParse(command.GetArg(1), out var seconds) || seconds < 0) return;
+        ArenaSafely(() =>
+        {
+            if (seconds == 0 || _shadowTest != null)
+            {
+                EndShadowTest("leállítva");
+                if (seconds == 0) return;
+            }
+            if (AnyHuman() || _shadowSessions.Count > 0 || _loadTestBots > 0)
+            {
+                Logger.LogInformation("CS2HUN: árnyék: az önellenőrzés kimarad: játékos van fent, vagy más próba megy.");
+                return;
+            }
+            _shadowTest = new ShadowSelfTest { EndsAt = NowMs + Math.Clamp(seconds, 30, 1800) * 1000L };
+            ListenShadow();
+            SetTestBots(2);
+            Logger.LogInformation("CS2HUN: árnyék: önellenőrzés indul két bottal, {Seconds} mp.", Math.Clamp(seconds, 30, 1800));
+        });
+    }
+
+    private static bool AnyHuman() => Utilities.GetPlayers().Any(p => p is { IsValid: true, IsBot: false, IsHLTV: false });
+
+    private void StartShadow(ulong id, string name)
+    {
+        _shadowSessions[id] = new ShadowSession { Id = id, Name = name };
+        ListenShadow();
+    }
+
+    // Az első bekapcsoláskor: a figyelő csak innentől fut.
+    private void ListenShadow()
+    {
+        if (_shadowListening) return;
+        _shadowListening = true;
+        var frame = Measure("árnyék", ShadowFrame);
+        RegisterListener<Listeners.OnServerPreEntityThink>(() =>
+        {
+            if (_shadowTakes.Count > 0 || _shadowRuns.Count > 0 || _shadowTest != null) ArenaSafely(frame);
+        });
+    }
+
+    private void StopShadow(ShadowSession session)
+    {
+        _shadowSessions.Remove(session.Id);
+        _shadowTakes.RemoveAll(t => ReferenceEquals(t.Session, session));
+        foreach (var run in _shadowRuns.Where(r => ReferenceEquals(r.Plan.Session, session)).ToList()) FreeShadow(run);
+        // A bot most visszakapja a nevét (csak az, amelyik ennek a játékosnak az árnyéka volt).
+        foreach (var slot in _shadowNames.Where(n => n.Value.Shadow == ShadowName(session)).Select(n => n.Key).ToList())
+        {
+            if (Utilities.GetPlayerFromSlot(slot) is { IsValid: true } bot) RestoreShadowName(bot);
+        }
+        Logger.LogInformation("CS2HUN: árnyék: kikapcsolva ({Duels} árnyék-párbaj).", session.Duels);
+    }
+
+    // --- A párbaj indulása és vége (InstantArena.cs hívja) ------------------------------------------------------------------
+    // Az új pár egyik tagja próbálja az árnyékot, a másik a bot, és van használható felvétel: a párbaj terve.
+    private ShadowPlan? PlanShadow(CCSPlayerController a, CCSPlayerController b)
+    {
+        if (_shadowSessions.Count == 0 && _shadowTest == null) return null;
+        try
+        {
+            RestoreShadowName(a);
+            RestoreShadowName(b);
+            // Az önellenőrzésben az első bot a „játékos”.
+            if (_shadowTest != null && _shadowSessions.Count == 0 && a.IsBot && b.IsBot) StartShadow(ArenaId(a), "Próba");
+            var aTests = _shadowSessions.ContainsKey(ArenaId(a));
+            var (tester, bot) = aTests ? (a, b) : (b, a);
+            if (!bot.IsBot || !_shadowSessions.TryGetValue(ArenaId(tester), out var session)) return null;
+            var busy = _duelOf.Values.Where(d => !d.Over).Select(d => d.Arena.Number).ToHashSet();
+            busy.UnionWith(_arenaHolder.Keys);
+            bool? keep = tester.PawnIsAlive ? tester.Team == CsTeam.CounterTerrorist : null;
+            var recording = session.Store(Server.MapName).Pick(n => !busy.Contains(n) && _arenaList.Any(x => x.Number == n),
+                round => tester.IsBot || AllowsRound(session.Id, round), keep, Random.Shared);
+            if (recording == null) return null;
+            var gear = _shadowTest is { } test ? ShadowGears[test.Next++ % ShadowGears.Length] : _shadowGear;
+            session.Duels += 1;
+            var name = ShadowName(session);
+            _shadowNames[bot.Slot] = (bot.PlayerName, name);
+            SetShadowName(bot, name);
+            return new ShadowPlan(session, ArenaId(bot), recording, gear);
+        }
+        catch (Exception error)
+        {
+            Logger.LogWarning("CS2HUN: árnyék: a párbaj a sima bottal indul ({Kind}: {Text}).", LogSafe(error.GetType().Name), LogSafe(error.Message));
+            return null;
+        }
+    }
+
+    // A helyére került (Equip): a próbálót felvesszük, a botot vezetni kezdjük.
+    private void ShadowPlaced(CCSPlayerController player, ArenaDuel duel)
+    {
+        if (_shadowSessions.Count == 0) return;
+        ArenaSafely(() =>
+        {
+            var id = ArenaId(player);
+            if (ArenaPlayer(duel.Other(id)) is not { } enemy) return;
+            if (_shadowSessions.TryGetValue(id, out var session) && _lastSpot.TryGetValue(id, out var spot))
+            {
+                _shadowTakes.RemoveAll(t => t.Id == id);
+                _shadowTakes.Add(new ShadowTake { Session = session, Id = id, Duel = duel, Player = player, Enemy = enemy, Ct = spot.Ct, Spot = spot.Index });
+            }
+            if (duel.Shadow is not { } plan || plan.Bot != id) return;
+            foreach (var old in _shadowRuns.Where(r => ArenaId(r.Bot) == id).ToList()) FreeShadow(old);
+            var recording = plan.Recording;
+            var skill = new ShadowSkill(plan.Session.Maps.Values.SelectMany(m => m.All), recording.Weapon);
+            _shadowRuns.Add(new ShadowRun
+            {
+                Plan = plan, Duel = duel, Bot = player, Enemy = enemy, Gear = plan.Gear,
+                Pilot = new ShadowPilot(recording, skill, Random.Shared),
+            });
+            if (enemy.IsBot) return;
+            enemy.PrintToChat($" {Prefix} A saját árnyékod ellen játszol: a(z) {recording.Number}. felvételed ({recording.Seconds.ToString("0", CultureInfo.InvariantCulture)} mp).");
+        });
+    }
+
+    private void ShadowHurt(ulong victim, ulong attacker)
+    {
+        if (_shadowTakes.Count == 0 && _shadowRuns.Count == 0) return;
+        foreach (var take in _shadowTakes)
+        {
+            if (take.Id == attacker) take.Recorder.Hit();
+        }
+        foreach (var run in _shadowRuns)
+        {
+            if (run.Plan.Bot == victim) run.Hurt = true;
+            if (run.Plan.Bot == attacker) run.Hits += 1;
+        }
+    }
+
+    // A párbaj vége (EndDuel): a felvétel elkészül, az árnyék mérése a naplóba.
+    private void ShadowEnded(ArenaDuel duel, ulong? winner)
+    {
+        if (_shadowTakes.Count == 0 && _shadowRuns.Count == 0) return;
+        ArenaSafely(() =>
+        {
+            foreach (var take in _shadowTakes.Where(t => ReferenceEquals(t.Duel, duel)).ToList())
+            {
+                _shadowTakes.Remove(take);
+                if (take.Recorder.Finish(duel.Arena.Number, take.Ct, take.Spot, duel.Round, duel.Loadout) is not { } recording) continue;
+                take.Session.Store(Server.MapName).Add(recording);
+                Logger.LogInformation("CS2HUN: árnyék: {Number}. felvétel: {Arena}. aréna, {Side}, {Weapon}, {Seconds} mp, {Shots} lövés ({Hits} talált), reakció {Reaction}, {Fights} tűzharc.",
+                    recording.Number, recording.Arena, recording.Ct ? "CT" : "T", ArenaLoadouts.WeaponName(recording.Loadout), Text1(recording.Seconds),
+                    recording.Shots.Count, recording.Shots.Count(s => s.Hit), recording.Reaction is { } r ? $"{r * 1000 / 64} ms" : "–", recording.Fights.Count);
+                if (take.Session.ToldFirst || take.Player is not { IsValid: true, IsBot: false } player) continue;
+                take.Session.ToldFirst = true;
+                player.PrintToChat($" {Prefix} Megvan az első felvételed: a következő bot elleni párbajod már a saját árnyékod ellen megy.");
+            }
+            foreach (var run in _shadowRuns.Where(r => ReferenceEquals(r.Duel, duel)).ToList())
+            {
+                FreeShadow(run);
+                ReportShadow(run, winner);
+            }
+        });
+    }
+
+    // Új kör vagy új pálya: a futó felvételek és árnyékok megszakadnak, a kész felvételek (pályánként) maradnak. Új pályán az
+    // előző pálya botjai már nincsenek meg: hozzájuk nem nyúlunk.
+    private void ResetShadow(bool newMap)
+    {
+        _shadowTakes.Clear();
+        if (newMap)
+        {
+            _shadowRuns.Clear();
+            _shadowNames.Clear();
+            return;
+        }
+        foreach (var run in _shadowRuns.ToList()) FreeShadow(run);
+    }
+
+    // Kilépett: a próbája véget ér, a felvételei törlődnek; ha a bot ment el, a hely új gazdája a saját nevét viseli.
+    private void ShadowLeft(ulong id)
+    {
+        if (_shadowSessions.TryGetValue(id, out var session)) StopShadow(session);
+        if (IsHumanId(id)) return;
+        _shadowRuns.RemoveAll(r => r.Plan.Bot == id);
+        _shadowNames.Remove((int)id - 1);
+    }
+
+    // --- Képkockánként (a képkocka elején, a játék mozgásszámítása előtt) ----------------------------------------------------
+    private void ShadowFrame()
+    {
+        var start = Stopwatch.GetTimestamp();
+        foreach (var take in _shadowTakes.ToList())
+        {
+            try
+            {
+                Record(take);
+            }
+            catch (Exception error)
+            {
+                // Ez a felvétel elmarad, a játék megy tovább.
+                _shadowTakes.Remove(take);
+                Logger.LogWarning("CS2HUN: árnyék: egy felvétel elmarad ({Kind}: {Text}).", LogSafe(error.GetType().Name), LogSafe(error.Message));
+            }
+        }
+        foreach (var run in _shadowRuns.ToList())
+        {
+            try
+            {
+                Drive(run);
+            }
+            catch (Exception error)
+            {
+                FailShadow(run, error);
+            }
+        }
+        var spent = Stopwatch.GetTimestamp() - start;
+        _shadowSpent += spent;
+        if (spent > _shadowSpentMax) _shadowSpentMax = spent;
+        _shadowTicks += 1;
+        if (_shadowTicks % 128 != 0) return;
+        var averageMs = _shadowSpent * 1000.0 / Stopwatch.Frequency / 128;
+        _shadowSpent = 0;
+        if (averageMs > MaxShadowMs)
+        {
+            Logger.LogWarning("CS2HUN: árnyék: {Ms} ms képkockánként, ez túl sok: a próba kikapcsol.", Text1(averageMs));
+            foreach (var session in _shadowSessions.Values.ToList()) StopShadow(session);
+            if (_shadowTest != null) EndShadowTest("túl lassú");
+            return;
+        }
+        if (_shadowTest is not { } test) return;
+        if (AnyHuman()) EndShadowTest("játékos lépett be");
+        else if (NowMs > test.EndsAt) EndShadowTest("letelt az idő");
+    }
+
+    private void Record(ShadowTake take)
+    {
+        var player = take.Player;
+        if (!player.IsValid || !player.PawnIsAlive || player.PlayerPawn.Value is not { IsValid: true } pawn || pawn.AbsOrigin is not { } origin) return;
+        var position = ToVector3(origin);
+        var duck = DuckOf(pawn);
+        var eye = position + new Vector3(0, 0, ShadowMath.EyeHeight(duck));
+        var angles = pawn.EyeAngles;
+        var sees = false;
+        var head = default(Vector3);
+        if (take.Enemy is { IsValid: true, PawnIsAlive: true } && take.Enemy.PlayerPawn.Value is { IsValid: true, AbsOrigin: { } enemyAt } enemy)
+        {
+            take.EnemyHeads[take.Ticks % 32] = HeadOf(enemyAt, enemy);
+            // Amit a játékos a gépén lát, az a pingjével (és a kirajzolás 2 képkockájával) régebbi.
+            var lag = player.IsBot ? 0 : Math.Min(24, (int)MathF.Round(Math.Min(player.Ping, 400u) * 0.064f) + 2);
+            head = take.EnemyHeads[Math.Max(0, take.Ticks - lag) % 32];
+            sees = ShadowMath.InView(angles.X, angles.Y, eye, head) && CanSee(eye, head, pawn);
+        }
+        var fired = take.Gun.Fired(GunOf(pawn, out var clip), clip);
+        var buttons = player.Buttons;
+        var keys = ShadowKeys.None;
+        if ((buttons & PlayerButtons.Attack) != 0) keys |= ShadowKeys.Attack;
+        if ((buttons & PlayerButtons.Attack2) != 0) keys |= ShadowKeys.Attack2;
+        if ((buttons & PlayerButtons.Duck) != 0) keys |= ShadowKeys.Duck;
+        if ((buttons & PlayerButtons.Jump) != 0) keys |= ShadowKeys.Jump;
+        // A lövés az előző képkockában ment el: az akkori visszarúgással.
+        take.Recorder.Add(new ShadowFrame(position, angles.X, angles.Y, keys, OnGround(pawn), duck, pawn.IsScoped, head, sees), fired,
+            take.Punch.Pitch, take.Punch.Yaw);
+        take.Punch = PunchOf(player, pawn);
+        take.Ticks += 1;
+    }
+
+    private void Drive(ShadowRun run)
+    {
+        if (run.Pilot.Phase == ShadowPhase.Released) return;
+        if (!run.Bot.IsValid || !run.Bot.PawnIsAlive || run.Bot.PlayerPawn.Value is not { IsValid: true, AbsOrigin: { } origin } pawn) return;
+        if (!run.Enemy.IsValid || !run.Enemy.PawnIsAlive || run.Enemy.PlayerPawn.Value is not { IsValid: true, AbsOrigin: { } enemyAt } enemy) return;
+        if (pawn.Bot is not { } bot)
+        {
+            run.Pilot.Release("nincs bot a testben");
+            return;
+        }
+        var position = ToVector3(origin);
+        var duck = DuckOf(pawn);
+        var eye = position + new Vector3(0, 0, ShadowMath.EyeHeight(duck));
+        var head = HeadOf(enemyAt, enemy);
+        var angles = pawn.EyeAngles;
+        var velocity = ToVector3(pawn.AbsVelocity);
+        var weapon = GunOf(pawn, out var clip);
+        var shot = run.Gun.Fired(weapon, clip);
+        var punch = PunchOf(run.Bot, pawn);
+        MeasureShadow(run, pawn, velocity, angles.X, angles.Y, shot);
+        var order = run.Pilot.Tick(new ShadowSense(position, velocity, angles.X, angles.Y, duck, OnGround(pawn), pawn.IsScoped,
+            CanSee(eye, head, pawn), head, shot, run.Hurt, punch.Pitch, punch.Yaw));
+        run.Hurt = false;
+        if ((order.Keys & ShadowKeys.Attack) != 0) WatchDryFire(run, pawn, shot);
+        Apply(run, pawn, bot, order, velocity);
+        run.Last = order;
+    }
+
+    private void Apply(ShadowRun run, CCSPlayerPawn pawn, CCSBot bot, ShadowOrder order, Vector3 velocity)
+    {
+        var fighting = run.Pilot.Phase == ShadowPhase.Fight;
+        // A játék botja az ellenfelet csak akkor veheti észre, ha a lövést rábízzuk.
+        HoldBotFire(bot, order.HoldFire && !(fighting && run.Gear.Fire == ShadowFire.Ai));
+        if (!order.Control)
+        {
+            if (run.Controlled) HandBack(run, bot);
+            return;
+        }
+        run.Controlled = true;
+        if (run.Gear.Dormant) bot.AllowActive = false;
+        var next = new Vector3(order.Velocity.X, order.Velocity.Y, order.Vertical ?? velocity.Z);
+        if (!ShadowMath.Finite(next) || !float.IsFinite(order.Pitch) || !float.IsFinite(order.Yaw))
+        {
+            run.Pilot.Release("hibás érték");
+            HandBack(run, bot);
+            return;
+        }
+        if (run.Gear.Steer == ShadowSteer.Teleport)
+        {
+            // Hely nélkül: csak a nézés és a sebesség; a helyét a játék saját mozgása adja.
+            pawn.Teleport(null, new Vector3(order.Pitch, order.Yaw, 0f), next);
+        }
+        else
+        {
+            pawn.AbsVelocity.X = next.X;
+            pawn.AbsVelocity.Y = next.Y;
+            pawn.AbsVelocity.Z = next.Z;
+            pawn.V_angle.X = order.Pitch;
+            pawn.V_angle.Y = order.Yaw;
+            pawn.EyeAngles.X = order.Pitch;
+            pawn.EyeAngles.Y = order.Yaw;
+        }
+        // A bot saját nézése és mozgása ugyanoda mutasson, különben a képkockában visszahúzná.
+        bot.LookPitch = order.Pitch;
+        bot.LookYaw = order.Yaw;
+        bot.LookPitchVel = 0f;
+        bot.LookYawVel = 0f;
+        var yaw = ShadowMath.Radians(order.Yaw);
+        var forward = next.X * MathF.Cos(yaw) + next.Y * MathF.Sin(yaw);
+        var left = next.Y * MathF.Cos(yaw) - next.X * MathF.Sin(yaw);
+        bot.ForwardSpeed = forward;
+        bot.LeftSpeed = left;
+        bot.IsRunning = true;
+        bot.IsCrouching = (order.Keys & ShadowKeys.Duck) != 0;
+        bot.IsStuck = false;
+        bot.StuckTimestamp = Server.CurrentTime;
+        var buttons = MoveButtons(forward, left);
+        if ((order.Keys & ShadowKeys.Duck) != 0) buttons |= PlayerButtons.Duck;
+        if ((order.Keys & ShadowKeys.Jump) != 0) buttons |= PlayerButtons.Jump;
+        if ((order.Keys & ShadowKeys.Attack2) != 0) buttons |= PlayerButtons.Attack2;
+        if ((order.Keys & ShadowKeys.Attack) != 0 && run.Gear.Fire != ShadowFire.Ai) buttons |= PlayerButtons.Attack;
+        var mine = DrivenButtons;
+        // Ha a játék botja lő, a ravaszt ő kezeli.
+        if (run.Gear.Fire == ShadowFire.Ai && fighting) mine &= ~PlayerButtons.Attack;
+        bot.ButtonFlags = (bot.ButtonFlags & ~(ulong)mine) | (ulong)buttons;
+        if (run.Gear.Fire != ShadowFire.Buttons || pawn.MovementServices is not { } services) return;
+        const ulong attack = (ulong)PlayerButtons.Attack;
+        if ((order.Keys & ShadowKeys.Attack) != 0)
+        {
+            services.Buttons.ButtonStates[0] |= attack;
+            services.QueuedButtonDownMask |= attack;
+            services.QueuedButtonChangeMask |= attack;
+        }
+        else services.QueuedButtonDownMask &= ~attack;
+    }
+
+    private const PlayerButtons DrivenButtons = PlayerButtons.Attack | PlayerButtons.Attack2 | PlayerButtons.Jump | PlayerButtons.Duck
+        | PlayerButtons.Forward | PlayerButtons.Back | PlayerButtons.Moveleft | PlayerButtons.Moveright;
+
+    private static PlayerButtons MoveButtons(float forward, float left)
+    {
+        PlayerButtons buttons = 0;
+        if (forward > 15f) buttons |= PlayerButtons.Forward;
+        if (forward < -15f) buttons |= PlayerButtons.Back;
+        if (left > 15f) buttons |= PlayerButtons.Moveleft;
+        if (left < -15f) buttons |= PlayerButtons.Moveright;
+        return buttons;
+    }
+
+    // Amíg az időzítő nem járt le, a játék botja nem foglalkozik az ellenféllel.
+    private static void HoldBotFire(CCSBot bot, bool hold)
+    {
+        var timer = bot.IgnoreEnemiesTimer;
+        timer.Duration = 1f;
+        timer.Timescale = 1f;
+        timer.Timestamp = hold ? Server.CurrentTime + 0.5f : 0f;
+    }
+
+    // Vissza a játék botjának: a tőlünk kapott gombok és beállítások elengedve.
+    private static void HandBack(ShadowRun run, CCSBot bot)
+    {
+        run.Controlled = false;
+        bot.ButtonFlags &= ~(ulong)DrivenButtons;
+        bot.IsCrouching = false;
+        bot.ForwardSpeed = 0f;
+        bot.LeftSpeed = 0f;
+        if (run.Gear.Dormant) bot.AllowActive = true;
+    }
+
+    private void FreeShadow(ShadowRun run)
+    {
+        _shadowRuns.Remove(run);
+        try
+        {
+            if (!run.Bot.IsValid || run.Bot.PlayerPawn.Value is not { IsValid: true, Bot: { } bot }) return;
+            HoldBotFire(bot, hold: false);
+            if (run.Controlled) HandBack(run, bot);
+        }
+        catch (Exception)
+        {
+            // A bot teste már nincs meg: nincs mit elengedni.
+        }
+    }
+
+    private void FailShadow(ShadowRun run, Exception error)
+    {
+        run.Pilot.Release("hiba");
+        FreeShadow(run);
+        var session = run.Plan.Session;
+        session.Failures += 1;
+        Logger.LogWarning("CS2HUN: árnyék: hiba ({Kind}: {Text}, {Where}); a párbajt a sima bot játssza tovább ({Count}/{Max}).",
+            LogSafe(error.GetType().Name), LogSafe(error.Message), error.TargetSite?.Name ?? "?", session.Failures, MaxFailures);
+        if (session.Failures < MaxFailures) return;
+        if (ArenaPlayer(session.Id) is { IsBot: false } player) player.PrintToChat($" {Prefix} Az árnyék-próba hiba miatt kikapcsolt; a bot a megszokott.");
+        StopShadow(session);
+    }
+
+    // Nyomja a ravaszt, a fegyver lőhetne, mégsem megy el lövés: ez a mód nem működik, jön a következő.
+    private void WatchDryFire(ShadowRun run, CCSPlayerPawn pawn, bool shot)
+    {
+        if (shot)
+        {
+            run.Dry = 0;
+            return;
+        }
+        if (pawn.WeaponServices?.ActiveWeapon.Value is not { IsValid: true } weapon || weapon.Clip1 <= 0 || weapon.NextPrimaryAttackTick > Server.TickCount) return;
+        run.Dry += 1;
+        if (run.Dry < DryFireTicks || _shadowTest != null || run.Gear.Fire == ShadowFire.Ai) return;
+        run.Dry = 0;
+        _shadowGear = run.Gear = run.Gear with { Fire = run.Gear.Fire == ShadowFire.Bot ? ShadowFire.Buttons : ShadowFire.Ai };
+        Logger.LogWarning("CS2HUN: árnyék: a ravaszhúzásra nem megy el lövés; a következő mód jön ({Gear}).", run.Gear.Text);
+    }
+
+    // --- Mérés ---------------------------------------------------------------------------------------------------------
+    // Az előző képkockában kért nézés, sebesség és az, hogy az ellenfél gépén folyamatos maradt-e (InterpolationFrame: ha nő, a
+    // játék a mozgást ugrásnak veszi, és nem simítja).
+    private static void MeasureShadow(ShadowRun run, CCSPlayerPawn pawn, Vector3 velocity, float pitch, float yaw, bool shot)
+    {
+        if (shot) run.Shots += 1;
+        var interpolation = (int)pawn.InterpolationFrame;
+        if (run.Controlled && run.Last.Control)
+        {
+            run.Steered += 1;
+            var turn = ShadowMath.AngleBetween(pitch, yaw, run.Last.Pitch, run.Last.Yaw);
+            run.TurnSum += turn;
+            if (turn > run.TurnMax) run.TurnMax = turn;
+            run.SpeedOffSum += Vector2.Distance(new Vector2(velocity.X, velocity.Y), run.Last.Velocity);
+            if (interpolation != run.LastInterpolation) run.Jumps += 1;
+            if (pawn.AbsRotation is { } body) run.Tilt = MathF.Max(run.Tilt, MathF.Abs(body.X));
+            if (pawn.WeaponServices?.ActiveWeapon.Value is { IsValid: true } active && active.DesignerName.Contains("knife", StringComparison.Ordinal)) run.KnifeTicks += 1;
+        }
+        run.LastInterpolation = interpolation;
+    }
+
+    private void ReportShadow(ShadowRun run, ulong? winner)
+    {
+        var pilot = run.Pilot;
+        var session = run.Plan.Session;
+        var recording = run.Plan.Recording;
+        var result = winner == null ? "döntetlen" : winner == run.Plan.Bot ? "az árnyék nyert" : "az árnyék veszített";
+        var text = $"{session.Duels}. árnyék-párbaj ({run.Gear.Text}): {recording.Number}. felvétel, {recording.Arena}. aréna, {ArenaLoadouts.WeaponName(recording.Loadout)}; {result}"
+            + $" | követés {Text1(pilot.FollowTicks / 64.0)} mp, eltérés átlag {Text1(pilot.DriftSum / Math.Max(1, pilot.FollowTicks))}, legnagyobb {Text1(pilot.DriftMax)} egység"
+            + $" | nézés-eltérés átlag {Text1(run.TurnSum / Math.Max(1, run.Steered))}, legnagyobb {Text1(run.TurnMax)} fok; sebesség-eltérés átlag {Text1(run.SpeedOffSum / Math.Max(1, run.Steered))}"
+            + $" | ugrás {run.Jumps}/{run.Steered} képkocka, dőlés {Text1(run.Tilt)} fok, kés a kézben {run.KnifeTicks} képkocka"
+            + $" | észlelés {pilot.Contacts}, reakció {(pilot.FirstReaction < 0 ? "–" : $"{pilot.FirstReaction * 1000 / 64} ms")}"
+            + $" | harc {Text1(pilot.FightTicks / 64.0)} mp, ravasz {pilot.FireTicks} képkocka, {run.Shots} lövés, {run.Hits} találat"
+            + $" | a játék botja {Text1(pilot.SearchTicks / 64.0)} mp{(pilot.LeftBecause.Length > 0 ? $" ({pilot.LeftBecause})" : "")}";
+        session.LastDuel = text;
+        Logger.LogInformation("CS2HUN: árnyék: {Text}", text);
+        if (_shadowTest is not { } test) return;
+        if (!test.Runs.TryGetValue(run.Gear.Text, out var list)) test.Runs[run.Gear.Text] = list = new List<ShadowRun>();
+        list.Add(run);
+    }
+
+    private void EndShadowTest(string why)
+    {
+        if (_shadowTest is not { } test) return;
+        _shadowTest = null;
+        foreach (var session in _shadowSessions.Values.Where(s => !IsHumanId(s.Id)).ToList()) StopShadow(session);
+        SetTestBots(0);
+        foreach (var (gear, runs) in test.Runs)
+        {
+            var steered = Math.Max(1, runs.Sum(r => r.Steered));
+            var follow = Math.Max(1, runs.Sum(r => r.Pilot.FollowTicks));
+            Logger.LogInformation("CS2HUN: árnyék: önellenőrzés, {Gear}: {Duels} párbaj, eltérés átlag {Drift} (legnagyobb {DriftMax}) egység, nézés-eltérés átlag {Turn} (legnagyobb {TurnMax}) fok, ugrás {Jumps}/{Steered}, dőlés {Tilt} fok, ravasz {Fire} képkocka → {Shots} lövés, {Hits} találat, leszakadt {Lost}.",
+                gear, runs.Count, Text1(runs.Sum(r => r.Pilot.DriftSum) / follow), Text1(runs.Max(r => r.Pilot.DriftMax)),
+                Text1(runs.Sum(r => r.TurnSum) / steered), Text1(runs.Max(r => r.TurnMax)), runs.Sum(r => r.Jumps), steered, Text1(runs.Max(r => r.Tilt)),
+                runs.Sum(r => r.Pilot.FireTicks), runs.Sum(r => r.Shots), runs.Sum(r => r.Hits), runs.Count(r => r.Pilot.LeftBecause.StartsWith("leszakadt", StringComparison.Ordinal)));
+        }
+        Logger.LogInformation("CS2HUN: árnyék: önellenőrzés vége ({Why}), {Duels} árnyék-párbaj; a leghosszabb képkocka {Max} ms.",
+            why, test.Runs.Values.Sum(r => r.Count), Text1(_shadowSpentMax * 1000.0 / Stopwatch.Frequency));
+        _shadowSpentMax = 0;
+    }
+
+    // --- Segédek ---------------------------------------------------------------------------------------------------------
+    private static string Text1(double value) => value.ToString("0.0", CultureInfo.InvariantCulture);
+
+    private static Vector3 ToVector3(Vector v) => new(v.X, v.Y, v.Z);
+
+    private static float DuckOf(CCSPlayerPawn pawn) => pawn.MovementServices?.As<CCSPlayer_MovementServices>().DuckAmount ?? 0f;
+
+    private static bool OnGround(CCSPlayerPawn pawn) => (pawn.Flags & (uint)PlayerFlags.FL_ONGROUND) != 0;
+
+    private static Vector3 HeadOf(Vector origin, CCSPlayerPawn pawn) => ToVector3(origin) + new Vector3(0, 0, ShadowMath.EyeHeight(DuckOf(pawn)) - 1f);
+
+    private static uint GunOf(CCSPlayerPawn pawn, out int clip)
+    {
+        clip = -1;
+        if (pawn.WeaponServices?.ActiveWeapon.Value is not { IsValid: true } weapon) return 0;
+        clip = weapon.Clip1;
+        return weapon.Index;
+    }
+
+    // A visszarúgás most (fok): a szerver az utolsó lövéskori értéket tárolja, ez azóta csillapodik (weapon_recoil_decay2_exp 8,
+    // lin 18), és a lövésnél kétszer számít (weapon_recoil_scale 2). A felvételnél és a visszajátszásnál ugyanígy számoljuk.
+    private static (float Pitch, float Yaw) PunchOf(CCSPlayerController player, CCSPlayerPawn pawn)
+    {
+        if (pawn.AimPunchServices is not { } punch) return (0f, 0f);
+        var angle = punch.PredictableBaseAngle;
+        var (x, y) = (angle.X, angle.Y);
+        if (x == 0f && y == 0f || !float.IsFinite(x) || !float.IsFinite(y)) return (0f, 0f);
+        var age = Math.Clamp((int)player.TickBase - punch.PredictableBaseTick, 0, 64) / 64f;
+        var keep = MathF.Exp(-8f * age);
+        var size = MathF.Sqrt(x * x + y * y) * keep;
+        keep *= size > 18f * age ? 1f - 18f * age / size : 0f;
+        return (2f * x * keep, 2f * y * keep);
+    }
+
+    private static readonly TraceOptions ShadowSight = new() { InteractsWith = Contents.Solid | Contents.WorldGeometry | Contents.StaticLevel };
+
+    // Újrahasznált végpontok: képkockánként nem foglalunk natív memóriát.
+    private readonly Vector _sightFrom = new(0, 0, 0);
+    private readonly Vector _sightTo = new(0, 0, 0);
+
+    // Rálát-e a fejre: a vonal végén az ellenfél teste már nem akadály.
+    private bool CanSee(Vector3 eye, Vector3 head, CCSPlayerPawn from)
+    {
+        (_sightFrom.X, _sightFrom.Y, _sightFrom.Z) = (eye.X, eye.Y, eye.Z);
+        (_sightTo.X, _sightTo.Y, _sightTo.Z) = (head.X, head.Y, head.Z);
+        var hit = Trace.TraceEndShape(_sightFrom, _sightTo, from, ShadowSight);
+        return !hit.DidHit() || (1f - hit.Fraction) * Vector3.Distance(eye, head) < 40f;
+    }
+
+    // A névmező 127 bájt: a hosszú, ékezetes vagy emojis nevet rövidítjük.
+    private static string ShadowName(ShadowSession session)
+    {
+        var name = "";
+        var bytes = 0;
+        foreach (var rune in session.Name.EnumerateRunes())
+        {
+            bytes += rune.Utf8SequenceLength;
+            if (bytes > 100) break;
+            name += rune.ToString();
+        }
+        return $"{name} árnyéka";
+    }
+
+    private static void SetShadowName(CCSPlayerController bot, string name)
+    {
+        bot.PlayerName = name;
+        Utilities.SetStateChanged(bot, "CBasePlayerController", "m_iszPlayerName");
+    }
+
+    private void RestoreShadowName(CCSPlayerController bot)
+    {
+        if (!bot.IsBot || !_shadowNames.Remove(bot.Slot, out var names) || bot.PlayerName != names.Shadow) return;
+        SetShadowName(bot, names.Own);
+    }
+}
