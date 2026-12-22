@@ -297,6 +297,12 @@ a.hub-who__name:hover,
   margin-top: 26px;
 }
 
+/* Nyitott találati lista: a ragadós ugrósáv (z-index 40) fölé kerül, a felső sáv (50) alá. Csak nyitva, különben
+   görgetéskor a keresőmező az ugrósáv fölött csúszna el. */
+.hub-search:has(.hub-search__list:not([hidden])) {
+  z-index: 45;
+}
+
 .hub-search__icon {
   position: absolute;
   left: 14px;
