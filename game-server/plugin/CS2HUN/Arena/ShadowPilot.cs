@@ -40,6 +40,10 @@ internal sealed class ShadowPilot
     // A felvételtől ennyire (egység) és ennyi képkockáig térhet el, mielőtt a játék botja átveszi (elállták az útját).
     public const float MaxDrift = 48f;
     public const int MaxDriftTicks = 16;
+    // Ha előbb rátalál a felvétel egy későbbi (legfeljebb 2,5 mp-cel arrébb lévő) helyére, onnan folytatja.
+    private const int RejoinAfter = 6;
+    private const int RejoinAhead = 160;
+    private const float RejoinWithin = 40f;
     // Ennyi képkockáig nem látja, és elveszettnek veszi.
     private const int LostTicks = 72;
     // Ennyit változhat a sebesség egy képkocka alatt (ennyit tud egy ember fékezéssel és ellentartással).
@@ -95,6 +99,9 @@ internal sealed class ShadowPilot
     public int FireTicks { get; private set; }
     public int Contacts { get; private set; }
     public int FirstReaction { get; private set; } = -1;
+    public int Rejoined { get; private set; }
+    // Melyik képkockánál szakadt le a felvételről (−1: nem).
+    public int LostAt { get; private set; } = -1;
     public double DriftSum { get; private set; }
     public float DriftMax { get; private set; }
 
@@ -187,8 +194,10 @@ internal sealed class ShadowPilot
         DriftSum += drift;
         if (drift > DriftMax) DriftMax = drift;
         _driftTicks = drift > MaxDrift ? _driftTicks + 1 : 0;
+        if (_driftTicks > RejoinAfter && Rejoin(sense)) return Step(sense);
         if (_driftTicks > MaxDriftTicks)
         {
+            LostAt = _index;
             StartSearch("leszakadt a felvételről");
             return null;
         }
@@ -202,6 +211,26 @@ internal sealed class ShadowPilot
         if (here.Ground && sense.Ground && !next.Ground && next.Position.Z > here.Position.Z + 2f) keys |= ShadowKeys.Jump;
         if (WantsZoom(sense, next.Scoped)) keys |= ShadowKeys.Attack2;
         return new ShadowOrder(true, true, flat, vertical, next.Pitch, next.Yaw, keys);
+    }
+
+    // Elakadt vagy arrébb lökték: a felvétel következő szakaszán a hozzá legközelebbi hely, ha elérhető közel van.
+    private bool Rejoin(in ShadowSense sense)
+    {
+        var best = -1;
+        var near = RejoinWithin;
+        for (var i = _index + 1; i < Math.Min(_frames.Count - 1, _index + RejoinAhead); i++)
+        {
+            if (MathF.Abs(_frames[i].Position.Z - sense.Position.Z) > 18f) continue;
+            var distance = Vector3.Distance(_frames[i].Position, sense.Position);
+            if (distance >= near) continue;
+            near = distance;
+            best = i;
+        }
+        if (best < 0) return false;
+        _index = best;
+        _driftTicks = 0;
+        Rejoined += 1;
+        return true;
     }
 
     private ShadowOrder React(in ShadowSense sense)

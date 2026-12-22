@@ -1712,8 +1712,8 @@ load_test() {
 }
 
 # --- Az árnyék-próba önellenőrzése (shadow-test) ---------------------------------------------------------------------------
-# Két bot párbajozik (css_arnyekteszt, Arena/Shadow.cs): az egyiket a plugin felveszi, a másik az ő árnyéka. Minden mozgatási és
-# lövési módot kipróbál, és a mérést a naplóba írja; itt csak elindítjuk, megvárjuk, és kiírjuk. Nem indít újra.
+# Két bot párbajozik (css_arnyekteszt, Arena/Shadow.cs): az egyiket a plugin felveszi, a másik az ő árnyéka. A plugin a
+# mérést a naplóba írja; itt csak elindítjuk, megvárjuk, és kiírjuk. Nem indít újra.
 shadow_test() {
   local minutes="${VALUE:-5}" address info players bots humans mark name skip content="" lines="" until
   if [[ ! "$minutes" =~ ^[0-9]{1,2}$ ]] || (( 10#$minutes < 1 || 10#$minutes > 15 )); then

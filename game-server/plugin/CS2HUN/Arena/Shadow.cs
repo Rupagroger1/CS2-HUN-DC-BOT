@@ -6,7 +6,7 @@
 //                    az ő egyik felvételét játssza (ugyanaz az aréna, kezdőpont és fegyver), „<név> árnyéka” névvel.
 //   !arnyek rossz  – az utolsó árnyék-párbaj megjelölése a naplóban (botnak érződött).
 //   css_arnyekteszt <mp> – önellenőrzés két bottal, csak a szerverkonzolból és csak üres szerveren: az egyik botot felveszi, a
-//                    másik az ő árnyéka; minden mozgatási és lövési módot kipróbál, és a mérést a naplóba írja (0 = vége).
+//                    másik az ő árnyéka; a mérést a naplóba írja (0 = vége).
 //
 // A felvétel: ShadowRecording.cs, a döntések: ShadowPilot.cs (mindkettő a játéktól függetlenül is kipróbálható); itt csak a
 // játékból olvasás és a botba írás van. Ha bármi hibát dob, a párbajt a sima bot játssza tovább; MaxFailures hiba, vagy túl
@@ -28,15 +28,6 @@ namespace CS2HUN;
 
 public sealed partial class CS2HUNPlugin
 {
-    // A nézés. A játék botja minden képkockában a saját mezőiből (merre néz előre, melyik pontra néz) újraszámolja, és felülírja
-    // a test nézését, mielőtt lépne és lőne (az első önellenőrzés, 2026-12-22: átlag 50–160 fok eltérés). Ezért ezekbe a
-    // mezőkbe írunk (Spot); Late: a képkocka végén, a játékosoknak küldés előtt, a test nézését is.
-    private enum ShadowLook
-    {
-        Spot,
-        Late,
-    }
-
     // Hogyan húzza meg a ravaszt: a bot saját gombjaival, a test gombjaival, vagy a játék botja lő, és mi csak a célzást adjuk.
     private enum ShadowFire
     {
@@ -45,27 +36,13 @@ public sealed partial class CS2HUNPlugin
         Ai,
     }
 
-    // (Ami az első önellenőrzésen kiesett: az áthelyező hívás megdöntötte a testet, az elaltatott bot pedig nem mozdult.)
-    private sealed record ShadowGear(ShadowLook Look, ShadowFire Fire)
-    {
-        public string Text => $"{Look}/{Fire}";
-    }
-
-    // Az önellenőrzés ezeket próbálja végig, párbajonként a következőt.
-    private static readonly ShadowGear[] ShadowGears =
-    {
-        new(ShadowLook.Spot, ShadowFire.Bot),
-        new(ShadowLook.Late, ShadowFire.Bot),
-        new(ShadowLook.Spot, ShadowFire.Ai),
-    };
-
     private const int MaxFailures = 3;
     // Ennél több idő képkockánként (2 mp átlaga) már a játékot lassíthatja.
     private const double MaxShadowMs = 1.5;
     // Ennyi képkockányi eredménytelen ravaszhúzás után a következő lövési mód jön.
     private const int DryFireTicks = 48;
 
-    private ShadowGear _shadowGear = ShadowGears[0];
+    private ShadowFire _shadowFire = ShadowFire.Bot;
 
     private sealed class ShadowSession
     {
@@ -81,7 +58,7 @@ public sealed partial class CS2HUNPlugin
     }
 
     // Egy párbaj, amelyben a bot árnyék.
-    private sealed record ShadowPlan(ShadowSession Session, ulong Bot, ShadowRecording Recording, ShadowGear Gear);
+    private sealed record ShadowPlan(ShadowSession Session, ulong Bot, ShadowRecording Recording);
 
     private sealed class ShadowTake
     {
@@ -96,6 +73,7 @@ public sealed partial class CS2HUNPlugin
         public Vector3[] EnemyHeads { get; } = new Vector3[32];
         public int Ticks { get; set; }
         public ShadowGun Gun { get; } = new();
+        public int Ladder { get; set; }
     }
 
     private sealed class ShadowRun
@@ -105,18 +83,16 @@ public sealed partial class CS2HUNPlugin
         public required CCSPlayerController Bot { get; init; }
         public required CCSPlayerController Enemy { get; init; }
         public required ShadowPilot Pilot { get; init; }
-        public required ShadowGear Gear { get; set; }
+        public required ShadowFire Fire { get; set; }
         public ShadowGun Gun { get; } = new();
         public bool Hurt { get; set; }
         public bool Controlled { get; set; }
         public ShadowOrder Last { get; set; }
         public int Dry { get; set; }
-        // Amennyivel a bot máshová néz, mint kértük (fok): a következő képkockában ennyivel korrigálunk.
-        public (float Pitch, float Yaw) Bias { get; set; }
         public float Turn { get; set; }
         // Mérések.
         public double ShotTurnSum { get; set; }
-        public int Samples { get; set; }
+        public string LostHow { get; set; } = "";
         public int Shots { get; set; }
         public int Hits { get; set; }
         public int Steered { get; set; }
@@ -147,8 +123,7 @@ public sealed partial class CS2HUNPlugin
     private sealed class ShadowSelfTest
     {
         public required long EndsAt { get; init; }
-        public int Next { get; set; }
-        public Dictionary<string, List<ShadowRun>> Runs { get; } = new();
+        public List<ShadowRun> Runs { get; } = new();
     }
 
     private readonly Dictionary<ulong, ShadowSession> _shadowSessions = new();
@@ -191,7 +166,7 @@ public sealed partial class CS2HUNPlugin
                 return;
             }
             StartShadow(id, player.PlayerName);
-            Logger.LogInformation("CS2HUN: árnyék: bekapcsolva a(z) {Slot}. játékosnál ({Gear}).", player.Slot, _shadowGear.Text);
+            Logger.LogInformation("CS2HUN: árnyék: bekapcsolva a(z) {Slot}. játékosnál ({Gear}).", player.Slot, _shadowFire);
             player.PrintToChat($" {Prefix} Árnyék-próba bekapcsolva: mostantól felveszem a párbajaidat ezen a pályán.");
             player.PrintToChat($" {Prefix} Ha bot az ellenfeled, a saját árnyékod ellen játszol. Vége: !arnyek");
         });
@@ -282,13 +257,12 @@ public sealed partial class CS2HUNPlugin
             var recording = store.Pick(n => !busy.Contains(n) && _arenaList.Any(x => x.Number == n),
                 round => tester.IsBot || AllowsRound(session.Id, round), keep, Random.Shared);
             if (recording == null) return null;
-            var gear = _shadowTest is { } test ? ShadowGears[test.Next++ % ShadowGears.Length] : _shadowGear;
             session.Duels += 1;
             session.LastWasShadow = true;
             var name = ShadowName(session);
             _shadowNames[bot.Slot] = (bot.PlayerName, name);
             SetShadowName(bot, name);
-            return new ShadowPlan(session, ArenaId(bot), recording, gear);
+            return new ShadowPlan(session, ArenaId(bot), recording);
         }
         catch (Exception error)
         {
@@ -316,7 +290,7 @@ public sealed partial class CS2HUNPlugin
             var skill = new ShadowSkill(plan.Session.Maps.Values.SelectMany(m => m.All), recording.Weapon);
             _shadowRuns.Add(new ShadowRun
             {
-                Plan = plan, Duel = duel, Bot = player, Enemy = enemy, Gear = plan.Gear,
+                Plan = plan, Duel = duel, Bot = player, Enemy = enemy, Fire = _shadowFire,
                 Pilot = new ShadowPilot(recording, skill, Random.Shared),
             });
             if (enemy.IsBot) return;
@@ -349,9 +323,9 @@ public sealed partial class CS2HUNPlugin
                 _shadowTakes.Remove(take);
                 if (take.Recorder.Finish(duel.Arena.Number, take.Ct, take.Spot, duel.Round, duel.Loadout) is not { } recording) continue;
                 take.Session.Store(Server.MapName).Add(recording);
-                Logger.LogInformation("CS2HUN: árnyék: {Number}. felvétel: {Arena}. aréna, {Side}, {Weapon}, {Seconds} mp, {Shots} lövés ({Hits} talált), reakció {Reaction}, {Fights} tűzharc.",
+                Logger.LogInformation("CS2HUN: árnyék: {Number}. felvétel: {Arena}. aréna, {Side}, {Weapon}, {Seconds} mp, {Shots} lövés ({Hits} talált), reakció {Reaction}, {Fights} tűzharc, létrán {Ladder} képkocka.",
                     recording.Number, recording.Arena, recording.Ct ? "CT" : "T", ArenaLoadouts.WeaponName(recording.Loadout), Text1(recording.Seconds),
-                    recording.Shots.Count, recording.Shots.Count(s => s.Hit), recording.Reaction is { } r ? $"{r * 1000 / 64} ms" : "–", recording.Fights.Count);
+                    recording.Shots.Count, recording.Shots.Count(s => s.Hit), recording.Reaction is { } r ? $"{r * 1000 / 64} ms" : "–", recording.Fights.Count, take.Ladder);
                 if (take.Session.ToldFirst || take.Player is not { IsValid: true, IsBot: false } player) continue;
                 take.Session.ToldFirst = true;
                 player.PrintToChat($" {Prefix} Megvan az első felvételed: a következő bot elleni párbajod már a saját árnyékod ellen megy.");
@@ -462,6 +436,7 @@ public sealed partial class CS2HUNPlugin
         var punch = PunchOf(player, pawn);
         take.Recorder.Add(new ShadowFrame(position, angles.X, angles.Y, keys, OnGround(pawn), duck, pawn.IsScoped, head, sees), fired,
             punch.Pitch, punch.Yaw);
+        if (pawn.ActualMoveType == MoveType_t.MOVETYPE_LADDER) take.Ladder += 1;
         take.Ticks += 1;
     }
 
@@ -488,6 +463,7 @@ public sealed partial class CS2HUNPlugin
         var order = run.Pilot.Tick(new ShadowSense(position, velocity, angles.X, angles.Y, duck, OnGround(pawn), pawn.IsScoped,
             CanSee(eye, head, pawn), head, shot, run.Hurt, punch.Pitch, punch.Yaw));
         run.Hurt = false;
+        if (run.Pilot.LostAt >= 0 && run.LostHow.Length == 0) run.LostHow = LostHow(run, pawn, position, duck);
         if ((order.Keys & ShadowKeys.Attack) != 0) WatchDryFire(run, pawn, shot);
         Apply(run, pawn, bot, order, velocity, eye);
         run.Last = order;
@@ -497,7 +473,7 @@ public sealed partial class CS2HUNPlugin
     {
         var fighting = run.Pilot.Phase == ShadowPhase.Fight;
         // A játék botja az ellenfelet csak akkor veheti észre, ha a lövést rábízzuk.
-        HoldBotFire(bot, order.HoldFire && !(fighting && run.Gear.Fire == ShadowFire.Ai));
+        HoldBotFire(bot, order.HoldFire && !(fighting && run.Fire == ShadowFire.Ai));
         if (!order.Control)
         {
             if (run.Controlled) HandBack(run, bot);
@@ -516,7 +492,7 @@ public sealed partial class CS2HUNPlugin
         pawn.AbsVelocity.Y = next.Y;
         pawn.AbsVelocity.Z = next.Z;
         SetView(pawn, order.Pitch, order.Yaw);
-        LookThere(bot, eye, Math.Clamp(order.Pitch + run.Bias.Pitch, -89f, 89f), ShadowMath.Normalize(order.Yaw + run.Bias.Yaw));
+        LookThere(bot, eye, order.Pitch, order.Yaw);
         var yaw = ShadowMath.Radians(order.Yaw);
         var forward = next.X * MathF.Cos(yaw) + next.Y * MathF.Sin(yaw);
         var left = next.Y * MathF.Cos(yaw) - next.X * MathF.Sin(yaw);
@@ -530,12 +506,12 @@ public sealed partial class CS2HUNPlugin
         if ((order.Keys & ShadowKeys.Duck) != 0) buttons |= PlayerButtons.Duck;
         if ((order.Keys & ShadowKeys.Jump) != 0) buttons |= PlayerButtons.Jump;
         if ((order.Keys & ShadowKeys.Attack2) != 0) buttons |= PlayerButtons.Attack2;
-        if ((order.Keys & ShadowKeys.Attack) != 0 && run.Gear.Fire != ShadowFire.Ai) buttons |= PlayerButtons.Attack;
+        if ((order.Keys & ShadowKeys.Attack) != 0 && run.Fire != ShadowFire.Ai) buttons |= PlayerButtons.Attack;
         var mine = DrivenButtons;
         // Ha a játék botja lő, a ravaszt ő kezeli.
-        if (run.Gear.Fire == ShadowFire.Ai && fighting) mine &= ~PlayerButtons.Attack;
+        if (run.Fire == ShadowFire.Ai && fighting) mine &= ~PlayerButtons.Attack;
         bot.ButtonFlags = (bot.ButtonFlags & ~(ulong)mine) | (ulong)buttons;
-        if (run.Gear.Fire != ShadowFire.Buttons || pawn.MovementServices is not { } services) return;
+        if (run.Fire != ShadowFire.Buttons || pawn.MovementServices is not { } services) return;
         const ulong attack = (ulong)PlayerButtons.Attack;
         if ((order.Keys & ShadowKeys.Attack) != 0)
         {
@@ -654,10 +630,10 @@ public sealed partial class CS2HUNPlugin
         }
         if (pawn.WeaponServices?.ActiveWeapon.Value is not { IsValid: true } weapon || weapon.Clip1 <= 0 || weapon.NextPrimaryAttackTick > Server.TickCount) return;
         run.Dry += 1;
-        if (run.Dry < DryFireTicks || _shadowTest != null || run.Gear.Fire == ShadowFire.Ai) return;
+        if (run.Dry < DryFireTicks || _shadowTest != null || run.Fire == ShadowFire.Ai) return;
         run.Dry = 0;
-        _shadowGear = run.Gear = run.Gear with { Fire = run.Gear.Fire == ShadowFire.Bot ? ShadowFire.Buttons : ShadowFire.Ai };
-        Logger.LogWarning("CS2HUN: árnyék: a ravaszhúzásra nem megy el lövés; a következő mód jön ({Gear}).", run.Gear.Text);
+        _shadowFire = run.Fire = run.Fire == ShadowFire.Bot ? ShadowFire.Buttons : ShadowFire.Ai;
+        Logger.LogWarning("CS2HUN: árnyék: a ravaszhúzásra nem megy el lövés; a következő mód jön ({Gear}).", run.Fire);
     }
 
     // --- Mérés ---------------------------------------------------------------------------------------------------------
@@ -668,31 +644,23 @@ public sealed partial class CS2HUNPlugin
         {
             if (!run.Controlled || !run.Last.Control || !run.Bot.IsValid || !run.Bot.PawnIsAlive || run.Bot.PlayerPawn.Value is not { IsValid: true } pawn) continue;
             var (pitch, yaw) = (pawn.EyeAngles.X, pawn.EyeAngles.Y);
-            var offPitch = run.Last.Pitch - pitch;
-            var offYaw = ShadowMath.Normalize(run.Last.Yaw - yaw);
             run.Turn = ShadowMath.AngleBetween(pitch, yaw, run.Last.Pitch, run.Last.Yaw);
             run.Steered += 1;
             run.TurnSum += run.Turn;
             if (run.Turn > run.TurnMax) run.TurnMax = run.Turn;
-            // A játék botja egy kicsit mindig „lebegteti” a nézését: ezt vesszük le.
-            if (run.Turn < 8f)
-            {
-                run.Bias = (Math.Clamp(run.Bias.Pitch + 0.5f * offPitch, -5f, 5f), Math.Clamp(run.Bias.Yaw + 0.5f * offYaw, -5f, 5f));
-            }
-            if (_shadowTest != null && run.Steered % 48 == 1 && run.Samples < 8 && pawn.Bot is { } bot) SampleLook(run, pawn, bot, pitch, yaw);
-            if (run.Gear.Look == ShadowLook.Late) SetView(pawn, run.Last.Pitch, run.Last.Yaw);
+            // A bot a következő parancsát ebből a nézésből indítja, és a játékosoknak is ez megy ki. (2026-12-22, önellenőrzés:
+            // csak a képkocka elején írva átlag 60 fok az eltérés, itt is írva 0,9, lövéskor 0,4.)
+            SetView(pawn, run.Last.Pitch, run.Last.Yaw);
         }
     }
 
-    // Önellenőrzés: melyik mezőből lett a nézés.
-    private void SampleLook(ShadowRun run, CCSPlayerPawn pawn, CCSBot bot, float pitch, float yaw)
+    // Hol és mitől szakadt le a felvételről.
+    private static string LostHow(ShadowRun run, CCSPlayerPawn pawn, Vector3 position, float duck)
     {
-        run.Samples += 1;
-        var (spotPitch, spotYaw) = ShadowMath.AnglesTo(ToVector3(pawn.AbsOrigin!) + new Vector3(0, 0, ShadowMath.EyeHeight(DuckOf(pawn))), ToVector3(bot.LookAtSpot));
-        string Pair(float p, float y) => $"{Text1(p)}/{Text1(ShadowMath.Normalize(y))}";
-        Logger.LogInformation("CS2HUN: árnyék: minta ({Gear}, {Phase}): kért {Wanted}, kapott {Got}, V {View}, Look {Look}, előre {Ahead}, pont {Spot}, cél {Goal}, célhiba {AimOff}, céloz {Aiming}, korrekció {Bias}.",
-            run.Gear.Text, run.Pilot.Phase, Pair(run.Last.Pitch, run.Last.Yaw), Pair(pitch, yaw), Pair(pawn.V_angle.X, pawn.V_angle.Y), Pair(bot.LookPitch, bot.LookYaw),
-            Pair(bot.LookUpAngle, bot.LookAheadAngle), Pair(spotPitch, spotYaw), Pair(bot.AimGoal.X, bot.AimGoal.Y), Pair(bot.AimError.X, bot.AimError.Y), bot.IsAimingAtEnemy ? "igen" : "nem", Pair(run.Bias.Pitch, run.Bias.Yaw));
+        var frame = run.Plan.Recording.Frames[run.Pilot.LostAt];
+        var off = position - frame.Position;
+        return $"{run.Pilot.LostAt}. képkocka, eltérés {off.X:0}/{off.Y:0}/{off.Z:0}, felvétel: {(frame.Ground ? "talajon" : "levegőben")}, guggolás {Text1(frame.Duck)}"
+            + $"; most: {(OnGround(pawn) ? "talajon" : "levegőben")}, guggolás {Text1(duck)}, mozgásmód {pawn.ActualMoveType}";
     }
 
     // Az előző képkockában kért sebesség, és az, hogy az ellenfél gépén folyamatos maradt-e (InterpolationFrame: ha nő, a
@@ -721,18 +689,17 @@ public sealed partial class CS2HUNPlugin
         var session = run.Plan.Session;
         var recording = run.Plan.Recording;
         var result = winner == null ? "döntetlen" : winner == run.Plan.Bot ? "az árnyék nyert" : "az árnyék veszített";
-        var text = $"{session.Duels}. árnyék-párbaj ({run.Gear.Text}): {recording.Number}. felvétel, {recording.Arena}. aréna, {ArenaLoadouts.WeaponName(recording.Loadout)}; {result}"
+        var text = $"{session.Duels}. árnyék-párbaj ({run.Fire}): {recording.Number}. felvétel, {recording.Arena}. aréna, {ArenaLoadouts.WeaponName(recording.Loadout)}; {result}"
             + $" | követés {Text1(pilot.FollowTicks / 64.0)} mp, eltérés átlag {Text1(pilot.DriftSum / Math.Max(1, pilot.FollowTicks))}, legnagyobb {Text1(pilot.DriftMax)} egység"
             + $" | nézés-eltérés átlag {Text2(run.TurnSum / Math.Max(1, run.Steered))}, legnagyobb {Text1(run.TurnMax)}, lövéskor {Text2(run.ShotTurnSum / Math.Max(1, run.Shots))} fok; sebesség-eltérés átlag {Text1(run.SpeedOffSum / Math.Max(1, run.Steered))}"
             + $" | ugrás {run.Jumps}/{run.Steered} képkocka, dőlés {Text1(run.Tilt)} fok, kés a kézben {run.KnifeTicks} képkocka"
             + $" | észlelés {pilot.Contacts}, reakció {(pilot.FirstReaction < 0 ? "–" : $"{pilot.FirstReaction * 1000 / 64} ms")}"
             + $" | harc {Text1(pilot.FightTicks / 64.0)} mp, ravasz {pilot.FireTicks} képkocka, {run.Shots} lövés, {run.Hits} találat"
-            + $" | a játék botja {Text1(pilot.SearchTicks / 64.0)} mp{(pilot.LeftBecause.Length > 0 ? $" ({pilot.LeftBecause})" : "")}";
+            + $" | a játék botja {Text1(pilot.SearchTicks / 64.0)} mp{(pilot.LeftBecause.Length > 0 ? $" ({pilot.LeftBecause}{(run.LostHow.Length > 0 ? $": {run.LostHow}" : "")})" : "")}, visszatalált {pilot.Rejoined}×";
         session.LastDuel = text;
         Logger.LogInformation("CS2HUN: árnyék: {Text}", text);
         if (_shadowTest is not { } test) return;
-        if (!test.Runs.TryGetValue(run.Gear.Text, out var list)) test.Runs[run.Gear.Text] = list = new List<ShadowRun>();
-        list.Add(run);
+        test.Runs.Add(run);
     }
 
     private void EndShadowTest(string why)
@@ -741,17 +708,17 @@ public sealed partial class CS2HUNPlugin
         _shadowTest = null;
         foreach (var session in _shadowSessions.Values.Where(s => !IsHumanId(s.Id)).ToList()) StopShadow(session);
         SetTestBots(0);
-        foreach (var (gear, runs) in test.Runs)
+        if (test.Runs is { Count: > 0 } runs)
         {
             var steered = Math.Max(1, runs.Sum(r => r.Steered));
             var follow = Math.Max(1, runs.Sum(r => r.Pilot.FollowTicks));
-            Logger.LogInformation("CS2HUN: árnyék: önellenőrzés, {Gear}: {Duels} párbaj, eltérés átlag {Drift} (legnagyobb {DriftMax}) egység, nézés-eltérés átlag {Turn} (legnagyobb {TurnMax}, lövéskor {ShotTurn}) fok, ugrás {Jumps}/{Steered}, dőlés {Tilt} fok, ravasz {Fire} képkocka → {Shots} lövés, {Hits} találat, leszakadt {Lost}.",
-                gear, runs.Count, Text1(runs.Sum(r => r.Pilot.DriftSum) / follow), Text1(runs.Max(r => r.Pilot.DriftMax)),
+            Logger.LogInformation("CS2HUN: árnyék: önellenőrzés: {Duels} párbaj, eltérés átlag {Drift} (legnagyobb {DriftMax}) egység, nézés-eltérés átlag {Turn} (legnagyobb {TurnMax}, lövéskor {ShotTurn}) fok, ugrás {Jumps}/{Steered}, dőlés {Tilt} fok, ravasz {Fire} képkocka → {Shots} lövés, {Hits} találat, leszakadt {Lost}.",
+                runs.Count, Text1(runs.Sum(r => r.Pilot.DriftSum) / follow), Text1(runs.Max(r => r.Pilot.DriftMax)),
                 Text2(runs.Sum(r => r.TurnSum) / steered), Text1(runs.Max(r => r.TurnMax)), Text2(runs.Sum(r => r.ShotTurnSum) / Math.Max(1, runs.Sum(r => r.Shots))), runs.Sum(r => r.Jumps), steered, Text1(runs.Max(r => r.Tilt)),
                 runs.Sum(r => r.Pilot.FireTicks), runs.Sum(r => r.Shots), runs.Sum(r => r.Hits), runs.Count(r => r.Pilot.LeftBecause.StartsWith("leszakadt", StringComparison.Ordinal)));
         }
         Logger.LogInformation("CS2HUN: árnyék: önellenőrzés vége ({Why}), {Duels} árnyék-párbaj; a leghosszabb képkocka {Max} ms.",
-            why, test.Runs.Values.Sum(r => r.Count), Text1(_shadowSpentMax * 1000.0 / Stopwatch.Frequency));
+            why, test.Runs.Count, Text1(_shadowSpentMax * 1000.0 / Stopwatch.Frequency));
         _shadowSpentMax = 0;
     }
 
