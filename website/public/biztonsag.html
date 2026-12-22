@@ -60,9 +60,9 @@
   <link rel="preload" href="/fonts/archivo-wide.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/fonts/archivo-text.woff2" as="font" type="font/woff2" crossorigin>
   <script src="/boot.js?v=44ab644e00"></script>
-  <link rel="stylesheet" href="/styles.css?v=6234dba739">
+  <link rel="stylesheet" href="/styles.css?v=168e81f07d">
   <link rel="stylesheet" href="/security.css?v=5815fed7a0">
-  <script src="/site.js?v=c5f46b39e3" defer></script>
+  <script src="/site.js?v=53ca87e8bf" defer></script>
   <script src="/dots.js?v=d9a46ad270" defer></script>
 </head>
 <body>
@@ -260,7 +260,7 @@
             <tr><th scope="row">Lezárt ticketek</th><td data-label="Mire használjuk?">A segítségkérések és panaszok utólagos kivizsgálása.</td><td data-label="Megőrzés">A lezáráskor a beszélgetés szöveges átirata az adminisztrátorok ticket-naplócsatornájába kerül, és ott marad, amíg az adminisztrátorok nem törlik; automatikus törlés nincs.</td></tr>
             <tr><th scope="row">Steam-összekötés (/párosítás)</th><td data-label="Mire használjuk?">Statisztikák megjelenítése a /stat paranccsal, az 1v1 Aréna profil és a /kihívás, és a Faceit-szint feltüntetése a Faceit-keresés hirdetésén („nem igazolt” jelzéssel). Az admin rangú tagoknál ehhez a Steam-fiókhoz kötődik az 1v1 szerver admin-joga is; ki, milyen ranggal és melyik Steam-fiókkal kap ilyen jogot, azt az adminisztrátorok naplója rögzíti. Az összekötés a Steam hivatalos belépésével történik: a jelszavadat nem látjuk, a Steam csak a SteamID-det igazolja. A párosítás idejére (legfeljebb fél óráig, utána törlődik) a weboldal a Discord-nevedet és -profilképedet is tárolja, hogy megmutassa, melyik fiókot kötöd össze.</td><td data-label="Megőrzés">Csak a te kérésedre jön létre; az azonosítót és a profilt mások csak az engedélyeddel kérhetik le; a /párosítás paranccsal bármikor törölheted vagy másik fiókra cserélheted.</td></tr>
             <tr><th scope="row">Skinválasztó (Steam-belépés)</th><td data-label="Mire használjuk?">A <a class="textlink textlink--inline" href="/skins">skinválasztóban</a> mentett skinjeid (fegyver, kés, kesztyű, ügynök, zene, kitűző) eljuttatása az 1v1 szerverre. A Steam csak azt igazolja, hogy a fiók a tiéd (a SteamID-t adja meg, a jelszavadat nem látjuk); a nevedet és a profilképedet a nyilvános Steam-profilodból vesszük. Süti nincs: a böngésződ egy belépési kulcsot tárol, mi csak annak lenyomatát.</td><td data-label="Megőrzés">A belépés 30 napig él, vagy amíg ki nem lépsz (egyszerre legfeljebb 5 eszközön). A választásod addig marad meg, amíg át nem írod; a teljes törlését egy adminisztrátortól kérheted a Discordon.</td></tr>
-            <tr><th scope="row">A weboldal (cs2hun.hu)</th><td data-label="Mire használjuk?">Sütiket nem használunk, és a látogatókat nem követjük. A látogatottságot a Cloudflare sütimentes, név nélküli összesítője méri; a Discord-gombok kattintásait naponta, oldalanként összesítve számoljuk. A toplistákon a Discord-profilképek a Discord saját szerveréről töltődnek be.</td><td data-label="Megőrzés">Személyhez köthető adat nem keletkezik.</td></tr>
+            <tr><th scope="row">A weboldal (cs2hun.hu)</th><td data-label="Mire használjuk?">A látogatottságot a Cloudflare sütimentes, név nélküli összesítője méri. Ha a sütisávon elfogadod, a Google Analytics is: sütivel (<code>_ga</code>) számolja a látogatásokat, és rögzíti, melyik oldalt nézed, honnan érkeztél, milyen eszközt és böngészőt használsz, és nagyjából melyik településről jössz. Az IP-címedet nem tárolja, hirdetésre nem használjuk. Az adatokat a Google Ireland Limited kezeli, és az EU–USA adatvédelmi keretrendszer alapján az Egyesült Államokba is kerülhetnek. Jogalap a hozzájárulásod, amelyet a lábléc „Sütik” gombjával bármikor visszavonhatsz. A Discord-gombok kattintásait naponta, oldalanként összesítve számoljuk. A toplistákon a Discord-profilképek a Discord saját szerveréről töltődnek be.</td><td data-label="Megőrzés">A Google Analytics sütije legfeljebb 2 évig marad a böngésződben (visszavonáskor töröljük), az adatai 2 hónapig a Google-nál. A választásodat a böngésződ 12 hónapig tárolja, utána újra megkérdezzük. A többi adat név nélküli.</td></tr>
             <tr><th scope="row">Adatmentés</th><td data-label="Mire használjuk?">Helyreállítás meghibásodás esetén.</td><td data-label="Megőrzés">Rendszeresen frissülő mentések; a régebbiek automatikusan törlődnek.</td></tr>
           </tbody>
         </table>
@@ -336,10 +336,13 @@
         </nav>
       </div>
       <div class="footer__bottom">
-        <p class="footer__legal">© CS2 HUN. Független közösség, nem áll kapcsolatban a Valve Corporationnel. Sütiket nem használunk, a látogatókat nem követjük (<a href="/biztonsag#adatkezeles">adatkezelés</a>).</p>
-        <button class="motion-toggle" type="button" data-motion-toggle>
-          <span data-motion-label>Animációk kikapcsolása</span>
-        </button>
+        <p class="footer__legal">© CS2 HUN. Független közösség, nem áll kapcsolatban a Valve Corporationnel. <a href="/biztonsag#adatkezeles">Adatkezelés</a></p>
+        <div class="footer__tools">
+          <button class="motion-toggle" type="button" data-consent-open hidden>Sütik</button>
+          <button class="motion-toggle" type="button" data-motion-toggle>
+            <span data-motion-label>Animációk kikapcsolása</span>
+          </button>
+        </div>
       </div>
     </div>
   </footer>

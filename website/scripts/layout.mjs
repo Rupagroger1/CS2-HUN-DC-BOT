@@ -229,10 +229,13 @@ ${items}
 ${columns}
       </div>
       <div class="footer__bottom">
-        <p class="footer__legal">© CS2 HUN. Független közösség, nem áll kapcsolatban a Valve Corporationnel. Sütiket nem használunk, a látogatókat nem követjük (<a href="/biztonsag#adatkezeles">adatkezelés</a>).</p>
-        <button class="motion-toggle" type="button" data-motion-toggle>
-          <span data-motion-label>Animációk kikapcsolása</span>
-        </button>
+        <p class="footer__legal">© CS2 HUN. Független közösség, nem áll kapcsolatban a Valve Corporationnel. <a href="/biztonsag#adatkezeles">Adatkezelés</a></p>
+        <div class="footer__tools">
+          <button class="motion-toggle" type="button" data-consent-open hidden>Sütik</button>
+          <button class="motion-toggle" type="button" data-motion-toggle>
+            <span data-motion-label>Animációk kikapcsolása</span>
+          </button>
+        </div>
       </div>
     </div>
   </footer>`;
