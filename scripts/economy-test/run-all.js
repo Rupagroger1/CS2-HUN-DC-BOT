@@ -18,6 +18,7 @@ const FILES = [
   ['credit-payout.js', 'óránkénti kreditosztás (újraindulások, kiesés)'],
   ['skinquiz.js', '/skinkvíz'],
   ['roulette.js', '/rulett'],
+  ['level-up.js', 'csendes szintlépés (kredit, SZINT-rang, nincs üzenet)'],
   ['profile.js', '/profil kártya'],
   ['shop.js', '/bolt (kirakat, napi ajánlat, vásárlás, nyugta, felpróbálás, Gyűjteményem)'],
   ['challenge.js', '/kihívás'],
