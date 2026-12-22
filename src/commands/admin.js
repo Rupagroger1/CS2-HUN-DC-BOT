@@ -20,6 +20,7 @@ const pingTools = require('../admin/pingTools');
 const modeSetupTools = require('../admin/modeSetupTools');
 const arenaTools = require('../admin/arenaTools');
 const auditTools = require('../admin/auditTools');
+const layoutTools = require('../admin/layoutTools');
 
 // A központi admin parancs. Minden válasz csak a parancsot kiadó adminisztrátornak látszik (V2-kártya), a lépések
 // a #log csatornába is bekerülnek. A logika a src/admin/ mappában van; itt csak a parancs felépítése és az
@@ -37,6 +38,7 @@ const HANDLERS = {
   ...modeSetupTools.handlers,
   ...arenaTools.handlers,
   ...auditTools.handlers,
+  ...layoutTools.handlers,
 };
 
 const DEFAULT_TIMEOUT_MS = 45 * 1000;
@@ -44,6 +46,7 @@ const LONG_TIMEOUTS = {
   ...previewTools.timeouts,
   ...modeSetupTools.timeouts,
   ...auditTools.timeouts,
+  ...layoutTools.timeouts,
   torles: 2 * 60 * 1000,
   'csatorna zarolas': 60 * 1000,
   'csatorna feloldas': 60 * 1000,
@@ -316,7 +319,11 @@ const data = new SlashCommandBuilder()
     .addSubcommand((sub) => sub
       .setName('atvizsgalas')
       .setNameLocalization('hu', 'átvizsgálás')
-      .setDescription('A teljes szerver átvizsgálása: csatornák, rangok, jogok, kihasználatlan részek (csak olvas).')))
+      .setDescription('A teljes szerver átvizsgálása: csatornák, rangok, jogok, kihasználatlan részek (csak olvas).'))
+    .addSubcommand((sub) => sub
+      .setName('atrendezes')
+      .setNameLocalization('hu', 'átrendezés')
+      .setDescription('A szerver új felépítése: előnézet, alkalmazás és visszaállítás.')))
   // --- Ticket ---
   .addSubcommandGroup((group) => group
     .setName('ticket')
@@ -486,6 +493,7 @@ async function handleComponent(interaction) {
   try {
     if (kind === 'ws' || kind === 'wsx') await warnBoard.handleComponent(interaction);
     else if (kind === 'cf') await progressTools.handleConfirmation(interaction);
+    else if (kind === 'sr') await layoutTools.handleComponent(interaction);
     else if (kind === 'ar') await arenaTools.handleComponent(interaction);
     else await memberPanel.handleComponent(interaction);
   } catch (error) {

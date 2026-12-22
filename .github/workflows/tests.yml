@@ -72,6 +72,9 @@ jobs:
       - name: Szerver-átvizsgálás (/admin csatorna átvizsgálás, kamu szerverrel; csak olvas)
         run: node scripts/moderation-test/server-audit.js
 
+      - name: Szerver-átrendezés (/admin csatorna átrendezés, kamu szerverrel)
+        run: node scripts/moderation-test/server-layout.js
+
       - name: /stat képes kártyák (kamu Steam- és FACEIT-adatokkal)
         run: node scripts/stat-test/stat.js
         env:
