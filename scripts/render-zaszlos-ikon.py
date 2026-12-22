@@ -28,7 +28,7 @@ DRAFT = '--proba' in ARGS
 option = lambda name, default: next((a[len(name) + 3:] for a in ARGS if a.startswith(f'--{name}=')), default)
 OUT = os.path.abspath(option('ki', os.path.join(ROOT, 'assets', 'branding', 'zaszlos')))
 
-SCALE = .00575              # a rajzegység térbeli mérete (a kép 2 egység széles)
+SCALE = .0060               # a rajzegység térbeli mérete (a kép 2 egység széles)
 EDGE = .47                  # ennyire van a kép közepétől a két csatorna, ami a fehér sávot határolja
 LAYER = 2.6                 # a katona rétegei közti lépcső, rajzegységben
 

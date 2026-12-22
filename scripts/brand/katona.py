@@ -122,21 +122,27 @@ def silhouette():
 # --- Az ikon jele: C, katona, S -----------------------------------------------------------------------------------------------------
 
 SLANT = 14                    # a betűk dőlése: ugyanannyi, amennyit a katona előredől
-LETTER, TOP = 1.36, 57        # a betűk nagyítása a feliratéhoz képest, és hogy hol van a tetejük
-C_X, S_X = -127, 47           # a betűk bal széle a talpvonalukon
-CHANNEL = 5                   # ekkora rés marad a katona és a betűk közt, mint a felirat betűiben
-CENTER = (9.5, 99)            # ez kerül az ikon közepére
+LETTER, TOP = 1.28, 51        # a betűk nagyítása a feliratéhoz képest, és hogy hol van a tetejük (a fehér sáv közepére esnek)
+GAP_C, GAP_S = 14, 12         # ekkora hely marad a katona és a betűk közt; a C-nél több, mert az árnyéka is a résbe esik
+CENTER = (6.3, 97)            # ez kerül az ikon közepére
 
 
 def letters():
-    """A CS2 HUN felirat C és S betűje megdöntve, a katona körvonala mentén kivágva; ugyanabban az egységben."""
+    """A CS2 HUN felirat C és S betűje megdöntve, a katonától pontosan a megadott távolságra; ugyanabban az egységben."""
     from tulipan import CAP, _c, _s
     k = math.tan(math.radians(SLANT))
-    around = soften(silhouette().buffer(CHANNEL, 24), 2)
+    soldier = silhouette()
     out = {}
-    for name, make, x0 in (('C', _c, C_X), ('S', _s, S_X)):
-        shape = Polygon([(x0 + LETTER * (x + (CAP - y) * k), TOP + LETTER * y) for x, y in make()[0][0]]).difference(around)
-        out[name] = max(getattr(shape, 'geoms', [shape]), key=lambda p: p.area)
+    for name, make, side, gap in (('C', _c, -1, GAP_C), ('S', _s, 1, GAP_S)):
+        shape = Polygon([(LETTER * (x + (CAP - y) * k), TOP + LETTER * y) for x, y in make()[0][0]])
+        near, far = 0, 400
+        for _ in range(40):  # felezéssel: a legkisebb eltolás, aminél már megvan a rés
+            middle = (near + far) / 2
+            if move(shape, side * middle, 0).distance(soldier) < gap:
+                near = middle
+            else:
+                far = middle
+        out[name] = move(shape, side * far, 0)
     return out
 
 
