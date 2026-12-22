@@ -5,12 +5,14 @@
 // Végigjárja: /api/live (a bot élő adata) és a /api/stats összefésülése, /api/arena/profiles és /api/arena/card (a bot
 // feltöltései), a /jatekos/<slug> oldal (címkék, adat, biztonsági fejlécek, „nincs ilyen”), a megosztási kép
 // (/og/jatekos/<slug>.jpg), a /api/account, a profilból kért rangkártya-szerkesztő (/api/card/request, request-result,
-// poll), a /discord kattintásmérése (/api/discord-clicks), és a Steam-belépés visszatérési címe (to).
+// poll), a /discord kattintásmérése (/api/discord-clicks), és a Steam-belépés visszatérési címe (to). A végén az /1v1 oldal
+// „Mikor érdemes jönni?” blokkjának számolása és mondatai (public/arena-rhythm.js, böngésző nélkül).
 import { DatabaseSync } from 'node:sqlite';
 import { timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import vm from 'node:vm';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'website');
 // A Cloudflare Workers saját bővítése (a Node-ban nincs): időzítésfüggetlen összehasonlítás.
@@ -486,6 +488,50 @@ section('Egy játékos adatainak törlése (/api/arena/erase)');
     tables.map((table) => `${table}=${count(table, KEPT)}`).join(', '));
   const again = await jsonOf(await send({ v: 1, steamid: ERASED }));
   check('E7 másodszor: rendben, nincs mit törölni', again.status === 200 && Object.values(again.data.removed).every((n) => n === 0), JSON.stringify(again));
+}
+
+// --- „Mikor érdemes jönni?” (public/arena-rhythm.js) ---------------------------------------------------------------
+section('Heti ritmus: a számolás és a mondatok');
+{
+  const sandbox = { window: {}, document: { querySelector: () => null }, Intl, Number, Math, Array, Object, String };
+  vm.runInNewContext(readFileSync(path.join(root, 'public', 'arena-rhythm.js'), 'utf8'), sandbox);
+  const rhythm = sandbox.window.cs2hunRhythm;
+  // Kamu hét: minden este 18–22 között 5 játékos (tizedekben 50), 17-kor 2, szombaton 20–2 óra között 9, máskor senki.
+  const week = () => Array.from({ length: 7 }, () => Array.from({ length: 24 }, (_, h) => (h >= 18 && h < 22 ? 50 : h === 17 ? 20 : 0)));
+  const days = week();
+  for (const h of [20, 21, 22, 23]) days[5][h] = 90;
+  for (const h of [0, 1]) days[6][h] = 90;
+  const hours = rhythm.flatten({ days });
+  const SAT = 5 * 24;
+
+  check('R1 hibás, hiányzó vagy üres adatnál nincs blokk', [null, undefined, {}, { days: [] }, { days: days.slice(1) },
+    { days: days.map((row) => row.slice(1)) }, { days: days.map((row) => row.map(() => 'x')) }, { days: days.map((row) => row.map(() => 0)) }]
+    .every((value) => rhythm.flatten(value) === null));
+  check('R2 a budapesti óra: télen UTC+1, nyáron UTC+2, éjfélkor már az új nap',
+    rhythm.slotOf(Date.UTC(2026, 11, 22, 17, 30)) === 24 + 18 && rhythm.slotOf(Date.UTC(2026, 6, 6, 17, 30)) === 19
+      && rhythm.slotOf(Date.UTC(2026, 11, 20, 23, 0)) === 0 && rhythm.slotOf(Date.UTC(2026, 11, 20, 22, 59)) === 167);
+  const top = rhythm.busiest(hours);
+  check('R3 a hét csúcsa éjfélen át: szombat 20 – vasárnap 2 óra', top.start === SAT + 20 && top.end === SAT + 26 && top.average === 90, JSON.stringify(top));
+  check('R4 idősáv szöveggel', rhythm.between(18, 22) === '18 és 22 óra között' && rhythm.between(20, 24) === '20 óra és éjfél között'
+    && rhythm.between(24, 26) === 'éjfél és 2 óra között' && rhythm.between(SAT + 20, SAT + 26) === '20 és 2 óra között');
+  const hints = {
+    'kedd 10': [24 + 10, 'Ma 18 és 22 óra között szoktak a legtöbben játszani.'],
+    'kedd 23': [24 + 23, 'Holnap 18 és 22 óra között szoktak a legtöbben játszani.'],
+    'kedd 19': [24 + 19, 'Ilyenkor szoktak a legtöbben játszani, 22 óráig.'],
+    'szombat 12': [SAT + 12, 'Ma 20 és 2 óra között szoktak a legtöbben játszani.'],
+    'szombat 21': [SAT + 21, 'Ilyenkor szoktak a legtöbben játszani, 2 óráig.'],
+  };
+  const wrong = Object.entries(hints).filter(([, [slot, expected]]) => rhythm.hintText(hours, slot) !== expected)
+    .map(([name, [slot, expected]]) => `${name}: „${rhythm.hintText(hours, slot)}” helyett „${expected}”`);
+  check('R5 az üres aréna mondata: ma, holnap, ilyenkor', wrong.length === 0, wrong.join('\n'));
+  const midnight = rhythm.flatten({ days: week().map((row) => row.map((_, h) => (h >= 21 ? 40 : 0))) });
+  check('R6 éjfélig tartó sáv', rhythm.hintText(midnight, 22) === 'Ilyenkor szoktak a legtöbben játszani, éjfélig.'
+    && rhythm.hintText(midnight, 5) === 'Ma 21 óra és éjfél között szoktak a legtöbben játszani.', rhythm.hintText(midnight, 22));
+  const quiet = rhythm.flatten({ days: week().map((row) => row.map((_, h) => (h === 20 ? 7 : 0))) });
+  check('R7 egynél kevesebb játékosos átlagnál nem ígér forgalmat', rhythm.hintText(quiet, 10) === null && rhythm.busiest(quiet) === null);
+  const slot = rhythm.slotText(rhythm.flatten({ days: week().map((row) => row.map((_, h) => (h === 20 ? 25 : h === 21 ? 124 : 0))) }), SAT + 20);
+  check('R8 egy óra felirata', slot.when === 'Szombat 20–21 óra' && slot.what === 'átlagosan 2,5 játékos'
+    && rhythm.slotText(hours, 5).what === 'nem szoktak játszani', JSON.stringify(slot));
 }
 
 console.log(`\n${passed} sikeres, ${failed} hibás próba.`);

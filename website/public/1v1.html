@@ -71,10 +71,11 @@
   <script src="/boot.js?v=1f06dfe273"></script>
   <link rel="stylesheet" href="/styles.css?v=fd568923a9">
   <link rel="stylesheet" href="/arena.css?v=fb25ec7779">
-  <link rel="stylesheet" href="/arena-hub.css?v=9d8b65c75b">
+  <link rel="stylesheet" href="/arena-hub.css?v=5aded58fb9">
   <script src="/site.js?v=84c38de42d" defer></script>
   <script src="/dots.js?v=3680bf8ac3" defer></script>
   <script src="/arena-hub.js?v=8bb0740e57" defer></script>
+  <script src="/arena-rhythm.js?v=6d95d7e73c" defer></script>
 </head>
 <body class="page-hub has-jumpnav" data-tone="green">
   <a class="skip" href="#top">Ugrás a tartalomra</a>
@@ -217,6 +218,8 @@
           <section class="hub-card" aria-labelledby="who-title">
             <h2 class="hub-card__title" id="who-title">Most az arénákban</h2>
             <ol class="hub-who" data-hub-who><li class="hub-empty">Betöltés…</li></ol>
+            <!-- Ha üres a szerver: a következő forgalmas idősáv (arena-rhythm.js). -->
+            <p class="hub-who__hint" data-rhythm-hint hidden><span data-rhythm-hint-text></span> <a class="textlink textlink--inline" href="#mikor">Mikor érdemes jönni?</a></p>
             <a class="textlink hub-card__more" href="#arenak" data-hub-who-more hidden>Mindenki <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
           </section>
 
@@ -340,6 +343,27 @@
           <ol class="feed" data-feed="10" aria-live="off">
             <li class="feed__empty">A párbajfolyam betöltése…</li>
           </ol>
+        </div>
+      </div>
+
+      <!-- Mikor érdemes jönni: a hét napjai és órái szerint átlagosan hányan párbajoztak (arena.rhythm). Az arena-rhythm.js
+           rajzolja; amíg nincs egy hétnyi mérés, rejtve marad. -->
+      <div class="container rhythm" id="mikor" data-rhythm role="region" aria-labelledby="mikor-title" hidden>
+        <div class="rhythm__copy">
+          <h3 class="rhythm__title" id="mikor-title">Mikor érdemes jönni?</h3>
+          <p class="rhythm__peak" data-rhythm-peak></p>
+          <p class="rhythm__note">Egy pont egy óra: minél nagyobb, annál többen játszottak olyankor. Budapesti idő, <span data-rhythm-weeks></span>.</p>
+        </div>
+        <div class="rhythm__chart">
+          <p class="rhythm__readout" id="mikor-ora" data-rhythm-readout aria-live="polite"></p>
+          <div class="rh" data-rhythm-plot tabindex="0" role="img" aria-label="Játékosok száma a hét óráiban; a nyilakkal óránként végignézhető" aria-describedby="mikor-ora"></div>
+          <div class="sr-only">
+            <table>
+              <caption>A legforgalmasabb idősáv naponként</caption>
+              <thead><tr><th scope="col">Nap</th><th scope="col">Legtöbben</th><th scope="col">Átlagos létszám óránként</th></tr></thead>
+              <tbody data-rhythm-table></tbody>
+            </table>
+          </div>
         </div>
       </div>
     </section>

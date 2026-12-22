@@ -20,6 +20,7 @@ A **főoldal** a hármat mutatja be egymás után.
 | `public/1v1-elo.html` + `public/elo.css` | „Így működik az ELO” (`/1v1-elo`, 2026-12-16): az ELO-rendszer magyarázata röviden, a szerver valódi számaival (miért annyi a pont, a chat sora, bónuszok, nem számító párbajok, rangok, kérdések). Statikus, élő adat nélkül; a fejléce a `toplista.css` `.thero`-ja. Lásd lent *Az 1v1 oldal* → ELO-oldal |
 | `public/styles.css` | a közös dizájnrendszer: betűk, színek (`:root`), a színes sávok (`[data-band]`), felső sáv és telefonos menü, gombok, az oldalak fejléce (`.band`), a pontmező helye (`.field`, `.slot`), szekciófejlécek (`.head`), számsor (`.nums`), dobogó (`.pod`), lenyílók (`.acc`), záró sáv (`.cta`), 404, lábléc, beúszás, oldalátmenet, „mozgás kikapcsolva” |
 | `public/dots.js` | a pontmező: az oldalak fejlécének pontokból álló ábrái (térkép, dobogó, pajzs, kés, szám …). Egyetlen WebGL-hívás, magától leáll. A használata a fájl elején; lásd lent *A pontmező* |
+| `public/arena-rhythm.js` | az `/1v1` „Mikor érdemes jönni?” blokkja: a hét óráinak pontrácsa és az üres aréna melletti mondat (stílusa az `arena-hub.css`-ben). Lásd lent *Az 1v1 oldal* → Heti ritmus |
 | `public/lfg.css` | a csapatkeresések kártyái és táblája (`.lfg-*`, `.lfgboard`): a `/kozosseg` és a `/csapattars-keresese` tölti be |
 | `public/elo.js` | az ELO-kalkulátor (`/1v1-elo`) |
 | `public/site.js` | a közös szkript minden oldalon: felső sáv és menü, a Steam-fiók gombja (közös belépés, lásd lent), egyszeri beúszás, animációkapcsoló, a bot-bemutató fülei, másolás gombok, és ahol kell, az élő adat (`/api/stats`, 30 mp-enként): Discord-számok, a hangszobák, a következő hiányos csapat (`[data-lfg-squad]`), az aréna állapota, címe és ELO-toplistája, a párbajfolyam (`[data-feed]`), aktivitási toplista fülekkel. A profiloldal a `window.cs2hun` segédeit használja. Minden lekérés után `cs2hun:stats` eseményt küld (`detail`: `{ data, now, stale, liveStale }`, hibánál `{ error: true }`), és a `window.cs2hun.stats`-ba is beteszi: az `arena-hub.js`, a `community-hub.js` és a `dots.js` ebből dolgozik, külön nem kérnek le semmit |
@@ -395,6 +396,15 @@ A régi horgonyok megmaradtak (`#szerver`, `#palyak`, `#utmutato`, `#hogyan-muko
   **Foglalt helyek** (2026-11-15): a szerver a nyilvános helyek számát mutatja maximumnak (`sv_visiblemaxplayers` 20), a
   VIP-ek és az adminok e fölött, foglalt helyen is beléphetnek; ilyenkor a létszám „30 / 30 +1 foglalt” (`site.js`:
   `playersText`; a Discord-kártyán „30 / 30 (+1 foglalt helyen)”, `src/services/arenaServer.js`: `formatPlayerCount`).
+- **Heti ritmus** (`#mikor`, „Mikor érdemes jönni?”; 2026-12-22, a tulajdonos kérése): a hét napjai és órái szerint átlagosan
+  hány játékos párbajozott. A bot a pillanatképben küldi (`arena.rhythm: { from, weeks, days }`, `days[0]` a hétfő, naponként
+  24 szám **tizedekben**: 25 = átlagosan 2,5 játékos; `src/services/arenaSiteStats.js`: `rhythm`): az elmúlt 28 nap teljes órái,
+  budapesti idő szerint, szezontól függetlenül, óránként legfeljebb egyszer számolva. Egy játékos egy órában egyszer számít.
+  Nevet, azonosítót nem tartalmaz. Egy hétnél kevesebb mérésnél `null`, ilyenkor a blokk rejtve marad. Az `arena-rhythm.js`
+  rajzolja: egy pont egy óra, a területe a létszám; a mostani óra bekarikázva; rámutatásra, koppintásra vagy a nyilakkal
+  olvasható egy óra adata, a képernyőolvasónak naponkénti táblázat. Ha a szerver üres, a „Most az arénákban” doboz a
+  következő 24 óra legforgalmasabb idősávját írja ki („Ma 18 és 22 óra között szoktak a legtöbben játszani.”): a csúcs
+  körüli órák, amelyek elérik a csúcs 60%-át, legfeljebb 6 óra; 1 játékosnál kisebb átlagnál nem ír ki semmit.
 - **Toplista** (`/1v1#toplista`): a pillanatkép `arena.top` mezője. A bot 2026-12-05 óta
   az első 50 játékost küldi és a toplistások számát (`arena.ranked`); az `/1v1` az első 10-et mutatja („Mind az 50” gombbal
   kinyitható), a `/toplista` oldal az első 10-et,

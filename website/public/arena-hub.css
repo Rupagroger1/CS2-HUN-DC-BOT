@@ -910,6 +910,160 @@ a.hub-who__name:hover,
   }
 }
 
+/* --- Mikor érdemes jönni: a hét óráinak pontrácsa (arena-rhythm.js) ------------------------------------------------------------- */
+
+.hub-who__hint {
+  margin-top: 4px;
+  color: var(--text-2);
+}
+
+.rhythm {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.6fr);
+  align-items: end;
+  gap: 32px clamp(36px, 5vw, 88px);
+  margin-top: clamp(64px, 7vw, 104px);
+}
+
+.rhythm[hidden] {
+  display: none;
+}
+
+.rhythm__title {
+  margin: 0 0 16px;
+  font: 700 clamp(24px, 2.4vw, 32px)/1.1 var(--display);
+  letter-spacing: -0.02em;
+}
+
+.rhythm__peak {
+  max-width: 40ch;
+  font-size: 18px;
+  text-wrap: pretty;
+}
+
+.rhythm__note {
+  max-width: 46ch;
+  margin-top: 12px;
+  color: var(--mute);
+  font-size: 14.5px;
+}
+
+.rhythm__chart {
+  position: relative;
+  min-width: 0;
+}
+
+.rhythm__readout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 10px;
+  min-height: 1.6em;
+  margin-bottom: 14px;
+  color: var(--mute);
+  font-variant-numeric: tabular-nums;
+}
+
+.rhythm__readout b {
+  color: var(--text);
+}
+
+.rh {
+  display: grid;
+  grid-template-columns: 34px repeat(24, minmax(0, 1fr));
+  align-items: center;
+  border-radius: var(--radius-sm);
+  /* Ujjal végighúzva az órák olvashatók, függőlegesen az oldal görög. */
+  touch-action: pan-y;
+  cursor: crosshair;
+}
+
+.rh:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 8px;
+}
+
+.rh__hour {
+  grid-column: span 3;
+  padding-bottom: 6px;
+  font-size: 13.5px;
+  line-height: 1;
+  color: var(--mute);
+  font-variant-numeric: tabular-nums;
+}
+
+.rh__day {
+  font-size: 14px;
+  color: var(--mute);
+}
+
+.rh__day.is-picked {
+  font-weight: 700;
+  color: var(--text);
+}
+
+/* Egy cella az egész rácshelyet kitölti (könnyű eltalálni), a pont benne a területével mutatja a létszámot. */
+.rh__c {
+  position: relative;
+  display: block;
+  aspect-ratio: 1;
+}
+
+.rh__c::before {
+  content: "";
+  position: absolute;
+  inset: 6%;
+  border-radius: 50%;
+  background: var(--accent);
+  opacity: var(--o, 1);
+  transform: scale(var(--s, 0.14));
+}
+
+.rh__c--none::before {
+  background: var(--line-2);
+}
+
+.rh__c.is-now::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border: 1.5px solid var(--text);
+  border-radius: 50%;
+}
+
+.rh__c.is-picked::before {
+  background: var(--text);
+  opacity: 1;
+}
+
+@media (max-width: 1000px) {
+  .rhythm {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 480px) {
+  .rh {
+    grid-template-columns: 28px repeat(24, minmax(0, 1fr));
+  }
+
+  .rh__c {
+    aspect-ratio: 1 / 1.5;
+  }
+
+  .rh__c::before {
+    inset: 50% 0 auto;
+    aspect-ratio: 1;
+    margin-top: -50%;
+  }
+
+  .rh__c.is-now::after {
+    inset: 50% -2px auto;
+    aspect-ratio: 1;
+    margin-top: calc(-50% - 2px);
+  }
+}
+
 /* --- Számok és pályák ------------------------------------------------------------------------------------------------------------ */
 
 .hub-stats {

@@ -319,6 +319,7 @@ class WebsiteSyncService {
         this.lastArenaRanked = result.ranked;
         this.lastArenaStats = result.stats;
         this.lastArenaBoards = result.boards;
+        this.lastArenaRhythm = result.rhythm;
       }
     }
     // A futó ELO-szezon neve (pl. „1. szezon”; az 1. előtt „Tesztszezon”): a weboldal a toplista fejlécébe írja.
@@ -336,6 +337,8 @@ class WebsiteSyncService {
       mapsFromRotation: Boolean(this.client.arenaServer?.mapsFromRotation?.()),
       stats: this.lastArenaStats ?? null,
       boards: this.lastArenaBoards ?? null,
+      // Mikor szoktak játszani (2026-12-22): a hét napjai és órái szerint (arenaSiteStats.rhythm).
+      rhythm: this.lastArenaRhythm ?? null,
     };
   }
 
@@ -382,11 +385,13 @@ class WebsiteSyncService {
     let board = null;
     let season = null;
     let playtime = null;
+    let rhythm = null;
     if (stats) {
       const now = Date.now();
       await stats.refresh(now);
       board = stats.board({ ranked, minDuels: ratings.minDuels ?? 1, now });
       season = await stats.seasonStats(now);
+      rhythm = await stats.rhythm?.(now).catch(() => null) ?? null;
     }
     if (this.presence) {
       playtime = await this.presence.summary(5).catch(() => null);
@@ -424,7 +429,7 @@ class WebsiteSyncService {
       if (times.has(row.steamId64)) entry.playtime = times.get(row.steamId64);
       return entry;
     }));
-    if (!board) return { top, ranked: total, stats: null, boards: null };
+    if (!board) return { top, ranked: total, stats: null, boards: null, rhythm: null };
 
     // A mellékes listák nevei: a toplista sorai, a többieké egy lekérdezéssel.
     const rankOf = new Map(ranked.map((player) => [player.steamId64, player]));
@@ -471,6 +476,7 @@ class WebsiteSyncService {
       top,
       ranked: total,
       boards,
+      rhythm,
       stats: {
         duels: season?.duels ?? null,
         headshots: season?.duels ? Math.round((season.headshots / season.duels) * 100) : null,
