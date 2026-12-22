@@ -404,7 +404,7 @@
     }
     const banner = el('section', 'consent');
     banner.setAttribute('aria-label', 'Sütik');
-    const text = el('p', 'consent__text', 'A látogatottságot a Google Analytics sütijeivel mérnénk. Csak akkor indul el, ha elfogadod. ');
+    const text = el('p', 'consent__text', 'Google Analytics-sütik a látogatottság méréséhez, csak ha elfogadod. ');
     const more = el('a', 'consent__more', 'Részletek');
     more.href = '/biztonsag#adatkezeles';
     text.append(more);
@@ -424,7 +424,10 @@
   }
 
   function setupConsent() {
-    if (!/^G-[A-Z0-9]{4,16}$/.test(GA_ID)) return;
+    if (!/^G-[A-Z0-9]{4,16}$/.test(GA_ID)) {
+      delete root.dataset.consent;
+      return;
+    }
     for (const button of $$('[data-consent-open]')) {
       button.hidden = false;
       button.addEventListener('click', () => showConsentBanner());

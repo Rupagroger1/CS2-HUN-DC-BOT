@@ -20,6 +20,7 @@ A **főoldal** a hármat mutatja be egymás után.
 | `public/1v1-elo.html` + `public/elo.css` | „Így működik az ELO” (`/1v1-elo`, 2026-12-16): az ELO-rendszer magyarázata röviden, a szerver valódi számaival (miért annyi a pont, a chat sora, bónuszok, nem számító párbajok, rangok, kérdések). Statikus, élő adat nélkül; a fejléce a `toplista.css` `.thero`-ja. Lásd lent *Az 1v1 oldal* → ELO-oldal |
 | `public/styles.css` | a közös dizájnrendszer: betűk, színek (`:root`), a színes sávok (`[data-band]`), felső sáv és telefonos menü, gombok, az oldalak fejléce (`.band`), a pontmező helye (`.field`, `.slot`), szekciófejlécek (`.head`), számsor (`.nums`), dobogó (`.pod`), lenyílók (`.acc`), záró sáv (`.cta`), 404, lábléc, beúszás, oldalátmenet, „mozgás kikapcsolva” |
 | `public/dots.js` | a pontmező: az oldalak fejlécének pontokból álló ábrái (térkép, dobogó, pajzs, kés, szám …). Egyetlen WebGL-hívás, magától leáll. A használata a fájl elején; lásd lent *A pontmező* |
+| `public/arena-rhythm.js` | az `/1v1` „Mikor érdemes jönni?” blokkja: a hét óráinak pontrácsa és az üres aréna melletti mondat (stílusa az `arena-hub.css`-ben). Lásd lent *Az 1v1 oldal* → Heti ritmus |
 | `public/lfg.css` | a csapatkeresések kártyái és táblája (`.lfg-*`, `.lfgboard`): a `/kozosseg` és a `/csapattars-keresese` tölti be |
 | `public/elo.js` | az ELO-kalkulátor (`/1v1-elo`) |
 | `public/site.js` | a közös szkript minden oldalon: felső sáv és menü, a Steam-fiók gombja (közös belépés, lásd lent), egyszeri beúszás, animációkapcsoló, a bot-bemutató fülei, másolás gombok, és ahol kell, az élő adat (`/api/stats`, 30 mp-enként): Discord-számok, a hangszobák, a következő hiányos csapat (`[data-lfg-squad]`), az aréna állapota, címe és ELO-toplistája, a párbajfolyam (`[data-feed]`), aktivitási toplista fülekkel. A profiloldal a `window.cs2hun` segédeit használja. Minden lekérés után `cs2hun:stats` eseményt küld (`detail`: `{ data, now, stale, liveStale }`, hibánál `{ error: true }`), és a `window.cs2hun.stats`-ba is beteszi: az `arena-hub.js`, a `community-hub.js` és a `dots.js` ebből dolgozik, külön nem kérnek le semmit |
@@ -330,7 +331,7 @@ fájlok (HTML, CSS, JS, képek, betűk) kiszolgálása korlátlan és ingyenes. 
 
 ## Tudnivalók
 
-- **CSP**: a `_headers` szigorú (`script-src 'self'`, `style-src 'self'`), ezért nincs inline script és `style=""` attribútum. Kivétel a Cloudflare Web Analytics (sütimentes látogatottság-mérés): a Cloudflare által beszúrt `static.cloudflareinsights.com` szkript és a `cloudflareinsights.com` felé küldött mérés engedélyezett. A Google Analytics 4 (`site.js`: `GA_ID`, `setupConsent`) a `*.googletagmanager.com`, `*.google-analytics.com` és `*.analytics.google.com` címeket kapta meg; a gtag.js csak a sütisáv „Elfogadom” gombja után töltődik be, elutasításnál és visszavonásnál (lábléc: „Sütik”) a `_ga` sütik törlődnek. Üres `GA_ID` mellett nincs sáv és mérés. A CSP-t a `lib/arenaApi.js` `FALLBACK_CSP`-jében is át kell írni. Az `/api/` válaszainak fejléceit a `functions/_middleware.js` állítja (a `_headers` a Functions válaszaira nem vonatkozik).
+- **CSP**: a `_headers` szigorú (`script-src 'self'`, `style-src 'self'`), ezért nincs inline script és `style=""` attribútum. Kivétel a Cloudflare Web Analytics (sütimentes látogatottság-mérés): a Cloudflare által beszúrt `static.cloudflareinsights.com` szkript és a `cloudflareinsights.com` felé küldött mérés engedélyezett. A Google Analytics 4 (`site.js`: `GA_ID`, `setupConsent`) a `*.googletagmanager.com`, `*.google-analytics.com` és `*.analytics.google.com` címeket kapta meg; a gtag.js csak a sütisáv „Elfogadom” gombja után töltődik be, elutasításnál és visszavonásnál (lábléc: „Sütik”) a `_ga` sütik törlődnek. Üres `GA_ID` mellett nincs sáv és mérés. A sütisáv keskeny, a képernyő alján (2026-12-22, a tulajdonos kérése: a korábbi doboz kitakarta a főoldal számait); a helyét (`--consent-h`) a főoldal nyitóképe és a lap alja kihagyja, a `boot.js` már az első kirajzolás előtt jelzi (`html[data-consent="ask"]`), így a lap nem ugrik. A kulcs és a 12 hónap a `boot.js`-ben és a `site.js`-ben is szerepel: együtt kell átírni. A CSP-t a `lib/arenaApi.js` `FALLBACK_CSP`-jében is át kell írni. Az `/api/` válaszainak fejléceit a `functions/_middleware.js` állítja (a `_headers` a Functions válaszaira nem vonatkozik).
   A JS-ből beállított stílusok (`element.style…`) megengedettek. A QA-hoz érdemes a valódi `_headers`-szel kiszolgálni az oldalt.
 - **Kinézet, háttér, mozgás**: lásd fent (*Kinézet*, *Akadásmentesség*). Minden oldalon `color-scheme: dark` és
   `theme-color: #0b110e`. A korábbi arculatok (a penge és a füst, a WebGL-füstös hero, a kettéváló főoldal) a git
@@ -403,6 +404,15 @@ A régi horgonyok megmaradtak (`#szerver`, `#palyak`, `#utmutato`, `#hogyan-muko
   **Foglalt helyek** (2026-11-15): a szerver a nyilvános helyek számát mutatja maximumnak (`sv_visiblemaxplayers` 20), a
   VIP-ek és az adminok e fölött, foglalt helyen is beléphetnek; ilyenkor a létszám „30 / 30 +1 foglalt” (`site.js`:
   `playersText`; a Discord-kártyán „30 / 30 (+1 foglalt helyen)”, `src/services/arenaServer.js`: `formatPlayerCount`).
+- **Heti ritmus** (`#mikor`, „Mikor érdemes jönni?”; 2026-12-22, a tulajdonos kérése): a hét napjai és órái szerint átlagosan
+  hány játékos párbajozott. A bot a pillanatképben küldi (`arena.rhythm: { from, weeks, days }`, `days[0]` a hétfő, naponként
+  24 szám **tizedekben**: 25 = átlagosan 2,5 játékos; `src/services/arenaSiteStats.js`: `rhythm`): az elmúlt 28 nap teljes órái,
+  budapesti idő szerint, szezontól függetlenül, óránként legfeljebb egyszer számolva. Egy játékos egy órában egyszer számít.
+  Nevet, azonosítót nem tartalmaz. Egy hétnél kevesebb mérésnél `null`, ilyenkor a blokk rejtve marad. Az `arena-rhythm.js`
+  rajzolja: egy pont egy óra, a területe a létszám; a mostani óra bekarikázva; rámutatásra, koppintásra vagy a nyilakkal
+  olvasható egy óra adata, a képernyőolvasónak naponkénti táblázat. Ha a szerver üres, a „Most az arénákban” doboz a
+  következő 24 óra legforgalmasabb idősávját írja ki („Ma 18 és 22 óra között szoktak a legtöbben játszani.”): a csúcs
+  körüli órák, amelyek elérik a csúcs 60%-át, legfeljebb 6 óra; 1 játékosnál kisebb átlagnál nem ír ki semmit.
 - **Toplista** (`/1v1#toplista`): a pillanatkép `arena.top` mezője. A bot 2026-12-05 óta
   az első 50 játékost küldi és a toplistások számát (`arena.ranked`); az `/1v1` az első 10-et mutatja („Mind az 50” gombbal
   kinyitható), a `/toplista` oldal az első 10-et,
@@ -528,6 +538,14 @@ ha a `WEBSITE_SYNC_URL` és a `WEBSITE_SYNC_TOKEN` meg van adva). Állapot a Dis
   fegyver és a játékidő is (`[data-p-stats]`, `player.js`: `renderStats`; a törzsben `wins, losses, hs, weapon, playtime`). A cím nem a SteamID, hanem egy 10 jegyű kód: `HMAC-SHA256(WEBSITE_SYNC_TOKEN,
   'cs2hun-profile:' + SteamID)` első 10 hexa jegye (`src/services/arenaProfileSlug.js`) – állandó, de a SteamID nem fejthető
   vissza belőle. A profilok nem kerülnek a keresőkbe (`noindex`), és a sitemapben sincsenek.
+- **Egymás ellen** (`#egymas-ellen`; 2026-12-22, a tulajdonos kérése): a futó szezon mérlege az ellenfelek ellen. A törzsben
+  `rivals: { count, top, best, worst, all }` (`src/services/arenaWebsite.js`: `buildRivals`, az adat az
+  `arenaRatings.getRivals`-ból): `top` a tíz leggyakoribb ellenfél (`{ slug, name, wins, losses }`), `best` / `worst` a legjobb és
+  a legrosszabb mérleg (győzelem mínusz vereség; legalább 5 közös párbajtól, különben `null`), `all` minden ellenfél
+  (`slug → [győzelem, vereség]`, legfeljebb 400). Ugyanúgy számol, mint a játékbeli „MÉRLEG”: a pont nélküli párbaj is benne
+  van. Csak az szerepel, akinek van profilja, így az elrejtett tag és a törölt játékos nem. **Összevetés** (`player.js`:
+  `setupRivals`): a listából, keresővel, vagy belépve a „Velem” gombbal; a másik profil a `/api/arena/profile`-ból jön, csak
+  kérésre. A választás a címbe kerül (`/jatekos/<slug>?vs=<slug>`), a link elküldhető.
 - **Feltöltés**: a bot 5 percenként (és másfél perccel indulás után) összegyűjti a profilokat, és csak a változottakat tölti
   fel (`/api/arena/profiles`, 25-ösével); a kikerülteket (pl. elrejtett tag) azonnal törli, 6 óránként pedig mindent újra
   feltölt, és a listán nem szereplőket a weboldalon is törli (`prune`). A helyezések egy sorban mennek (`site_live` → `arena_ranks`).

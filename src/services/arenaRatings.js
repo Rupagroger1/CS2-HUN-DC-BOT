@@ -51,6 +51,7 @@ const { initDatabase, withTransaction, isDatabaseUnavailableError } = require('.
 const { protectedTierIndex, naturalTierIndex } = require('./arenaTiers');
 const arenaSkill = require('./arenaSkill');
 const { isMilestone } = require('./arenaStreaks');
+const { ANONYMOUS_ID } = require('./arenaAnonymous');
 
 const START_ELO = 0;
 // A győzelmi sorozat lekérdezésének felső korlátja (ennél hosszabb sorozatot ennyinek lát; a gyakorlatban elérhetetlen).
@@ -1208,6 +1209,31 @@ class ArenaRatings {
       rank = toInt(ahead?.count) + 1;
     }
     return { ...player, rank, minDuels: this.minDuels };
+  }
+
+  // Egy játékos mérlege minden ellenfele ellen a futó szezonban (a weboldal profiljához; a tulajdonos kérése, 2026-12-22):
+  // [{ opponentId, wins, losses }], a legtöbb közös párbajjal kezdve. Ugyanúgy számol, mint a játékbeli „MÉRLEG 3–1”
+  // (getHeadToHead): minden rögzített párbaj benne van. A törölt játékos névtelenített párbajai nem.
+  async getRivals(steamId64) {
+    if (!this.guildId || !steamId64) return [];
+    const db = await initDatabase();
+    const id = String(steamId64);
+    const since = this.seasonSince();
+    const rows = await db.all(
+      `SELECT opponent_id AS opponentId, SUM(won) AS wins, SUM(lost) AS losses FROM (
+         SELECT loser_steam_id64 AS opponent_id, 1 AS won, 0 AS lost
+         FROM arena_duels WHERE guild_id = ? AND winner_steam_id64 = ? AND occurred_at >= ?
+         UNION ALL
+         SELECT winner_steam_id64 AS opponent_id, 0 AS won, 1 AS lost
+         FROM arena_duels WHERE guild_id = ? AND loser_steam_id64 = ? AND occurred_at >= ?
+       ) duels
+       WHERE opponent_id <> ?
+       GROUP BY opponent_id`,
+      this.guildId, id, since, this.guildId, id, since, ANONYMOUS_ID,
+    );
+    return rows
+      .map((row) => ({ opponentId: String(row.opponentId), wins: toInt(row.wins), losses: toInt(row.losses) }))
+      .sort((a, b) => (b.wins + b.losses) - (a.wins + a.losses) || b.wins - a.wins || (a.opponentId < b.opponentId ? -1 : 1));
   }
 
   // Több játékos egyszerre (a játékszerver pluginjának): Map(steamId64 -> játékos a helyezéssel | null).
