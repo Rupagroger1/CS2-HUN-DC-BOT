@@ -219,7 +219,7 @@ internal static class ArenaBanner
     }
 
     // Az adatsor: „1042 ELO  ·  MÉRLEG 3–1” (a szám világos, a felirat szürke, a győzelem zöld, a vereség piros), első
-    // párbajnál „ELSŐ TALÁLKOZÁS”, bot ellen „BOT  ·  NEM SZÁMÍT AZ ELO-BA”. Ha semmi nincs (az adat még úton), üres kis sor.
+    // párbajnál „ELSŐ TALÁLKOZÁS”, bot ellen „BOT  ·  NEM SZÁMÍT AZ ELO-BA” (árnyéknál „ÁRNYÉK  ·  …”). Ha semmi nincs (az adat még úton), üres kis sor.
     public static string MetaLine(DuelCard card)
     {
         var parts = MetaParts(card);

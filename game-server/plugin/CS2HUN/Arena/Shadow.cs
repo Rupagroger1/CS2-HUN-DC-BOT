@@ -293,8 +293,8 @@ public sealed partial class CS2HUNPlugin
                 Plan = plan, Duel = duel, Bot = player, Enemy = enemy, Fire = _shadowFire,
                 Pilot = new ShadowPilot(recording, skill, Random.Shared),
             });
-            if (enemy.IsBot) return;
-            enemy.PrintToChat($" {Prefix} A saját árnyékod ellen játszol: a(z) {recording.Number}. felvételed ({recording.Seconds.ToString("0", CultureInfo.InvariantCulture)} mp).");
+            // Nincs chatüzenet párbajonként (2026-12-22, a tulajdonos: „ne spamelje szét igy a chatet”): a párbaj kártyája
+            // írja ki, hogy árnyék az ellenfél (ShowDuelCard), a felvétel száma a naplóban van.
         });
     }
 

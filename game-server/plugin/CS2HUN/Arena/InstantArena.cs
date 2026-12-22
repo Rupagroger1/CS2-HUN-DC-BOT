@@ -1166,7 +1166,8 @@ public sealed partial class CS2HUNPlugin
             bot ? null : stats?.Elo,
             bot,
             bot ? null : _headToHead.Record(id, opponent, NowMs),
-            CardLabels(),
+            // Az árnyék-próbában (Shadow.cs) a „BOT” helyén „ÁRNYÉK”: hosszú névnél a levágott „… árnyéka” ezt nem mondaná el.
+            duel.Shadow?.Bot == opponent ? CardLabels() with { Bot = Localizer["cs2hun.duel_card_shadow"].Value } : CardLabels(),
             NewPlayer: !bot && known && stats?.Elo == null);
         var kind = ArenaBanner.KindOf(duel.Loadout);
         SpecialText? special = kind switch
