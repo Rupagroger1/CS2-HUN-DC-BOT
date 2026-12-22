@@ -5,6 +5,7 @@ Futtatás (telepítés: a scripts/render-tulipan.py elején):
 
     ~/blender-venv/bin/python scripts/render-bot-robot.py ikon        állókép (1024x1024)
     ~/blender-venv/bin/python scripts/render-bot-robot.py animacio    animált kép (512x512, 4 mp)
+    ~/blender-venv/bin/python scripts/render-bot-robot.py banner      a profilkártya bannere (2040x720)
 
     --proba  gyors próba    --ki=mappa    --kockak=mappa  a kész kockák megmaradnak    --csak=0,30  csak ezek a kockák
 """
@@ -19,11 +20,12 @@ sys.path.insert(0, os.path.join(ROOT, 'scripts', 'brand'))
 import bpy  # noqa: E402
 import numpy as np  # noqa: E402
 from PIL import Image  # noqa: E402
+from scipy.interpolate import CubicSpline  # noqa: E402
 from scipy.ndimage import distance_transform_edt  # noqa: E402
 from shapely.geometry import box  # noqa: E402
 
-from blender3d import add, aim, area, finish, material, new_scene, render, shader  # noqa: E402
-from dombormu import card, metal, relief, smoothstep  # noqa: E402
+from blender3d import Nodes, add, aim, area, finish, material, new_scene, render, shader, word  # noqa: E402
+from dombormu import _quad, card, metal, relief, smoothstep  # noqa: E402
 
 ARGS = sys.argv[1:]
 DRAFT = '--proba' in ARGS
@@ -33,6 +35,7 @@ OUT = os.path.abspath(option('ki', os.path.join(ROOT, 'assets', 'branding', 'bot
 UNIT, CX, CY = 1 / 256, 256, 302    # a rajz 512x512-es, a kép fele 1
 RED, WHITE, GREEN, BLACK = (.60, .004, .020), (.84, .86, .90), (0, .24, .075), (.016, .017, .021)
 FPS, FRAMES = 20, 80
+WIDE, TALL = 680, 240               # a Discord által kért bannerméret; a kép ennek a többszöröse
 BLINK, SHOTS, WINK = 14, (28, 32, 36), 58
 
 
@@ -74,9 +77,13 @@ def pillow(x, y, a, b, n, mat, z, wide, high, crown=3):
 
 
 def band(start, end, half, high, mat, z, bevel=0):
-    """A pánt egy szakasza: ellipszis keresztmetszet az ív mentén (fok), bevel sugárral lekerekített, sima végekkel."""
+    """A pánt egy szakasza, két szög (fok) között."""
     t = np.radians(np.linspace(start, end, 400))
-    x, y = CX + 208 * np.cos(t), CY - 24 - 244 * np.sin(t)
+    return tube(CX + 208 * np.cos(t), CY - 24 - 244 * np.sin(t), half, high, mat, z, bevel)
+
+
+def tube(x, y, half, high, mat, z, bevel=0):
+    """Cső 400 pontból álló vonal mentén: ellipszis keresztmetszet, bevel sugárral lekerekített, sima végek."""
     dx, dy = np.gradient(x), np.gradient(y)
     step = np.hypot(dx, dy)
     along = np.concatenate([[0], np.cumsum((step[1:] + step[:-1]) / 2)])
@@ -161,6 +168,63 @@ def move(stage, frame):
     stage['light'].inputs['Emission Strength'].default_value = 1
 
 
+def banner_scene(width, samples):
+    """A profilkártya bannere: a fejhallgató anyagából három cső és a felirat, a robot kijelzőjének fekete üvegén.
+
+    A felirat jobbra ül: balra lent a profilkép, jobbra fent a menügomb takar. A rajzon a kép y = 165,6-346,4 közé esik.
+    """
+    view = new_scene(width, width * TALL // WIDE, samples, (.030, .031, .035))
+    lens = bpy.data.cameras.new('kamera')
+    lens.lens, lens.sensor_width = 85, 36
+    camera = add('kamera', lens)
+    aim(camera, (0, 0, 2 * 85 / 36), (0, 0, 0))
+    view.camera = camera
+
+    wall = material('hatter', (.02, .021, .025), .1, .36, .35)
+    n = Nodes(wall)
+    across = n.new('SeparateXYZ', Vector=n.coords()).outputs[0]
+    n.put(shader(wall).inputs['Base Color'], n.mix(n.remap(across, -1, 1, 0, 1, smooth=True), (.034, .014, .019, 1), (.012, .024, .021, 1)))
+    _quad('hatter', 5, 3, wall)
+
+    # a csövek a bal alsó sarokból, a profilkép mögül indulnak, és a felirat fölött futnak ki jobbra
+    keys = [(-60, 400), (-30, 300), (40, 222), (150, 196), (290, 200), (420, 190), (560, 150)]
+    u, fine = np.linspace(0, 1, len(keys)), np.linspace(0, 1, 400)
+    x, y = CubicSpline(u, [k[0] for k in keys])(fine), CubicSpline(u, [k[1] for k in keys])(fine)
+    dx, dy = np.gradient(x), np.gradient(y)
+    step = np.hypot(dx, dy)
+    for shift, color, name in ((-21, RED, 'piros'), (0, WHITE, 'feher'), (21, GREEN, 'zold')):
+        tube(x - shift * dy / step, y + shift * dx / step, 9, 10, paint(name, color, .22, 0 if name == 'feher' else .3, .9), .05)
+
+    white, red, side = paint('betu', WHITE, .24, 0, .8), paint('hu', RED, .22, .3, .8), paint('oldal', (.03, .032, .038), .3, .8, .4)
+    name, name_at = word('CS2HUN', white, side, depth=.13, bevel=.024)
+    tld, tld_at = word('.HU', red, side, depth=.13, bevel=.024)
+    left, right, gap = name_at.min(0)[0], name_at.max(0)[0], -.03
+    total = right - left + gap + np.ptp(tld_at[:, 0])
+    size = 306 * UNIT / total
+    for obj, start in ((name, left), (tld, tld_at.min(0)[0] - (right - left) - gap)):
+        obj.scale = (size,) * 3
+        obj.location = ((336 - 256 - 153) * UNIT - start * size, (256 - 303) * UNIT, .13)
+
+    sky = card((0, 0, 9), (0, 0, 0), (18, 18), lambda x, y: .10 + .85 * smoothstep(-2, 5, y - .45 * x)
+               + 1.3 * np.exp(-((x * .5 + y * .85 - 1.5) / .6) ** 2), pixels=1024)
+    sky[0].visible_camera = False
+    area((-2.6, 3.4, 3.6), (0, 0, 0), 1.3, (1, .985, .96), 260)
+    area((3.4, -2.2, 2.6), (0, 0, 0), 1.6, (.88, .93, 1), 60)
+    area((0, 4.5, 1), (0, 0, 0), 5, (1, 1, 1), 150, .5)
+
+
+def banner():
+    times, up, samples = (1, 1, 20) if DRAFT else (3, 2, 48)
+    banner_scene(WIDE * times * up, samples)
+    img = render().convert('RGB')
+    if up > 1:
+        img = img.resize((WIDE * times, TALL * times), Image.Resampling.BOX)
+    os.makedirs(OUT, exist_ok=True)
+    out = os.path.join(OUT, 'bot-banner.png')
+    finish(img, times, glow=((3, .10), (12, .08)), sharpen=25).save(out, optimize=True)
+    print(f'{out}  {os.path.getsize(out) / 1e6:.2f} MB')
+
+
 def picture(up, size):
     """Körbevágott kép: a színek a robot szélén túl is folytatódnak, így sem sötét, sem világos szegély nem marad."""
     img = render().convert('RGBA')
@@ -211,7 +275,7 @@ def animation():
 
 
 if __name__ == '__main__':
-    commands = {'ikon': icon, 'animacio': animation}
+    commands = {'ikon': icon, 'animacio': animation, 'banner': banner}
     chosen = [a for a in ARGS if not a.startswith('--')]
     if len(chosen) != 1 or chosen[0] not in commands:
         sys.exit(f'Használat: render-bot-robot.py {"|".join(commands)} [--proba] [--ki=mappa] [--kockak=mappa]')
