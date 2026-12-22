@@ -69,9 +69,10 @@ internal static class ShadowScenarios
             if (t == 40) { body.Ground = false; body.Velocity.Z = 301f; }
             if (sees) (body.Pitch, body.Yaw) = ShadowMath.AimAngles(Eye(body.Position), head, errorRight, errorUp);
             else body.Yaw = 90f + 25f * MathF.Sin(t / 20f);
+            // Mint a játékban: a találat a lövés képkockájában jön, a lövést a következő elején látjuk.
+            if (shot && MathF.Abs(errorRight) < hitWithin) recorder.Hit();
             recorder.Add(new ShadowFrame(body.Position, body.Pitch, body.Yaw, shooting ? ShadowKeys.Attack : ShadowKeys.None,
                 body.Ground, 0f, false, head, sees), shot, 0f, 0f);
-            if (shot && MathF.Abs(errorRight) < hitWithin) recorder.Hit();
             body.Simulate(wish);
         }
         return recorder;
@@ -156,6 +157,20 @@ internal static class ShadowScenarios
             && recording.Shots.All(s => MathF.Abs(s.Right - 6f) < 0.1f && MathF.Abs(s.Up + 8f) < 0.1f && s.Hit), $"{recording.Shots.Count} {recording.Shots[0]}");
         check("árnyék-felvétel: a szünet után a sorozat elölről számol", recording.Shots.Count(s => s.Index == 0) == 4 && recording.Shots.Max(s => s.Index) == 4,
             string.Join(",", recording.Shots.Select(s => s.Index)));
+        var last = Human(22, 0f, 0f, ticks: 170);
+        var before = last.Finish(1, true, 0, Round, Rifle)!.Shots.Count;
+        last.Hit();
+        var after = last.Finish(1, true, 0, Round, Rifle)!.Shots;
+        check("árnyék-felvétel: a párbajt eldöntő lövés is megvan, találatként", after.Count == before + 1 && after[^1].Hit, $"{before} → {after.Count}");
+        var kick = new ShadowRecorder();
+        for (var i = 0; i < 120; i++)
+        {
+            // A 100. képkockában 2 fok visszarúgás volt; a 101. elején látszik a lövés, a 110. lövésnél már nincs visszarúgás.
+            var (kp, ky) = ShadowMath.AnglesTo(Eye(new Vector3(0, i * 3, 0)), Eye(new Vector3(0, 1100, 0)));
+            kick.Add(new ShadowFrame(new Vector3(0, i * 3, 0), kp, ky, ShadowKeys.Attack, true, 0, false, Eye(new Vector3(0, 1100, 0)), true), i is 101 or 110, i == 100 ? -2f : 0f, 0f);
+        }
+        var kicked = kick.Finish(1, true, 0, Round, Rifle)!.Shots;
+        check("árnyék-felvétel: a lövés a kilövéskori visszarúgással számol", kicked.Count == 2 && kicked[0].Up > 20f && MathF.Abs(kicked[1].Up) < 0.1f, string.Join(" ", kicked.Select(s => $"{s.Up:0.0}")));
         var idle = new ShadowRecorder();
         for (var i = 0; i < 300; i++) idle.Add(new ShadowFrame(Vector3.Zero, 0, 0, ShadowKeys.None, true, 0, false, Vector3.Zero, false), false, 0, 0);
         check("árnyék-felvétel: az álló játékosé eldobva", idle.Finish(1, true, 0, Round, Rifle) == null, "");
@@ -258,7 +273,12 @@ internal static class ShadowScenarios
         check("árnyék-tár: kikapcsolt körből nem ad", store.Pick(_ => true, _ => false, null, rng) == null, "");
         var used = Enumerable.Range(0, 3).Select(_ => store.Pick(n => n == 1, _ => true, null, rng)!.Number).ToList();
         check("árnyék-tár: sorban a legrégebben használtat adja", used.Distinct().Count() == 3 || used.Distinct().Count() == 2, string.Join(",", used));
+        check("árnyék-tár: ha van másik aréna, nem ugyanott kétszer egymás után", Enumerable.Range(0, 8).Select(_ => store.Pick(_ => true, _ => true, null, rng)!.Arena)
+            .Chunk(2).All(p => p[0] != p[1]), "");
+        check("árnyék-tár: kevés arénánál minden második sima párbaj (új felvételért)", store.Wants(false, rng) && !Enumerable.Range(0, 30).Any(_ => store.Wants(true, rng)), "");
         for (var i = 0; i < 60; i++) store.Add(Finish(Human(22, 0, 0, ticks: 140), arena: 10 + i, ct: true));
+        var often = Enumerable.Range(0, 1000).Count(_ => store.Wants(true, rng));
+        check("árnyék-tár: elég arénánál csak minden ötödik sima", often is > 750 and < 850, $"{often}");
         check("árnyék-tár: a memóriában legfeljebb 48 felvétel", store.All.Count == ShadowStore.Max, $"{store.All.Count}");
     }
 }

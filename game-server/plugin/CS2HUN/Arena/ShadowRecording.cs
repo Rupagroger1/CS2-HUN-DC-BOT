@@ -160,10 +160,13 @@ internal sealed class ShadowRecorder
     private int _shotIndex;
     private float _travel;
     private bool _broken;
+    private bool _hit;
+    private (float Pitch, float Yaw) _punch;
 
     public int Count => _frames.Count;
 
-    // shot: ebben a képkockában ment el egy lövés; punchPitch, punchYaw: a visszarúgás, ennyivel ment máshová, mint ahová nézett.
+    // shot: az előző képkocka óta ment el egy lövés; punchPitch, punchYaw: a mostani visszarúgás. A lövés még az előző képkocka
+    // visszarúgásával ment, ennyivel máshová, mint ahová nézett.
     public void Add(ShadowFrame frame, bool shot, float punchPitch, float punchYaw)
     {
         if (_broken || _frames.Count >= MaxFrames) return;
@@ -179,26 +182,32 @@ internal sealed class ShadowRecorder
             _travel += step;
         }
         _frames.Add(frame);
-        if (!shot) return;
+        if (shot) AddShot(frame);
+        _punch = (punchPitch, punchYaw);
+        _hit = false;
+    }
+
+    private void AddShot(in ShadowFrame frame)
+    {
         var at = _frames.Count - 1;
         _shotIndex = at - _lastShot > BurstGap ? 0 : _shotIndex + 1;
         _lastShot = at;
         if (!frame.Sees) return;
         var eye = frame.Position + new Vector3(0, 0, ShadowMath.EyeHeight(frame.Duck));
-        var (right, up) = ShadowMath.AimError(eye, frame.Pitch + punchPitch, frame.Yaw + punchYaw, frame.EnemyHead);
+        var (right, up) = ShadowMath.AimError(eye, frame.Pitch + _punch.Pitch, frame.Yaw + _punch.Yaw, frame.EnemyHead);
         if (MathF.Abs(right) > MaxError || MathF.Abs(up) > MaxError) return;
-        _shots.Add(new ShadowShot(at, _shotIndex, right, up));
+        _shots.Add(new ShadowShot(at, _shotIndex, right, up) { Hit = _hit });
     }
 
-    // Az ellenfél megsérült: a legutóbbi lövés talált.
-    public void Hit()
-    {
-        if (_shots.Count > 0 && _frames.Count - _shots[^1].Frame <= 8) _shots[^1].Hit = true;
-    }
+    // Az ellenfél megsérült. A játék ezt a lövéssel együtt jelzi, a lövést viszont csak a következő képkocka elején látjuk (a
+    // fogyó lőszerből): a találat a következő Add lövéséé.
+    public void Hit() => _hit = true;
 
     public ShadowRecording? Finish(int arena, bool ct, int spot, ArenaRoundConfig round, ArenaLoadout loadout)
     {
         if (_broken || _frames.Count < MinFrames || _travel < MinTravel) return null;
+        // A párbajt eldöntő lövés után már nincs képkocka.
+        if (_hit) AddShot(_frames[^1]);
         var fights = FindFights(_frames);
         return new ShadowRecording
         {
@@ -333,12 +342,20 @@ internal sealed class ShadowStore
 {
     public const int PerSide = 3;
     public const int Max = 48;
+    // Amíg ennél kevesebb arénából van felvétel, két árnyék-párbaj között egy sima jön: onnan lesz új felvétel, különben mindig
+    // ugyanaz az aréna és fegyver ismétlődne (az első önellenőrzés, 2026-12-22).
+    public const int EnoughArenas = 4;
 
     private readonly List<ShadowRecording> _all = new();
     private long _uses;
     private int _numbers;
+    private int _lastArena = -1;
 
     public IReadOnlyList<ShadowRecording> All => _all;
+
+    // Árnyék jöjjön-e, vagy egy sima párbaj, új felvételért (később is minden ötödik).
+    public bool Wants(bool lastWasShadow, Random rng) =>
+        !lastWasShadow || (_all.Select(r => r.Arena).Distinct().Count() >= EnoughArenas && rng.Next(5) > 0);
 
     public void Add(ShadowRecording recording)
     {
@@ -356,11 +373,14 @@ internal sealed class ShadowStore
     {
         var usable = _all.Where(r => arenaFree(r.Arena) && allows(r.Round)).ToList();
         if (usable.Count == 0) return null;
+        // Ne kétszer egymás után ugyanott.
+        if (usable.Any(r => r.Arena != _lastArena)) usable.RemoveAll(r => r.Arena == _lastArena);
         if (keepCt is { } ct && usable.Any(r => r.Ct != ct)) usable.RemoveAll(r => r.Ct == ct);
         var oldest = usable.Min(r => r.LastUsed);
         var best = usable.Where(r => r.LastUsed == oldest).ToList();
         var pick = best[rng.Next(best.Count)];
         pick.LastUsed = ++_uses;
+        _lastArena = pick.Arena;
         return pick;
     }
 }
