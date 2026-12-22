@@ -203,8 +203,11 @@ def card(loc, to, size, light, strength=1, over=False, pixels=256):
     return obj, glow.inputs['Strength']
 
 
-def stamped_plate(size, color, tile=(.84, .99), scale=.0034, strength=.32, depth=.010, pixels=1100):
-    """Sötét lap alig látható dombornyomással: apró jelek és rombuszok, fél lépéssel eltolva, a kékfestő rendje szerint."""
+def stamp(mat, rough, raised, tile=(.84, .99), scale=.0034, strength=.32, depth=.010, pixels=1100):
+    """Alig látható dombornyomás egy anyagra: apró jelek és rombuszok, fél lépéssel eltolva, a kékfestő rendje szerint.
+
+    rough, raised: a lap és a dombor érdessége; tile: egy csempe mérete; scale: a jelek nagysága.
+    """
     w, h, up = pixels, round(pixels * tile[1] / tile[0]), 2
     img = Image.new('L', (w * up, h * up), 0)
     d = ImageDraw.Draw(img)
@@ -222,13 +225,17 @@ def stamped_plate(size, color, tile=(.84, .99), scale=.0034, strength=.32, depth
             d.polygon([(x, y - r * 1.5), (x + r, y), (x, y + r * 1.5), (x - r, y)], fill=255)
     tiled = np.tile(np.asarray(img.resize((w, h), Image.LANCZOS)), (3, 3))  # hogy az elmosás a csempe szélén is folytonos legyen
     soft = np.asarray(Image.fromarray(tiled).filter(ImageFilter.GaussianBlur(3)), np.float32)[h:2 * h, w:2 * w] / 255
-    m = material('lap', color, .3, .46)
-    n, b = Nodes(m), shader(m)
+    n, b = Nodes(mat), shader(mat)
     where = n.new('Mapping', Vector=n.coords(), Scale=(1 / tile[0], 1 / tile[1], 1)).outputs[0]
     tex = n.new('TexImage', {'interpolation': 'Cubic', 'image': _picture('minta', soft[..., None].repeat(3, -1))}, Vector=where)
     n.put(b.inputs['Normal'], n.bump(tex.outputs[0], strength, depth))
-    n.put(b.inputs['Roughness'], n.remap(tex.outputs[0], 0, 1, .46, .36))
-    return _quad('lap', *size, m)
+    n.put(b.inputs['Roughness'], n.remap(tex.outputs[0], 0, 1, rough, raised))
+    return mat
+
+
+def stamped_plate(size, color, **pattern):
+    """Sötét lap a dombornyomott mintával."""
+    return _quad('lap', *size, stamp(material('lap', color, .3, .46), .46, .36, **pattern))
 
 
 def plain_plate(size, color):

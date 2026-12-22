@@ -37,6 +37,25 @@ A rajz egy helyen van (`scripts/brand/tulipan.py`), a 3D-s testek és anyagok a 
 kapcsolóval pár másodperces próbakép készül). Ez egyelőre a Discord-szerver ikonja és bannere; a weboldalon, a bot
 profilképén, a paneleken, a meghívó hátterén és a szerverútmutatón még a lentebb leírt célkereszt van.
 
+## A zászlós CS-ikon új változata (2026-12-21, éjjel)
+
+A tulajdonos a tulipánkés után elküldte a legrégebbi, animált szerverikont, és ahhoz hasonlót, de sokkal jobbat kért. A régi
+kép: magyar zászló, rajta feketén a hivatalos CS-logó; berepül egy villanógránát, a kép fehérre vakul, aztán a zászló, a
+katona és a betűk újra összeállnak. Ez a történet maradt, minden más új, és a banner világából való:
+
+- **A zászló** három fémlap, köztük a felirat betűiből ismert keskeny csatorna; a piroson és a zöldön a banner
+  dombornyomott mintája, alig láthatóan.
+- **A C és az S** a CS2 HUN felirat betűi, 14 fokkal megdöntve. A katona körvonala mentén egyenletes rés vágja ki őket.
+- **A katona** saját rajz (`scripts/brand/katona.py`). A hivatalos logó katonáját (a Valve védjegye) nem vettük át és nem
+  rajzoltuk körbe: ennek AK van a kezében, magasan vágott sisakja és fülhallgatója van, és előredőlve lép. Tizennyolc
+  rétegből áll, mindegyik a maga magasságában, így a fekete sziluetten belül is látszik a formája. Nagyobb, mint a régi: a
+  sisakja és a bakancsa átlóg a színes sávokra, ettől kis méretben is felismerhető.
+- **Az animáció** 5,6 mp. A gránát (`scripts/brand/villanogranat.py`) valódi 3D-s test, árnyékot vet. A villanás körönként
+  egyetlen egy, és a fehér lassan tisztul, mint a játékban. A végén egy csillanás fut át. Az első kocka a nyugalmi kép.
+
+A jelenet és az időzítés: `scripts/render-zaszlos-ikon.py`. A tulajdonos választja ki, hogy ez vagy a tulipánkés legyen
+fent; a banner mindkettőhöz ugyanaz.
+
 ## A korábbi jel: trikolór célkereszt (2026-12-21)
 
 A tulajdonos 2026-12-21-én teljes, „prémium” arculatmegújítást kért (új logó, mozis banner, mindkettő animálva is),
@@ -156,6 +175,7 @@ Minden kép a fejlesztői gépen (vagy itt, a felhőben) készül, nem a szerver
 | **Tulipánkés:** az animált szerverikon (512×512, 5,5 mp) | `assets/branding/tulipan/discord/szerver-ikon-animalt.gif` | `python scripts/render-tulipan.py animacio` |
 | **Tulipánkés:** a szerverbanner és a szerverprofil bannere (állókép, 2560×1440) | `assets/branding/tulipan/discord/szerver-banner.png` | `python scripts/render-tulipan.py banner` |
 | **Tulipánkés:** a síkbeli jel és felirat: színes sötét háttérre, `-vilagos-hatterre`, és egyszínű `-feher`, `-fekete` (SVG és átlátszó PNG) | `assets/branding/tulipan/logo/jel*`, `felirat*` | `python scripts/render-tulipan.py logo` |
+| **Zászlós CS-ikon:** animált szerverikon (512×512, 5,6 mp: villanógránát, a zászló újra összeáll) és állókép (1024×1024) | `assets/branding/zaszlos/ikon-cs.gif`, `ikon-cs.png` | `python scripts/render-zaszlos-ikon.py animacio`, illetve `ikon` (Blender) |
 | **Célkereszt:** a logó (jel magában; vízszintesen felirattal sötét és világos alapra; állva; egyszínű), SVG és PNG | `assets/branding/celkereszt/logo-jel`, `logo-vizszintes`, `logo-vizszintes-vilagos`, `logo-allo`, `logo-egyszinu` (`.svg`, `.png`) | `node scripts/render-crosshair.js` |
 | **Célkereszt:** animált szerverikon (512×512, 3 mp: hármas sorozat, villanás, csillanás) és állókép (1024) | `assets/branding/celkereszt/ikon.gif`, `ikon.png` | `node scripts/render-crosshair.js` |
 | **Célkereszt:** animált szerverbanner a csatornalista tetejére (960×540, 4 mp, csak a CS2HUN.HU felirat: füst, fénynyalábok, szikrák, a felirat részeinek villanása, csillanás) és állókép (960×540 és 1920×1080) | `assets/branding/celkereszt/banner.gif`, `banner.png`, `banner-nagy.png` | `node scripts/render-crosshair.js` |
@@ -179,8 +199,8 @@ ujjlenyomatát a panel tartalmához számolja, így új kép után a következő
 
 Ezeket a bot nem tudja (vagy nem szabad neki) beállítani, a tulajdonos teszi fel:
 
-1. **Szerverikon:** Szerverbeállítások → Szerverprofil → Ikon: `assets/branding/tulipan/discord/szerver-ikon-animalt.gif`
-   (boost nélkül a `szerver-ikon.png`). Karácsonykor a `assets/branding/winter/` egyik `ikon-*.gif`-je is feltehető. A korábbiak:
+1. **Szerverikon:** Szerverbeállítások → Szerverprofil → Ikon: `assets/branding/zaszlos/ikon-cs.gif` (boost nélkül az
+   `ikon-cs.png`) vagy `assets/branding/tulipan/discord/szerver-ikon-animalt.gif` (boost nélkül a `szerver-ikon.png`). Karácsonykor a `assets/branding/winter/` egyik `ikon-*.gif`-je is feltehető. A korábbiak:
    célkereszt (`celkereszt/ikon.gif`), lövész (`cs2hun-logo.gif`), zászlós (`zaszlos/ikon-*.gif`).
 2. **Szerverprofil bannere:** Szerverbeállítások → Szerverprofil → Banner: `assets/branding/tulipan/discord/szerver-banner.png`
    (állókép, a tulajdonos kérésére nem animált). Ez látszik a felfedezésben, a szerverkártyán, a profilkártyán és a
