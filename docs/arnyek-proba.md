@@ -13,6 +13,8 @@ Ez zárt próba. A kérdés, amit eldönt: botnak érződik-e. Amíg ez nincs me
 2. Játssz legalább egy párbajt, bárki vagy a bot ellen. Az első használható felvételnél üzenet jön.
 3. A következő bot elleni párbajod már a saját árnyékod ellen megy; a neve „<neved> árnyéka”, és a chat írja, melyik
    felvétel.
+   Amíg 4-nél kevesebb arénából van felvétel, minden második bot elleni párbaj sima (abból is új felvétel lesz), utána
+   minden ötödik.
 4. Ha egy párbaj botnak érződött: `!arnyek rossz`. Ez a naplóban megjelöli az utolsót.
 5. Vége: `!arnyek` még egyszer, vagy lépj ki. A felvételek törlődnek.
 
@@ -40,6 +42,12 @@ Az első kettő nem függ a játéktól: `scripts/arena-core-test` (`ShadowScena
 Az árnyékot nem helyezzük át: minden képkocka elején akkora sebességet kap, amekkorával a következő felvett helyre ér, és a
 játék saját mozgása viszi. Így nem megy át a falon, és az ellenfél gépén is folyamatos. Külső bővítmény nem kell hozzá.
 
+A bot nézését nem elég a testén átírni: a játék botja minden képkockában a saját mezőiből (merre néz előre, melyik pontra
+néz) újraszámolja, mielőtt lépne és lőne. Az első önellenőrzésen (2026-12-22) emiatt átlagosan 50–160 fokkal máshová nézett.
+Ezért a plugin ezeket a mezőket írja, és a maradék eltérést képkockánként korrigálja. Ugyanez a mérés mutatta, hogy a mozgás
+jó (átlag 0,2 egység eltérés, ugrás nélkül, 64-es tick), hogy az áthelyező hívás megdöntötte a testet, és hogy az elaltatott
+bot nem mozdul; ez a két mód ezért kikerült.
+
 ## Ha valami nem jó
 
 - Hiba esetén azt a párbajt a sima bot játssza tovább; 3 hiba után a próba magától kikapcsol.
@@ -56,7 +64,8 @@ játék saját mozgása viszi. Így nem megy át a falon, és az ellenfél gép�
 Mit jelentenek a számok egy párbaj sorában:
 
 - **eltérés**: hány egységre volt az árnyék a felvételtől (egy játékos 32 egység széles);
-- **nézés-eltérés**, **sebesség-eltérés**: megkapta-e a bot, amit kértünk (0 körül jó);
+- **nézés-eltérés**: hány fokkal nézett máshová, mint kértük (0 körül jó; a **lövéskor** mért a legfontosabb);
+- **sebesség-eltérés**: a kért és a valódi sebesség különbsége (a talaj súrlódása miatt 10–20 a szokásos);
 - **ugrás**: hány képkockában nem simította az ellenfél gépe a mozgását (0 a jó);
 - **ravasz**, **lövés**, **találat**: ha van ravasz, de nincs lövés, az a lövési mód nem működik;
 - **a játék botja**: mennyi ideig vezette a játék botja, és miért.
