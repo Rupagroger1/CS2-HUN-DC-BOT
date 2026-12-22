@@ -116,12 +116,6 @@
     knife: '/img/arena/skin-kes.webp',
   };
 
-  function isoWeek(now) {
-    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    day.setDate(day.getDate() + 4 - (day.getDay() || 7));
-    return Math.ceil(((day - new Date(day.getFullYear(), 0, 1)) / 86_400_000 + 1) / 7);
-  }
-
   const SHAPES = {
     hungary(c, w, h) {
       fit(c, w, h, 1000, 613);
@@ -324,9 +318,9 @@
       box(c, 108, 72, 30, 8, 3);
       box(c, 162, 72, 30, 8, 3);
     },
-    // Szöveg vagy szám; a data-text="week" az év hetének száma (ISO, a Frissítések heti naplójával együtt vált).
+    // Szöveg vagy szám.
     text(c, w, h, slot) {
-      text(c, w, h, slot.dataset.text === 'week' ? String(isoWeek(new Date())) : slot.dataset.text || '/');
+      text(c, w, h, slot.dataset.text || '/');
     },
     // A fegyverek a képükből: a világosabb rész nagyobb pont (raszter, mint a nyomtatásban).
     image(c, w, h, slot, image) {

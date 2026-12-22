@@ -3,7 +3,7 @@
 // generált /parancsok oldalba. Ha itt változik valami, futtasd: node scripts/build-layout.mjs (és a parancsok oldalához:
 // node scripts/build-commands.mjs).
 //
-// Oldalak kulcsa (page): 'home' (/), 'kozosseg', '1v1', '1v1-toplista', '1v1-elo', 'toplista', 'skins', 'frissitesek', 'parancsok', 'biztonsag', 'tamogatas', 'csapattars',
+// Oldalak kulcsa (page): 'home' (/), 'kozosseg', '1v1', '1v1-toplista', '1v1-elo', 'toplista', 'skins', 'parancsok', 'biztonsag', 'tamogatas', 'csapattars',
 // 'kartya', 'parositas', 'jatekos' (a játékosprofil sablonja), '404' (a nem létező címek oldala).
 // A két fő irány: Közösség (/kozosseg: a Discord-közösség és a CS2 HUN bot) és 1v1 Aréna (/1v1: a saját CS2-szerver).
 // A /discord linkek ?src=<oldal>-<hely> jelölést kapnak (nav, menu, footer): a functions/discord.js naponta, név nélkül
@@ -84,7 +84,6 @@ const NAV = [
     links: [
       { label: 'Bot', href: '/kozosseg#bot', main: true, menu: true },
       { label: 'Parancsok', href: '/parancsok', key: 'parancsok' },
-      { label: 'Frissítések', href: '/frissitesek', key: 'frissitesek' },
     ],
   },
   {
@@ -184,7 +183,6 @@ const FOOTER_COLUMNS = [
   {
     title: 'Tudnivalók',
     links: [
-      { label: 'Frissítések', href: '/frissitesek', key: 'frissitesek' },
       { label: 'Szabályzat', href: '/kozosseg#szabalyzat', page: 'kozosseg' },
       { label: 'Biztonság', href: '/biztonsag', key: 'biztonsag' },
       { label: 'Támogatás', href: '/tamogatas', key: 'tamogatas' },

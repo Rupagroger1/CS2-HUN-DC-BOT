@@ -28,7 +28,6 @@ const PAGES = {
   home: 'og-13.jpg',
   kozosseg: 'og-kozosseg-5.jpg',
   '1v1': 'og-1v1-6.jpg',
-  frissitesek: 'og-frissitesek-7.jpg',
   biztonsag: 'og-biztonsag-7.jpg',
   parancsok: 'og-parancsok-7.jpg',
   csapattars: 'og-csapattars-7.jpg',
