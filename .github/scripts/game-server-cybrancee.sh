@@ -44,6 +44,8 @@
 #                      és a konzol hibáit (a navigációs háló hibája: ott nem lesz bot), utána visszavált a gyűjteményre.
 #   load-test        - terheléses próba a létszámhoz (csak üres szerveren): ideiglenesen 64 hely, lépcsőnként N bot
 #                      (VALUE, alapból 10,20,30,40,50,60), CPU, memória és a plugin tick-mérése; a végén vissza (set-slots)
+#   shadow-test      - az árnyék-próba önellenőrzése két bottal (docs/arnyek-proba.md): csak üres szerveren, újraindítás nélkül.
+#                      VALUE: hány percig (1–15, alapból 5). Ha közben játékos lép be, a plugin azonnal abbahagyja.
 #   set-slots        - a létszám a game-server/configs/slots.json szerint: a panel MAX_PLAYERS-e = nyilvános + foglalt hely,
 #                      a server.cfg-ben sv_visiblemaxplayers = nyilvános (a szerverlistában ennyi látszik); a foglalt helyekre
 #                      csak VIP vagy admin léphet be (CS2HUN ReservedSlots.cs). Ha változott valami, újraindít és ellenőriz.
@@ -1709,6 +1711,64 @@ load_test() {
   set_slots
 }
 
+# --- Az árnyék-próba önellenőrzése (shadow-test) ---------------------------------------------------------------------------
+# Két bot párbajozik (css_arnyekteszt, Arena/Shadow.cs): az egyiket a plugin felveszi, a másik az ő árnyéka. Minden mozgatási és
+# lövési módot kipróbál, és a mérést a naplóba írja; itt csak elindítjuk, megvárjuk, és kiírjuk. Nem indít újra.
+shadow_test() {
+  local minutes="${VALUE:-5}" address info players bots humans mark name skip content="" lines="" until
+  if [[ ! "$minutes" =~ ^[0-9]{1,2}$ ]] || (( 10#$minutes < 1 || 10#$minutes > 15 )); then
+    echo "::error::A „value” mezőbe a percek száma kell, 1 és 15 között (most: '${minutes}')."
+    exit 1
+  fi
+  minutes=$(( 10#$minutes ))
+  if [[ "$(state)" != "running" ]]; then
+    echo "::error::A szerver nem fut: a próbához futnia kell."
+    exit 1
+  fi
+  address="$(server_address)"
+  if ! info="$(query_server "$address")"; then
+    echo "::error::A szerver nem válaszol a lekérdezésre (${address})."
+    exit 1
+  fi
+  IFS=$'\t' read -r _ players _ bots _ <<<"$info"
+  humans=$(( ${players:-0} - ${bots:-0} ))
+  if (( humans > 0 )); then
+    echo "::error::${humans} játékos van fent: az önellenőrzés csak üres szerveren fut."
+    exit 1
+  fi
+  if other_runs_active; then
+    echo "::error::Egy másik futás épp a szerveren dolgozik (vagy nem tudni); próbáld később."
+    exit 1
+  fi
+  mark="$(test_mode_mark)"
+  send_command "css_arnyekteszt $(( minutes * 60 ))"
+  [[ "$DRY_RUN" == "true" ]] && { echo "DRY_RUN: a próba kimarad."; return 0; }
+  until=$(( SECONDS + minutes * 60 + ${SHADOWTEST_EXTRA_SECONDS:-60} ))
+  while (( SECONDS < until )); do
+    sleep "${SHADOWTEST_POLL_SECONDS:-15}"
+    name="$(newest_all_log)"
+    content="$(api GET "${API}/files/contents?file=$(uri "${css_log_dir}/${name}")" 2>/dev/null || true)"
+    # Ugyanabban a napi naplóban csak a parancs utáni sorok (éjfélkor új napló kezdődik).
+    skip=0
+    [[ "${mark%%$'\t'*}" == "$name" ]] && skip="${mark#*$'\t'}"
+    lines="$(printf '%s\n' "$content" | tail -n "+$(( skip + 1 ))" | grep -E 'CS2HUN: (árnyék|terhelés|aréna-hiba)' || true)"
+    grep -E 'árnyék: (önellenőrzés vége|az önellenőrzés kimarad)' <<<"$lines" > /dev/null && break
+  done
+  echo "=== Az árnyék önellenőrzése ==="
+  if [[ -z "$lines" ]]; then
+    echo "::error::A naplóban nincs nyoma a próbának: fent van a szerveren az új plugin (install-addons)?"
+    exit 1
+  fi
+  sed -E 's/^.*CS2HUN: //' <<<"$lines" | mask_secrets | cut -c1-900 | sed 's/^/  | /'
+  summary "### Az árnyék önellenőrzése"
+  summary '```'
+  summary "$(grep -F 'árnyék: önellenőrzés' <<<"$lines" | sed -E 's/^.*CS2HUN: árnyék: //' | cut -c1-600 || true)"
+  summary '```'
+  if ! grep -F 'árnyék: önellenőrzés vége (letelt az idő)' <<<"$lines" > /dev/null; then
+    echo "::warning::Az önellenőrzés nem futott végig (lásd a sorokat)."
+  fi
+}
+
 # --- Workshop-gyűjtemény ------------------------------------------------------------------------------------------------
 set_collection() {
   local id="${VALUE:-}"
@@ -2021,6 +2081,7 @@ console_report() {
     show_skin_lines "$content"
     show_vote_lines "$content"
     show_probe_lines "$content"
+    show_shadow_lines "$content"
     python3 -I "${SCRIPT_DIR}/panel_console.py" perf <<<"$content" | mask_secrets || echo "::warning::A teljesítménysorok nem összesíthetők."
   fi
 
@@ -2037,7 +2098,7 @@ console_report() {
 # hibalista ezeket nem mutatja, mert nem hibák. IP-cím és a bot végpontjának kulcsa nélkül. A próba sorai külön: show_probe_lines.
 show_cs2hun_lines() {
   local lines
-  lines="$(grep -F 'CS2HUN:' <<<"$1" | grep -vF 'CS2HUN: próba:' | tail -n 15 || true)"
+  lines="$(grep -F 'CS2HUN:' <<<"$1" | grep -vE 'CS2HUN: (próba|árnyék):' | tail -n 15 || true)"
   echo "--- A CS2HUN plugin legutóbbi sorai"
   if [[ -z "$lines" ]]; then
     echo "  (nincs CS2HUN-sor a mai naplóban)"
@@ -2091,6 +2152,15 @@ show_probe_lines() {
   echo "--- Dupla fegyverelővétel: próba (a mai napló)"
   echo "  Állás: $(sed -nE 's/.*CS2HUN: próba: állás: //p' <<<"$lines" | tail -n 1 | grep . || echo 'még nincs (10 kiosztásonként és minden jelzésnél)')"
   grep -vF 'próba: állás:' <<<"$lines" | tail -n 400 | mask_secrets | cut -c1-1400 | sed 's/^/  | /'
+}
+
+# Az árnyék-próba a mai naplóból (Arena/Shadow.cs, csak !arnyek vagy css_arnyekteszt után ír).
+show_shadow_lines() {
+  local lines
+  lines="$(grep -F 'CS2HUN: árnyék:' <<<"$1" | tail -n 200 || true)"
+  [[ -n "$lines" ]] || return 0
+  echo "--- Árnyék-próba (a mai napló)"
+  mask_secrets <<<"$lines" | cut -c1-900 | sed 's/^/  | /'
 }
 
 # A pályaszavazás és a pályaváltások a mai naplóból (2026-12-14, a tulajdonos: „nem sikerült pályát választaniuk a
@@ -3047,6 +3117,9 @@ case "$ACTION" in
     ;;
   load-test)
     load_test
+    ;;
+  shadow-test)
+    shadow_test
     ;;
   set-slots)
     set_slots

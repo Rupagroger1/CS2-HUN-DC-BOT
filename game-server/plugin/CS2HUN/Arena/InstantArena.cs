@@ -57,6 +57,8 @@ public sealed partial class CS2HUNPlugin
         public DrawMode Mode { get; init; } = DrawMode.P;
         public bool Repaired { get; set; }
         public Dictionary<ulong, DrawTest.Give> TestGives { get; } = new();
+        // A bot ebben a párbajban egy felvételt játszik (!arnyek, Shadow.cs); különben null.
+        public ShadowPlan? Shadow { get; init; }
         public ulong Other(ulong id) => id == A ? B : A;
     }
 
@@ -186,6 +188,7 @@ public sealed partial class CS2HUNPlugin
             if (@event.Userid is { IsValid: true } player)
             {
                 ArenaSafely(() => LeaveArena(ArenaId(player)));
+                ArenaSafely(() => ShadowLeft(ArenaId(player)));
                 _scoreArena.Remove(ArenaId(player));
                 ForgetSpawnLook(ArenaId(player));
             }
@@ -339,6 +342,7 @@ public sealed partial class CS2HUNPlugin
         ResetMapVotePause();
         _frameStart.Clear();
         ResetRoundTest();
+        ResetShadow(newMap: true);
         // Pályaváltáskor a CS2 kiteszi a botot: nulláról indulunk, hogy a bot_quota tényleg változzon (BotFiller.cs).
         _botFiller.Reset();
         ResetNoBotMap();
@@ -739,6 +743,9 @@ public sealed partial class CS2HUNPlugin
         var slot = ArenaRules.PairSlot(active.Select(d => d.Slot).Concat(_holderSlot.Where(h => h.Key != a && h.Key != b).Select(h => h.Value)));
         ReleaseHold(a);
         ReleaseHold(b);
+        // Árnyék-próba (Shadow.cs): a felvétel arénája, köre és oldala; máskor null.
+        var shadow = PlanShadow(playerA, playerB);
+        if (shadow != null) number = shadow.Recording.Arena;
         var arena = number is int n ? _arenaList.FirstOrDefault(x => x.Number == n) : null;
         if (arena == null)
         {
@@ -753,10 +760,10 @@ public sealed partial class CS2HUNPlugin
         // A kör a két játékos fegyverválasztása szerint (!guns): mindketten ugyanazt kapják, a közösen bekapcsoltak közül; ha
         // nincs ilyen, az egyikük bekapcsolt köreiből, és a másik megtudja, miért (TellRoundCompromise).
         var choice = ArenaLoadouts.ChooseRound(ArenaRounds, r => AllowsRound(a, r), r => AllowsRound(b, r), Random.Shared);
-        var round = choice.Round;
-        TellRoundCompromise(choice, playerA, playerB);
-        var loadout = ArenaLoadouts.Pick(round, Config.Arena.NoScopeChance, Config.Arena.HeadshotOnlyChance, Random.Shared);
-        var duel = new ArenaDuel { Arena = arena, Slot = slot, A = a, B = b, Round = round, Loadout = loadout, StartedAt = NowMs, Mode = TestModeFor(playerA, playerB) };
+        var round = shadow?.Recording.Round ?? choice.Round;
+        if (shadow == null) TellRoundCompromise(choice, playerA, playerB);
+        var loadout = shadow?.Recording.Loadout ?? ArenaLoadouts.Pick(round, Config.Arena.NoScopeChance, Config.Arena.HeadshotOnlyChance, Random.Shared);
+        var duel = new ArenaDuel { Arena = arena, Slot = slot, A = a, B = b, Round = round, Loadout = loadout, StartedAt = NowMs, Mode = TestModeFor(playerA, playerB), Shadow = shadow };
         _arenaLastUsed[arena.Number] = ++_arenaUseSeq;
         _arenasUsed.Add(arena.Number);
         RememberArena(a, arena.Number);
@@ -783,7 +790,10 @@ public sealed partial class CS2HUNPlugin
         ResetDamageRecords(playerA);
         ResetDamageRecords(playerB);
         // Az egyik T, a másik CT, a saját kezdőpontjukon. Az élve maradt győztes nem vált oldalt (ArenaRules.ATerrorist).
-        var aIsT = ArenaRules.ATerrorist((int)playerA.Team, playerA.PawnIsAlive, (int)playerB.Team, playerB.PawnIsAlive, Random.Shared);
+        // Az árnyék a felvétele oldalán.
+        var aIsT = shadow != null
+            ? shadow.Recording.Ct == (shadow.Bot != a)
+            : ArenaRules.ATerrorist((int)playerA.Team, playerA.PawnIsAlive, (int)playerB.Team, playerB.PawnIsAlive, Random.Shared);
         var teamA = aIsT ? CsTeam.Terrorist : CsTeam.CounterTerrorist;
         var teamB = aIsT ? CsTeam.CounterTerrorist : CsTeam.Terrorist;
         // A tárgyak várakozása: ha a CS2HUN dönt a születéskori kesztyűről (SpawnLook.cs), a születés képkockája, és a döntés
@@ -841,7 +851,9 @@ public sealed partial class CS2HUNPlugin
         // Ha az oldalon több kezdőpont is van, nem ugyanaz, mint legutóbb ugyanitt (ArenaRules.PickSpot).
         var ct = team == CsTeam.CounterTerrorist;
         int? lastIndex = _lastSpot.TryGetValue(id, out var last) && last.Arena == arena.Number && last.Ct == ct ? last.Index : null;
-        var index = ArenaRules.PickSpot(spots.Count, lastIndex, Random.Shared);
+        var index = duel.Shadow is { } shadow && shadow.Bot == id && shadow.Recording.Spot < spots.Count
+            ? shadow.Recording.Spot
+            : ArenaRules.PickSpot(spots.Count, lastIndex, Random.Shared);
         _lastSpot[id] = (arena.Number, ct, index);
         var spot = spots[index];
         NoteTestBefore(player, team);
@@ -893,6 +905,7 @@ public sealed partial class CS2HUNPlugin
         _duelTarget[ArenaId(player)] = target;
         _inBoxSince.Remove(ArenaId(player));
         pawn.Teleport(new Vector(target.X, target.Y, target.Z), new QAngle(0, target.Yaw, 0), new Vector(0, 0, 0));
+        ShadowPlaced(player, duel);
         // A kör összes tárgya (a kés is) egyszerre jön (GiveLoadout): a születés képkockájában, vagy ha a kesztyű miatt várni
         // kell, kicsivel később (ArenaRules.LoadoutDelayAfter). Születéskor a szerver semmit nem ad; ha mégis lenne nála
         // valami (pl. a pálya adta), az most elkerül.
@@ -1307,6 +1320,7 @@ public sealed partial class CS2HUNPlugin
         // A végig tétlen játékos ideje hozzáadódik (DuelWatch.cs).
         CountIdle(duel, NowMs);
         duel.Over = true;
+        ShadowEnded(duel, winner);
         _duelOf.Remove(duel.A);
         _duelOf.Remove(duel.B);
         // A győztes (döntetlennél az egyik fél) az arénában vár: amíg el nem megy, az aréna az övé.
@@ -1354,6 +1368,7 @@ public sealed partial class CS2HUNPlugin
         _equipToken.Clear();
         _frameStart.Clear();
         _matchmaker.Clear();
+        ResetShadow(newMap: false);
         foreach (var player in ArenaPlayers()) JoinArena(player);
         // A kör újraindítása a plugin entitásait is törli: a felirat újra (a pálya entitásai a következő pillanatra készek).
         After(0.5f, () => ArenaSafely(PlaceBranding));
