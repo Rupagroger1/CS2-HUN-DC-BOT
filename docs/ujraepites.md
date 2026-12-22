@@ -204,7 +204,7 @@ módnál. **Ebből a menetből a duplákról nem lehet következtetni.** Ami kid
 ### A harmadik menet: az éles szerveren, csak a tulajdonos párbajaiban
 
 A külső pluginokat nem kell kikapcsolni (nélkülük is előjött a dupla), így nem kell próbaablak. A próba annál fut, aki
-bekapcsolja: `!proba` (root admin), újra beírva vége; kilépés és pályaváltás után folytatódik, a szerver újraindulásáig. A
+bekapcsolja (`!proba`, root admin), újra beírva vége; kilépés és pályaváltás után folytatódik, a szerver újraindulásáig. A
 többiek egymás elleni párbajai az éles úton mennek.
 
 **Az első estéje (2026-12-22):** a tulajdonos kb. 30 párbajából kb. 3–5 volt dupla. A `!proba` nem indult el: a naplóban
@@ -212,21 +212,46 @@ egyetlen sora sincs, valószínűleg mert a tulajdonosi jog hiányzott (a 2026-1
 `docs/1v1-szerver.md`, „Egy játékos adatainak törlése”; a `/párosítás` adja vissza). Mind a 30 párbaj tehát az éles úton
 ment. **Ez a mérce: 30-ból kb. 3–5**, a tulajdonos emlékezete szerint, jelzések nélkül.
 
-**A próba ezért kattintás nélkül megy:**
+**A próba ezért kattintás nélkül megy** (`!proba`: a tulajdonos minden párbaja a P módon indul).
 
-- `!proba`: a tulajdonos minden párbaja a P módon indul. A végén elég megmondani, kb. hány dupla volt;
-- `!proba a`, `e`, `n` vagy `m`: ugyanígy, a megadott módon;
-- `!proba vegyes`: a módok véletlen sorrendben, és minden duplát jelezni kell.
+**A második estéje (2026-12-22): a P-nél nem volt dupla.** A napló szerint mind a 30 párbaj a P módon ment (26 győztesként, 4
+halál után), 35 ms pinggel, bekapcsolt skinekkel, javítás és hiba nélkül, a megszokott 1 mp-es újrakezdéssel. A tulajdonos:
+„Lenyomtam 30 párbajt ÉS VÉGRE EGY DUPLA SEM VOLT”.
+
+| | Dupla / párbaj | A test születése lezárul |
+|---|---|---|
+| A (régi út), 2026-12-21 | 6 / 18 | a következő képkockában (50/50 mérés) |
+| A (régi út), 2026-12-22 | kb. 3–5 / 30 | – |
+| **P (képkocka eleje), 2026-12-22** | **0 / 30** | **ugyanabban a képkockában (82/82 mérés)** |
+
+**Az élesítés (2026-12-22):** a P lett az éles út mindenkinek (`FrameStart.cs`), a botoknak is. Ezzel derül ki, hogy másnál,
+más pinggel is elmarad-e a dupla. Ami még nincs kipróbálva: a kesztyű miatt később jövő fegyver (pl. új kesztyű választása
+után) a 30 párbajban nem fordult elő; annak a kiosztása is a képkocka elejére került.
+
+- **Biztonság:** ha a képkocka eleje 0,2 mp-ig nem jönne meg, a párbaj a régi módon indul. A kezdés után 0,25 mp-cel a
+  plugin ellenőrzi, hogy mindkét játékos él-e, a helyére került-e és van-e fegyvere, és pótolja, ami hiányzik.
+- **Figyelés:** a naplóban a percenkénti „aréna az utolsó percben” sor mutatja, hány párbajkezdést kellett javítani, és
+  hánynál jött a fegyver a kesztyű miatt később. A javításokról külön sor is van („párbajkezdés javítva”). A `console` művelet az
+  egész napot összesíti („Párbajkezdés a képkocka elején”). A duplát a szerver nem látja, azt csak a játékosok.
+- **Ha mégis előjönne:** `!proba a` a régi utat kapcsolja vissza a saját párbajainkra, hogy össze lehessen vetni a kettőt.
+  Utána az M jön (`!proba m`), lásd lent.
+
+**A parancs az élesítés óta** (root admin):
+
+- `!proba a`: a játékos minden párbaja a régi módon; `p`, `e`, `n` vagy `m`: a megadott módon. A végén elég megmondani, kb.
+  hány dupla volt;
+- `!proba vegyes`: a módok véletlen sorrendben, és minden duplát jelezni kell;
+- `!proba` önmagában: ha megy a próba, vége; ha nem, a használata.
 
 Ha a P-nél is 30-ból kb. 4 lenne a dupla, annak, hogy 30 párbajban egy se legyen, kb. 1–2% az esélye (30-ból 3-nál kb. 4%).
-A játékos tudja, melyik mód megy, ezért a jó eredményt élesítés előtt több este és más játékosok is megerősítik.
+A tulajdonos tudta, melyik mód megy, és egyedül próbálta, ezért az eredményt az élesítés utáni esték erősítik meg.
 
 A módok:
 
-- **A:** ahogy élesben, ez a mérce;
-- **P:** az újraélesztés és a fegyver a képkocka **elején**, a játék saját lépésén belül jön. A CounterStrikeSharp minden
-  időzítője és `NextFrame`-je a képkocka szimulációja **után** fut (`Hook_GameFrame`, utóhorog), így élesben az
-  újraéledés is; a körösnél a játék a saját lépésében végzi;
+- **A:** a régi út (2026-12-22-ig ez volt az éles), ez a mérce;
+- **P (az éles út):** az újraélesztés és a fegyver a képkocka **elején**, a játék saját lépésén belül jön. A CounterStrikeSharp minden
+  időzítője és `NextFrame`-je a képkocka szimulációja **után** fut (`Hook_GameFrame`, utóhorog), így a régi
+  úton az újraéledés is; a körösnél feltehetően a játék a saját lépésében végzi;
 - **E:** mint az A, de a játékos gépe megkapja az új kör eseményét (`round_start`). Csak ő kapja: a szerver, a napló és a
   bot szerint nincs új kör;
 - **N:** mint az A, de az új kör értékeivel: az élve maradt győztes testét a plugin nem rendeli hozzá újra (a
@@ -254,7 +279,7 @@ játékos.
 
 Hogyan döntünk:
 
-- **A P dupla nélkül marad:** a képkocka pontja az ok. A P lesz az éles út mindenkinek.
+- **A P dupla nélkül marad:** a képkocka pontja az ok. A P lesz az éles út mindenkinek. *(Ez történt, 2026-12-22.)*
 - **A P-nél is előjön:** jön az M (`!proba m`). Ha annál nincs, az E és az N mutatja meg, melyik rész kell.
 - **Az M-nél is előjön:** a kör újraindításának egy eddig nem utánzott része számít; a mérések alapján keressük tovább, és
   jöhet a csupasz próba második köre.
