@@ -35,6 +35,7 @@ OUT = os.path.abspath(option('ki', os.path.join(ROOT, 'assets', 'branding', 'bot
 UNIT, CX, CY = 1 / 256, 256, 302    # a rajz 512x512-es, a kép fele 1
 RED, WHITE, GREEN, BLACK = (.60, .004, .020), (.84, .86, .90), (0, .24, .075), (.016, .017, .021)
 FPS, FRAMES = 20, 80
+DISCORD_DARK = (31, 31, 35)         # a profilkártya (36, 36, 41) és a taglista (26, 26, 30) színe között
 WIDE, TALL = 680, 240               # a Discord által kért bannerméret; a kép ennek a többszöröse
 BLINK, SHOTS, WINK = 14, (28, 32, 36), 58
 
@@ -266,12 +267,22 @@ def animation():
         if only:
             return
         os.makedirs(OUT, exist_ok=True)
-        out = os.path.join(OUT, 'bot-ikon.gif')
-        graph = ('split[a][b];[a]palettegen=max_colors=256:reserve_transparent=1:stats_mode=single[p];'
-                 '[b][p]paletteuse=dither=none:new=1:alpha_threshold=128')
-        subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-framerate', str(FPS), '-i', os.path.join(frames, '%03d.png'),
-                        '-filter_complex', graph, '-loop', '0', out], check=True)
+        images = [Image.open(os.path.join(frames, f'{i:03}.png')) for i in range(FRAMES)]
+        out = os.path.join(OUT, 'bot-ikon.webp')
+        images[0].save(out, save_all=True, append_images=images[1:], duration=1000 // FPS, loop=0, quality=88, alpha_quality=100, method=3)
         print(f'{out}  {os.path.getsize(out) / 1e6:.2f} MB')
+        # a Discord az animált GIF átlátszóságát feketével tölti ki: a sötét változat háttere a felületének a színe
+        for i, img in enumerate(images):
+            full = Image.new('RGB', img.size, DISCORD_DARK)
+            full.paste(img, (0, 0), img)
+            full.save(os.path.join(tmp, f'sotet-{i:03}.png'))
+        for name, source, clear in (('bot-ikon.gif', os.path.join(frames, '%03d.png'), 1), ('bot-ikon-sotet.gif', os.path.join(tmp, 'sotet-%03d.png'), 0)):
+            out = os.path.join(OUT, name)
+            graph = (f'split[a][b];[a]palettegen=max_colors=256:reserve_transparent={clear}:stats_mode=single[p];'
+                     '[b][p]paletteuse=dither=none:new=1:alpha_threshold=128')
+            subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-framerate', str(FPS), '-i', source,
+                            '-filter_complex', graph, '-loop', '0', out], check=True)
+            print(f'{out}  {os.path.getsize(out) / 1e6:.2f} MB')
 
 
 if __name__ == '__main__':

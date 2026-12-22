@@ -238,6 +238,7 @@ Ezeket a bot nem tudja (vagy nem szabad neki) beállítani, a tulajdonos teszi f
    (ide ne a bannert tegyük: a felirata a meghívókártya mögé esne).
 5. **Szerverútmutató bannere:** Szerverbeállítások → Bemutatkozás (Szerverútmutató) → Szerverútmutató bannere:
    `assets/branding/celkereszt/utmutato-banner.png`.
-6. **A bot profilképe:** Discord Developer Portal → az alkalmazás → Bot → ikon: `assets/branding/bot/bot-ikon.gif`
+6. **A bot profilképe:** Discord Developer Portal → az alkalmazás → Bot → ikon: `assets/branding/bot/bot-ikon-sotet.gif`
+   (a Discord az átlátszó GIF hátterét feketével tölti ki, ezért ennek a háttere a felület sötét színe; átlátszó: `bot-ikon.webp`, `.gif`)
    (állóképként a `bot-ikon.png`). A korábbi: `assets/branding/bot-avatar.png`.
    Ugyanott a Banner: `assets/branding/bot/bot-banner.png`.
