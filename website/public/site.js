@@ -26,7 +26,7 @@
   const MOTION_KEY = 'cs2hun-motion';
   // Google Analytics 4 mérési azonosító (G-…). Üresen nincs se sütisáv, se mérés. A mérés csak a sütisáv „Elfogadom”
   // gombja után indul; a választás 12 hónapig él (localStorage), a láblécben a „Sütik” gombbal bármikor módosítható.
-  const GA_ID = '';
+  const GA_ID = 'G-QKBNJV0S8V';
   const CONSENT_KEY = 'cs2hun-consent';
   const CONSENT_MAX_AGE_MS = 365 * 24 * 60 * 60_000;
   // Csak ilyen alakú cím kerülhet a steam:// linkbe: host:port, IPv6 szögletes zárójelben.
