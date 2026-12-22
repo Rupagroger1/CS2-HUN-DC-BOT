@@ -260,7 +260,7 @@ const data = new SlashCommandBuilder()
     .addSubcommand((sub) => sub
       .setName('hozzaadas')
       .setNameLocalization('hu', 'hozzáadás')
-      .setDescription('XP hozzáadása (a szintlépés-értesítő és a SZINT-rang is frissül).')
+      .setDescription('XP hozzáadása (a szintlépés kreditjutalma és a SZINT-rang is jár).')
       .addUserOption(userOption('Aki kapja.'))
       .addIntegerOption((option) => option.setName('mennyiseg').setNameLocalization('hu', 'mennyiség').setDescription('Mennyi XP?').setRequired(true).setMinValue(1).setMaxValue(10_000_000))
       .addStringOption((option) => option.setName('tipus').setNameLocalization('hu', 'típus').setDescription('Chat- vagy hang-XP?').setRequired(true)

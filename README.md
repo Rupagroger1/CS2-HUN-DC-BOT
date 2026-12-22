@@ -14,7 +14,7 @@ bot, hogyan kerül élesbe egy változás, mit tegyél, ha baj van, és hol mi t
 | Közösség | `/csapattárs`, `/kihívás`, `/párosítás`, `/ár`, `/avatár`, `/help`, `/támogatás` | Csapatkereső, 1v1 kihívás kreditre a közösségi szerveren, Discord–Steam összekötés Steam-belépéssel, Steam-árak, profilkép, súgó (a weboldalra visz), támogatás |
 | Adminisztráció | `/admin`, `/nyereményjáték` | Moderálás, figyelmeztetések, taginfó, csatornaeszközök, nyereményjáték, korrekciók, parancshasználat, ping (csak adminoknak); nyereményjáték indítása (`/nyereményjáték`) a Támogatóknak is, más szobába csak adminként |
 
-A háttérben is dolgozik: ideiglenes hangszobák, ticketrendszer, rangválasztó, szintlépési értesítések, CS2-hírek magyarul,
+A háttérben is dolgozik: ideiglenes hangszobák, ticketrendszer, rangválasztó, szintezés, CS2-hírek magyarul,
 naplózás a #log csatornába, és többrétegű védelem (csalók, raid, „nuke”, spam, idegen meghívók).
 A parancsok részletes leírása a weboldalon van: cs2hun.hu/parancsok. 2026-11-18-án a használati adatok alapján
 (`/admin parancshasználat`) a hasonlót mutató parancsok összevonódtak, a szinte sosem használtak (`/pug`, `/fej-vagy-írás`)
@@ -83,7 +83,7 @@ A weboldal ugyanígy, magától frissül, ha a `website/` mappa változik ([webs
 
 **Szintrendszer**
 - `leveling.js` (XP és szintek az adatbázisban), `progression.js` (a szintgörbe és a jutalmak), `voiceTracker.js` (hang-XP).
-- `services/levelRoles.js` (SZINT-rangok), `levelUpNotification.js` és `levelUpCard.js` (szintlépési értesítés),
+- `services/levelRoles.js` (SZINT-rangok), `levelUpNotification.js` és `levelUpCard.js` (szintlépési jutalom; az üzenet alapból kikapcsolva),
   `weeklyXpHighlightsService.js` (heti összefoglaló), `vipReward.js` (a régi 25/25-ös VIP-jutalom, alapból kikapcsolva),
   `vipWelcome.js` (a VIP mint támogatói köszönet: üzenet a rang megkapásakor, Steam-kötés).
 - `services/seasonDecor.js`: téli-karácsonyi hangulat nov. 15. – jan. 6. (a weboldallal és a CS2 szerverrel azonos

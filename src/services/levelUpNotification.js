@@ -1,5 +1,7 @@
 // Profilszint-lépés (profilszint = chatszint + hangszint, így minden chat- vagy hangszint-lépés egyben
-// profilszint-lépés): jutalom jóváírása + értesítés a #szintlépés csatornában, a szint súlya szerint.
+// profilszint-lépés): jutalom jóváírása és a SZINT-rang igazítása, csendben.
+// Üzenet 2026-12-22 óta nem megy ki (a tulajdonos kérése: senki sem követte a #szintlépés csatornát, az állás a /profil
+// paranccsal nézhető meg). LEVEL_UP_MESSAGES=on visszakapcsolja a csatornaüzeneteket, a szint súlya szerint:
 // - a kezdő szintek (LEVEL_UP_SILENT_BELOW alatt) csendesek: csak a kredit íródik jóvá;
 // - normál szint: karcsú képkártya (jutalom, haladás a következő SZINT-rangig), a tag pingjével;
 // - mérföldkő (minden PROFILE_LEVEL_MILESTONE_EVERY. szint): nagyobb képkártya, rangszerzésnél „ÚJ RANG”.
@@ -15,6 +17,7 @@ const { renderLevelUpCard } = require('./levelUpCard');
 const { getLevelRoles, syncMemberLevelRole, toLevelTier } = require('./levelRoles');
 
 const DEFAULT_LEVEL_UP_CHANNEL_ID = '1393913569992638525';
+const LEVEL_UP_MESSAGES = /^(1|true|on|igen)$/i.test(String(process.env.LEVEL_UP_MESSAGES ?? '').trim());
 const SILENT_BELOW_LEVEL = (() => {
   const raw = Number.parseInt(process.env.LEVEL_UP_SILENT_BELOW ?? '5', 10);
   return Number.isFinite(raw) ? Math.max(1, raw) : 5;
@@ -155,6 +158,7 @@ async function sendProfileLevelUpNotification({
   user,
   profileLevel,
   fallbackChannel,
+  messages = LEVEL_UP_MESSAGES,
 }) {
   if (!guild || !user) {
     return false;
@@ -187,6 +191,10 @@ async function sendProfileLevelUpNotification({
       return null;
     })
     : null;
+
+  if (!messages) {
+    return true;
+  }
 
   // Kezdő szint: nincs üzenet, hacsak a jutalom nem bukott el (azt jelezni kell).
   if (safeProfileLevel < SILENT_BELOW_LEVEL && rewardGranted) {
