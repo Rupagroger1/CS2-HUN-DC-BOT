@@ -491,10 +491,17 @@ async function settle(promise) {
   await section('A10 foglalt helyek, látott pályák, következő szezon (a weboldalnak)', async () => {
     const { formatPlayerCount, _internal, arenaPromoText } = require(src('services/arenaServer.js'));
     // A bot állapotszövege (2026-12-01, a tulajdonos kérése: az 1v1 Aréna IP-címét kell promózni).
-    check('állapotszöveg: a konzolparancs a címmel, fent lévőknél a létszámmal (a bot nem számít)',
-      arenaPromoText('136.243.151.176:60500') === '⚔️ 1v1 Aréna · connect 136.243.151.176:60500'
-      && arenaPromoText('136.243.151.176:60500', { state: 'online', info: { players: 6, bots: 1 } }) === '⚔️ 1v1 Aréna (5 fent) · connect 136.243.151.176:60500'
-      && arenaPromoText('136.243.151.176:60500', { state: 'offline', info: null }) === '⚔️ 1v1 Aréna · connect 136.243.151.176:60500');
+    const promo = (info, state = 'online') => arenaPromoText('136.243.151.176:60500', { state, info });
+    check('állapotszöveg: üres, nem elérhető vagy ismeretlen szervernél a név és a cím',
+      arenaPromoText('136.243.151.176:60500') === '1v1 Aréna · 136.243.151.176:60500'
+      && promo({ players: 1, bots: 1, maxPlayers: 20 }) === '1v1 Aréna · 136.243.151.176:60500'
+      && promo(null, 'offline') === '1v1 Aréna · 136.243.151.176:60500');
+    check('állapotszöveg: fent lévőknél a létszám is (a bot nem számít), foglalt hellyel sem több a maximumnál',
+      promo({ players: 6, bots: 1, maxPlayers: 20 }) === '1v1 · 5/20 · 136.243.151.176:60500'
+      && promo({ players: 22, bots: 1, maxPlayers: 20 }) === '1v1 · 20/20 · 136.243.151.176:60500'
+      && promo({ players: 5, bots: 0, maxPlayers: 0 }) === '1v1 · 5 online · 136.243.151.176:60500');
+    check('állapotszöveg: a leghosszabb is belefér a taglista egy sorába (legfeljebb 35 karakter)',
+      promo({ players: 20, bots: 0, maxPlayers: 20 }).length <= 35);
     check('állapotszöveg: cím nélkül vagy hibás címnél nincs (marad az évszakos)', arenaPromoText('') === null && arenaPromoText('nem egy cím!') === null);
     check('létszám: a nyilvános helyeken belül változatlan', formatPlayerCount(14, 20) === '14 / 20' && formatPlayerCount(20, 20) === '20 / 20');
     check('létszám: foglalt helyen „20 / 20 (+1 foglalt helyen)”, nem „21 / 20”', formatPlayerCount(21, 20) === '20 / 20 (+1 foglalt helyen)', formatPlayerCount(21, 20));
