@@ -158,6 +158,7 @@ A próbák kamu Discord-szerveren, memóriában futó adatbázissal dolgoznak: n
 adatbázis, és semmit nem módosítanak a szerveren.
 
 ```
+npm test                              # a három fő próba egymás után: gazdasági, csapatkereső, indítási
 node scripts/economy-test/run-all.js  # a pénzt mozgató parancsok
 node scripts/lfg-test/run-all.js      # a csapatkereső (kb. 1 perc)
 node scripts/boot-test/boot.js        # elindul-e a teljes bot
