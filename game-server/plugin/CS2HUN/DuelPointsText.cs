@@ -1,6 +1,6 @@
 // ELO 4 (2026-12-15): a párbaj pontjai tizedesre pontosak (a bot hírfolyamának points / lossPoints mezője), a chat magyar
-// tizedesvesszővel írja ki őket (7,6; 8; 0,4), mellé a játékos saját esélyét a párbaj előtt (a bot a győztesét küldi:
-// chance, 0–1), és ha az ellenfél még kalibrálódik (új játékos: ilyenkor főleg az ő értéke mozdul, a tiéd alig).
+// tizedesvesszővel írja ki őket (7,6; 8; 0,4), mellé a játékos saját esélyét a párbaj előtt, ha feltűnő (a bot a
+// győztesét küldi: chance, 0–1).
 // CounterStrikeSharp nélküli, tiszta függvények: a scripts/arena-core-test is lefuttatja (DuelPointsTextScenarios.cs).
 using System.Globalization;
 
@@ -26,7 +26,6 @@ public static class DuelPointsText
         return Math.Clamp((int)Math.Round(own * 100, MidpointRounding.AwayFromZero), 1, 99);
     }
 
-    // A sor végi megjegyzés a már lefordított darabokból („ · esély 93% · ellenfeled még kalibrálódik”); üres, ha nincs.
-    public static string Note(params string?[] parts) =>
-        string.Concat(parts.Where(part => !string.IsNullOrWhiteSpace(part)).Select(part => " · " + part!.Trim()));
+    // Érdemes-e kiírni: csak a feltűnő esélyt (legfeljebb 35% vagy legalább 65%). A kiegyenlített párbajnál semmit nem mond.
+    public static bool Notable(int percent) => percent is <= 35 or >= 65;
 }

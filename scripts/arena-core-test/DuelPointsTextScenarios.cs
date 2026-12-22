@@ -1,4 +1,4 @@
-// A párbaj utáni chatsor számai (DuelPointsText.cs, ELO 4, 2026-12-15): tizedesvessző, saját esély, megjegyzés.
+// A párbaj utáni chatsor számai (DuelPointsText.cs, ELO 4, 2026-12-15): tizedesvessző, saját esély, mikor feltűnő.
 using CS2HUN;
 
 internal static class DuelPointsTextScenarios
@@ -16,8 +16,7 @@ internal static class DuelPointsTextScenarios
             DuelPointsText.OwnChancePercent(1.0, true) == 99 && DuelPointsText.OwnChancePercent(1.0, false) == 1
             && DuelPointsText.OwnChancePercent(null, true) == null && DuelPointsText.OwnChancePercent(double.NaN, true) == null
             && DuelPointsText.OwnChancePercent(1.5, true) == null, "");
-        check("megjegyzés: a darabok „ · ”-tal, az üresek kimaradnak",
-            DuelPointsText.Note("esély 93%", null, " ", "ellenfeled még kalibrálódik") == " · esély 93% · ellenfeled még kalibrálódik"
-            && DuelPointsText.Note() == "" && DuelPointsText.Note(null, "") == "", DuelPointsText.Note("esély 93%", null, "ellenfeled még kalibrálódik"));
+        check("esély: csak a feltűnőt írja ki (legfeljebb 35% vagy legalább 65%)",
+            new[] { 1, 35, 65, 99 }.All(DuelPointsText.Notable) && !new[] { 36, 50, 64 }.Any(DuelPointsText.Notable), "");
     }
 }

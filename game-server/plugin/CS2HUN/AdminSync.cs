@@ -213,7 +213,7 @@ public sealed partial class CS2HUNPlugin
             {
                 grant.Rank = rankKey;
                 changed = true;
-                HumanPlayers().FirstOrDefault(p => p.SteamID == id)?.PrintToChat(Msg("cs2hun.admin_granted", rank.Label));
+                TellAdmin(id, rankKey, rank.Label);
             }
         }
 
@@ -231,10 +231,11 @@ public sealed partial class CS2HUNPlugin
         if (changed) Logger.LogInformation("CS2HUN: játékszerver-adminok a Discord-rangból: {Count}.", _adminGrants.Count);
     }
 
-    // Belépéskor az admin egy sorban megtudja a rangját és a két legfontosabb parancsot.
+    // Belépéskor az admin egy sorban megtudja a rangját és a két legfontosabb parancsot (egyszer, amíg a szerver fut: a rang
+    // megadásakor és belépéskor is jött, így induláskor kétszer látszott; Chat.cs, TellAdmin).
     private void GreetAdmin(ulong steamId)
     {
         if (!_adminGrants.TryGetValue(steamId, out var grant) || !Config.AdminRanks.TryGetValue(grant.Rank, out var rank)) return;
-        HumanPlayers().FirstOrDefault(p => p.SteamID == steamId)?.PrintToChat(Msg("cs2hun.admin_granted", rank.Label));
+        TellAdmin(steamId, grant.Rank, rank.Label);
     }
 }

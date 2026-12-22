@@ -68,7 +68,6 @@ public sealed partial class CS2HUNPlugin
             if (_menuApi == null || _menuApiHasOpened == null || _menuApiClose == null) continue;
             if (_menuApiHasOpened.Invoke(_menuApi, new object?[] { player }) is not true) continue;
             _menuApiClose.Invoke(_menuApi, new object?[] { player });
-            player.PrintToChat(Msg("cs2hun.menu_closed_for_vote"));
         }
     }
 

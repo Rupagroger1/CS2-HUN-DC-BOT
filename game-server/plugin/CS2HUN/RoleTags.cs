@@ -135,7 +135,8 @@ public sealed partial class CS2HUNPlugin
     private string NameWithRole(CCSPlayerController player)
     {
         var role = RoleOf(player);
-        return role == PlayerRole.None ? player.PlayerName : $"{RoleColor(role)}{player.PlayerName}";
+        var name = NameOf(player);
+        return role == PlayerRole.None ? name : $"{RoleColor(role)}{name}";
     }
 
     // A TAB és a kill-feed klán-tagje: az aréna („ARÉNA 3”), rangtól függetlenül.

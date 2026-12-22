@@ -94,7 +94,7 @@ public sealed partial class CS2HUNPlugin
         var now = NowMs;
         if (_compromiseToldAt.TryGetValue(key, out var last) && now - last < 600_000) return;
         _compromiseToldAt[key] = now;
-        told.PrintToChat(Msg("cs2hun.guns_no_common", chooser.PlayerName));
+        told.PrintToChat(Msg("cs2hun.guns_no_common", NameOf(chooser)));
     }
 
     // --- Menü ---------------------------------------------------------------------------------------------------------
@@ -119,7 +119,7 @@ public sealed partial class CS2HUNPlugin
             ArenaSafely(() =>
             {
                 if (_weaponPrefs.Reset(p.SteamID)) ScheduleWeaponPrefsSave();
-                p.PrintToChat(Msg("cs2hun.guns_reset_done"));
+                TellGunsSaved(p);
             });
             Server.NextFrame(() => ArenaSafely(() => OpenGunsMenu(p, saved: true)));
         });
@@ -172,13 +172,21 @@ public sealed partial class CS2HUNPlugin
                 return;
             }
             if (changed) ScheduleWeaponPrefsSave();
-            var enabled = category.Weapons.Where(w => _weaponPrefs.Enabled(id, w)).Select(ItemName).ToList();
-            var name = CategoryName(category.Id);
-            player.PrintToChat(enabled.Count == 0
-                ? Msg("cs2hun.guns_saved_none", name)
-                : Msg("cs2hun.guns_saved", name, string.Join(", ", enabled)));
+            TellGunsSaved(player);
         });
         Server.NextFrame(() => ArenaSafely(() => OpenGunsCategory(player, category.Id, saved: true)));
+    }
+
+    // A mentés visszajelzése: a kattintások után egyetlen sor (2026-12-22-ig minden kapcsolás külön, hosszú sort írt; a menü
+    // maga is mutatja, mi van bekapcsolva, és hogy mentve).
+    private void TellGunsSaved(CCSPlayerController player)
+    {
+        UsedFeature(player, "guns");
+        TellSettled(player, "guns", 2.5f, now =>
+        {
+            var weapons = ArenaWeapons.Categories(ArenaRounds).SelectMany(c => c.Weapons).Distinct().ToList();
+            return Msg("cs2hun.guns_saved", _weaponPrefs.EnabledCount(now.SteamID, weapons), weapons.Count);
+        });
     }
 
     // A választó egy sora: az egyéb köröknek saját neve van a nyelvi fájlban („Késkör”), a fegyvereknek a fegyver neve.

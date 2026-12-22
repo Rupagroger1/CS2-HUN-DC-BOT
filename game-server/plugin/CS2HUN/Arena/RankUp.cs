@@ -6,8 +6,10 @@
 // - hang (RankUpSound; ha a CS2 nem ismeri, a különleges kör hangja),
 // - a képernyő közepén 4 mp-es (2026-12-05-ig 5) animáció (Arena/RankUpBanner.cs); ha a párbaj kártyája is kint van, vagy
 //   közben jön, a kettő egy panel (2026-12-20: előbb a ranglépés, utána a kártya az új ranggal; CenterShow.cs),
-// - és egy sor a chatben.
+// - és egy sor a chatben: Gold Nova I-től mindenkinek (naponta és rangonként egyszer), alatta csak neki. Az animáció az új
+//   rangot már mutatja, ezért a régi a chatben nem szerepel (2026-12-22).
 // Csak root admin: !ranglepes [rang] – kipróbálja magán (pl. !ranglepes 6: Silver Elite Master → Gold Nova I).
+using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
 using CounterStrikeSharp.API.Core.Attributes.Registration;
 using CounterStrikeSharp.API.Modules.Admin;
@@ -19,11 +21,21 @@ namespace CS2HUN;
 
 public sealed partial class CS2HUNPlugin
 {
-    private void ShowRankUp(CCSPlayerController? player, int oldTier, int newTier)
+    // Ettől a rangtól mindenki látja (6: Gold Nova I).
+    private const int RankUpPublicTier = 6;
+
+    private void ShowRankUp(CCSPlayerController? player, int oldTier, int newTier, bool test = false)
     {
         if (player is not { IsValid: true } || player.IsBot || !Config.RankUpEffect) return;
         var newName = RankUpBanner.NameOf(newTier);
-        player.PrintToChat(Msg("cs2hun.rankup_chat", newName, RankUpBanner.NameOf(oldTier)));
+        if (!test && newTier >= RankUpPublicTier && _chatOnce.Try($"rankup:{player.SteamID}:{newTier}", NowMs, 86_400_000))
+        {
+            Server.PrintToChatAll(Msg("cs2hun.rankup_all", ChatText.Name(player.PlayerName, 16), newName));
+        }
+        else
+        {
+            player.PrintToChat(Msg("cs2hun.rankup_chat", newName));
+        }
         PlayRankUpSound(player);
         var rank = new RankUpShow(oldTier, newTier, Localizer["cs2hun.rankup_header"].Value);
         var frames = RankUpBanner.Frames(oldTier, newTier, rank.Header);
@@ -78,6 +90,6 @@ public sealed partial class CS2HUNPlugin
     {
         if (caller is not { IsValid: true }) return;
         var newTier = command.ArgCount >= 2 && int.TryParse(command.GetArg(1), out var t) ? Math.Clamp(t, 1, RankUpBanner.Names.Length - 1) : 5;
-        ShowRankUp(caller, newTier - 1, newTier);
+        ShowRankUp(caller, newTier - 1, newTier, test: true);
     }
 }
