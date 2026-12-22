@@ -183,6 +183,9 @@ const MINUTE = 60_000;
     const recentA = await ratings.getRecentDuels(A, 20);
     check('M4 Alfa előzményében a törölt ellenfél névtelen (azonosító: névtelen, név nincs)',
       recentA.some((d) => d.opponentId === ANONYMOUS_ID && d.opponentName === null) && !recentA.some((d) => d.opponentId === ERASED));
+    const rivalsA = await ratings.getRivals(A);
+    check('M4b Alfa mérlegében sem a törölt, sem a névtelen ellenfél nincs, a többiek igen',
+      rivalsA.length > 0 && !rivalsA.some((row) => row.opponentId === ERASED || row.opponentId === ANONYMOUS_ID), JSON.stringify(rivalsA));
     check('M5 a legutóbbi párbajok listájában sincs a neve', !(await ratings.getLatestDuels(20)).some((d) => d.winnerId === ERASED || d.loserId === ERASED || d.winnerName === names[ERASED] || d.loserName === names[ERASED]));
 
   });

@@ -506,6 +506,10 @@ function createPanel({ uploadFails = false, flakyResources = false, noA2s = fals
           load(map.name, map.arenas, map.console);
         }
         if (verb === 'host_workshop_collection') load(collectionMap, 25);
+        // Az árnyék önellenőrzése (Arena/Shadow.cs): a plugin sorai, a végén az összegzés.
+        if (verb === 'css_arnyekteszt' && panel.shadowLines) {
+          setTimeout(() => appendLog(panel.shadowLines.map((l) => `[INFO] plugin:CS2HUN CS2HUN: ${l}\n`).join('')), 1200);
+        }
         res.writeHead(204); res.end(); return;
       }
       case 'POST /power': {
@@ -866,6 +870,8 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
       `${stamp(3)} [INFO] plugin:CS2HUN CS2HUN: próba: DUPLA a 11. kiosztásnál: M, 1. játékos, győztesként, 1200 ms-mal utána jelezve.`,
       `${stamp(3)} [INFO] plugin:CS2HUN CS2HUN: próba: mérés 11 (M, játék lépése): ${Array.from({ length: 9 }, (_, i) => `+${i} ak47 elő DEPLOY@${i * 16}/${i} lő 64 köv 0 szül 00/3 óra ${i}`).join(' | ')} | mérés-vége`,
       `${stamp(3)} [INFO] plugin:CS2HUN CS2HUN: próba: állás: A: 1 dupla / 6 kiosztás`,
+      // Az árnyék-próba (Arena/Shadow.cs): külön részben.
+      `${stamp(3)} [INFO] plugin:CS2HUN CS2HUN: árnyék: 1. árnyék-párbaj (Teleport/Bot): 2. felvétel, 7. aréna, AK-47; az árnyék nyert`,
       `${stamp(2)} [INFO] plugin:CS2HUN CS2HUN: aréna az utolsó percben: 3 párbaj indult, 0 folttörlés, 0 kimentés a kezdődobozból, 0 kimaradt újraindítás; most 1 párbaj, 0 várakozó, 2 játékos (1 bot, bot_quota 1), 16 aréna (ebből 1 különbözőben indult párbaj), 0 késről fegyverre váltás; pálya: aim_redline.`,
       // A párbajkezdések napi összesítése (FrameStart.cs): a percsorokból, a javítások külön.
       ...[[12, 1, 2], [9, 0, 1]].map(([duels, repaired, late]) => `${stamp(2)} [INFO] plugin:CS2HUN CS2HUN: aréna az utolsó percben: ${duels} párbaj indult, 0 folttörlés, 0 kimentés a kezdődobozból, 0 kimaradt újraindítás; most 1 párbaj, 0 várakozó, 2 játékos (0 bot, bot_quota 0), 16 aréna (ebből 1 különbözőben indult párbaj), 0 késről fegyverre váltás, ${repaired} javított párbajkezdés, ${late} párbajnál kesztyű miatt később jövő fegyver; várakozás a sorban (emberek, a halál utáni 1.0 mp nélkül): ${duels} párosítás, átlag 0.1 mp, leghosszabb 0.4 mp, 2 mp fölött 0, 5 mp fölött 0; visszavágó 0 (0 harmadszor egymás után, ${duels} emberi párbajból); pálya: aim_redline.`),
@@ -900,6 +906,8 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     check('napló: a dupla fegyverelővétel próbája külön részben, a legutóbbi állással, a hosszú mérés-sor is végig',
       /^--- Dupla fegyverelővétel: próba \(a mai napló\)\n {2}Állás: A: 1 dupla \/ 6 kiosztás\n {2}\| .*11\. kiosztás: M, .*\n {2}\| .*DUPLA a 11\. kiosztásnál: M.*\n {2}\| .*mérés 11 \(M, játék lépése\): .*\| mérés-vége\n/.test(probe)
       && !/próba:/.test(out.slice(out.indexOf('--- A CS2HUN plugin legutóbbi sorai'), out.indexOf('--- Felirat és neon tábla'))), probe.slice(0, 800));
+    check('napló: az árnyék-próba sorai külön részben', /--- Árnyék-próba \(a mai napló\)\n {2}\| .*CS2HUN: árnyék: 1\. árnyék-párbaj \(Teleport\/Bot\)/.test(out)
+      && !/árnyék:/.test(out.slice(out.indexOf('--- A CS2HUN plugin legutóbbi sorai'), out.indexOf('--- Felirat és neon tábla'))), out.slice(-1500));
     const scheduled = await runScript(panel, { action: 'console', env: { FAIL_ON_NEW: 'true' } });
     check('napló, ütemezve: új hibánál piros', scheduled.code !== 0 && /Új hiba a játékszerver naplójában/.test(scheduled.out), scheduled.out.slice(-800));
     const quiet = await runScript(panel, { action: 'console', env: { FAIL_ON_NEW: 'true', NEW_HOURS: '0.01' } });
@@ -2016,8 +2024,30 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     const busyLoad = await runScript(panel, { action: 'load-test', value: '10,20', env: ENV });
     check('load-test: ha játékos van fent, piros, és nem indít újra', busyLoad.code !== 0 && /csak üres szerveren/.test(busyLoad.out)
       && panel.commands.length === 0 && !panel.power.includes('restart'), busyLoad.out.slice(-400));
+    // Az árnyék önellenőrzése (shadow-test, 2026-12-22): rossz érték és játékos fent esetén piros, parancs nélkül.
+    const badShadow = await runScript(panel, { action: 'shadow-test', value: '40', env: ENV });
+    check('shadow-test: 15 perc fölött piros, parancs nélkül', badShadow.code !== 0 && /1 és 15 között/.test(badShadow.out) && panel.commands.length === 0, badShadow.out.slice(-400));
+    const busyShadow = await runScript(panel, { action: 'shadow-test', value: '1', env: ENV });
+    check('shadow-test: ha játékos van fent, piros, és nem küld parancsot', busyShadow.code !== 0 && /csak üres szerveren/.test(busyShadow.out)
+      && panel.commands.length === 0, busyShadow.out.slice(-400));
     panel.a2sPlayers = 0;
     panel.a2sBots = 0;
+    const SHADOW_ENV = { ...ENV, SHADOWTEST_POLL_SECONDS: '1', SHADOWTEST_EXTRA_SECONDS: '-54' };
+    const dryShadow = await runScript(panel, { action: 'shadow-test', env: SHADOW_ENV, dryRun: true });
+    check('shadow-test, próbafutás: alapból 5 perc, kiírja a parancsot, de nem küldi el', dryShadow.code === 0
+      && /Konzolparancs: css_arnyekteszt 300/.test(dryShadow.out) && panel.commands.length === 0, dryShadow.out.slice(-400));
+    panel.shadowLines = ['árnyék: önellenőrzés indul két bottal, 60 mp.', 'aréna: nem ide tartozó sor',
+      'árnyék: önellenőrzés, Teleport/Bot: 3 párbaj, eltérés átlag 0.4', 'árnyék: önellenőrzés vége (letelt az idő), 3 árnyék-párbaj; a leghosszabb képkocka 0.2 ms.'];
+    const shadow = await runScript(panel, { action: 'shadow-test', value: '1', env: SHADOW_ENV });
+    check('shadow-test: elindítja, megvárja és kiírja a mérést, újraindítás nélkül', shadow.code === 0
+      && JSON.stringify(panel.commands) === '["css_arnyekteszt 60"]' && !panel.power.includes('restart')
+      && /\| árnyék: önellenőrzés, Teleport\/Bot: 3 párbaj, eltérés átlag 0\.4\n/.test(shadow.out) && !/nem ide tartozó/.test(shadow.out)
+      && !/nem futott végig/.test(shadow.out), shadow.out.slice(-900));
+    panel.shadowLines = null;
+    const noShadow = await runScript(panel, { action: 'shadow-test', value: '1', env: SHADOW_ENV });
+    check('shadow-test: ha a plugin nem válaszol (régi változat), piros; a korábbi próba sorait nem mutatja', noShadow.code !== 0
+      && /nincs nyoma a próbának/.test(noShadow.out) && !/Teleport\/Bot/.test(noShadow.out), noShadow.out.slice(-600));
+    panel.commands.length = 0;
     const dry = await runScript(panel, { action: 'try-map', value: '3148936897', env: ENV, dryRun: true });
     const dryLoad = await runScript(panel, { action: 'load-test', value: '10,20', env: ENV, dryRun: true });
     check('load-test, próbafutás: kiírja a csomagot és a tervet, de nem változtat', dryLoad.code === 0 && /A szerver csomagja: CPU-korlát/.test(dryLoad.out)

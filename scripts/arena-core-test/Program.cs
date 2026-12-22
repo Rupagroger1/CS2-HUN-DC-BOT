@@ -1228,6 +1228,9 @@ DuelInviteScenarios.Run(Check);
 DrawTestScenarios.Run(Check);
 FrameStartScenarios.Run(Check);
 
+// --- Árnyék-próba (Arena/ShadowRecording.cs, Arena/ShadowPilot.cs) ----------------------------------------------------
+ShadowScenarios.Run(Check);
+
 // --- A párbaj utáni chatsor számai (DuelPointsText.cs, ELO 4: tizedes pont, esély; DuelPointsTextScenarios.cs) ---------
 DuelPointsTextScenarios.Run(Check);
 

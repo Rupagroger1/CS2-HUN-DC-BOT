@@ -62,6 +62,7 @@ public sealed partial class CS2HUNPlugin
         var victimId = ArenaId(victim);
         if (!_duelOf.TryGetValue(victimId, out var duel) || duel.Over || duel.Other(victimId) != ArenaId(attacker)) return;
         duel.Hurt.Add(victimId);
+        ShadowHurt(victimId, ArenaId(attacker));
     }
 
     // --- Tétlenség ----------------------------------------------------------------------------------------------------

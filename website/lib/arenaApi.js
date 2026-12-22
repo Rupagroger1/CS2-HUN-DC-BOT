@@ -170,7 +170,8 @@ export function renderProfilePage(template, { slug, profile, rank = null, total 
   const image = cardVersion ? `${ORIGIN}/og/jatekos/${slug}.jpg?v=${encodeURIComponent(cardVersion)}` : `${ORIGIN}/img/og-1v1-6.jpg`;
   const alt = `${name} profilkártyája – CS2 HUN | 1v1 Aréna`;
   const data = { ...profile, slug, rank, total, card: cardVersion };
-  let html = template.replace(/<title>[^<]*<\/title>/, `<title>${escapeHtml(title)}</title>`);
+  // A csere mindenhol függvény: szövegként a névben álló „$&”, „$'” vagy „$$” különleges jel lenne, és elrontaná a lapot.
+  let html = template.replace(/<title>[^<]*<\/title>/, () => `<title>${escapeHtml(title)}</title>`);
   html = setMeta(html, 'name', 'description', description);
   html = html.replace('<link rel="canonical" href="https://cs2hun.hu/jatekos">', `<link rel="canonical" href="${escapeHtml(url)}">`);
   for (const [key, value] of [['og:url', url], ['og:title', `${name} · CS2 HUN | 1v1 Aréna`], ['og:description', description],
@@ -186,7 +187,7 @@ export function renderProfilePage(template, { slug, profile, rank = null, total 
     ['twitter:image', image], ['twitter:image:alt', alt]]) {
     html = setMeta(html, 'name', key, value);
   }
-  html = html.replace('data-profile=""', `data-profile="${escapeHtml(JSON.stringify(data))}"`);
+  html = html.replace('data-profile=""', () => `data-profile="${escapeHtml(JSON.stringify(data))}"`);
   html = html.replace(/(<h1 [^>]*data-p-name>)[^<]*(<\/h1>)/, (_, open, close) => `${open}${escapeHtml(name)}${close}`);
   return html;
 }

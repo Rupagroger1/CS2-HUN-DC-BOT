@@ -6,12 +6,16 @@
 // csak az új sorokat kéri le (id > az utolsó), ami a weboldal 30 mp-es élő adatánál néhány sor. A régi sorok kiesnek az
 // ablakból; szezonváltáskor (vagy kézi nullázáskor) az ablak újraépül. A szezon egészére vonatkozó játékosonkénti adat
 // (győzelmek fegyverenként, fejlövések) egy csoportosított lekérdezés, SEASON_CACHE_MS-ig megőrizve.
+//
+// A heti ritmus (rhythm; a tulajdonos kérése, 2026-12-22: „Mikor van élet az arénában?”): a hét napjai és órái szerint
+// átlagosan hányan párbajoztak az elmúlt 28 napban. Egy csoportosított lekérdezés, óránként legfeljebb egyszer.
 const { initDatabase } = require('../database');
 const { duelDelta, RATED_V4_FAR_BASE } = require('./arenaRatings');
 const { roundPoints } = require('./arenaSkill');
 const { weekKeyOf, weekBounds } = require('./weeklyBoard');
+const { getZonedParts, dayKeyWeekday } = require('./activityStats');
 const { weeklyKings } = require('./arenaStreaks');
-const { isAnonymous } = require('./arenaAnonymous');
+const { ANONYMOUS_ID, isAnonymous } = require('./arenaAnonymous');
 
 const HOUR_MS = 60 * 60_000;
 const DAY_MS = 24 * HOUR_MS;
@@ -19,6 +23,9 @@ const WINDOW_MS = 7 * DAY_MS;
 const PAGE = 5000;
 const SEASON_CACHE_MS = 4 * 60_000;
 const BOARD_LIMIT = 5;
+// A heti ritmus ablaka (négy teljes hét: minden nap minden órája ugyanannyiszor van benne), és ennyi mérés kell legalább.
+const RHYTHM_WINDOW_MS = 28 * DAY_MS;
+const RHYTHM_MIN_MS = 7 * DAY_MS;
 
 function toInt(value) {
   const number = Number(value);
@@ -45,6 +52,8 @@ class ArenaSiteStats {
     this.since = null;
     this.inflight = null;
     this.season = null;
+    // A heti ritmus: { hour: a számolás órája, value }.
+    this.rhythmCache = null;
   }
 
   windowStart(now) {
@@ -58,6 +67,7 @@ class ArenaSiteStats {
       this.rows = null;
       this.lastId = 0;
       this.season = null;
+      this.rhythmCache = null;
     };
     if (this.inflight) return this.inflight.then(reset, reset);
     reset();
@@ -239,6 +249,52 @@ class ArenaSiteStats {
     };
   }
 
+  // A heti ritmus: { from, weeks, days: [[24 szám] × 7] } – days[0] a hétfő, minden szám az átlagosan párbajozó játékosok
+  // száma az adott órában, tízszeres egészként (25 = átlagosan 2,5 játékos); null, amíg nincs egy hétnyi adat. Budapesti
+  // idő szerint, teljes órákból (a mostani, még tartó óra nincs benne). Szezontól független: a szokás nem indul újra a
+  // szezonnal. Az átlagban a játék nélküli órák is benne vannak, az első párbaj előttiek nem (akkor még nem ment a szerver).
+  // A lekérdezés egész órákra csoportosít (a maradékos osztás SQLite-ban és MySQL-ben ugyanaz); egy játékos egy órában
+  // egyszer számít, akárhány párbaja volt (UNION).
+  async rhythm(now = this.now()) {
+    if (!this.guildId) return null;
+    const end = now - (now % HOUR_MS);
+    if (this.rhythmCache?.hour === end) return this.rhythmCache.value;
+    const db = await initDatabase();
+    const start = end - RHYTHM_WINDOW_MS;
+    const rows = await db.all(
+      `SELECT hour_start AS hourStart, COUNT(*) AS players FROM (
+         SELECT occurred_at - occurred_at % ${HOUR_MS} AS hour_start, winner_steam_id64 AS player_id
+         FROM arena_duels WHERE guild_id = ? AND occurred_at >= ? AND occurred_at < ?
+         UNION
+         SELECT occurred_at - occurred_at % ${HOUR_MS} AS hour_start, loser_steam_id64 AS player_id
+         FROM arena_duels WHERE guild_id = ? AND occurred_at >= ? AND occurred_at < ?
+       ) seen
+       WHERE player_id <> ?
+       GROUP BY hour_start`,
+      this.guildId, start, end, this.guildId, start, end, ANONYMOUS_ID,
+    );
+    const byHour = new Map(rows.map((row) => [toInt(row.hourStart), toInt(row.players)]));
+    const from = byHour.size ? Math.min(...byHour.keys()) : end;
+    let value = null;
+    if (end - from >= RHYTHM_MIN_MS) {
+      const sums = Array.from({ length: 7 }, () => new Array(24).fill(0));
+      const counts = Array.from({ length: 7 }, () => new Array(24).fill(0));
+      for (let at = from; at < end; at += HOUR_MS) {
+        const { dayKey, hour } = getZonedParts(at);
+        const day = (dayKeyWeekday(dayKey) + 6) % 7;
+        sums[day][hour] += byHour.get(at) ?? 0;
+        counts[day][hour] += 1;
+      }
+      value = {
+        from,
+        weeks: Math.max(1, Math.round((end - from) / WINDOW_MS)),
+        days: sums.map((row, day) => row.map((sum, hour) => (counts[day][hour] ? Math.round((sum / counts[day][hour]) * 10) : 0))),
+      };
+    }
+    this.rhythmCache = { hour: end, value };
+    return value;
+  }
+
   // A szezon játékosonkénti adatai (győzelmek, fejlövéses győzelmek, a legtöbb győzelmet hozó fegyver) és a szezon
   // összesítője (párbajok, fejlövések). SEASON_CACHE_MS-ig megőrizve (a profilok és a toplista ugyanazt kapják).
   async seasonStats(now = this.now()) {
@@ -285,5 +341,5 @@ class ArenaSiteStats {
 module.exports = {
   ArenaSiteStats,
   weaponKey,
-  _internal: { WINDOW_MS, DAY_MS, HOUR_MS },
+  _internal: { WINDOW_MS, DAY_MS, HOUR_MS, RHYTHM_WINDOW_MS, RHYTHM_MIN_MS },
 };

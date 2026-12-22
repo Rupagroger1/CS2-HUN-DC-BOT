@@ -576,6 +576,11 @@ html[data-calm="on"] .sk__stage-img {
   box-shadow: 0 18px 40px -12px rgba(0, 0, 0, 0.75);
 }
 
+/* A sütisáv fölött. */
+body:has(> .consent) .sk__save {
+  bottom: calc(16px + var(--consent-h));
+}
+
 .sk__save.is-idle {
   position: static;
   background: var(--panel);

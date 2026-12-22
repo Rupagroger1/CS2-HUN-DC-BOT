@@ -10,6 +10,8 @@
 //    (egy 24 órával korábbi pillanatképpel összevetve), a heti lista (a hét eleji pillanatképpel összevetve), a
 //    legaktívabbak, az összesítők, a szezon fejlövés-aránya és kedvenc fegyvere, és hogy a lépésenként frissített ablak
 //    ugyanazt adja, mint az egyszerre betöltött;
+//  - a heti ritmust (rhythm: hányan párbajoznak átlagosan a hét napjai és órái szerint), a próba saját számításával
+//    összevetve, a gyorsítótárat, és hogy egy hétnél kevesebb adatból nincs;
 //  - a weboldal pillanatképét (websiteSync.buildArenaBoards): a sorok új mezői, a dobogó profilképei, a mellékes listák
 //    nevei (rejtett tag), az összesítők, és hogy a Discord-tag objektuma nem kerül a pillanatképbe;
 //  - a „Most az arénákban” listát (arenaWebsite.buildRoster): nevek, aréna száma, rejtett tag, új játékos, sorrend, és
@@ -297,6 +299,51 @@ const DAY = 24 * HOUR;
       `${steps.rows.length} / ${fresh.rows.length}`);
     check('a nyolc napnál régebbi párbaj kiesett az ablakból', steps.rows.every((row) => row.at >= NOW - 7 * DAY));
     await stats.refresh(NOW);
+  });
+
+  await section('S5b heti ritmus: mikor szoktak játszani', async () => {
+    const rhythm = await stats.rhythm(NOW);
+    const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Budapest', weekday: 'short', hour: '2-digit', hourCycle: 'h23' });
+    const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const slotOf = (at) => {
+      const p = Object.fromEntries(parts.formatToParts(at).map((part) => [part.type, part.value]));
+      return [DAYS.indexOf(p.weekday), Number(p.hour)];
+    };
+    const first = Math.floor(log[0].at / HOUR) * HOUR;
+    const end = Math.floor(NOW / HOUR) * HOUR;
+    const sums = DAYS.map(() => new Array(24).fill(0));
+    const counts = DAYS.map(() => new Array(24).fill(0));
+    for (let at = first; at < end; at += HOUR) {
+      const [day, hour] = slotOf(at);
+      sums[day][hour] += playersOf(log.filter((row) => row.at >= at && row.at < at + HOUR)).size;
+      counts[day][hour] += 1;
+    }
+    const expected = sums.map((row, day) => row.map((sum, hour) => (counts[day][hour] ? Math.round((sum / counts[day][hour]) * 10) : 0)));
+    check('hét nap × 24 óra, a hétfő az első', rhythm?.days.length === 7 && rhythm.days.every((row) => row.length === 24));
+    check('átlagosan hányan párbajoztak, magyar idő szerint', JSON.stringify(rhythm.days) === JSON.stringify(expected),
+      `${JSON.stringify(rhythm.days)} != ${JSON.stringify(expected)}`);
+    // Csütörtök 12:00 UTC = 13:00 Budapesten; a négy párbajozó egyszer számít, akárhány párbajuk volt.
+    check('csütörtök 13 óra: négyen játszottak', rhythm.days[3][13] === 40, String(rhythm.days[3][13]));
+    check('az első teljes óra és a hetek száma', rhythm.from === first && rhythm.weeks === 1, JSON.stringify([rhythm.from, rhythm.weeks]));
+    let queries = 0;
+    const db = env.db.raw;
+    const { all } = db;
+    db.all = function counted(sql, ...args) {
+      if (/hour_start/.test(sql)) queries += 1;
+      return all.call(this, sql, ...args);
+    };
+    try {
+      await stats.rhythm(NOW + 10 * MINUTE);
+      check('egy órán belül nem kérdez újra', queries === 0, String(queries));
+      const next = await stats.rhythm(NOW + HOUR);
+      check('a következő órában az új óra is benne van', next !== rhythm, String(queries));
+    } finally {
+      db.all = all;
+    }
+    const early = new ArenaSiteStats({ ratings });
+    check('egy hétnél kevesebb adatból nincs ritmus', await early.rhythm(log[0].at + 6 * DAY) === null);
+    const nobody = new ArenaSiteStats({ guildId: 'masik-szerver' });
+    check('párbaj nélkül nincs ritmus', await nobody.rhythm(NOW) === null);
   });
 
   await section('S6 a szezon számai: fejlövés-arány és kedvenc fegyver', async () => {
