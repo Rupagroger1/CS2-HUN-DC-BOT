@@ -192,7 +192,10 @@ const { boot, createRunner, src } = require('../economy-test/harness.js');
     const references = new Map();
     const good = makeGuild({
       members: bots,
-      roles: [...baseRoles, { id: id(20), name: 'Tag', position: 2, count: 90 }],
+      roles: [...baseRoles, { id: id(20), name: 'Tag', position: 2, count: 90 },
+        // Szándékos beállítások: a csapatkereső pingelhető rangja, és a SZINT-rangok azonos neve.
+        { id: id(21), name: 'Premier', position: 3, count: 200, mentionable: true },
+        { id: id(22), name: 'SZINT', position: 4, count: 5 }, { id: id(23), name: 'SZINT', position: 5, count: 5 }],
       channels: [
         { id: id(40), name: 'KÖZÖSSÉG', type: ChannelType.GuildCategory },
         { id: id(41), name: 'chat', type: ChannelType.GuildText, parentId: id(40), lastMessageId: messageAt(0), topic: 'Beszélgetés' },

@@ -78,6 +78,9 @@ const SOUND_LIMITS = [8, 24, 36, 48];
 
 // --- Adatgyűjtés ---
 
+// A csapatkereső rangjai szándékosan pingelhetők (lfgRoleLock.js, puha mód): a kézi pinget az AutoMod és a szűrő kezeli.
+const LFG_ROLE_NAME = /^(?:Premier|Versengő|Szárnysegéd|Roham|Faceit|Challenger|Level \d+|\d+,\d{3}-\d+,\d{3}|.+ \((?:MM|WM)\))$/i;
+
 // A bot kódjában szereplő azonosítók: { id → ['NÉV (fájl)'] }. Ebből látszik, mire támaszkodik a bot (azt nem ajánljuk
 // törlésre), és mire hivatkozik úgy, hogy már nem létezik.
 function collectReferencedIds({ root = SRC_ROOT, env = process.env } = {}) {
@@ -302,7 +305,7 @@ function analyze(snapshot) {
   if (adminRoles.length) {
     add('warning', 'Rangok teljes adminisztrátori joggal', 'Minél kevesebb embernél legyen. A többieknek elég a kirúgás, kitiltás, időkorlát és üzenetkezelés.', adminRoles.map((role) => `${role.name}: ${role.members} tag`));
   }
-  const loudRoles = roles.filter((role) => role.mentionable && !role.everyone && role.members >= 100);
+  const loudRoles = roles.filter((role) => role.mentionable && !role.everyone && role.members >= 100 && !LFG_ROLE_NAME.test(role.name));
   if (loudRoles.length) add('warning', 'Nagy létszámú rang, amelyet bárki megpingelhet', 'Kapcsold ki a rangnál a „Bárki megemlítheti” beállítást; a bot így is tudja pingelni.', loudRoles.map((role) => `${role.name}: ${role.members} tag`));
 
   // Szerverbeállítások
@@ -380,7 +383,7 @@ function analyze(snapshot) {
     const key = plainName(role.name) || role.name;
     roleNames.set(key, [...(roleNames.get(key) ?? []), role]);
   }
-  const sameRoles = [...roleNames.values()].filter((list) => list.length > 1);
+  const sameRoles = [...roleNames.values()].filter((list) => list.length > 1 && !list.every((role) => role.name === 'SZINT'));
   if (sameRoles.length) add('cleanup', 'Azonos nevű rangok', null, sameRoles.map((list) => list.map((role) => `${role.name} (${role.members} tag)`).join(' | ')));
 
   // Meghívók, webhookok

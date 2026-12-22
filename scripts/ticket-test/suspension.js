@@ -90,7 +90,7 @@ const { boot, createRunner, src } = require('../economy-test/harness.js');
     check('a többi kategóriát privát üzenetből nem fogadja', !manager.isDmTicketInteraction('ticket:create:general')
       && !manager.isDmTicketInteraction('ticket:modal:create:cheater-report') && !manager.isDmTicketInteraction('ticket:close'));
     const model = manager.buildPanelModel(Buffer.from('banner'));
-    check('a nyilvános ticketpanelen nem látszik (3 kategória marad)', model.categories.length === 3
+    check('a nyilvános ticketpanelen nem látszik (4 kategória marad)', model.categories.length === 4
       && !model.categories.some((category) => category.id === 'suspension'), model.categories.map((category) => category.id).join(', '));
   });
 
