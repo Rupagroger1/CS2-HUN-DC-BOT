@@ -44,6 +44,8 @@ const {
 } = require('./tickets');
 const { archiveAttachments, planAttachments, withRetry } = require('./services/ticketArchive');
 
+// Az emoji csak a csatorna nevében és a stáb naplójában látszik: a panel, az űrlap és a kártyák a tulajdonos kérésére
+// (2026-12-22) emoji nélküliek.
 const DEFAULT_CATEGORIES = [
   {
     id: 'general',
@@ -229,7 +231,7 @@ const SUSPENSION_TICKET_BUTTON_ID = `${CREATE_PREFIX}suspension`;
 const DEFAULT_PANEL_CHANNEL_ID = '1420889443518251068';
 // A banner trikolórjának zöldje.
 const PANEL_ACCENT = 0x2bae66;
-const PANEL_VERSION = 2;
+const PANEL_VERSION = 3;
 const PANEL_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
 const PANEL_INTRO = '### Miben segíthetünk?\nVálaszd ki a témát, és töltsd ki a rövid űrlapot. Nyílik egy privát csatorna, amelyet csak te és az adminisztrátorok láttok.';
 const PANEL_FOOTER = 'Egyszerre egy nyitott ticketed lehet · Lezáráskor privát üzenetben megkapod az eredményt';
@@ -437,7 +439,6 @@ class TicketManager {
       footer: PANEL_FOOTER,
       categories: this.categories.filter((category) => category.panel !== false).map((category) => ({
         id: category.id,
-        emoji: category.emoji,
         label: category.label,
         description: category.description,
         button: category.button,
@@ -452,9 +453,11 @@ class TicketManager {
     ));
     container.addTextDisplayComponents(text(model.intro));
     container.addSeparatorComponents(separator(SeparatorSpacingSize.Large));
-    for (const category of model.categories) {
+    for (const [index, category] of model.categories.entries()) {
+      // Vonal nélküli térköz: emojik nélkül ez választja el a témákat.
+      if (index) container.addSeparatorComponents(separator().setDivider(false));
       container.addSectionComponents(new SectionBuilder()
-        .addTextDisplayComponents(text(`${category.emoji} **${category.label}**\n-# ${category.description}`))
+        .addTextDisplayComponents(text(`**${category.label}**\n-# ${category.description}`))
         .setButtonAccessory(new ButtonBuilder()
           .setCustomId(`${CREATE_PREFIX}${category.id}`)
           .setStyle(category.button?.style ?? ButtonStyle.Primary)
@@ -568,7 +571,7 @@ class TicketManager {
 
     const modal = new ModalBuilder()
       .setCustomId(`${CREATE_MODAL_PREFIX}${category.id}`)
-      .setTitle(truncate(`${category.emoji} ${category.label}`, MAX_MODAL_TITLE_LENGTH));
+      .setTitle(truncate(category.label, MAX_MODAL_TITLE_LENGTH));
     modal.addComponents(...category.formFields.map((field) => new ActionRowBuilder().addComponents(
       new TextInputBuilder()
         .setCustomId(`ticket_${field.key}`)
@@ -654,7 +657,6 @@ class TicketManager {
           new ButtonBuilder()
             .setStyle(ButtonStyle.Link)
             .setLabel('Ugrás a tickethez')
-            .setEmoji('🎫')
             .setURL(`https://discord.com/channels/${guild.id}/${created.channel.id}`),
         )],
       });
@@ -752,10 +754,10 @@ class TicketManager {
     ].filter(Boolean).join(' · ');
 
     const container = new ContainerBuilder().setAccentColor(category?.accent ?? PANEL_ACCENT);
-    container.addTextDisplayComponents(text(`## ${category?.emoji ?? '🎫'} ${category?.label ?? 'Ticket'}\n-# ${meta}`));
+    container.addTextDisplayComponents(text(`## ${category?.label ?? 'Ticket'}\n-# ${meta}`));
     container.addTextDisplayComponents(text(ticket.claimed_by
-      ? `🟢 **Folyamatban** · kezeli: <@${ticket.claimed_by}>`
-      : '🟡 **Adminisztrátorra vár**'));
+      ? `**Folyamatban** · kezeli: <@${ticket.claimed_by}>`
+      : '**Adminisztrátorra vár**'));
     container.addSeparatorComponents(separator());
     const answered = (fieldEntries ?? []).filter((entry) => entry.value && entry.value !== 'Nincs megadva');
     container.addTextDisplayComponents(answered.length
@@ -765,11 +767,11 @@ class TicketManager {
     if (category?.hint) container.addTextDisplayComponents(text(`-# ${category.hint}`));
 
     const buttons = [
-      new ButtonBuilder().setCustomId(CLOSE_ID).setStyle(ButtonStyle.Danger).setLabel('Lezárás').setEmoji('🔒'),
+      new ButtonBuilder().setCustomId(CLOSE_ID).setStyle(ButtonStyle.Danger).setLabel('Lezárás'),
     ];
     buttons.push(ticket.claimed_by
-      ? new ButtonBuilder().setCustomId(RELEASE_ID).setStyle(ButtonStyle.Secondary).setLabel('Leadom').setEmoji('↩️')
-      : new ButtonBuilder().setCustomId(CLAIM_ID).setStyle(ButtonStyle.Secondary).setLabel('Átveszem').setEmoji('✋'));
+      ? new ButtonBuilder().setCustomId(RELEASE_ID).setStyle(ButtonStyle.Secondary).setLabel('Leadom')
+      : new ButtonBuilder().setCustomId(CLAIM_ID).setStyle(ButtonStyle.Secondary).setLabel('Átveszem'));
     container.addActionRowComponents(new ActionRowBuilder().addComponents(buttons));
     return [container];
   }
@@ -995,7 +997,7 @@ class TicketManager {
       if (channel) {
         await channel.permissionOverwrites.edit(ticket.user_id, { SendMessages: false, AttachFiles: false }).catch(() => {});
         const lines = [
-          '### 🔒 Ticket lezárva',
+          '### Ticket lezárva',
           closedBy ? `Lezárta: <@${closedBy.id}>` : null,
           reason ? `Eredmény: ${truncate(reason, 500)}` : null,
           '-# A beszélgetés mentése után a csatorna törlődik.',
@@ -1028,8 +1030,8 @@ class TicketManager {
       const category = this.categoryMap.get(ticket.category);
       const container = new ContainerBuilder().setAccentColor(category?.accent ?? PANEL_ACCENT);
       container.addTextDisplayComponents(text([
-        '### 🔒 A ticketed lezárult',
-        `${category?.emoji ?? '🎫'} ${category?.label ?? 'Ticket'} · ${formatTicketId(ticket.ticket_number)} · ${guild.name}`,
+        '### A ticketed lezárult',
+        `${category?.label ?? 'Ticket'} · ${formatTicketId(ticket.ticket_number)} · ${guild.name}`,
       ].join('\n')));
       if (ticket.subject) container.addTextDisplayComponents(text(`**Az ügyed**\n${quote(ticket.subject, MAX_LOG_VALUE_LENGTH)}`));
       if (ticket.close_reason) container.addTextDisplayComponents(text(`**Eredmény**\n${quote(ticket.close_reason, 500)}`));
