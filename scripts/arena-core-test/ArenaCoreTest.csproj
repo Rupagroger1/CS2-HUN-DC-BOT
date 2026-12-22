@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- A saját aréna CounterStrikeSharp-tól független részeinek próbája kamu adatokkal: arénakeresés a kezdőpontokból
        (Arena/ArenaLayout.cs), a szabad játékosok párosítása (Arena/Matchmaker.cs), és hogy a csapata szerint ki kerül a
-       várakozók közé (Arena/ArenaRules.cs, a !hide javítása); mellette a TAB-os rangfelfedés üteme (RankRevealGate.cs), egy párbaj fegyverei, különleges köre (Arena/ArenaLoadout.cs), az admin/VIP rang (PlayerRoles.cs), és a !ws skinlistája (SkinCatalog.cs), a CS2HUN.HU falfelirat helye (Arena/BrandGeometry.cs, kamu pályán: BrandScenarios.cs), a neon tábla Workshop-csomagjának olvasása és szöge (Arena/AddonVpk.cs: NeonSignScenarios.cs), a középső panelek és a ranglépés animációja (Arena/ArenaBanner.cs, Arena/RankUpBanner.cs: CenterPanelScenarios.cs), az egymás elleni mérleg (Arena/HeadToHead.cs), a számos pályaszavazás (VoteMenuRows.cs, kamu menüvel: VoteMenuScenarios.cs), a kattintható szavazás hídja (PanoramaVoteBridge.cs, kamu RockTheVote-tal: PanoramaVoteScenarios.cs), a szavazás alatti szünet állapota (MapVoteState.cs: MapVoteStateScenarios.cs), a párbaj utáni chatsor számai (DuelPointsText.cs: DuelPointsTextScenarios.cs), és az árnyék-próba felvevője és vezetője (Arena/ShadowRecording.cs, Arena/ShadowPilot.cs: ShadowScenarios.cs). Futtatás:
+       várakozók közé (Arena/ArenaRules.cs, a !hide javítása); mellette a TAB-os rangfelfedés üteme (RankRevealGate.cs), egy párbaj fegyverei, különleges köre (Arena/ArenaLoadout.cs), az admin/VIP rang (PlayerRoles.cs), és a !ws skinlistája (SkinCatalog.cs), a CS2HUN.HU falfelirat helye (Arena/BrandGeometry.cs, kamu pályán: BrandScenarios.cs), a neon tábla Workshop-csomagjának olvasása és szöge (Arena/AddonVpk.cs: NeonSignScenarios.cs), a középső panelek és a ranglépés animációja (Arena/ArenaBanner.cs, Arena/RankUpBanner.cs: CenterPanelScenarios.cs), az egymás elleni mérleg (Arena/HeadToHead.cs), a számos pályaszavazás (VoteMenuRows.cs, kamu menüvel: VoteMenuScenarios.cs), a kattintható szavazás hídja (PanoramaVoteBridge.cs, kamu RockTheVote-tal: PanoramaVoteScenarios.cs), a szavazás alatti szünet állapota (MapVoteState.cs: MapVoteStateScenarios.cs), a párbaj utáni chatsor számai (DuelPointsText.cs: DuelPointsTextScenarios.cs), a chat szabályai és minden szövegének a hossza (ChatRules.cs: ChatScenarios.cs), és az árnyék-próba felvevője és vezetője (Arena/ShadowRecording.cs, Arena/ShadowPilot.cs: ShadowScenarios.cs). Futtatás:
        dotnet run, a projekt: scripts/arena-core-test -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
@@ -41,5 +41,6 @@
     <Compile Include="../../game-server/plugin/CS2HUN/PanoramaVoteBridge.cs" Link="PanoramaVoteBridge.cs" />
     <Compile Include="../../game-server/plugin/CS2HUN/MapVoteState.cs" Link="MapVoteState.cs" />
     <Compile Include="../../game-server/plugin/CS2HUN/DuelPointsText.cs" Link="DuelPointsText.cs" />
+    <Compile Include="../../game-server/plugin/CS2HUN/ChatRules.cs" Link="ChatRules.cs" />
   </ItemGroup>
 </Project>

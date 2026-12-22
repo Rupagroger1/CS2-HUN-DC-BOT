@@ -47,7 +47,7 @@ public sealed partial class CS2HUNPlugin
         }
         if (broken >= StreakStep)
         {
-            Server.PrintToChatAll(Msg("cs2hun.streak_broken", winnerName, loserName, broken));
+            Server.PrintToChatAll(Msg("cs2hun.streak_broken", ChatText.Name(winnerName, 16), ChatText.Name(loserName, 16), broken));
             loud = true;
         }
         if (loud)
@@ -82,9 +82,9 @@ public sealed partial class CS2HUNPlugin
         if (caller is not { IsValid: true }) return;
         var streak = command.ArgCount >= 2 && int.TryParse(command.GetArg(1), out var n) ? Math.Clamp(n, 1, 999) : StreakStep;
         caller.PrintToChat(IsStreakMilestone(streak)
-            ? Msg("cs2hun.streak_announce", caller.PlayerName, streak)
+            ? Msg("cs2hun.streak_announce", NameOf(caller), streak)
             : Msg("cs2hun.streak_progress", streak, NextStreakMilestone(streak)));
-        caller.PrintToChat(Msg("cs2hun.streak_broken", caller.PlayerName, "Próba", Math.Max(StreakStep, streak)));
+        caller.PrintToChat(Msg("cs2hun.streak_broken", ChatText.Name(caller.PlayerName, 16), "Próba", Math.Max(StreakStep, streak)));
         PlayStreakSound(caller);
     }
 }

@@ -585,6 +585,17 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
     const sent = (body.h2h?.pairs ?? []).map((p) => `${p.w}>${p.l}:${p.n}`).sort().join(',');
     check('egymás elleni mérleg a fent lévők között (upTo, párok: w, l, n)', Number.isInteger(body.h2h?.upTo) && body.h2h.upTo === expected.upTo
       && sent === expected.pairs.map((p) => `${p.winner}>${p.loser}:${p.count}`).sort().join(','), JSON.stringify({ h2h: body.h2h, expected }));
+    // 2026-12-22: „most jár itt először” – csak akinek se párbaja, se játékideje; ha ez nem tudható, senkiről nem állítja.
+    check('jelenlét nélkül senkit nem jelöl újnak', Object.values(body.players ?? {}).every((p) => !('first' in p)), res.body);
+    const seen = '76561197960265998';
+    receiver.presence = { playtimeOf: async (list) => new Map(list.includes(seen) ? [[unknown, 5], [seen, 600]] : []) };
+    const visit = JSON.parse((await get(`/cs2-api/${token}/players?ids=${ID.cili},${unknown},${seen}`)).body).players;
+    check('először jár itt: se párbaj, se játékidő (a belépés első másodpercei nem számítanak)', visit[unknown].first === true
+      && !('first' in visit[seen]) && !('first' in visit[ID.cili]), JSON.stringify(visit));
+    receiver.presence = { playtimeOf: async () => { throw new Error('kamu hiba'); } };
+    const noTimes = await get(`/cs2-api/${token}/players?ids=${unknown}`);
+    check('ha a játékidő nem kérdezhető le: 200, senki nem új', noTimes.status === 200 && !/first/.test(noTimes.body), noTimes.body);
+    receiver.presence = null;
     const top = await get(`/cs2-api/${token}/top?limit=2`);
     let topBody = {};
     try { topBody = JSON.parse(top.body); } catch { /* a check jelzi */ }

@@ -1177,7 +1177,9 @@ write_addon_configs() {
   # üzenete kivételt dobott: a pálya nem váltott, az !rtv pedig a pálya végéig letiltva maradt).
   write_text "${RTV_DIR}/lang/hu.json" "$rtv_hu"
   patch_lang_keys "${RTV_DIR}/lang" "$(jq -c '{"rtv.prefix", "votemap.prefix", "extendtime.prefix"}' "$rtv_hu")" hu.json
-  # Admin: MySQL a játékszerver adatbázisában, magyar idő; a meglévő beállítások megmaradnak.
+  # Admin: MySQL a játékszerver adatbázisában, magyar idő; a meglévő beállítások megmaradnak. A belépő büntetéseit a CS2HUN
+  # írja ki az adminoknak (Chat.cs), egyszer, csak ha van mit: a SimpleAdmin a párhuzamos betöltései miatt kétszer írta
+  # (NotifyPenaltiesToAdminOnConnect; docs/chat-uzenetek.md).
   content="$(read_file "$SA_CONFIG")"
   printf '%s\n' "$content" | grep -vE '^[[:space:]]*//' > "${WORK}/sa.in.json" || true
   # Ha még nincs (vagy nem olvasható), a plugin a hiányzó beállításokat alapértékkel tölti ki. (Üres bemenetre a jq
@@ -1199,6 +1201,7 @@ write_addon_configs() {
       DatabaseSSlMode: (.DatabaseConfig.DatabaseSSlMode // "preferred")
     })
     | .Timezone = "Europe/Budapest"
+    | .OtherSettings = ((.OtherSettings // {}) + {NotifyPenaltiesToAdminOnConnect: false})
     | .MenuConfigs = ((.MenuConfigs // {}) + {MenuType: "dynamic"})' "${WORK}/sa.in.json" > "${WORK}/sa.json"
   write_text "$SA_CONFIG" "${WORK}/sa.json"
   write_text "${SA_DIR}/lang/hu.json" "$sa_hu"

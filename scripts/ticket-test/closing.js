@@ -253,6 +253,7 @@ const { boot, createRunner, src } = require('../economy-test/harness.js');
     const panel = manager.buildPanelPayload(manager.buildPanelModel(Buffer.from('x'))).toJSON();
     const buttons = panel.components.filter((part) => part.accessory).map((part) => part.accessory);
     check('négy téma, saját feliratú gombokkal', buttons.map((button) => button.label).join() === 'Kérdezek,Jelentek,Ötletem van,Ajánlatom van', JSON.stringify(buttons));
+    check('a panelen nincs emoji', !/\p{Extended_Pictographic}/u.test(JSON.stringify(panel)));
     let modal;
     for (const id of ['general', 'cheater-report', 'idea', 'partnership', 'suspension']) {
       // eslint-disable-next-line no-await-in-loop

@@ -100,7 +100,7 @@ const { boot, createRunner, src } = require('../economy-test/harness.js');
     const { modal, reply } = await openFromDm(user, { ticket_reason: 'Új fiók, a régit feltörték.', ticket_source: 'Barátom, Zsolt' });
     const inputs = (modal?.components ?? []).map((row) => row.components[0]);
     check('az űrlap: indoklás (kötelező) és „honnan ismersz” (nem kötelező)', inputs.length === 2 && inputs[0].required !== false && inputs[1].required === false
-      && /🛡️/.test(modal.title), JSON.stringify(modal));
+      && modal.title === 'Felfüggesztés feloldása', JSON.stringify(modal));
     const channel = [...channels.values()].at(-1);
     check('a ticket csatornája létrejött a szerveren, 🛡️ jellel', Boolean(channel) && channel.name.startsWith('🛡️┃'), channel?.name);
     const overwrites = channel?.options.permissionOverwrites ?? [];

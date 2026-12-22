@@ -329,7 +329,7 @@ public sealed partial class CS2HUNPlugin
         if (player.PawnIsAlive)
         {
             // A saját arénában nincs kör vége: a következő halálkor (a következő párbajra) kerül fel.
-            if (_skinPending.Add(steamId)) player.PrintToChat(Msg(ArenaOn ? "cs2hun.skins_next_duel" : "cs2hun.skins_next_round"));
+            if (_skinPending.Add(steamId)) TellSiteSkins(player);
         }
         else
         {
@@ -367,9 +367,16 @@ public sealed partial class CS2HUNPlugin
                     player.PlayerName, player.Team == CsTeam.CounterTerrorist ? "CT" : player.Team == CsTeam.Terrorist ? "T" : "néző",
                     Describe(WeaponPaintsBridge.WantedGlove(player.Slot, CsTeam.Terrorist)),
                     Describe(WeaponPaintsBridge.WantedGlove(player.Slot, CsTeam.CounterTerrorist)));
-                player.PrintToChat(Msg("cs2hun.skins_next_duel"));
+                TellSiteSkins(player);
             });
         });
+    }
+
+    // Aki a weboldalon sorban több skint ment, 2 percenként legfeljebb egy sort kap.
+    private void TellSiteSkins(CCSPlayerController player)
+    {
+        if (!_chatOnce.Try($"siteskins:{player.SteamID}", NowMs, 120_000)) return;
+        player.PrintToChat(Msg(ArenaOn ? "cs2hun.skins_next_duel" : "cs2hun.skins_next_round"));
     }
 
     private static string Describe(CS2HUN.Arena.ArenaRules.GloveLook? look) =>

@@ -112,9 +112,8 @@ public sealed partial class CS2HUNPlugin
             .ToList();
         foreach (var challenge in valid.Where(c => _announcedChallenges.Add(c.Id)))
         {
-            var text = Msg("cs2hun.challenge_new", challenge.NameA ?? "?", challenge.NameB ?? "?", challenge.FirstTo, challenge.Stake);
-            ArenaPlayer(ulong.Parse(challenge.A))?.PrintToChat(text);
-            ArenaPlayer(ulong.Parse(challenge.B))?.PrintToChat(text);
+            ArenaPlayer(ulong.Parse(challenge.A))?.PrintToChat(Msg("cs2hun.challenge_new", ChatText.Name(challenge.NameB, 16), challenge.FirstTo, challenge.Stake));
+            ArenaPlayer(ulong.Parse(challenge.B))?.PrintToChat(Msg("cs2hun.challenge_new", ChatText.Name(challenge.NameA, 16), challenge.FirstTo, challenge.Stake));
         }
         _challenges = valid;
     }
@@ -146,7 +145,7 @@ public sealed partial class CS2HUNPlugin
         var challenge = _challenges.FirstOrDefault(c =>
             (c.A == a.ToString() && c.B == b.ToString()) || (c.A == b.ToString() && c.B == a.ToString()));
         if (challenge == null) return;
-        var text = Msg("cs2hun.challenge_duel", challenge.NameA ?? "?", challenge.ScoreA, challenge.ScoreB, challenge.NameB ?? "?", challenge.FirstTo);
+        var text = Msg("cs2hun.challenge_duel", ChatText.Name(challenge.NameA, 13), challenge.ScoreA, challenge.ScoreB, ChatText.Name(challenge.NameB, 13), challenge.FirstTo);
         ArenaPlayer(a)?.PrintToChat(text);
         ArenaPlayer(b)?.PrintToChat(text);
     }

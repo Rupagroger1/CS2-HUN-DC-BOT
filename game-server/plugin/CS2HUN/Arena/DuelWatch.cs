@@ -129,13 +129,13 @@ public sealed partial class CS2HUNPlugin
         if (!player.IsValid || duel.Over) return;
         var id = ArenaId(player);
         Logger.LogInformation("CS2HUN: aréna: {Name} {Seconds} mp-ig tétlen volt, szünetre került (néző).", player.PlayerName, Config.Arena.AfkSeconds);
-        if (ArenaPlayer(duel.Other(id)) is { IsValid: true, IsBot: false } other) other.PrintToChat(Msg("cs2hun.arena_idle_opponent", player.PlayerName));
+        if (ArenaPlayer(duel.Other(id)) is { IsValid: true, IsBot: false } other) other.PrintToChat(Msg("cs2hun.arena_idle_opponent", NameOf(player)));
         // Előbb a párbaj vége (nem feladás), utána néző: a nézőváltás halál- és csapateseménye már nem talál párbajt.
         _idleMoved.Add(id);
         LeaveArena(id);
         StopDuelCard(player);
         player.ChangeTeam(CsTeam.Spectator);
-        player.PrintToChat(Msg("cs2hun.arena_idle_moved", Config.Arena.AfkSeconds));
+        player.PrintToChat(Msg("cs2hun.arena_idle_moved"));
         HoldCenter(player, IdleCenter(), 7);
         _idleBreak[id] = new IdleBreak(NowMs);
     }
@@ -195,6 +195,10 @@ public sealed partial class CS2HUNPlugin
     }
 
     // --- Feladás ------------------------------------------------------------------------------------------------------
+    // A feladott párbajok (győztes, vesztes), amíg az ELO-soruk meg nem jön.
+    private const long ForfeitNoteMs = 60_000;
+    private readonly Dictionary<(string Winner, string Loser), long> _forfeits = new();
+
     // Igaz, ha a párbaj feladással ért véget (a vesztes sérülten hagyta el); a hívó utána zárja le a párbajt.
     private bool TryForfeit(ArenaDuel duel, ulong loser)
     {
@@ -206,8 +210,17 @@ public sealed partial class CS2HUNPlugin
         var loserPlayer = ArenaPlayer(loser);
         var loserName = loserPlayer?.PlayerName ?? "?";
         Logger.LogInformation("CS2HUN: aréna: {Loser} sérülten hagyta el a párbajt {Winner} ellen: feladás (vereség).", loserName, winnerPlayer?.PlayerName ?? "?");
-        winnerPlayer?.PrintToChat(Msg("cs2hun.arena_forfeit_win", loserName));
-        if (loserPlayer is { IsValid: true, IsBot: false }) loserPlayer.PrintToChat(Msg("cs2hun.arena_forfeit_loss"));
+        // A párbaj ELO-sora 1–2 mp múlva jön a bottól, és abban áll, hogy feladás volt (DuelFeed.cs): külön sor csak akkor, ha az
+        // ELO-sor most nem jön (2026-12-22: ugyanarról az eseményről kettő volt).
+        if (HasApi && Config.ShowDuelElo && !_feedWarned)
+        {
+            _forfeits[(winner.ToString(), loser.ToString())] = NowMs;
+        }
+        else
+        {
+            winnerPlayer?.PrintToChat(Msg("cs2hun.arena_forfeit_win", ChatText.Name(loserName)));
+            if (loserPlayer is { IsValid: true, IsBot: false }) loserPlayer.PrintToChat(Msg("cs2hun.arena_forfeit_loss"));
+        }
         // Az egymás elleni mérlegben azonnal (Arena/HeadToHead.cs): a következő párbaj kártyája már ezzel számol.
         _headToHead.Local(winner, loser, NowMs);
         SendDuelSignal(new Dictionary<string, object?>

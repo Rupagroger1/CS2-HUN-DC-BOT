@@ -3,15 +3,14 @@
 //
 // A bot a naplóból számolja a párbajokat (arenaRatings.js), és a friss eredményeket a memóriában tartja: a plugin
 // FeedSeconds másodpercenként lekéri (GET <ApiBase>/duels?after=<sorszám>), és mindkét játékosnak kiírja:
-//   [ CS2-HUN ] ELO: 1017 [+8 győzelem · +1 fejlövés · +2 sorozat] · Ленгер ellen
-//   [ CS2-HUN ] ELO: 984 [−8 vereség · −1 fejlövés] · Rupa ellen
-// 2026-12-08 óta a győzelmi sorozatot is (ELO nélkül; kihirdetés és kredit, Arena/Streak.cs).
-// ELO 4 (2026-12-15): a pont tizedesre pontos, tizedesvesszővel (DuelPointsText.cs), mellette a saját esély és, ha az
-// ellenfél még új, hogy kalibrálódik:
-//   [ CS2-HUN ] Győzelem Rupa ellen · +7,6 ELO · fejlövés +1 · esély 50% · ELO-d: 1008
-//   [ CS2-HUN ] Vereség Ленгер ellen · −0,4 ELO · esély 7% · ellenfeled még kalibrálódik · ELO-d: 991
-// Ha a napi párkorlát miatt, vagy mert a vesztes AFK volt (ELO 2, DuelWatch.cs), a párbaj nem számított, azt írja ki. A
-// táblán lévő ELO-t is azonnal frissíti.
+//   [ CS2-HUN ] Győzelem Rupa ellen · 1008 ELO (+8,6) · ebben +1 fejlövés
+//   [ CS2-HUN ] Vereség Ленгер ellen · 991 ELO (−0,4) · 7% esélyed volt
+// A pont tizedesre pontos (ELO 4, 2026-12-15; DuelPointsText.cs), a zárójelben a teljes változás. 2026-12-22 óta egyetlen,
+// egy sorba férő szöveg (docs/chat-uzenetek.md): a megjegyzésekből annyi, ami még kifér, fontossági sorrendben (az első
+// ELO-d; bónusz; feladás; az esély, csak ha feltűnő; az ellenfél új). A feladásról és a tétlen ellenfélről nincs külön sor.
+// 2026-12-08 óta a győzelmi sorozat is itt jön (ELO nélkül; kihirdetés és kredit, Arena/Streak.cs).
+// Ami nem számított (napi párkorlát vagy túl egyoldalú pár), arról páronként félóránként egy sor; a tétlen vesztes párbajáról
+// csak a győztes kap sort (a tétlen a szünetkor úgyis megtudja, DuelWatch.cs). A táblán lévő ELO-t is azonnal frissíti.
 //
 // Az első kéréskor csak a sorszámot veszi át (régi párbajokat nem ír ki); ha a bot újraindult (más „boot”), elölről
 // számol. Ha a bot nem válaszol, egyszer figyelmeztet a naplóban, és később újrapróbálja.
@@ -179,66 +178,53 @@ public sealed partial class CS2HUNPlugin
         var players = HumanPlayers().ToList();
         var winner = players.FirstOrDefault(p => p.SteamID.ToString() == duel.Winner);
         var loser = players.FirstOrDefault(p => p.SteamID.ToString() == duel.Loser);
-        var winnerName = winner?.PlayerName ?? duel.WinnerName ?? "?";
-        var loserName = loser?.PlayerName ?? duel.LoserName ?? "?";
+        var winnerName = ChatText.Name(winner?.PlayerName ?? duel.WinnerName);
+        var loserName = ChatText.Name(loser?.PlayerName ?? duel.LoserName);
 
-        // A nem számító párbaj is egyetlen rövid ELO-sor, mint a többi (a tulajdonos, 2026-12-09: tisztább chat).
+        // Feladás volt-e (DuelWatch.cs, TryForfeit): a megjegyzés csak ehhez a párbajhoz tartozik, akkor is, ha nem számított.
+        var forfeit = _forfeits.Remove((duel.Winner, duel.Loser), out var forfeitAt) && NowMs - forfeitAt < ForfeitNoteMs;
+
         if (duel.Afk)
         {
-            winner?.PrintToChat(Msg("cs2hun.duel_afk_win", duel.WinnerElo, loserName));
-            loser?.PrintToChat(Msg("cs2hun.duel_afk_loss", duel.LoserElo));
+            winner?.PrintToChat(Msg("cs2hun.duel_afk", loserName));
             return;
         }
         if (!duel.Rated)
         {
-            // ELO 3: a farmolás elleni szabály (24 órán vagy 7 napon belül legalább 10 párbajból 80% ugyanazé): ilyenkor
-            // egyik irányban sem mozdul az ELO. A túl nagy különbség ('gap', 2026-12-09 – 12-15) az ELO 4 óta számít,
-            // tizedes ponttal; a szöveg csak a régebbi bot miatt marad.
-            var key = duel.UnratedReason switch
+            // ELO 3: a farmolás elleni szabály (24 órán vagy 7 napon belül legalább 10 párbajból 80% ugyanazé), vagy a napi
+            // párkorlát: ilyenkor egyik irányban sem mozdul az ELO.
+            var key = duel.UnratedReason == "one-sided" ? "cs2hun.duel_unrated_onesided" : "cs2hun.duel_unrated";
+            void Tell(CounterStrikeSharp.API.Core.CCSPlayerController? player, string otherId, string otherName)
             {
-                "one-sided" => "cs2hun.duel_unrated_onesided",
-                "gap" => "cs2hun.duel_unrated_gap",
-                _ => "cs2hun.duel_unrated",
-            };
-            winner?.PrintToChat(Msg(key, duel.WinnerElo, loserName, pairLimit));
-            loser?.PrintToChat(Msg(key, duel.LoserElo, winnerName, pairLimit));
+                if (player == null || !_chatOnce.Try($"unrated:{player.SteamID}:{otherId}", NowMs, UnratedRepeatMs)) return;
+                player.PrintToChat(Msg(key, otherName, pairLimit));
+            }
+            Tell(winner, duel.Loser, loserName);
+            Tell(loser, duel.Winner, winnerName);
             UpdateCachedElo(winner, duel.WinnerElo, duel.WinnerTier, won: true, null);
             UpdateCachedElo(loser, duel.LoserElo, duel.LoserTier, won: false, null);
             return;
         }
 
-        // Külön szöveg a fejlövéshez és a sorozathoz (egy beillesztett színes darab elé a színkódcsere szóközt tenne).
-        var streak = Math.Max(0, duel.StreakBonus);
-        // ELO 4: a pontos (tizedes) érték, ha a bot küldi; régebbi botnál az egész.
-        var winPoints = duel.Points ?? Math.Max(0, duel.Gain - duel.Bonus - streak);
+        // ELO 4: a pontos (tizedes) érték, ha a bot küldi; régebbi botnál az egész. A teljes változás, a bónusszal együtt.
+        var winPoints = duel.Points is double points ? points + duel.Bonus : Math.Max(0, duel.Gain);
         var lossPoints = duel.LossPoints ?? duel.Loss;
-        var win = DuelPointsText.Format(winPoints);
-        // A sor végi megjegyzés (színkód nélküli sima szöveg): a saját esély, és ha az ellenfél még kalibrálódik.
-        var winnerNote = DuelNote(duel.Chance, won: true, opponentCalibrating: duel.LoserCalibrating);
-        var loserNote = DuelNote(duel.Chance, won: false, opponentCalibrating: duel.WinnerCalibrating);
-        // A stílusbónuszok (késes ölés, noscope, tiszta győzelem) neve egy sima szövegként („késes ölés + tiszta győzelem”).
-        var extra = duel.Bonus > 0 ? BonusLabel(duel.Bonuses) : null;
-        if (extra != null)
-        {
-            winner?.PrintToChat(Msg("cs2hun.duel_win_extra", duel.WinnerElo, win, duel.Bonus, extra, loserName, winnerNote));
-            loser?.PrintToChat(lossPoints > duel.Bonus
-                ? Msg("cs2hun.duel_loss_extra", duel.LoserElo, DuelPointsText.Format(lossPoints - duel.Bonus), duel.Bonus, extra, winnerName, loserNote)
-                : Msg("cs2hun.duel_loss", duel.LoserElo, DuelPointsText.Format(lossPoints), winnerName, loserNote));
-        }
-        else
-        {
-            winner?.PrintToChat((duel.Bonus > 0, streak > 0) switch
-            {
-                (true, true) => Msg("cs2hun.duel_win_bonus_streak", duel.WinnerElo, win, duel.Bonus, streak, loserName, winnerNote),
-                (true, false) => Msg("cs2hun.duel_win_bonus", duel.WinnerElo, win, duel.Bonus, loserName, winnerNote),
-                (false, true) => Msg("cs2hun.duel_win_streak", duel.WinnerElo, win, streak, loserName, winnerNote),
-                _ => Msg("cs2hun.duel_win", duel.WinnerElo, win, loserName, winnerNote),
-            });
-            // A fejlövés +1-ét a vesztes veszíti (ELO 2); ha a 0-s padló miatt kevesebbet veszít, csak az összeg.
-            loser?.PrintToChat(duel.Bonus > 0 && lossPoints > duel.Bonus
-                ? Msg("cs2hun.duel_loss_bonus", duel.LoserElo, DuelPointsText.Format(lossPoints - duel.Bonus), duel.Bonus, winnerName, loserNote)
-                : Msg("cs2hun.duel_loss", duel.LoserElo, DuelPointsText.Format(lossPoints), winnerName, loserNote));
-        }
+        var bonus = duel.Bonus > 0 ? BonusLabel(duel.Bonuses) : null;
+        winner?.PrintToChat(MsgFit(Text("cs2hun.duel_win", loserName, duel.WinnerElo, DuelPointsText.Format(winPoints)),
+            FirstElo(winner),
+            bonus != null ? Text("cs2hun.duel_win_bonus", duel.Bonus, bonus) : null,
+            forfeit ? Text("cs2hun.duel_win_forfeit") : null,
+            ChanceNote(duel.Chance, won: true),
+            duel.LoserCalibrating ? Text("cs2hun.duel_note_new") : null));
+        loser?.PrintToChat(MsgFit(Text("cs2hun.duel_loss", winnerName, duel.LoserElo, DuelPointsText.Format(lossPoints)),
+            FirstElo(loser),
+            // Ha a 0-s padló miatt a bónusznál kevesebbet veszít, a bónuszt nem nevezzük meg.
+            bonus != null && lossPoints > duel.Bonus ? Text("cs2hun.duel_loss_bonus", duel.Bonus, bonus) : null,
+            forfeit ? Text("cs2hun.duel_loss_forfeit") : null,
+            ChanceNote(duel.Chance, won: false),
+            duel.WinnerCalibrating ? Text("cs2hun.duel_note_new") : null));
+        if (winner != null) _mapTally.Add(winner.SteamID, won: true, winPoints);
+        if (loser != null) _mapTally.Add(loser.SteamID, won: false, lossPoints);
 
         // Ranglépés (Arena/RankUp.cs): a bot küldi a párbaj előtti rangot is; régebbi bot esetén a tárolt rang.
         var before = duel.WinnerTierBefore ?? (winner != null && _stats.TryGetValue(winner.SteamID, out var old) ? old.Tier : null);
@@ -252,25 +238,25 @@ public sealed partial class CS2HUNPlugin
         ShowStreak(duel, winner, winnerName, loserName);
     }
 
-    // A chatsor végi megjegyzés: „ · esély 93%”, és ha az ellenfél még kalibrálódik (új játékos), az is; üres, ha a bot nem
-    // küldte (régebbi bot).
-    private string DuelNote(double? winnerChance, bool won, bool opponentCalibrating)
-    {
-        var chance = DuelPointsText.OwnChancePercent(winnerChance, won);
-        return DuelPointsText.Note(
-            chance is int percent ? Localizer["cs2hun.duel_note_chance", percent].Value : null,
-            opponentCalibrating ? Localizer["cs2hun.duel_note_calibrating"].Value : null);
-    }
+    private const long UnratedRepeatMs = 30 * 60_000;
 
-    // A bónusz részeinek neve; null, ha csak fejlövés volt (arra a régi, külön szöveg való) vagy a bot nem küldte.
-    private string? BonusLabel(DuelBonuses? bonuses)
+    // Aki ma járt itt először: az első értékelt párbaja után egyszer.
+    private string? FirstElo(CounterStrikeSharp.API.Core.CCSPlayerController player) =>
+        _newcomers.Remove(player.SteamID) ? Text("cs2hun.duel_first_elo") : null;
+
+    // Az esély a párbaj előtt, csak ha feltűnő (DuelPointsText.Notable); null, ha nem az, vagy a bot nem küldte.
+    private string? ChanceNote(double? winnerChance, bool won) =>
+        DuelPointsText.OwnChancePercent(winnerChance, won) is int percent && DuelPointsText.Notable(percent)
+            ? Text("cs2hun.duel_note_chance", percent) : null;
+
+    // A bónusz részeinek neve; régebbi botnál (nem küldi a részeket) a bónusz a fejlövésé.
+    private string BonusLabel(DuelBonuses? bonuses)
     {
-        if (bonuses == null || bonuses.Knife + bonuses.Noscope + bonuses.Flawless <= 0) return null;
         var parts = new List<string>();
-        if (bonuses.Knife > 0) parts.Add(Localizer["cs2hun.bonus_knife"].Value);
-        if (bonuses.Noscope > 0) parts.Add(Localizer["cs2hun.bonus_noscope"].Value);
-        if (bonuses.Headshot > 0) parts.Add(Localizer["cs2hun.bonus_headshot"].Value);
-        if (bonuses.Flawless > 0) parts.Add(Localizer["cs2hun.bonus_flawless"].Value);
+        if (bonuses?.Knife > 0) parts.Add(Text("cs2hun.bonus_knife"));
+        if (bonuses?.Noscope > 0) parts.Add(Text("cs2hun.bonus_noscope"));
+        if (bonuses == null || bonuses.Headshot > 0) parts.Add(Text("cs2hun.bonus_headshot"));
+        if (bonuses?.Flawless > 0) parts.Add(Text("cs2hun.bonus_flawless"));
         return string.Join(" + ", parts);
     }
 

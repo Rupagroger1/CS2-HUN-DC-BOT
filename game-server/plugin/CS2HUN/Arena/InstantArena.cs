@@ -1338,6 +1338,8 @@ public sealed partial class CS2HUNPlugin
         NoteTestEnd(ids);
         After(delay, () => ArenaSafely(() =>
         {
+            // Két párbaj között, ha épp ideje van: egy tipp (Chat.cs).
+            foreach (var id in ids) OfferTip(id);
             foreach (var id in ids) _returning.Remove(id);
             foreach (var id in ids)
             {
@@ -1490,8 +1492,18 @@ public sealed partial class CS2HUNPlugin
         {
             if (player is not { IsValid: true, IsBot: false }) continue;
             StopCenter(player);
-            player.PrintToChat(Msg(timeUp ? "cs2hun.arena_map_vote" : "cs2hun.arena_rtv_vote"));
+            ShowMapTally(player);
         }
+        // A kattintható szavazás fejléce és a pályák sora (PanoramaVote.cs) mindent elmond; külön sor csak akkor, ha az nem
+        // indult el (2026-12-22-ig ugyanarról a szavazásról a RockTheVote és a CS2HUN is írt, összesen öt sort).
+        AfterThisMap(2f, () => ArenaSafely(() =>
+        {
+            if (_mapVoteSince <= 0 || _panoramaVoteOpen) return;
+            foreach (var player in ArenaPlayers())
+            {
+                if (player is { IsValid: true, IsBot: false }) player.PrintToChat(Msg("cs2hun.arena_map_vote"));
+            }
+        }));
     }
 
     private void ResumeAfterMapVote(float minutes, string message)

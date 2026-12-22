@@ -1,22 +1,6 @@
 {
   "PrintToCenterHtml": false,
   "WelcomeMessage": null,
-  "Ads": [
-    {
-      "Interval": 300,
-      "Messages": [
-        { "Chat": "{SILVER}[ {LIME}CS2-HUN {SILVER}] {GOLD}Skinek:{DEFAULT} fegyver a kézben, aztán {LIME}!ws{DEFAULT} · kés: {LIME}!knife{DEFAULT} · kesztyű: {LIME}!gloves{DEFAULT} · minden: {LIME}cs2hun.hu/skins" },
-        { "Chat": "{SILVER}[ {LIME}CS2-HUN {SILVER}] {GOLD}Fegyverek:{DEFAULT} válaszd ki, mivel és milyen körökben játszol: {LIME}!guns" },
-        { "Chat": "{SILVER}[ {LIME}CS2-HUN {SILVER}] {GOLD}Párbajkérés:{DEFAULT} {LIME}!párbaj <név>{DEFAULT} · elfogadás: {LIME}!párbaj{DEFAULT} · ez is számít az ELO-ba" },
-        { "Chat": "{SILVER}[ {LIME}CS2-HUN {SILVER}] {GOLD}ELO:{DEFAULT} {LIME}!elo{DEFAULT} · {LIME}!top{DEFAULT} · {LIME}cs2hun.hu/1v1{DEFAULT} · minden parancs: {LIME}!parancsok" },
-        { "Chat": "{SILVER}[ {LIME}CS2-HUN {SILVER}] {GOLD}Pályaváltás:{DEFAULT} {LIME}rtv{DEFAULT} · pálya ajánlása: {LIME}nominate <pálya>" },
-        { "Chat": "{SILVER}[ {LIME}CS2-HUN {SILVER}] {GOLD}Kisebb késés:{DEFAULT} Beállítások → Játék → {LIME}Buffering to smooth over packet loss: None{DEFAULT} · részletek: {LIME}cs2hun.hu/1v1#keses" },
-        { "Chat": "{SILVER}[ {LIME}CS2-HUN {SILVER}] {GOLD}Szünet:{DEFAULT} {LIME}!afk{DEFAULT} – addig nem kapsz ellenfelet · sérülten kilépni vereség" },
-        { "Chat": "{SILVER}[ {LIME}CS2-HUN {SILVER}] {GOLD}Discord:{DEFAULT} {LIME}discord.gg/cs2hun{DEFAULT} · fiók összekötése: {LIME}/párosítás{DEFAULT} · hibát {LIME}Zsoltnak{DEFAULT} jelezz" },
-        { "Chat": "{SILVER}[ {LIME}CS2-HUN {SILVER}] {GOLD}Kedvencek:{DEFAULT} add hozzá a szervert: {LIME}136.243.151.176:60500" },
-        { "Chat": "{SILVER}[ {LIME}CS2-HUN {SILVER}] {GOLD}Támogatás:{DEFAULT} VIP vagy egyszeri támogatás: {LIME}cs2hun.hu/tamogatas" }
-      ]
-    }
-  ],
+  "Ads": [],
   "DefaultLang": "HU"
 }

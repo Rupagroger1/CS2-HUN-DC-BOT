@@ -228,7 +228,9 @@ public sealed partial class CS2HUNPlugin
             return;
         }
         var steamId = player.SteamID;
-        player.PrintToChat(Msg("cs2hun.skin_selected", label));
+        UsedFeature(player, "ws");
+        // Ha gyorsan többet is kipróbál, csak az utolsóról jön sor.
+        TellSettled(player, "skin", 1.2f, _ => Msg("cs2hun.skin_selected", ChatText.Name(label, 48)));
         Task.Run(async () =>
         {
             try
