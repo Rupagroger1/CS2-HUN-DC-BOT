@@ -1,18 +1,19 @@
 /* CS2 HUN – a főoldal (2026-12-21, teljes megújítás). Sötét nyitókép a tagokból álló térképpel, alatta a három projekt
-   teljes képernyős sávja a zászló színeiben. A pontokat a dots.js rajzolja egyetlen, a képernyőhöz ragadó vászonra; a sávok
+   teljes képernyős sávja a zászló színeiben. A pontokat a dots.js rajzolja egyetlen, a tartalommal görgő vászonra; a sávok
    háttere a vászon alatt, a szövegük fölötte van. A közös elemek (gombok, sávszínek, .slot) a styles.css-ben. */
 
 main[data-field] {
   position: relative;
 }
 
+/* A vászon a képernyőnél kicsit magasabb (140%), a tartalommal együtt görög (a böngésző görgeti, nem a szkript), és a dots.js csak akkor
+   teszi arrébb, amikor a képernyő a széléhez ér. Így görgetés közben nincs képkockánkénti újrarajzolás. */
 main[data-field] > .field {
-  position: sticky;
-  inset: 0 auto auto 0;
-  height: 100vh;
-  height: 100lvh;
-  margin-bottom: -100vh;
-  margin-bottom: -100lvh;
+  inset: 0 0 auto 0;
+  height: 140vh;
+  height: 140lvh;
+  max-height: 100%;
+  will-change: transform;
 }
 
 .hero__inner,

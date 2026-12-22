@@ -2109,15 +2109,15 @@ html[data-motion="off"] *::after {
 }
 
 ::view-transition-old(root) {
-  animation: vt-out 0.18s var(--ease) both;
+  animation: vt-out 0.12s var(--ease) both;
 }
 
 ::view-transition-new(root) {
-  animation: vt-in 0.36s var(--ease-out) both;
+  animation: vt-in 0.24s var(--ease-out) both;
 }
 
 ::view-transition-group(band) {
-  animation-duration: 0.45s;
+  animation-duration: 0.32s;
   animation-timing-function: var(--ease-out);
 }
 

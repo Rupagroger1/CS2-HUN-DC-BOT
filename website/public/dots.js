@@ -565,13 +565,20 @@
       this.visible = false;
       this.raf = 0;
       this.last = 0;
+      // Csak akkor kell pontonként számolni, ha valami tényleg mozog; görgetéskor elég újrarajzolni (a vászon eltolva).
+      this.animating = false;
+      this.scrollY = window.scrollY;
       this.frame = this.frame.bind(this);
     }
 
     // Az élő létszámok (a főoldalon): hány pont legyen, és ebből mennyi világos (online), mennyi piros (hangban).
+    // Ha semmi sem változott (a 30 másodperces frissítések többsége), nem nyúl a pontokhoz.
     setCrowd({ members, online, voice }) {
-      this.crowd = { online: clamp(online ?? 0, 0, members), voice: clamp(voice ?? 0, 0, members) };
+      const crowd = { online: clamp(online ?? 0, 0, members), voice: clamp(voice ?? 0, 0, members) };
       const count = clamp(Math.round(members), 200, 20000);
+      const same = count === this.count && crowd.online === this.crowd?.online && crowd.voice === this.crowd?.voice;
+      this.crowd = crowd;
+      if (same) return;
       if (count !== this.count) this.allocate(count);
       if (this.active >= 0) this.assign(this.active, { move: false });
     }
@@ -579,7 +586,7 @@
     allocate(count) {
       const old = this.dots;
       const dots = {};
-      for (const key of ['x', 'y', 'vx', 'vy', 'tx', 'ty', 'size', 'toSize', 'wait', 'stiff', 'depth', 'alpha']) dots[key] = new Float32Array(count);
+      for (const key of ['x', 'y', 'vx', 'vy', 'tx', 'ty', 'jx', 'jy', 'size', 'toSize', 'wait', 'stiff', 'depth', 'alpha']) dots[key] = new Float32Array(count);
       dots.tone = new Uint8Array(count);
       dots.toTone = new Uint8Array(count);
       // Véletlen, de állandó sorrend: ebből kerül ki, melyik pont az online és melyik a hangban lévő tag.
@@ -593,6 +600,9 @@
         if (from >= 0) for (const key of ['x', 'y', 'size', 'alpha', 'tone']) dots[key][i] = old[key][from];
         dots.stiff[i] = 26 + Math.random() * 30;
         dots.depth[i] = Math.random();
+        // Pontonként állandó kis eltérés a rácstól: így egy újraigazítás (move: false) ugyanoda teszi a pontot, nem rezzen meg.
+        dots.jx[i] = Math.random() - 0.5;
+        dots.jy[i] = Math.random() - 0.5;
       }
       this.count = count;
       this.dots = dots;
@@ -607,8 +617,12 @@
       const layer = this.layer.getBoundingClientRect();
       const { scene } = this;
       this.top = host.top + window.scrollY;
-      this.sticky = getComputedStyle(this.layer).position === 'sticky';
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      this.hostHeight = host.height;
+      // Vándorló vászon (a főoldal): a mezőnél alacsonyabb, a tartalommal együtt görög, és csak akkor ugrik arrébb, amikor a
+      // képernyő a széléhez ér. Így görgetéskor nem kell képkockánként újrarajzolni, és a pontok nem késnek a szöveg mögött.
+      this.roam = layer.height < host.height - 1;
+      this.anchor = null;
+      const dpr = Math.min(window.devicePixelRatio || 1, this.roam ? 1.5 : 2);
       const width = Math.round(layer.width);
       const height = Math.round(layer.height);
       if (width !== scene.width || height !== scene.height || dpr !== scene.dpr) {
@@ -660,13 +674,14 @@
       } else if (this.line.length !== count) {
         this.line = Array.from({ length: count }, (_, i) => i);
       }
+      const before = move ? null : { tx: dots.tx.slice(), ty: dots.ty.slice(), size: dots.toSize.slice(), tone: dots.toTone.slice() };
       for (let n = 0; n < count; n += 1) {
         const i = this.line[n];
-        dots.tx[i] = place.x + shape.x[n] * place.w + (Math.random() - 0.5) * jitter;
-        dots.ty[i] = place.y + shape.y[n] * place.h + (Math.random() - 0.5) * jitter;
+        dots.tx[i] = place.x + shape.x[n] * place.w + dots.jx[i] * jitter;
+        dots.ty[i] = place.y + shape.y[n] * place.h + dots.jy[i] * jitter;
         dots.toSize[i] = base * shape.size[n];
         dots.toTone[i] = shape.tone[n];
-        dots.wait[i] = move ? Math.random() * 0.12 + (n / count) * 0.22 : Math.random() * 0.4;
+        dots.wait[i] = move ? Math.random() * 0.12 + (n / count) * 0.22 : 0;
       }
       if (crowd) {
         for (let n = 0; n < count; n += 1) {
@@ -677,8 +692,19 @@
           else if (n >= crowd.online) dots.toSize[i] = base * 0.86;
         }
       }
+      if (before) {
+        // Igazításnál csak a ténylegesen változó pontok mozdulnak (kis késéssel, hogy ne egyszerre); ha egy sem, nincs animáció.
+        let changed = 0;
+        for (let i = 0; i < count; i += 1) {
+          if (dots.tx[i] !== before.tx[i] || dots.ty[i] !== before.ty[i] || dots.toSize[i] !== before.size[i] || dots.toTone[i] !== before.tone[i]) {
+            dots.wait[i] = Math.random() * 0.4;
+            changed += 1;
+          }
+        }
+        if (!changed && !this.frozen) return;
+      }
       if (this.frozen) this.snap();
-      this.wake();
+      this.wake(true);
     }
 
     snap() {
@@ -729,7 +755,7 @@
         dots.vx[i] += (dx / d) * push;
         dots.vy[i] += (dy / d) * push;
       }
-      this.wake();
+      this.wake(true);
     }
 
     step(dt) {
@@ -786,7 +812,7 @@
 
     // Melyik ábra van a képernyő közepéhez legközelebb.
     nearest() {
-      const middle = window.scrollY + window.innerHeight * 0.5 - this.top;
+      const middle = this.scrollY + window.innerHeight * 0.5 - this.top;
       let best = 0;
       let distance = Infinity;
       this.places.forEach((place, i) => {
@@ -796,10 +822,34 @@
       return best;
     }
 
+    // A vándorló vászon új helye, ha a képernyő a széléhez közel ért (különben null: marad, ahol van).
+    nextAnchor() {
+      if (!this.roam) return null;
+      const height = this.scene.height;
+      const view = window.innerHeight;
+      const top = this.scrollY - this.top;
+      const pad = Math.max(0, (height - view) / 2);
+      const max = Math.max(0, this.hostHeight - height);
+      const at = this.anchor;
+      if (at !== null) {
+        const above = top - at;
+        const below = at + height - (top + view);
+        if ((above >= pad / 3 || at <= 0) && (below >= pad / 3 || at >= max)) return null;
+      }
+      // A tartalék nagyobbik része a görgetés irányába kerül.
+      const next = clamp(Math.round(top - pad * 2 * (this.up ? 0.75 : 0.25)), 0, max);
+      return next === at ? null : next;
+    }
+
     place() {
       const { scene } = this;
       scene.x = 0;
-      scene.y = this.sticky ? Math.max(0, window.scrollY - this.top) : 0;
+      const next = this.nextAnchor();
+      if (next !== null) {
+        this.anchor = next;
+        this.layer.style.transform = `translate3d(0, ${next}px, 0)`;
+      }
+      scene.y = this.roam ? this.anchor : 0;
     }
 
     frame(now) {
@@ -817,7 +867,7 @@
         }
       }
       let moving = false;
-      if (!this.frozen) {
+      if (!this.frozen && this.animating) {
         moving = this.step(dt);
         const { scene, pointer, gainTo } = this;
         const ease = Math.min(1, dt * 6);
@@ -835,11 +885,16 @@
       this.place();
       this.render(this.scene, this.data, this.dirty);
       this.dirty = false;
-      if (moving) this.wake();
-      else this.last = 0;
+      if (moving) this.wake(true);
+      else {
+        this.animating = false;
+        this.last = 0;
+      }
     }
 
-    wake() {
+    // animate: pontonként is számolni kell (új ábra, lövés, egér). Nélküle (görgetés) csak újrarajzol, ha a vászon arrébb kerül.
+    wake(animate = false) {
+      if (animate) this.animating = true;
       if (this.raf || !this.visible) return;
       if (!this.last) this.last = performance.now();
       this.raf = requestAnimationFrame(this.frame);
@@ -849,7 +904,7 @@
     focus(tone) {
       for (let i = 0; i < 6; i += 1) this.gainTo[i] = tone === null || i === tone ? 1 : 0.16;
       if (this.frozen) this.scene.gain.set(this.gainTo);
-      this.wake();
+      this.wake(true);
     }
 
     // A pontok csak akkor készülnek el, ha a betűk és a képek is megvannak.
@@ -863,6 +918,7 @@
     }
 
     start() {
+      this.scrollY = window.scrollY;
       this.measure();
       this.active = this.nearest();
       const intro = this.fresh && !this.frozen;
@@ -874,7 +930,14 @@
         this.visible = entries.at(-1).isIntersecting;
         if (this.visible) this.wake();
       }, { rootMargin: '80px 0px' }).observe(this.host);
-      window.addEventListener('scroll', () => this.wake(), { passive: true });
+      window.addEventListener('scroll', () => {
+        const y = window.scrollY;
+        if (y === this.scrollY) return;
+        this.up = y < this.scrollY;
+        this.scrollY = y;
+        // Képkocka csak akkor kell, ha új ábra jön (a főoldal fejezetei), vagy a vándorló vászonnak arrébb kell ugrania.
+        if ((this.slots.length > 1 && this.nearest() !== this.active) || this.nextAnchor() !== null) this.wake();
+      }, { passive: true });
       document.addEventListener('visibilitychange', () => { if (!document.hidden) this.wake(); });
 
       let pending = 0;
@@ -882,6 +945,7 @@
         cancelAnimationFrame(pending);
         pending = requestAnimationFrame(() => {
           const before = JSON.stringify(this.places);
+          this.scrollY = window.scrollY;
           this.measure();
           if (JSON.stringify(this.places) !== before) this.assign(this.active, { move: false });
           this.wake();
@@ -893,9 +957,11 @@
       this.slots.forEach((slot) => {
         observer.observe(slot);
         // Az élő adat átírhatja az ábrát (például hány hely van betöltve).
-        new MutationObserver(() => {
-          if (this.slots[this.active] === slot) this.assign(this.active);
-        }).observe(slot, { attributes: true, attributeFilter: ['data-dots', 'data-values', 'data-filled', 'data-size', 'data-text'] });
+        // Az élő adat 30 másodpercenként ugyanazt az értéket is visszaírja: csak valódi változásra rendeződnek át a pontok.
+        new MutationObserver((records) => {
+          if (this.slots[this.active] !== slot) return;
+          if (records.some((record) => record.oldValue !== slot.getAttribute(record.attributeName))) this.assign(this.active);
+        }).observe(slot, { attributes: true, attributeOldValue: true, attributeFilter: ['data-dots', 'data-values', 'data-filled', 'data-size', 'data-text'] });
       });
       new MutationObserver(() => {
         const count = clamp(Number(this.host.dataset.count) || this.count, 100, 8000);
@@ -919,11 +985,11 @@
         host.addEventListener('pointermove', (event) => {
           at(event);
           pointer.on = true;
-          this.wake();
+          this.wake(true);
         }, { passive: true });
         host.addEventListener('pointerleave', () => {
           Object.assign(pointer, { on: false, shiftX: 0, shiftY: 0 });
-          this.wake();
+          this.wake(true);
         });
       }
       host.addEventListener('pointerdown', (event) => {
