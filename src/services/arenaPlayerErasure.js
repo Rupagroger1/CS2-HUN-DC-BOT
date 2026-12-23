@@ -114,7 +114,14 @@ async function runErasure(client, request, { now = Date.now() } = {}) {
     } catch (error) {
       console.warn(`1v1 adattörlés (${request.id}): a heti királyok közül nem sikerült kivenni: ${error.message}`);
     }
-    state = { at: now, db: counts, kings, website: 'pending' };
+    // A játékosjelentések (arenaReports.js): a róla szólók a kártyájukkal együtt, a sajátjaiban a neve és a SteamID-je.
+    let reports = 0;
+    try {
+      reports = await client?.arenaReports?.forget(request.steamId64) ?? 0;
+    } catch (error) {
+      console.warn(`1v1 adattörlés (${request.id}): a jelentésekből nem sikerült kivenni: ${error.message}`);
+    }
+    state = { at: now, db: counts, kings, reports, website: 'pending' };
     await setJsonState(key, state);
     console.log(`1v1 adattörlés (${request.id}): adatbázis kész – ELO-sor ${counts.players}, szezoneredmény `
       + `${counts.seasonResults}, játékidő ${counts.playtime}, Steam-összekötés ${counts.links}, névtelenített párbaj `

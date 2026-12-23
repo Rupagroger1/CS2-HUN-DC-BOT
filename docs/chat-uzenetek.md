@@ -97,8 +97,9 @@ bot nem tudja, senkit nem nevez újnak.
 | --- | --- | --- | --- |
 | hirdetések 5 percenként | óra szerint | mindenkinek | **törölve** (`Advertisement.json`: `Ads: []`) |
 | „Tipp: …” | két párbaj között; belépés után 4 perccel, aztán 10 percenként legfeljebb egy | akinek érdekes | **új**, a hirdetések helyett |
+| „Csalóval vagy szabályszegővel találkoztál? Írd be: /report” | két párbaj között; belépés után 8 perccel, aztán 25 percenként | aki még nem használta | **új** (2026-12-23, [jatekosjelentes.md](jatekosjelentes.md)); a `!tippek` nem kapcsolja ki |
 | ünnepi köszöntés | télen, az első tipp helyén | játékosonként egyszer | átalakult: eddig 15 percenként mindenkinek |
-| `!help` | parancs | neki | átalakult: 11 sor helyett 6–7, témák szerint |
+| `!help` | parancs | neki | átalakult: 11 sor helyett 7–9, témák szerint |
 | „Mentve: 18/19 fegyver és kör be · a következő párbajtól” | `!guns` | neki | átalakult: a kattintások után egy sor |
 | „Kiválasztottad: …”, „Weboldalon mentett skinjeid …” | skinválasztás | neki | átalakult: az utolsóról egy, illetve 2 percenként egy |
 
@@ -111,6 +112,7 @@ támogatásról VIP és admin nem. A `!tippek` ki- és bekapcsolja (a szerver ú
 | Üzenet | Kinek | Döntés |
 | --- | --- | --- |
 | kitiltás, kirúgás, némítás, figyelmeztetés | mindenkinek és az érintettnek | marad; a nevek aranyak, az ok a halvány elválasztó után |
+| „Jelentés: Név · Csalás” | a fent lévő adminoknak | **új** (2026-12-23): ha valaki a `/report`-tal jelentett |
 | az újraindítás visszaszámlálása | mindenkinek | marad (a tulajdonos kérése) |
 | root próbaparancsok (`!proba`, `!ikonteszt`, `!arnyek` beállításai) | aki beírta | marad |
 

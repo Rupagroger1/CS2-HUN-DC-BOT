@@ -151,7 +151,7 @@ public sealed partial class CS2HUNPlugin
 
     // Akik most a menüt nézik (vagy a párbajuk végén rögtön kinyílik nekik): nem kapnak ellenfelet.
     private HashSet<ulong> HudMenuHold() =>
-        _hudSeats.Values.Where(s => s.Menu != null || s.MenuLater != null).Select(s => s.Owner).ToHashSet();
+        _hudSeats.Values.Where(s => s.Menu != null || s.MenuLater != null).Select(s => s.Owner).Concat(ReportHold()).ToHashSet();
 
     // Hány csapatban lévő ember van már egy ideje a menüben: a páratlan létszám botjához (FillBot).
     private int HudMenuAway(long now)
@@ -202,6 +202,11 @@ public sealed partial class CS2HUNPlugin
                 return HudMenu.Me(HudLine, HudMeOf(id) ?? new HudMe(null, null, null, 0, 0), Config.SkillGroupElo, paused);
             case HudPage.Help:
                 return HudMenu.Help(HudLine, paused);
+            case HudPage.ReportReason when DraftOf(player.SteamID) is { Target: { } target }:
+                return HudMenu.ReportReason(HudLine, target.Name, paused);
+            case HudPage.Report:
+            case HudPage.ReportReason:
+                return HudMenu.Report(HudLine, DraftOf(player.SteamID)?.Choices ?? NewReportDraft(player).Choices, LastOpponentOf(id), paused);
             default:
                 return HudMenu.Guns(HudLine, ArenaWeapons.Categories(ArenaRounds), HudCategoryName, ItemName,
                     key => HudIds.WeaponIcon(ArenaRounds.FirstOrDefault(r => ArenaWeapons.PrefKey(r) == key) is { } round ? ArenaWeapons.PrefWeapon(round) : key),
@@ -257,9 +262,23 @@ public sealed partial class CS2HUNPlugin
                     if (player.IsValid) player.ExecuteClientCommandFromServer(run.Command);
                 }));
                 return;
+            case HudAction.Open { Page: HudPage.Report }:
+                if (!MayReport(player, NowMs)) return;
+                // Máshonnan nyitva új jelentés; az okoktól visszalépve ugyanaz.
+                if (menu.Page != HudPage.ReportReason) NewReportDraft(player);
+                GoToPage(menu, HudPage.Report);
+                break;
             case HudAction.Open open:
                 GoToPage(menu, open.Page);
                 break;
+            case HudAction.Reported reported:
+                if (ChooseReported(player.SteamID, reported.Player)) GoToPage(menu, HudPage.ReportReason);
+                break;
+            case HudAction.Reason reason:
+                // Előbb bezárul: a leíráshoz a chat kell, és a visszajelzés is oda jön.
+                CloseHudMenu(player);
+                PickReason(player, reason.Id);
+                return;
             case HudAction.WeaponSkins weapon:
                 GoToPage(menu, HudPage.SkinList, weapon.Defindex);
                 break;

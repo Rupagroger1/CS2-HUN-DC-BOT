@@ -895,6 +895,7 @@ function arenaPromoText(rawAddress, status = null) {
 module.exports = {
   arenaPromoText,
   ArenaServerService,
+  WEAPONS,
   formatPlayerCount,
   cleanName,
   plainPlayerName,

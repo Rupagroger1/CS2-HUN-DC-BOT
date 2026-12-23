@@ -258,6 +258,12 @@ internal sealed class TipPicker
     // Belépett (vagy a tipp-számláló még nem indult el).
     public void Arrive(ulong id, long nowMs) => _nextAt[id] = Math.Max(nowMs + FirstMs, _nextAt.GetValueOrDefault(id));
 
+    // Most más sort kapott (ReportReminder): a tipp várjon.
+    public void Delay(ulong id, long nowMs)
+    {
+        if (_nextAt.TryGetValue(id, out var at)) _nextAt[id] = Math.Max(at, nowMs + ReportReminder.GapMs);
+    }
+
     // A következő tipp (a lista sorrendjében), vagy null.
     public string? Next(ulong id, IEnumerable<ChatTip> tips, long nowMs)
     {

@@ -132,6 +132,12 @@ csak a fent lévő adminok látják. Ezt mondd el nekik, ha kérdezik.
 
 ## 10. Csaló vagy szabályszegő – lépésről lépésre
 
+**Ha egy játékos jelenti** (a játékban a `/report` paranccsal), kártya jön a Discord 🗒️┃ticket csatornájába, pinggel; ha épp a
+szerveren vagy, a chatben is kapsz egy sort. „Átveszem”: a többiek látják, hogy foglalkozol vele. Utána az alábbi lépések,
+végül „Megoldva” (írd oda, mi lett az intézkedés) vagy „Alaptalan”. A téves lezárás az „Újranyitás” gombbal visszavonható.
+Az „Alaptalan” a jelentőnél számít (30 nap alatt három után egy hétig nem jelenthet), ezért csak akkor használd, ha megnézted.
+Részletek: [jatekosjelentes.md](jatekosjelentes.md).
+
 1. **Ne szólj rá a chatben.** Írd be: `!hide` – láthatatlan nézőként figyeld (a táblán sem látszol, így nem tudja,
    hogy nézik).
 2. **Figyeld legalább 2–3 percig:** falon át követés, túl gyors célzás, mindig fejlövés, furcsa mozgás.

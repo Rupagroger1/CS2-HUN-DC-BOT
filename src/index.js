@@ -86,6 +86,7 @@ const eventLeaderboard = require('./leaderboards/event');
 const { LEADERBOARD_BUTTON_ID: EVENT_LEADERBOARD_BUTTON_ID } = require('./commands/event');
 const { ArenaWebsiteSync } = require('./services/arenaWebsite');
 const { ArenaPresence } = require('./services/arenaPresence');
+const { ArenaReports } = require('./services/arenaReports');
 const { ArenaSiteStats } = require('./services/arenaSiteStats');
 const { ArenaStreakRewards, ArenaWeeklyKings } = require('./services/arenaStreaks');
 const { withHungarianNames } = require('./services/commandLocales');
@@ -144,6 +145,7 @@ const {
   CREDIT_PAYOUT_INTERVAL_MS,
   CREDIT_PAYOUT_INITIAL_DELAY_MS,
   TICKET_LOG_CHANNEL_ID,
+  ARENA_REPORT_CHANNEL_ID,
   TEMP_VOICE_LOBBY_CHANNEL_ID,
   TEMP_VOICE_CATEGORY_ID,
   TEMP_VOICE_LOG_CHANNEL_ID,
@@ -680,7 +682,7 @@ function shutdown(signal) {
   runtimeState?.stop(signal);
   for (const service of [
     activityStats, commandUsageLog, websiteSync, cardEditor, steamLinkRelay, arenaWebsite, arenaServer, arenaLogReceiver,
-    arenaPresence, arenaChallenges, lfgManager, raidGuard, nukeGuard, backupHealth,
+    arenaPresence, arenaChallenges, arenaReports, lfgManager, raidGuard, nukeGuard, backupHealth,
   ]) {
     try {
       service.stop();
@@ -1465,6 +1467,16 @@ const arenaPresence = new ArenaPresence({ guildId: process.env.GUILD_ID ?? null 
 client.arenaPresence = arenaPresence;
 const arenaSiteStats = new ArenaSiteStats({ ratings: arenaRatings, guildId: process.env.GUILD_ID ?? null });
 client.arenaSiteStats = arenaSiteStats;
+// A játékosok jelentései a szerverről (/report): kártya az adminoknak a 🗒️┃ticket csatornában.
+const arenaReports = new ArenaReports(client, {
+  guildId: process.env.GUILD_ID ?? null,
+  channelId: ARENA_REPORT_CHANNEL_ID,
+  roleIds: SUPPORT_ROLE_IDS,
+  ratings: arenaRatings,
+  presence: arenaPresence,
+  connectUrl: process.env.ARENA_CONNECT_URL,
+});
+client.arenaReports = arenaReports;
 const arenaLogReceiver = new ArenaLogReceiver({
   token: process.env.ARENA_LOG_TOKEN,
   // A Pterodactyl (Cybrancee) a szerver saját portját a SERVER_PORT változóban adja át.
@@ -1479,6 +1491,7 @@ const arenaLogReceiver = new ArenaLogReceiver({
   // A futó kihívások a pluginnak (párosítás) és a jelenlét (ki van a szerveren).
   challenges: arenaChallenges,
   presence: arenaPresence,
+  reports: arenaReports,
 });
 const arenaServer = new ArenaServerService(client, {
   ratings: arenaRatings,
@@ -2062,6 +2075,7 @@ client.once(Events.ClientReady, async (readyClient) => {
   runStartupBackground('Weboldal: élő adat és profilok', () => arenaWebsite.init());
   runStartupBackground('1v1 szerver', () => arenaServer.init());
   runStartupBackground('1v1 napló-fogadó', () => arenaLogReceiver.start());
+  runStartupBackground('1v1 jelentések', () => arenaReports.start());
   runStartupBackground('1v1 játékidő', () => arenaPresence.start());
   runStartupBackground('1v1 párbajnapló takarítása', () => arenaRatings.startRetention());
   runStartupBackground('1v1 ELO-szezon', () => arenaRatings.startSeasonWatch());
@@ -2543,6 +2557,16 @@ client.on(Events.InteractionCreate, async (interaction) => {
       await adminCommand.handleComponent(interaction).catch((error) => {
         if (!isIgnorableInteractionError(error)) {
           console.error(`Admin panel hiba: ${error.message}`);
+        }
+      });
+      return;
+    }
+
+    // Az 1v1 szerverről érkezett jelentések gombjai és űrlapja (services/arenaReports.js).
+    if ((interaction.isButton() || interaction.isModalSubmit()) && arenaReports.isReportInteraction(interaction.customId)) {
+      await arenaReports.handleInteraction(interaction).catch((error) => {
+        if (!isIgnorableInteractionError(error)) {
+          console.error(`1v1 jelentés gomb hiba: ${error.message}`);
         }
       });
       return;

@@ -43,6 +43,7 @@
     <Compile Include="../../game-server/plugin/CS2HUN/MapVoteState.cs" Link="MapVoteState.cs" />
     <Compile Include="../../game-server/plugin/CS2HUN/DuelPointsText.cs" Link="DuelPointsText.cs" />
     <Compile Include="../../game-server/plugin/CS2HUN/ChatRules.cs" Link="ChatRules.cs" />
+    <Compile Include="../../game-server/plugin/CS2HUN/ReportRules.cs" Link="ReportRules.cs" />
     <Compile Include="../../game-server/plugin/CS2HUN/Hud/HudState.cs" Link="HudState.cs" />
     <Compile Include="../../game-server/plugin/CS2HUN/Hud/HudIds.cs" Link="HudIds.cs" />
     <Compile Include="../../game-server/plugin/CS2HUN/Hud/HudViews.cs" Link="HudViews.cs" />

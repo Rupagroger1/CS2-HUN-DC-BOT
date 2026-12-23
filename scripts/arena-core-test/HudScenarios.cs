@@ -148,9 +148,17 @@ internal static class HudScenarios
         check("statisztika: új játékos és a legfelső rang", fresh.Texts["me_next"].StartsWith("Az első") && fresh.Texts["me_rate"] == "–" && top.Texts["me_next"] == "Ennél nincs feljebb.", top.Texts["me_next"]);
         check("menü: szünet közben a gomb „Folytatás”", HudMenu.Render(text, HudMenu.Help(text, true)).Part.Texts["nav_pause_t"] == "Folytatás", "");
 
+        var report = HudMenu.Render(text, HudMenu.Report(text, new ReportTarget[] { new(2, "Matyi"), new(3, "Zoli", Left: true) }, 2, false));
+        check("jelentés: a listában a legutóbbi ellenfél és a kilépett is jelölve", report.Clicks["row_1"].Equals(new HudAction.Reported(2)) && report.Clicks["row_2"].Equals(new HudAction.Reported(3))
+            && report.Part.Texts["row_1_s"] == text("cs2hun.hud_report_last") && report.Part.Texts["row_2_s"] == text("cs2hun.hud_report_left"), "");
+        var why = HudMenu.Render(text, HudMenu.ReportReason(text, "Matyi", false));
+        check("jelentés: minden oknak saját gombja van, és vissza lehet lépni", ReportRules.Reasons.Select((id, i) => why.Clicks[$"row_{i + 1}"].Equals(new HudAction.Reason(id))).All(ok => ok)
+            && why.Clicks["act_1"].Equals(new HudAction.Open(HudPage.Report)) && why.Part.Texts["page_title"].Contains("Matyi"), why.Part.Texts["page_title"]);
+        check("jelentés: a Segítség oldalról is nyílik", HudMenu.Render(text, HudMenu.Help(text, false)).Clicks["act_1"].Equals(new HudAction.Open(HudPage.Report)), "");
+
         // Amelyik gomb nincs kint, annak nincs jelentése (a késve érkező kattintás semmit nem csinál).
         var always = new[] { "nav_", "page_" };
-        foreach (var (name, view) in new[] { ("fegyverek", guns), ("skinlista", last), ("párbaj", duel) })
+        foreach (var (name, view) in new[] { ("fegyverek", guns), ("skinlista", last), ("párbaj", duel), ("jelentés", report), ("jelentés oka", why) })
         {
             var ghost = view.Clicks.Keys.Where(k => !always.Any(k.StartsWith) && !On(view.Part, k, HudIds.Shown)).ToList();
             check($"menü ({name}): csak a látható gombnak van jelentése", ghost.Count == 0, string.Join(", ", ghost));
@@ -238,6 +246,11 @@ internal static class HudScenarios
         }, null, "Matyi", false));
         Menu("menu-statisztika", HudMenu.Me(text, me, Thresholds, false));
         Menu("menu-segitseg", HudMenu.Help(text, true));
+        Menu("menu-jelentes", HudMenu.Report(text, new ReportTarget[]
+        {
+            new(1, "Kovács Bence"), new(2, "Gergő"), new(3, "Matyi"), new(4, "xX_HosszúNevűJátékos_1998_Xx"), new(5, "Zoli"), new(6, "Petra", Left: true),
+        }, 1, false));
+        Menu("menu-jelentes-ok", HudMenu.ReportReason(text, "Kovács Bence", false));
         return list;
     }
 

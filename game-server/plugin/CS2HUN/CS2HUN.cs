@@ -63,6 +63,8 @@ public sealed class CS2HUNConfig : BasePluginConfig
 
     // Személyes tippek a párbajok között (Chat.cs): ritkán, csak akinek érdekes, ugyanaz soha kétszer; !tippek kapcsolja.
     [JsonPropertyName("Tips")] public bool Tips { get; set; } = true;
+    // Az emlékeztető sor a /report parancsról (Reports.cs).
+    [JsonPropertyName("ReportReminder")] public bool ReportReminder { get; set; } = true;
 
     // Nincs bemelegítés: a pálya indulásakor és belépéskor lezárja, ha a CS2 mégis elkezdte (Warmup.cs).
     [JsonPropertyName("SkipWarmup")] public bool SkipWarmup { get; set; } = true;
@@ -243,6 +245,7 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
         LoadRankReveal();
         LoadChatFilter();
         LoadChat();
+        LoadReports();
         LoadWarmupSkip();
         LoadServerWebsite();
         LoadInstantArena();
@@ -768,12 +771,12 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
     // üzemmódban a K4-Arenas parancsai (!guns, !rounds) mások, a !párbaj és a !vissza pedig nincs.
     private static readonly string[] CommandHelpKeys =
     {
-        "cs2hun.help.play_k4", "cs2hun.help.elo", "cs2hun.help.skins", "cs2hun.help.map", "cs2hun.help.other",
+        "cs2hun.help.play_k4", "cs2hun.help.elo", "cs2hun.help.skins", "cs2hun.help.map", "cs2hun.help.report", "cs2hun.help.other",
     };
 
     private static readonly string[] InstantCommandHelpKeys =
     {
-        "cs2hun.help.play", "cs2hun.help.duel", "cs2hun.help.elo", "cs2hun.help.skins", "cs2hun.help.map", "cs2hun.help.other",
+        "cs2hun.help.play", "cs2hun.help.duel", "cs2hun.help.elo", "cs2hun.help.skins", "cs2hun.help.map", "cs2hun.help.report", "cs2hun.help.other",
     };
 
     [ConsoleCommand("css_parancsok", "A szerver parancsai")]
