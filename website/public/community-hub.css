@@ -573,6 +573,19 @@ a.cx-post:hover .cx-post__line {
   opacity: 1;
 }
 
+/* A bot robotja (a Discord-profilképe) a neve mellett. */
+.cx-bottitle {
+  display: flex;
+  align-items: center;
+  gap: clamp(14px, 1.6vw, 24px);
+}
+
+.cx-bottitle img {
+  flex: none;
+  width: clamp(68px, 7.6vw, 112px);
+  height: auto;
+}
+
 .cx-bothead {
   display: flex;
   flex-wrap: wrap;

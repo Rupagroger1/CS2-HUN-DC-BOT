@@ -53,11 +53,11 @@ const PRESETS = {
   },
 };
 // A partnerszervereknek (pl. HUNESZ) küldött változat: ugyanaz a kép, a cím alatt a CS2 HUN logójával (a szerver
-// ikonja, assets/branding/cs2hun-icon-512.png) és a meghívólinkkel, hogy náluk is látsszon, kié az event. A bot nem
+// ikonja, assets/branding/zaszlos/szerverikon.png) és a meghívólinkkel, hogy náluk is látsszon, kié az event. A bot nem
 // használja, ezért az assets/ alá kerül (nem a src/ alá).
 PRESETS['ursus-partner'] = {
   ...PRESETS.ursus,
-  brand: { icon: path.join('branding', 'cs2hun-icon-512.png'), name: 'CS2 HUN', link: 'DISCORD.GG/CS2HUN' },
+  brand: { icon: path.join('branding', 'zaszlos', 'szerverikon.png'), name: 'CS2 HUN', link: 'DISCORD.GG/CS2HUN' },
   output: path.join('event', 'community-event-partner.png'),
 };
 const PRESET = PRESETS[process.argv[2]];

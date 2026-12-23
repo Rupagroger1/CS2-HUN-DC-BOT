@@ -31,7 +31,8 @@ const LINKS = Object.freeze({
 const STEAM_RECEIVER = Object.freeze({ name: 'Rupa', steamId64: '76561198272568412' });
 // A márka pirosa (website/public/styles.css: --red).
 const ACCENT_COLOR = 0xf43f52;
-const FALLBACK_AVATAR_URL = 'https://cdn.discordapp.com/embed/avatars/0.png';
+// A bot profilképe a weboldalról, ha a Discordról nem érhető el.
+const FALLBACK_AVATAR_URL = 'https://cs2hun.hu/img/bot/robot-224.webp';
 
 function linkButton(label, url, emoji) {
   const button = new ButtonBuilder().setStyle(ButtonStyle.Link).setURL(url).setLabel(label);

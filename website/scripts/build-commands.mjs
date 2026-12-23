@@ -274,7 +274,7 @@ const html = `<!doctype html>
   <meta property="og:url" content="${ORIGIN}${PAGE_PATH}">
   <meta property="og:title" content="${esc(SHARE_TITLE)}">
   <meta property="og:description" content="${esc(DESCRIPTION)}">
-  <meta property="og:image" content="${ORIGIN}/img/og-parancsok-7.jpg">
+  <meta property="og:image" content="${ORIGIN}/img/og-parancsok-8.jpg">
   <meta property="og:image:type" content="image/jpeg">
   <meta property="og:image:width" content="2400">
   <meta property="og:image:height" content="1260">
@@ -282,7 +282,7 @@ const html = `<!doctype html>
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="${esc(SHARE_TITLE)}">
   <meta name="twitter:description" content="${esc(DESCRIPTION)}">
-  <meta name="twitter:image" content="${ORIGIN}/img/og-parancsok-7.jpg">
+  <meta name="twitter:image" content="${ORIGIN}/img/og-parancsok-8.jpg">
   <meta name="twitter:image:alt" content="CS2 HUN – Parancsok, nagy perjellel">
 
   <script type="application/ld+json">
@@ -310,7 +310,7 @@ ${JSON.stringify(jsonLd, null, 2)}
           <h1 class="band__title" id="cmd-title">Parancsok</h1>
           <p class="band__lead">Írj egy <code class="code">/</code> jelet a Discord <strong>#bot-parancsok</strong> csatornájába, és válassz a listából. Itt megtalálod, melyik mit csinál.</p>
         </div>
-        <div class="slot" data-dots="slash"></div>
+        <div class="slot" data-dots="bot"><div class="botslash"><img class="botslash__robot" src="/img/bot/robot.webp" alt="" width="768" height="768" decoding="async"></div></div>
       </div>
     </header>
 

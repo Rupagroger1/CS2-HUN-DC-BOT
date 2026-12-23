@@ -17,7 +17,8 @@ const {
 // (website/data/commands.json). Egy konkrét parancsnál a megfelelő kártyára ugrik: a horgony a parancs ékezet nélküli neve.
 const WEBSITE_COMMANDS_URL = 'https://cs2hun.hu/parancsok';
 const ACCENT_COLOR = 0xffb41f;
-const FALLBACK_AVATAR_URL = 'https://cdn.discordapp.com/embed/avatars/0.png';
+// A bot profilképe a weboldalról, ha a Discordról nem érhető el.
+const FALLBACK_AVATAR_URL = 'https://cs2hun.hu/img/bot/robot-224.webp';
 
 // Adminoknak (és a Támogatóknak) szóló parancsok: ezek szándékosan nincsenek a weboldalon, nekik nincs link.
 const STAFF_COMMANDS = new Map([
