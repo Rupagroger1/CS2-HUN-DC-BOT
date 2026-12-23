@@ -1,9 +1,10 @@
 // Saját aréna: a párbaj figyelése (a tulajdonos kérései, 2026-11-10, az átnézés 6., 7. és 11. pontja).
 //
-// - Tétlen játékos (6.): aki a párbajaiban összesen Arena.AfkSeconds (30) másodpercig egyáltalán nem mozdul (nem nyom
-//   gombot, nem fordul, nem lép), szünetre kerül: néző lesz, mint az !afk-kal, és a chatben megtudja, hogyan jöhet
-//   vissza. A párbajok közti várakozás nem számít; bármilyen mozdulat nulláról indítja. Így egy gép elől felállt
-//   játékos nem ad ingyen győzelmet, és nem tartja fel az ellenfeleit.
+// - Tétlen játékos (6.): aki a párbajaiban összesen Arena.AfkSeconds (30) másodpercig semmit nem csinál (nem nyom gombot,
+//   nem fordul), szünetre kerül: néző lesz, mint az !afk-kal, és a chatben megtudja, hogyan jöhet vissza. A párbajok közti
+//   várakozás nem számít; bármilyen bevitel nulláról indítja. Így egy gép elől felállt játékos nem ad ingyen győzelmet, és
+//   nem tartja fel az ellenfeleit. Vissza csak a saját gombnyomása hozza (ArenaIdle.cs: miért nem a nézési irány), és a
+//   szünet a pályaváltáson is átmegy: amíg meg nem nyom valamit, nem kap ellenfelet.
 // - Feladás (7.): aki a párbajban már sérült (az ellenfele eltalálta), és kilép, nézőnek megy (!afk is) vagy megöli
 //   magát (a világ öli meg, pl. leesik), vereséget kap az ELO-ban: a plugin szól a botnak (POST <ApiBase>/duel,
 //   type: forfeit), a bot rögzíti. Csak két ember párbajában; a tétlenség miatti szünet nem feladás.
@@ -25,20 +26,13 @@ namespace CS2HUN;
 
 public sealed partial class CS2HUNPlugin
 {
-    // Ennyi egységnyi elmozdulás vagy fokban ennyi fordulás már mozdulatnak számít.
-    private const float IdleMoveUnits = 24f;
-    private const float IdleTurnDegrees = 3f;
-
     // A párbajokban eddig tétlenül töltött idő (ezredmásodperc), játékosonként; mozdulatnál törlődik.
     private readonly Dictionary<ulong, long> _idleMs = new();
     // Akit a tétlenség miatt a rendszer tett nézőnek: ez nem feladás.
     private readonly HashSet<ulong> _idleMoved = new();
-    // Akik a tétlenség miatt nézők lettek: bármilyen mozdulatra (egér, kattintás, gomb) maguktól visszajönnek
-    // (a tulajdonos kérése, 2026-12-01). Az időpont és az első nézőként látott nézési irány; a !afk-kal szünetelőkre
-    // nem vonatkozik (ők nézni akarnak, a kattintás ott a nézett játékost váltja).
+    // Akik a tétlenség miatt nézők lettek: bármelyik gombra (billentyű, kattintás) maguktól visszajönnek (a tulajdonos kérése,
+    // 2026-12-01). Az !afk-kal szünetelőkre nem vonatkozik (ők nézni akarnak, a kattintás ott a nézett játékost váltja).
     private readonly Dictionary<ulong, IdleBreak> _idleBreak = new();
-    // A nézővé tétel után ennyi ideig nem figyel (a még lenyomva maradt gomb ne hozza vissza azonnal).
-    private const long IdleReturnGraceMs = 1500;
     private readonly string _duelSession = Guid.NewGuid().ToString("N")[..8];
     private int _signalFailures;
 
@@ -50,6 +44,24 @@ public sealed partial class CS2HUNPlugin
         {
             ArenaSafely(() => OnDuelHurt(@event));
             return HookResult.Continue;
+        });
+        // Minden képkockán: egy rövid kattintás a negyedmásodperces ütemben elveszne.
+        RegisterListener<Listeners.OnTick>(() =>
+        {
+            if (_idleBreak.Count > 0) ArenaSafely(SampleIdleBreaks);
+        });
+        // A néző kattintása és ugrása (a nézett játékos, ill. a nézet váltása) parancsként is jöhet (IdleBreak.Command).
+        foreach (var command in new[] { "spec_next", "spec_prev", "spec_mode" })
+        {
+            AddCommandListener(command, (player, _) =>
+            {
+                if (player is { IsValid: true, IsBot: false } && _idleBreak.TryGetValue(ArenaId(player), out var rest)) rest.Command(NowMs, command);
+                return HookResult.Continue;
+            });
+        }
+        RegisterListener<Listeners.OnMapStart>(_ =>
+        {
+            foreach (var rest in _idleBreak.Values) rest.MapChanged(NowMs);
         });
     }
 
@@ -81,16 +93,16 @@ public sealed partial class CS2HUNPlugin
                 try
                 {
                     if (ArenaPlayer(id) is not { IsBot: false, PawnIsAlive: true } player) continue;
-                    if (player.PlayerPawn.Value is not { IsValid: true } pawn || pawn.AbsOrigin is not { } origin) continue;
+                    if (player.PlayerPawn.Value is not { IsValid: true } pawn) continue;
                     var angles = pawn.EyeAngles;
-                    var here = new IdlePose(now, origin.X, origin.Y, origin.Z, angles.X, angles.Y);
-                    if (!duel.Pose.TryGetValue(id, out var start))
+                    var buttons = (ulong)player.Buttons;
+                    if (!duel.Idle.TryGetValue(id, out var start))
                     {
-                        // Az első minta a helyére tétel után: ehhez képest figyeljük a mozdulatot.
-                        duel.Pose[id] = here;
+                        // Az első minta a helyére tétel után: ehhez képest figyeljük, csinál-e valamit.
+                        duel.Idle[id] = new IdleWatch(now, angles.X, angles.Y, buttons);
                         continue;
                     }
-                    if (player.Buttons != 0 || start.Moved(here, IdleMoveUnits, IdleTurnDegrees))
+                    if (start.Moved(now, angles.X, angles.Y, buttons))
                     {
                         duel.Active.Add(id);
                         _idleMs.Remove(id);
@@ -120,7 +132,7 @@ public sealed partial class CS2HUNPlugin
         if (Config.Arena.AfkSeconds <= 0) return;
         foreach (var id in new[] { duel.A, duel.B })
         {
-            if (!IsHumanId(id) || duel.Active.Contains(id) || !duel.Pose.TryGetValue(id, out var start)) continue;
+            if (!IsHumanId(id) || duel.Active.Contains(id) || !duel.Idle.TryGetValue(id, out var start)) continue;
             _idleMs[id] = _idleMs.GetValueOrDefault(id) + Math.Max(0, now - start.At);
         }
     }
@@ -136,7 +148,7 @@ public sealed partial class CS2HUNPlugin
         LeaveArena(id);
         StopDuelCard(player);
         player.ChangeTeam(CsTeam.Spectator);
-        _idleBreak[id] = new IdleBreak(NowMs);
+        _idleBreak[id] = new IdleBreak(NowMs, duel.Idle.GetValueOrDefault(id)?.Buttons ?? 0);
         // Az új panel a visszatérésig kint van, és mindent elmond; a régi doboz 7 mp-ig, ezért mellé chat-sor is.
         if (HudFor(player))
         {
@@ -147,17 +159,35 @@ public sealed partial class CS2HUNPlugin
         HoldCenter(player, IdleCenter(), 7);
     }
 
-    // A szünet panelje (ArenaBanner.Idle): „SZÜNET”, „NEM MOZDULTÁL”, „Mozdulj a folytatáshoz”.
+    // A szünet panelje (ArenaBanner.Idle): „SZÜNET”, „NEM MOZDULTÁL”, „Nyomj meg egy gombot”.
     private string IdleCenter() => ArenaBanner.Idle(Localizer["cs2hun.arena_idle_eyebrow"].Value, Localizer["cs2hun.arena_idle_title"].Value,
         Localizer["cs2hun.arena_idle_hint"].Value);
 
-    // Negyedmásodpercenként (ArenaTick): a tétlenség miatt nézővé tett játékos bármilyen mozdulatára (egér, kattintás,
-    // gomb) visszajön a várakozók közé – nem kell beírnia, hogy !afk, és csapatot sem kell választania.
+    // Minden képkockán: a szünetelők gombjai (a nézői testükön) és a nézési irányuk (csak a naplóba).
+    private void SampleIdleBreaks()
+    {
+        var now = NowMs;
+        foreach (var player in Utilities.GetPlayers())
+        {
+            if (player is not { IsValid: true, IsBot: false, Team: CsTeam.Spectator } || !_idleBreak.TryGetValue(ArenaId(player), out var rest)) continue;
+            // A teste a váltás képkockájában még nem biztos, hogy olvasható: a következőnél újra.
+            if (player.Pawn.Value is not { IsValid: true, MovementServices: { } services } pawn) continue;
+            rest.Sample(now, services.Buttons.ButtonStates[0], pawn.V_angle.X, pawn.V_angle.Y, pressed => $"gomb: {(PlayerButtons)pressed}");
+        }
+    }
+
+    // Negyedmásodpercenként (ArenaTick): aki gombot nyomott, visszajön a várakozók közé – nem kell beírnia, hogy !afk, és
+    // csapatot sem kell választania. Szavazás és pályavége alatt a gombnyomás megmarad, utána jön vissza.
     private void WatchIdleReturn(long now)
     {
         if (_idleBreak.Count == 0) return;
-        foreach (var (id, state) in _idleBreak.ToList())
+        foreach (var (id, rest) in _idleBreak.ToList())
         {
+            if (rest.WaitingForMap)
+            {
+                if (rest.Forgotten(now)) _idleBreak.Remove(id);
+                continue;
+            }
             var player = ArenaPlayer(id);
             if (player is not { IsValid: true, IsBot: false } || player.Team != CsTeam.Spectator)
             {
@@ -165,40 +195,30 @@ public sealed partial class CS2HUNPlugin
                 _idleBreak.Remove(id);
                 continue;
             }
-            try
-            {
-                var pawn = player.Pawn.Value;
-                if (pawn is not { IsValid: true }) continue;
-                var angle = pawn.V_angle;
-                var buttons = pawn.MovementServices?.Buttons.ButtonStates[0] ?? 0;
-                if (now - state.Since < IdleReturnGraceMs) continue;
-                if (state.Pitch == null)
-                {
-                    // Az első minta a türelmi idő után: ehhez képest figyeljük az egeret.
-                    _idleBreak[id] = state with { Pitch = angle.X, Yaw = angle.Y };
-                    continue;
-                }
-                var turned = MathF.Abs(angle.X - state.Pitch.Value) >= IdleTurnDegrees
-                    || MathF.Abs(IdleYawDelta(angle.Y, state.Yaw ?? angle.Y)) >= IdleTurnDegrees;
-                if (buttons == 0 && !turned) continue;
-                _idleBreak.Remove(id);
-                Logger.LogInformation("CS2HUN: aréna: {Name} megmozdult, visszajött a szünetről.", player.PlayerName);
-                JoinArena(player, assignTeam: true);
-                if (!HudFor(player)) player.PrintToChat(Msg("cs2hun.arena_afk_off"));
-            }
-            catch (Exception)
-            {
-                // Ha a néző teste épp nem olvasható, a következő mintánál újra.
-            }
+            if (rest.Back is not { } back) continue;
+            _idleBreak.Remove(id);
+            Logger.LogInformation("CS2HUN: aréna: {Name} megmozdult ({Back}{View}), visszajött a szünetről.", player.PlayerName, back,
+                rest.ViewTurnedAfterMs is { } turned ? $"; a nézési iránya gomb nélkül is változott, {turned / 1000.0:0.0} mp után" : "");
+            JoinArena(player, assignTeam: true);
+            if (!HudFor(player)) player.PrintToChat(Msg("cs2hun.arena_afk_off"));
         }
     }
 
-    private static float IdleYawDelta(float a, float b)
+    // Belépéskor: aki az előző pályán tétlenség miatt szünetelt, és azóta sem nyomott semmit, az új pályán is szünetel (különben
+    // pályánként újra ellenfelet kapna, és újra szünetre kerülne). Igaz: marad a szüneten.
+    private bool KeepsIdleBreak(CCSPlayerController player)
     {
-        var d = (a - b) % 360f;
-        if (d > 180f) d -= 360f;
-        if (d < -180f) d += 360f;
-        return d;
+        if (!player.IsValid || player.IsBot || !_idleBreak.TryGetValue(ArenaId(player), out var rest) || !rest.WaitingForMap) return false;
+        if (!rest.Resume(NowMs))
+        {
+            _idleBreak.Remove(ArenaId(player));
+            return false;
+        }
+        if (player.Team != CsTeam.Spectator) player.ChangeTeam(CsTeam.Spectator);
+        Logger.LogInformation("CS2HUN: aréna: {Name} a pályaváltás után is szüneten marad (tétlen).", player.PlayerName);
+        if (HudFor(player)) ShowHudPaused(player, idle: true);
+        else HoldCenter(player, IdleCenter(), 7);
+        return true;
     }
 
     // --- Feladás ------------------------------------------------------------------------------------------------------
@@ -331,5 +351,3 @@ public sealed partial class CS2HUNPlugin
         });
     }
 }
-
-internal sealed record IdleBreak(long Since, float? Pitch = null, float? Yaw = null);

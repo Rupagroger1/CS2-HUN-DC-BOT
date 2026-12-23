@@ -49,7 +49,7 @@ public sealed partial class CS2HUNPlugin
         // Akit az ellenfele már eltalált (a kilépése feladás), és aki már mozdult (nem tétlen); DuelWatch.cs.
         public HashSet<ulong> Hurt { get; } = new();
         public HashSet<ulong> Active { get; } = new();
-        public Dictionary<ulong, IdlePose> Pose { get; } = new();
+        public Dictionary<ulong, IdleWatch> Idle { get; } = new();
         // Akiről a botnak jeleztük, hogy AFK (ELO 2: ha ő veszít, nem számít; DuelWatch.cs).
         public HashSet<ulong> IdleSignaled { get; } = new();
         // A kezdés ideje a szerver órája szerint, a naplósor alakjában (a bot ebből tudja, melyik párbajról szól a jelzés).
@@ -183,7 +183,13 @@ public sealed partial class CS2HUNPlugin
         RegisterEventHandler<EventPlayerConnectFull>((@event, _) =>
         {
             var player = @event.Userid;
-            if (player is { IsValid: true, IsHLTV: false }) After(2.0f, () => ArenaSafely(() => JoinArena(player, assignTeam: player.IsValid && ArenaRules.AssignOnConnect((int)player.Team))));
+            if (player is { IsValid: true, IsHLTV: false })
+            {
+                After(2.0f, () => ArenaSafely(() =>
+                {
+                    if (!KeepsIdleBreak(player)) JoinArena(player, assignTeam: player.IsValid && ArenaRules.AssignOnConnect((int)player.Team));
+                }));
+            }
             return HookResult.Continue;
         });
         RegisterEventHandler<EventPlayerDisconnect>((@event, _) =>
@@ -414,6 +420,8 @@ public sealed partial class CS2HUNPlugin
     private void JoinArena(CCSPlayerController player, bool assignTeam = false)
     {
         if (!player.IsValid || _arenaList.Count == 0) return;
+        // Pályaváltás után még szünetel (DuelWatch.cs): magától nem kerül be, csak ha ő kéri.
+        if (!assignTeam && _idleBreak.TryGetValue(ArenaId(player), out var rest) && rest.WaitingForMap) return;
         switch (ArenaRules.Join((int)player.Team, assignTeam))
         {
             case ArenaJoin.Skip:

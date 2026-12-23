@@ -1075,14 +1075,9 @@ Check("kés felismerése: alap kések, választott kések, a nevük alapján is;
     && ArenaWeapons.IsKnife(0, "weapon_bayonet") && !ArenaWeapons.IsKnife(44, "weapon_hegrenade") && !ArenaWeapons.IsKnife(31, "weapon_taser"));
 
 // --- Tétlen játékos (DuelWatch.cs, ArenaIdle.cs; a tulajdonos kérése, 2026-11-10) ---
-var pose = new IdlePose(0, 100, 200, 0, 0, 90);
-Check("tétlenség: állva, egy helyben nézve nem mozdult", !pose.Moved(pose with { At = 30000 }, 24, 3)
-    && !pose.Moved(pose with { X = 110, Yaw = 91.5f }, 24, 3));
-Check("tétlenség: lépés (24 egység) vagy fordulás (3°) már mozdulat", pose.Moved(pose with { X = 125 }, 24, 3)
-    && pose.Moved(pose with { Yaw = 94 }, 24, 3) && pose.Moved(pose with { Pitch = -5 }, 24, 3) && pose.Moved(pose with { Z = -30 }, 24, 3));
-Check("szögkülönbség körbefordulva: 359° és 1° között 2°, 350° és 10° között 20°", Math.Abs(IdlePose.AngleDiff(359, 1) - 2) < 0.001
-    && Math.Abs(IdlePose.AngleDiff(350, 10) - 20) < 0.001 && Math.Abs(IdlePose.AngleDiff(-179, 179) - 2) < 0.001
-    && !new IdlePose(0, 0, 0, 0, 0, 359).Moved(new IdlePose(1, 0, 0, 0, 0, 1), 24, 3));
+IdleScenarios.Run(Check);
+Check("szögkülönbség körbefordulva: 359° és 1° között 2°, 350° és 10° között 20°", Math.Abs(IdleInput.AngleDiff(359, 1) - 2) < 0.001
+    && Math.Abs(IdleInput.AngleDiff(350, 10) - 20) < 0.001 && Math.Abs(IdleInput.AngleDiff(-179, 179) - 2) < 0.001);
 var arenaDefaults = new ArenaConfig();
 Check("alapbeállítás: 30 mp tétlenség után szünet, a sérült kilépése feladás", arenaDefaults.AfkSeconds == 30 && arenaDefaults.ForfeitCounts);
 // AFK-vereség (ELO 2, 2026-12-07; Azu panasza: „pár mp AFK −60 ELO”): az előző párbajában is végig tétlen, és ebben is 1 mp-e áll.

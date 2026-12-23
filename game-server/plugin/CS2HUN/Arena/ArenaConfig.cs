@@ -53,9 +53,9 @@ public sealed class ArenaConfig
     // megjelenésük”). Ha a párbaj előbb véget ér, a kártya is.
     [JsonPropertyName("InfoSeconds")] public int InfoSeconds { get; set; } = 2;
 
-    // Tétlen játékos (2026-11-10, a tulajdonos kérése): aki a párbajaiban összesen ennyi másodpercig egyáltalán nem mozdul
-    // (nem nyom gombot, nem fordul, nem lép), szünetre kerül (néző, mint az !afk). A párbajok közti várakozás nem számít, és
-    // bármilyen mozdulat nulláról indítja. 0 = kikapcsolva.
+    // Tétlen játékos (2026-11-10, a tulajdonos kérése): aki a párbajaiban összesen ennyi másodpercig semmit nem csinál
+    // (nem nyom gombot, nem fordul), szünetre kerül (néző, mint az !afk). A párbajok közti várakozás nem számít, és
+    // bármilyen bevitel nulláról indítja. 0 = kikapcsolva.
     [JsonPropertyName("AfkSeconds")] public int AfkSeconds { get; set; } = 30;
 
     // Feladás (2026-11-10, a tulajdonos kérése): aki párbaj közben, már sérülten kilép, nézőnek megy vagy megöli magát,

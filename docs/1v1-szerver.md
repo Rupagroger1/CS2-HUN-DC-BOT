@@ -787,7 +787,7 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
               méretük nem, így a doboz sem); különleges körnél kint maradás alatt is 0,9 mp-enként újra. A ranglépésen a
               sötétből előtűnik, fehéren villan, a fénycsík a „RANGLÉPÉS”-en, majd a rangon is végigfut.
             - Ellenfélkeresés: fölül „P Á R O S Í T Á S · 0:07” (mióta keres), alatta a lüktető „ELLENFÉL KERESÉSE”. Szünet:
-              „S Z Ü N E T”, **NEM MOZDULTÁL**, „Mozdulj a folytatáshoz” (a nyelvi fájlban sima szövegként, a HTML-t a plugin
+              „S Z Ü N E T”, **NEM MOZDULTÁL**, „Nyomj meg egy gombot” (a nyelvi fájlban sima szövegként, a HTML-t a plugin
               rakja össze: `ArenaBanner.Idle`).
             - **A mérleg adata** (`Arena/HeadToHead.cs`): a bot a `/players` válaszban (30 mp-enként) a fent lévők egymás
               közti párbajait küldi a futó szezonból, irányonként, és hogy a naplója melyik soráig számolt (`h2h.upTo`;
@@ -1054,12 +1054,25 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
         („feladta” fegyverrel; a weboldalon is így látszik, a chatben az ELO-sor végén). Csak két ember párbajában;
         sértetlenül kilépni továbbra is szabad (nincs ELO). A győztes sorozata nő, a vesztesé nullázódik.
       - **Tétlen játékos** (`Arena/DuelWatch.cs`, `Arena.AfkSeconds`, alapból 30; 2026-11-10, átnézés): aki a párbajaiban
-        összesen 30 mp-ig egyáltalán nem mozdul (nem nyom gombot, nem fordul 3°-ot, nem lép 24 egységet), szünetre kerül
+        összesen 30 mp-ig semmit nem csinál (nem nyom új gombot, nem fordul 3°-ot), szünetre kerül
         (néző, mint az `!afk`-kal), az ellenfele új ellenfelet kap. A párbajok közti várakozás nem számít, és bármilyen
-        mozdulat nulláról indítja. Ez nem feladás (nincs ELO). 0 = kikapcsolva. Visszajönni (2026-12-01, a tulajdonos
-        kérése) elég megmozdítani az egeret, kattintani vagy megnyomni egy gombot (`WatchIdleReturn`: a nézői test
-        gombjai és nézési iránya, a nézővé tétel után 1,5 mp türelmi idővel); az `!afk` és a csapatválasztás is
-        működik. A saját `!afk`-kal szünetelőkre ez nem vonatkozik (ők nézni akarnak, a kattintás a nézett játékost váltja).
+        bevitel nulláról indítja. Ez nem feladás (nincs ELO). 0 = kikapcsolva. Visszajönni (2026-12-01, a tulajdonos
+        kérése) elég megnyomni egy gombot vagy kattintani; az `!afk` és a csapatválasztás is működik. A saját `!afk`-kal
+        szünetelőkre ez nem vonatkozik (ők nézni akarnak, a kattintás a nézett játékost váltja).
+        **Csak a saját bevitel számít** (2026-12-23, a tulajdonos: „ha ALT+TAB-bal kilépek … a szerver folyamatosan
+        váltogatja az AFK és az aktív állapotomat”; `ArenaIdle.cs`): addig a szünetről a nézési irány 3°-os változása is
+        visszahozott. A szünetelő viszont néző, és belső nézetben a gépe a **nézett** játékos irányát küldi a sajátjaként
+        (Source SDK, `C_BasePlayer::CalcInEyeCamView`), így amint a nézett játékos fordult, a szünetelő „visszatért”, új
+        ellenfelet kapott, 30 mp múlva újra szünetre került, és így tovább. A 2026-12-23-i napló igazolta: 30 szünetből 27
+        után 3 mp-en belül „visszajött” a játékos, és 21-szer 3 percen belül megint szünetre került (6 játékos). Azóta:
+        - szünetről csak egy **frissen lenyomott gomb** hoz vissza (képkockánként nézve, hogy a rövid kattintás se vesszen
+          el), vagy a nézett játékos váltása (`spec_next`, `spec_prev`, `spec_mode`). Az egér mozgatása magában nem: belső
+          nézetben nem különböztethető meg a nézett játékosétól;
+        - a TAB nem számít (az ALT+TAB része), és az sem, ami végig lenyomva áll (beragadt gomb);
+        - párbajban a helyzet változása sem (lökhetik is), a helyére tétel utáni 0,4 mp-ben pedig a nézési irány sem;
+        - a szünet a pályaváltáson is átmegy: aki nem nyom semmit, az új pályán sem kap ellenfelet.
+        A naplóban a visszatérésnél az oka is ott van („megmozdult (gomb: Attack; a nézési iránya gomb nélkül is változott,
+        1,8 mp után)”), a `console` művelet pedig összesíti a szüneteket. Próbák: `scripts/arena-core-test/IdleScenarios.cs`.
       - **`!afk`** (szünet): nézőnek tesz (a párbajnak vége, az ellenfél újat kap), újra beírva visszakerül a várakozók
         közé. A K4-Arenas `!challenge`, `!duel` és `!queue` parancsa ebben az üzemmódban egy sorban elmondja, mi van
         helyette (az ellenfelet a párosító adja, várólista helyett azonnal jön az új ellenfél); a `!guns` és a `!rounds`

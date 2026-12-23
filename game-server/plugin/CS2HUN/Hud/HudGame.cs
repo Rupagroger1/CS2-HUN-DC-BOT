@@ -100,7 +100,7 @@ public sealed partial class CS2HUNPlugin
         if (!alone) Again(Math.Max(1000, since + WaitingLongMs - now + 50));
     }
 
-    // idle: a tétlenség miatt (mozdulatra visszajön); különben ő kérte (!afk).
+    // idle: a tétlenség miatt (gombnyomásra visszajön); különben ő kérte (!afk).
     private void ShowHudPaused(CCSPlayerController player, bool idle)
     {
         var id = ArenaId(player);
