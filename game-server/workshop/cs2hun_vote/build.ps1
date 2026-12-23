@@ -1,11 +1,11 @@
-﻿# CS2 HUN – a kattintható pályaszavazó menü, a csapatlogó és a neon tábla Workshop-csomagjának fordítása (Windows, CS2 Workshop Tools).
+﻿# CS2 HUN – a középső panelek, a kattintható pályaszavazó menü, a csapatlogó és a neon tábla Workshop-csomagjának fordítása (Windows, CS2 Workshop Tools).
 #
 # Mit csinál:
 #   1. megkeresi a CS2 telepítését (Steam-könyvtárak), vagy a -Cs2Path paraméterből veszi;
 #   2. a menü forrását (panorama\...) bemásolja ide: <CS2>\content\csgo_addons\cs2hun_vote\panorama\...;
 #   3. a Valve saját fordítójával (game\bin\win64\resourcecompiler.exe) lefordítja:
-#      <CS2>\game\csgo_addons\cs2hun_vote\panorama\layout\custom_game\cs2hun_vote.vxml_c
-#      <CS2>\game\csgo_addons\cs2hun_vote\panorama\styles\custom_game\cs2hun_vote.vcss_c
+#      <CS2>\game\csgo_addons\cs2hun_vote\panorama\layout\custom_game\cs2hun_vote.vxml_c és cs2hun_hud.vxml_c
+#      <CS2>\game\csgo_addons\cs2hun_vote\panorama\styles\custom_game\cs2hun_vote.vcss_c és cs2hun_hud.vcss_c
 #      <CS2>\game\csgo_addons\cs2hun_vote\panorama\images\tournaments\teams\cs2hun.vsvg_c (a csapatlogó)
 #      <CS2>\game\csgo_addons\cs2hun_vote\materials\cs2hun\neon_sign.vmat_c (+ a képe, .vtex_c) és
 #      <CS2>\game\csgo_addons\cs2hun_vote\models\cs2hun\neon_sign.vmdl_c (a pályák neon táblája);
@@ -21,6 +21,8 @@ $Here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $Sources = @(
     "panorama\layout\custom_game\cs2hun_vote.xml",
     "panorama\styles\custom_game\cs2hun_vote.css",
+    "panorama\layout\custom_game\cs2hun_hud.xml",
+    "panorama\styles\custom_game\cs2hun_hud.css",
     "panorama\images\tournaments\teams\cs2hun.svg",
     "materials\cs2hun\neon_sign.vmat",
     "models\cs2hun\neon_sign.vmdl"
@@ -33,6 +35,8 @@ $Inputs = @(
 $Outputs = @(
     "panorama\layout\custom_game\cs2hun_vote.vxml_c",
     "panorama\styles\custom_game\cs2hun_vote.vcss_c",
+    "panorama\layout\custom_game\cs2hun_hud.vxml_c",
+    "panorama\styles\custom_game\cs2hun_hud.vcss_c",
     "panorama\images\tournaments\teams\cs2hun.vsvg_c",
     "materials\cs2hun\neon_sign.vmat_c",
     "models\cs2hun\neon_sign.vmdl_c"
@@ -86,7 +90,7 @@ function Find-Cs2 {
     Fail "Nem találom a CS2 telepítését. Add meg kézzel: .\build.ps1 -Cs2Path ""D:\SteamLibrary\steamapps\common\Counter-Strike Global Offensive"""
 }
 
-Write-Host "CS2 HUN – pályaszavazó menü, csapatlogó és neon tábla (cs2hun_vote) fordítása" -ForegroundColor Cyan
+Write-Host "CS2 HUN – középső panelek, pályaszavazó menü, csapatlogó és neon tábla (cs2hun_vote) fordítása" -ForegroundColor Cyan
 $cs2 = Find-Cs2
 Write-Host "CS2: $cs2"
 

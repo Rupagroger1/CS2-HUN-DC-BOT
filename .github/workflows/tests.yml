@@ -220,9 +220,11 @@ jobs:
         with:
           sparse-checkout: |
             game-server/plugin
+            game-server/workshop
             scripts/geoip-test
             scripts/website-button-test
             scripts/arena-core-test
+            scripts/hud
             # A játékos-törlés kéréslistája: a plugin próbája összeveti a botéval (src/services/arenaPlayerErasure.js).
             src/services
           persist-credentials: false
@@ -266,3 +268,10 @@ jobs:
       # szabad játékosok párosítása (hasonló ELO, visszavágó csak ha nincs más), kamu pályákkal és játékosokkal.
       - name: Saját aréna – arénakeresés és párosítás (kamu adatokkal)
         run: dotnet run --project scripts/arena-core-test -c Release
+
+      # A középső panelek Workshop-csomagja (docs/kozepso-panelek.md): a CS2 kliense a hibás elrendezést vagy stílust hangtalanul
+      # eldobja, ezért minden ismert szabályt itt nézünk, és hogy a plugin által használt nevek megvannak-e a csomagban.
+      - name: Középső panelek – a csomag szabályai és nevei
+        run: |
+          dotnet run --project scripts/arena-core-test -c Release -- --hud-scenes "${RUNNER_TEMP}/hud-scenes.json"
+          node scripts/hud/check.js "${RUNNER_TEMP}/hud-scenes.json"

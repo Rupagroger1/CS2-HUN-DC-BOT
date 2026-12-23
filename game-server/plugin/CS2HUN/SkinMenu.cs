@@ -47,6 +47,11 @@ public sealed partial class CS2HUNPlugin
         if (player is not { IsValid: true, IsBot: false }) return;
         // A párbaj középső kártyája ne írja felül a menüt (ugyanabban a dobozban jelenik meg).
         if (ArenaOn) StopDuelCard(player);
+        if (HudFor(player))
+        {
+            ArenaSafely(() => OpenHudSkins(player));
+            return;
+        }
         try
         {
             var weapon = player.PawnIsAlive ? player.PlayerPawn.Value?.WeaponServices?.ActiveWeapon.Value : null;
@@ -218,19 +223,20 @@ public sealed partial class CS2HUNPlugin
     }
 
     // A választott skin a WeaponPaints adatbázisába (mindkét oldalra), majd a WeaponPaints felteszi.
-    private void ChooseSkin(CCSPlayerController player, int defindex, int paint, string label)
+    // Hamis, ha most nem menthető. quiet: chat-sor nélkül (az új menü maga mutatja, mi van kiválasztva).
+    private bool ChooseSkin(CCSPlayerController player, int defindex, int paint, string label, bool quiet = false)
     {
-        if (!player.IsValid) return;
+        if (!player.IsValid) return false;
         var database = _skinDatabase ?? ReadSkinDatabase();
         if (database == null)
         {
-            player.PrintToChat(Msg("cs2hun.skin_unavailable"));
-            return;
+            Reply(player, "cs2hun.skin_unavailable");
+            return false;
         }
         var steamId = player.SteamID;
         UsedFeature(player, "ws");
         // Ha gyorsan többet is kipróbál, csak az utolsóról jön sor.
-        TellSettled(player, "skin", 1.2f, _ => Msg("cs2hun.skin_selected", ChatText.Name(label, 48)));
+        if (!quiet) TellSettled(player, "skin", 1.2f, _ => Msg("cs2hun.skin_selected", ChatText.Name(label, 48)));
         Task.Run(async () =>
         {
             try
@@ -244,6 +250,7 @@ public sealed partial class CS2HUNPlugin
             }
             Server.NextFrame(() => RefreshChosenSkin(steamId, defindex, paint));
         });
+        return true;
     }
 
     // A választott skin a fegyverre, egyetlen cserével (WeaponPaintsBridge.cs): előbb a WeaponPaints memóriájába töltjük,

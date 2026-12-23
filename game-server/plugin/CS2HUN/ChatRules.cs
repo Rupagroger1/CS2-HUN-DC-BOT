@@ -285,22 +285,27 @@ internal sealed class MapTally
     // Ennyi új számított párbajtól érdemes (újra) kiírni.
     public const int MinDuels = 3;
 
-    private readonly Dictionary<ulong, (int Wins, int Losses, double Points, int Shown)> _tally = new();
+    private sealed record Entry(int Wins, int Losses, double Points, int Streak, int BestStreak, int Shown);
+
+    private readonly Dictionary<ulong, Entry> _tally = new();
 
     public void Add(ulong id, bool won, double points)
     {
-        var old = _tally.GetValueOrDefault(id);
-        _tally[id] = (old.Wins + (won ? 1 : 0), old.Losses + (won ? 0 : 1), old.Points + (won ? points : -points), old.Shown);
+        var old = _tally.GetValueOrDefault(id) ?? new Entry(0, 0, 0, 0, 0, 0);
+        var streak = won ? old.Streak + 1 : 0;
+        _tally[id] = new Entry(old.Wins + (won ? 1 : 0), old.Losses + (won ? 0 : 1), old.Points + (won ? points : -points),
+            streak, Math.Max(old.BestStreak, streak), old.Shown);
     }
 
     // Az egész pálya mérlege, ha a legutóbbi kiírás óta volt legalább MinDuels párbaj (különben null).
-    public (int Wins, int Losses, double Points)? Take(ulong id)
+    // BestStreak: a leghosszabb győzelmi sorozata ezen a pályán.
+    public (int Wins, int Losses, double Points, int BestStreak)? Take(ulong id)
     {
         if (!_tally.TryGetValue(id, out var tally)) return null;
         var duels = tally.Wins + tally.Losses;
         if (duels - tally.Shown < MinDuels) return null;
         _tally[id] = tally with { Shown = duels };
-        return (tally.Wins, tally.Losses, tally.Points);
+        return (tally.Wins, tally.Losses, tally.Points, tally.BestStreak);
     }
 
     public void Clear() => _tally.Clear();

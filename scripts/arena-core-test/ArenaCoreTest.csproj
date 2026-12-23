@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- A saját aréna CounterStrikeSharp-tól független részeinek próbája kamu adatokkal: arénakeresés a kezdőpontokból
        (Arena/ArenaLayout.cs), a szabad játékosok párosítása (Arena/Matchmaker.cs), és hogy a csapata szerint ki kerül a
-       várakozók közé (Arena/ArenaRules.cs, a !hide javítása); mellette a TAB-os rangfelfedés üteme (RankRevealGate.cs), egy párbaj fegyverei, különleges köre (Arena/ArenaLoadout.cs), az admin/VIP rang (PlayerRoles.cs), és a !ws skinlistája (SkinCatalog.cs), a CS2HUN.HU falfelirat helye (Arena/BrandGeometry.cs, kamu pályán: BrandScenarios.cs), a neon tábla Workshop-csomagjának olvasása és szöge (Arena/AddonVpk.cs: NeonSignScenarios.cs), a középső panelek és a ranglépés animációja (Arena/ArenaBanner.cs, Arena/RankUpBanner.cs: CenterPanelScenarios.cs), az egymás elleni mérleg (Arena/HeadToHead.cs), a számos pályaszavazás (VoteMenuRows.cs, kamu menüvel: VoteMenuScenarios.cs), a kattintható szavazás hídja (PanoramaVoteBridge.cs, kamu RockTheVote-tal: PanoramaVoteScenarios.cs), a szavazás alatti szünet állapota (MapVoteState.cs: MapVoteStateScenarios.cs), a párbaj utáni chatsor számai (DuelPointsText.cs: DuelPointsTextScenarios.cs), a chat szabályai és minden szövegének a hossza (ChatRules.cs: ChatScenarios.cs), és az árnyék-próba felvevője és vezetője (Arena/ShadowRecording.cs, Arena/ShadowPilot.cs: ShadowScenarios.cs), és a győztes kezének pihenője az új fegyver előtt (Arena/HandRest.cs: HandRestScenarios.cs). Futtatás:
+       várakozók közé (Arena/ArenaRules.cs, a !hide javítása); mellette a TAB-os rangfelfedés üteme (RankRevealGate.cs), egy párbaj fegyverei, különleges köre (Arena/ArenaLoadout.cs), az admin/VIP rang (PlayerRoles.cs), és a !ws skinlistája (SkinCatalog.cs), a CS2HUN.HU falfelirat helye (Arena/BrandGeometry.cs, kamu pályán: BrandScenarios.cs), a neon tábla Workshop-csomagjának olvasása és szöge (Arena/AddonVpk.cs: NeonSignScenarios.cs), a középső panelek és a ranglépés animációja (Arena/ArenaBanner.cs, Arena/RankUpBanner.cs: CenterPanelScenarios.cs), az egymás elleni mérleg (Arena/HeadToHead.cs), a számos pályaszavazás (VoteMenuRows.cs, kamu menüvel: VoteMenuScenarios.cs), a kattintható szavazás hídja (PanoramaVoteBridge.cs, kamu RockTheVote-tal: PanoramaVoteScenarios.cs), a szavazás alatti szünet állapota (MapVoteState.cs: MapVoteStateScenarios.cs), a párbaj utáni chatsor számai (DuelPointsText.cs: DuelPointsTextScenarios.cs), a chat szabályai és minden szövegének a hossza (ChatRules.cs: ChatScenarios.cs), és az árnyék-próba felvevője és vezetője (Arena/ShadowRecording.cs, Arena/ShadowPilot.cs: ShadowScenarios.cs), a győztes kezének pihenője az új fegyver előtt (Arena/HandRest.cs: HandRestScenarios.cs), és az új középső panelek és a kattintható menü (Hud/: HudScenarios.cs). Futtatás:
        dotnet run, a projekt: scripts/arena-core-test -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
@@ -43,5 +43,10 @@
     <Compile Include="../../game-server/plugin/CS2HUN/MapVoteState.cs" Link="MapVoteState.cs" />
     <Compile Include="../../game-server/plugin/CS2HUN/DuelPointsText.cs" Link="DuelPointsText.cs" />
     <Compile Include="../../game-server/plugin/CS2HUN/ChatRules.cs" Link="ChatRules.cs" />
+    <Compile Include="../../game-server/plugin/CS2HUN/Hud/HudState.cs" Link="HudState.cs" />
+    <Compile Include="../../game-server/plugin/CS2HUN/Hud/HudIds.cs" Link="HudIds.cs" />
+    <Compile Include="../../game-server/plugin/CS2HUN/Hud/HudViews.cs" Link="HudViews.cs" />
+    <Compile Include="../../game-server/plugin/CS2HUN/Hud/HudMenu.cs" Link="HudMenu.cs" />
+    <Compile Include="../../game-server/plugin/CS2HUN/Hud/HudRules.cs" Link="HudRules.cs" />
   </ItemGroup>
 </Project>

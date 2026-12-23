@@ -136,9 +136,15 @@ public sealed partial class CS2HUNPlugin
         LeaveArena(id);
         StopDuelCard(player);
         player.ChangeTeam(CsTeam.Spectator);
+        _idleBreak[id] = new IdleBreak(NowMs);
+        // Az új panel a visszatérésig kint van, és mindent elmond; a régi doboz 7 mp-ig, ezért mellé chat-sor is.
+        if (HudFor(player))
+        {
+            ShowHudPaused(player, idle: true);
+            return;
+        }
         player.PrintToChat(Msg("cs2hun.arena_idle_moved"));
         HoldCenter(player, IdleCenter(), 7);
-        _idleBreak[id] = new IdleBreak(NowMs);
     }
 
     // A szünet panelje (ArenaBanner.Idle): „SZÜNET”, „NEM MOZDULTÁL”, „Mozdulj a folytatáshoz”.
@@ -178,7 +184,7 @@ public sealed partial class CS2HUNPlugin
                 _idleBreak.Remove(id);
                 Logger.LogInformation("CS2HUN: aréna: {Name} megmozdult, visszajött a szünetről.", player.PlayerName);
                 JoinArena(player, assignTeam: true);
-                player.PrintToChat(Msg("cs2hun.arena_afk_off"));
+                if (!HudFor(player)) player.PrintToChat(Msg("cs2hun.arena_afk_off"));
             }
             catch (Exception)
             {

@@ -291,6 +291,24 @@ internal static class WeaponPaintsBridge
         }
     }
 
+    // A fegyver mostani skinje (festék) a WeaponPaints memóriájából; null: nincs, vagy most nem olvasható.
+    public static int? SkinOf(int slot, int defindex)
+    {
+        try
+        {
+            if (MainType()?.GetField("GPlayerWeaponsInfo", Any)?.GetValue(null) is not IDictionary players || players[slot] is not IDictionary teams) return null;
+            foreach (var team in teams.Values)
+            {
+                if ((team as IDictionary)?[defindex] is { } info && info.GetType().GetProperty("Paint", Any)?.GetValue(info) is int paint and > 0) return paint;
+            }
+        }
+        catch (Exception)
+        {
+            // Csak kijelzés: a menüben ilyenkor nincs megjelölt skin.
+        }
+        return null;
+    }
+
     // A fegyver skinje kikerül a WeaponPaints memóriájából (mindkét oldalon): „Alap”.
     public static void ForgetSkin(int slot, int defindex)
     {

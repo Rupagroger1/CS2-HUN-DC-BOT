@@ -1,5 +1,8 @@
 /* RockTheVote panorama vote panel styles (compiled into the Workshop Addon
-   alongside rockthevote.xml). */
+   alongside rockthevote.xml).
+
+   CS2 HUN: a színek a többi középső panelével egyeznek (cs2hun_hud.css): sötét lap, telt színű sorok, keret és fény nélkül.
+   A saját szavazat zöld, a nyertes pálya arany. Az elemek és osztályok nevét a RockTheVote adja, azok változatlanok. */
 
 /* ------------------------------------------------------------------ */
 /* Map Vote Menu                                                      */
@@ -17,9 +20,8 @@
 	width: fit-children;
 	flow-children: down;
 	padding: 20px 24px;
-	background-color: #10161de8;
-	border: 1px solid #5db2d1cc;
-	box-shadow: #000000aa 0px 0px 30px 0px;
+	background-color: #0e1512f5;
+	border-radius: 6px;
 }
 
 /* Default screen position (CenterRight) */
@@ -32,11 +34,10 @@
 
 .rtv-vote-kicker
 {
-	color: #d9aa45ff;
-	font-size: 16px;
+	color: #eff4f0ff;
+	font-size: 22px;
 	font-weight: bold;
-	letter-spacing: 1px;
-	margin-bottom: 12px;
+	margin-bottom: 14px;
 	white-space: nowrap;
 }
 
@@ -53,9 +54,9 @@
 	min-height: 32px;
 	padding: 6px 10px;
 	margin-bottom: 4px;
-	background-color: #20313d99;
-	border: 1px solid #78a7ba44;
-	transition-property: background-color, border;
+	background-color: #19231eff;
+	border-radius: 4px;
+	transition-property: background-color;
 	transition-duration: 0.1s;
 }
 
@@ -74,13 +75,12 @@
 
 .rtv-vote-row:hover
 {
-	background-color: #315061ff;
-	border: 1px solid #96d8f2ff;
+	background-color: #2c3b34ff;
 }
 
 .rtv-vote-row-label
 {
-	color: #a9f5a9ff;
+	color: #eff4f0ff;
 	font-size: 18px;
 	white-space: nowrap;
 	max-width: 520px;
@@ -94,9 +94,9 @@
 	vertical-align: center;
 	min-width: 34px;
 	padding: 2px 6px;
-	background-color: #10161dcc;
-	border: 1px solid #78a7ba66;
-	color: #eaf4f7ff;
+	background-color: #0a100dff;
+	border-radius: 4px;
+	color: #bcc8c1ff;
 	font-size: 16px;
 	text-align: center;
 }
@@ -104,38 +104,29 @@
 /* Applied per-player by the server to the row that player voted for */
 .rtv-vote-row.rtv-row-voted
 {
-	background-color: #8a6d2be0;
-	border: 1px solid #f2d27fff;
+	background-color: #17693fff;
 }
 
 /* Winner reveal */
 @keyframes 'rtv-winner-flash'
 {
-	0%
-	{
-		background-color: #2f5a44ee;
-		border: 1px solid #9df2b0ff;
-	}
-	50%
-	{
-		background-color: #4a8f66f5;
-		border: 1px solid #c8ffd9ff;
-	}
-	100%
-	{
-		background-color: #2f5a44ee;
-		border: 1px solid #9df2b0ff;
-	}
+	0% { opacity: 1.0; }
+	50% { opacity: 0.62; }
+	100% { opacity: 1.0; }
 }
 
 .rtv-vote-row.rtv-row-winner
 {
-	background-color: #2f5a44ee;
-	border: 1px solid #9df2b0ff;
+	background-color: #f0c75eff;
 	animation-name: rtv-winner-flash;
 	animation-duration: 1.0s;
 	animation-timing-function: ease-in-out;
-	animation-iteration-count: 5;
+	animation-iteration-count: 3;
+}
+
+.rtv-vote-row.rtv-row-winner .rtv-vote-row-label
+{
+	color: #0a100dff;
 }
 
 /* Applied by the server to rows beyond the current vote's option count */
@@ -154,7 +145,7 @@
 	vertical-align: bottom;
 	margin-left: 0px;
 	margin-bottom: 0px;
-	color: #eaf4f7ff;
+	color: #bcc8c1ff;
 	font-size: 22px;
 	font-weight: bold;
 }
@@ -163,21 +154,20 @@
 {
 	horizontal-align: right;
 	padding: 6px 14px;
-	background-color: #523039dd;
-	border: 1px solid #78a7ba44;
-	transition-property: background-color, border;
+	background-color: #212d27ff;
+	border-radius: 4px;
+	transition-property: background-color;
 	transition-duration: 0.1s;
 }
 
 .rtv-vote-close:hover
 {
-	background-color: #6e3f4cff;
-	border: 1px solid #96d8f2ff;
+	background-color: #d32a3cff;
 }
 
 .rtv-vote-close-label
 {
-	color: #eaf4f7ff;
+	color: #eff4f0ff;
 	font-size: 14px;
 }
 
@@ -226,22 +216,22 @@
 }
 
 /* Option text color palette */
-.rtv-vote-row-label.rtv-color-white { color: #f4f7f8ff; }
-.rtv-vote-row-label.rtv-color-green { color: #a9f5a9ff; }
+.rtv-vote-row-label.rtv-color-white { color: #eff4f0ff; }
+.rtv-vote-row-label.rtv-color-green { color: #58d493ff; }
 .rtv-vote-row-label.rtv-color-cyan { color: #7fd8f2ff; }
-.rtv-vote-row-label.rtv-color-yellow { color: #f2e27fff; }
+.rtv-vote-row-label.rtv-color-yellow { color: #f0c75eff; }
 .rtv-vote-row-label.rtv-color-orange { color: #f2b06aff; }
-.rtv-vote-row-label.rtv-color-red { color: #f28a8aff; }
+.rtv-vote-row-label.rtv-color-red { color: #ff6473ff; }
 .rtv-vote-row-label.rtv-color-magenta { color: #e39af0ff; }
 .rtv-vote-row-label.rtv-color-blue { color: #8fa8f5ff; }
 
 /* Header text color palette */
-.rtv-vote-kicker.rtv-color-white { color: #f4f7f8ff; }
-.rtv-vote-kicker.rtv-color-green { color: #a9f5a9ff; }
+.rtv-vote-kicker.rtv-color-white { color: #eff4f0ff; }
+.rtv-vote-kicker.rtv-color-green { color: #58d493ff; }
 .rtv-vote-kicker.rtv-color-cyan { color: #7fd8f2ff; }
-.rtv-vote-kicker.rtv-color-yellow { color: #f2e27fff; }
+.rtv-vote-kicker.rtv-color-yellow { color: #f0c75eff; }
 .rtv-vote-kicker.rtv-color-orange { color: #f2b06aff; }
-.rtv-vote-kicker.rtv-color-red { color: #f28a8aff; }
+.rtv-vote-kicker.rtv-color-red { color: #ff6473ff; }
 .rtv-vote-kicker.rtv-color-magenta { color: #e39af0ff; }
 .rtv-vote-kicker.rtv-color-blue { color: #8fa8f5ff; }
 
@@ -365,9 +355,9 @@
 	width: fit-children;
 	flow-children: down;
 	padding: 14px 18px;
-	background-color: #10161de8;
-	border: 1px solid #5db2d1cc;
-	horizontal-align: left
+	background-color: #0e1512f5;
+	border-radius: 6px;
+	horizontal-align: left;
 	vertical-align: top;
 	margin-right: 4px;
 }
@@ -379,17 +369,16 @@
 
 .rtv-toast-header
 {
-	color: #d9aa45ff;
+	color: #eff4f0ff;
 	font-size: 16px;
 	font-weight: bold;
-	letter-spacing: 1px;
 	margin-bottom: 8px;
 	white-space: nowrap;
 }
 
 .rtv-toast-text
 {
-	color: #eaf4f7ff;
+	color: #eff4f0ff;
 	font-size: 14px;
 	white-space: nowrap;
 }
@@ -402,7 +391,7 @@
 
 .rtv-toast-text.rtv-toast-desc-num
 {
-	color: #a9f5a9ff;
+	color: #58d493ff;
 	margin-left: 5px;
 }
 
@@ -414,7 +403,7 @@
 /* The "!rtv" command inside the instructions line */
 .rtv-toast-text.rtv-toast-instr-cmd
 {
-	color: #a9f5a9ff;
+	color: #58d493ff;
 }
 
 /* Word gap between the split instruction labels */
@@ -434,22 +423,22 @@
 .rtv-toast-text.rtv-text-xlarge { font-size: 20px; }
 
 /* Header text color palette */
-.rtv-toast-header.rtv-color-white { color: #f4f7f8ff; }
-.rtv-toast-header.rtv-color-green { color: #a9f5a9ff; }
+.rtv-toast-header.rtv-color-white { color: #eff4f0ff; }
+.rtv-toast-header.rtv-color-green { color: #58d493ff; }
 .rtv-toast-header.rtv-color-cyan { color: #7fd8f2ff; }
-.rtv-toast-header.rtv-color-yellow { color: #f2e27fff; }
+.rtv-toast-header.rtv-color-yellow { color: #f0c75eff; }
 .rtv-toast-header.rtv-color-orange { color: #f2b06aff; }
-.rtv-toast-header.rtv-color-red { color: #f28a8aff; }
+.rtv-toast-header.rtv-color-red { color: #ff6473ff; }
 .rtv-toast-header.rtv-color-magenta { color: #e39af0ff; }
 .rtv-toast-header.rtv-color-blue { color: #8fa8f5ff; }
 
 /* Body text color palette */
-.rtv-toast-text.rtv-color-white { color: #f4f7f8ff; }
-.rtv-toast-text.rtv-color-green { color: #a9f5a9ff; }
+.rtv-toast-text.rtv-color-white { color: #eff4f0ff; }
+.rtv-toast-text.rtv-color-green { color: #58d493ff; }
 .rtv-toast-text.rtv-color-cyan { color: #7fd8f2ff; }
-.rtv-toast-text.rtv-color-yellow { color: #f2e27fff; }
+.rtv-toast-text.rtv-color-yellow { color: #f0c75eff; }
 .rtv-toast-text.rtv-color-orange { color: #f2b06aff; }
-.rtv-toast-text.rtv-color-red { color: #f28a8aff; }
+.rtv-toast-text.rtv-color-red { color: #ff6473ff; }
 .rtv-toast-text.rtv-color-magenta { color: #e39af0ff; }
 .rtv-toast-text.rtv-color-blue { color: #8fa8f5ff; }
 
@@ -551,8 +540,7 @@
 	width: 100%;
 	height: 6px;
 	margin-top: 10px;
-	background-color: #20313d99;
-	border: 1px solid #78a7ba44;
+	background-color: #212d27ff;
 }
 
 .rtv-toast-bar-track.rtv-bar-on
@@ -564,7 +552,7 @@
 {
 	width: 100%;
 	height: 100%;
-	background-color: #5db2d1ff;
+	background-color: #17693fff;
 	transition-property: width;
 	transition-timing-function: linear;
 	transition-duration: 0.0s;
