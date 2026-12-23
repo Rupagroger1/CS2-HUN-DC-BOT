@@ -252,6 +252,8 @@ public sealed partial class CS2HUNPlugin
     {
         _hudRoundSeen = true;
         _hud = null;
+        // A saját játékoslista entitása is eltűnt (Tab/TabPanels.cs).
+        _tab = null;
         _hudNotBefore = NowMs + 500;
     }
 

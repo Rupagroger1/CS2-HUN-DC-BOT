@@ -28,7 +28,7 @@ a változást kell elküldeni. A pályaszavazás nálunk már ilyen. Az új pane
 | Döntetlen (letelt a 60 mp) | Hiányzik. | Semmi nem mondja meg, miért jött másik ellenfél. | – | – | Hibának tűnik. | **Új panel** |
 | Ellenfélkeresés | Igen. | „Ellenfél keresése” mozgó pontokkal: a várakozás üres idő. | Addig van kint, amíg vár. | Rendben. | Nem derül ki, meddig tart és miért. | **Átalakítva**: a saját rang, ELO és helyezés; hosszabb várakozásnál az ok |
 | Szünet (nem mozdult) | Igen. | Elmondja, mit kell tenni. | Csak a gép által indított szünetnél látszik; aki maga írta be, hogy `!afk`, annak semmi nem jelzi. | Rendben. | Az `!afk` után nem tudja, hogyan jön vissza. | **Átalakítva**: mindkét szünetben kint van, a folytatás módjával |
-| Ranglépés | Igen: a legjobb pillanat a szerveren. | Szöveg, rangjelvény nélkül. | A párbaj kártyájával kellett összevonni, mert egyszerre csak egy fér ki. | A rang színe csak a betűn. | A rang nevéből nem derül ki, milyen jelvény jár vele. | **Újraépítve**: külön sáv a CS2 rangjelvényével, a párbaj kártyája mellett |
+| Ranglépés | Igen: a legjobb pillanat a szerveren. | Szöveg, rangjelvény nélkül. | A párbaj kártyájával kellett összevonni, mert egyszerre csak egy fér ki. | A rang színe csak a betűn. | A rang nevéből nem derül ki, milyen jelvény jár vele. | **Újraépítve**: külön sáv a rang jelvényével (2026-12-23 óta a sajátunk, ugyanaz, mint a TAB-on: `docs/tab-jatekoslista.md`), a párbaj kártyája mellett |
 | `!guns` menü | Igen. | Rendben. | Három szint mélyen, billentyűkkel; közben állsz. | Szöveges lista. | Meg kell tanulni kezelni. | **Átalakítva** a kattintható menü Fegyverek oldalává |
 | `!ws` menü | Igen. | Csak a kézben lévő fegyver. | Hosszú lista, soronként léptetve. | Szöveges lista. | Ugyanaz. | **Átalakítva** a menü Skinek oldalává: bármelyik fegyver, lapozva |
 | Pályaszavazás | Igen. | Rendben. | Kattintható és számmal is megy. | Más színvilág, mint a weboldalé. | Érthető. | **Marad**, az új arculat színeivel |
@@ -46,6 +46,7 @@ a változást kell elküldeni. A pályaszavazás nálunk már ilyen. Az új pane
 - **A csempe színe elmondja, miről van szó.** Zöld: párbaj vagy győzelem. Piros: különleges szabály vagy vereség. Fehér:
   várakozás vagy szünet. A zászló három színe, mint a weboldalon.
 - **Semmi nem takarja a célkeresztet.** A képernyő közepe párbaj közben üres.
+- **A TAB elsőbbséget kap**: amíg a játékos nyomja, minden középső panel eltűnik.
 - **Mindegyik magától tűnik el**: párbaj 2 mp (különleges kör 3), eredmény legfeljebb 2,5 mp, ranglépés 4 mp. A körök
   üteme nem változik, a panel sosem tart fel senkit.
 - **Ugyanaz egyszer.** Ami panelen kint van, az nem jön chatben is.

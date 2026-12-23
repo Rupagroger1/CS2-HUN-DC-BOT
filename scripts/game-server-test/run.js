@@ -1474,9 +1474,11 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
         const sources = [...build.matchAll(/^\s*"((?:panorama|materials|models)\\[^"]+\.(?:xml|css|svg|vmat|vmdl|png|smd))"/gm)].map((m) => m[1]);
         check('csapatlogó: a csomagban van (tournaments/teams/cs2hun.svg, 512×512, csak rect és path), és a build.ps1 fordítja',
           /^<svg [^>]*viewBox="0 0 512 512"/.test(logo) && tags[0] === 'svg' && tags.slice(1).every((t) => t === 'rect' || t === 'path')
-          && tags.includes('path') && sources.length === 9 && sources.includes('panorama\\images\\tournaments\\teams\\cs2hun.svg')
-          // A középső panelek (cs2hun_hud, 2026-12-23) is; a szabályaikat a scripts/hud/check.js nézi.
-          && sources.includes('panorama\\layout\\custom_game\\cs2hun_hud.xml') && sources.includes('panorama\\styles\\custom_game\\cs2hun_hud.css')
+          && tags.includes('path') && sources.length === 11 && sources.includes('panorama\\images\\tournaments\\teams\\cs2hun.svg')
+          // A középső panelek (cs2hun_hud) és a játékoslista (cs2hun_tab, 2026-12-23) is; a szabályaikat a scripts/hud/check.js nézi.
+          && ['cs2hun_hud', 'cs2hun_tab'].every((name) => sources.includes(`panorama\\layout\\custom_game\\${name}.xml`) && sources.includes(`panorama\\styles\\custom_game\\${name}.css`))
+          // A rangok jelvényeit és a lista lapjait a mappából veszi (név szerint a check.js nézi).
+          && build.includes('$ImageDir = "panorama\\images\\custom_game\\cs2hun"') && fs.readdirSync(path.join(pkg, 'panorama', 'images', 'custom_game', 'cs2hun')).length === 46
           && sources.every((s) => fs.existsSync(path.join(pkg, ...s.split('\\'))))
           && build.includes('"panorama\\images\\tournaments\\teams\\cs2hun.vsvg_c"'),
           `${tags.join(',')} | ${sources.join(', ')}`);

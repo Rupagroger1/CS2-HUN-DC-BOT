@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="192" viewBox="0 0 120 96">
+<path fill="#060a08" d="M60 1.6L100.18 24.8L100.18 71.2L60 94.4L19.82 71.2L19.82 24.8Z"/>
+<path fill="#adb6bd" d="M60 4L98.11 26L92.04 29.5L60 11Z"/>
+<path fill="#8d9aa3" d="M98.11 26L98.11 70L92.04 66.5L92.04 29.5Z"/>
+<path fill="#50585d" d="M98.11 70L60 92L60 85L92.04 66.5Z"/>
+<path fill="#3e4549" d="M60 92L21.89 70L27.96 66.5L60 85Z"/>
+<path fill="#7d8890" d="M21.89 70L21.89 26L27.96 29.5L27.96 66.5Z"/>
+<path fill="#c8cfd3" d="M21.89 26L60 4L60 11L27.96 29.5Z"/>
+<path fill="#141a1e" d="M60 11L92.04 29.5L92.04 66.5L60 85L27.96 66.5L27.96 29.5Z"/>
+<path fill="#26313a" d="M60 12.6L90.66 30.3L90.66 65.7L60 83.4L29.34 65.7L29.34 30.3Z"/>
+<path fill="#1b242a" d="M60 12.6L90.66 30.3L90.66 65.7L60 83.4Z"/>
+<path fill="#060a08" fill-opacity="0.6" d="M41 34L60 22L79 34L79 42.8L60 31.8L41 42.8Z"/>
+<path fill="#9ba6ae" d="M42.4 34.8L60 23.8L60 30L42.4 41Z"/>
+<path fill="#6b767c" d="M77.6 34.8L60 23.8L60 30L77.6 41Z"/>
+<path fill="#d4d9dc" d="M42.4 34.8L60 23.8L60 25.66L42.4 36.66Z"/>
+<path fill="#aab3ba" d="M77.6 34.8L60 23.8L60 25.66L77.6 36.66Z"/>
+<path fill="#060a08" fill-opacity="0.6" d="M41 44.4L60 32.4L79 44.4L79 53.2L60 42.2L41 53.2Z"/>
+<path fill="#9ba6ae" d="M42.4 45.2L60 34.2L60 40.4L42.4 51.4Z"/>
+<path fill="#6b767c" d="M77.6 45.2L60 34.2L60 40.4L77.6 51.4Z"/>
+<path fill="#d4d9dc" d="M42.4 45.2L60 34.2L60 36.06L42.4 47.06Z"/>
+<path fill="#aab3ba" d="M77.6 45.2L60 34.2L60 36.06L77.6 47.06Z"/>
+<path fill="#060a08" fill-opacity="0.6" d="M41 54.8L60 42.8L79 54.8L79 63.6L60 52.6L41 63.6Z"/>
+<path fill="#9ba6ae" d="M42.4 55.6L60 44.6L60 50.8L42.4 61.8Z"/>
+<path fill="#6b767c" d="M77.6 55.6L60 44.6L60 50.8L77.6 61.8Z"/>
+<path fill="#d4d9dc" d="M42.4 55.6L60 44.6L60 46.46L42.4 57.46Z"/>
+<path fill="#aab3ba" d="M77.6 55.6L60 44.6L60 46.46L77.6 57.46Z"/>
+<path fill="#060a08" fill-opacity="0.6" d="M41 65.2L60 53.2L79 65.2L79 74L60 63L41 74Z"/>
+<path fill="#9ba6ae" d="M42.4 66L60 55L60 61.2L42.4 72.2Z"/>
+<path fill="#6b767c" d="M77.6 66L60 55L60 61.2L77.6 72.2Z"/>
+<path fill="#d4d9dc" d="M42.4 66L60 55L60 56.86L42.4 67.86Z"/>
+<path fill="#aab3ba" d="M77.6 66L60 55L60 56.86L77.6 67.86Z"/>
+</svg>

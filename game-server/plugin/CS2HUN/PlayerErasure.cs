@@ -6,7 +6,7 @@
 // Itt, a plugin betöltésekor (a kérések: PlayerErasureRules.Requests; a kész kérések: player-erasure.json):
 // 1. A CounterStrikeSharp admins.json-jából a játékos bejegyzései (a repóból is kikerült, a telepítő így nem írja vissza),
 //    és a memóriából a jogai (AdminManager.RemovePlayerAdminData).
-// 2. A !guns-beállítása (weapon-prefs.json) és a weboldali skinek átvitelének nyoma (skin-sync.json).
+// 2. A !guns- és a !tab-beállítása (weapon-prefs.json, tab-prefs.json) és a weboldali skinek átvitelének nyoma (skin-sync.json).
 // 3. A játékszerver adatbázisa (a WeaponPaints beállításából, az elérhető összes adatbázisban; a háttérben): minden tábla,
 //    amelynek egy „steam” nevű oszlopában a játékos szerepel (WeaponPaints skinek, kés, kesztyű, ügynök, zene, kitűző;
 //    SimpleAdmin IP-napló, büntetések; PlayerSettings; a régi K4-Arenas beállítások): a sor törlődik. Az „admin” nevű
@@ -118,6 +118,11 @@ public sealed partial class CS2HUNPlugin
         else
         {
             parts.Add("!guns-beállítás nem volt");
+        }
+        if (_tabStock.Remove(request.SteamId))
+        {
+            SaveTabPrefs();
+            parts.Add("!tab-beállítás törölve");
         }
         if (_skinApplied.TryRemove(request.SteamId, out _))
         {
