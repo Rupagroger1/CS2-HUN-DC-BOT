@@ -92,8 +92,12 @@ A tulajdonos külön logót kért az 1v1 szervernek, és hat 3D-s vázlat közü
 kettéosztott robot, felirat) az önálló feliratot választotta: **3D-s 1V1, keret és háttér nélkül.** A piros és a zöld 1-es a két
 ellenfél, köztük a fehér V: így a zászló is kiadja magát. Az anyaga és a fényei a bot robotjáéval közösek.
 
-- **Az animáció** 4 mp, az első kockája az állókép: a felirat lassan körbefordul, a két 1-es hátradől és nekicsapódik a V-nek,
-  az előreugrik, és egy pillanatra mindhárom felvillan.
+- **Az animáció** 5,6 mp (2026-12-23, a tulajdonos kérése: „valami komolyabb profibb látványosabb kreativabb”), az első kockája
+  az állókép. Egy rézköpenyes lövedék hátulról átrobban a V-n; a V izzó törésfelületű szilánkokra hullik, és lassítva szétrepül,
+  közben a kamera körbefordul, és oldalról is látszik a lövedék a légörvényeivel. Aztán visszapörög az idő, a szilánkok
+  összeállnak, és a felirat villanással, lökéshullámmal és szikrákkal csapódik össze; a végén egy fénysáv úszik át a betűkön.
+  A szétrepülés minden eleme egyetlen értékből jön (`scripts/brand/attores.py`, `spread`), ezért pontos a visszapörgetés és
+  nincs varrat az ismétlésnél. Előtte: a két 1-es a V-nek billent (kevésnek bizonyult).
 - **A weboldalon** (`website/public/img/1v1/`): az `/1v1` fejlécében a két pontokból álló játékos között (`.duelmark`, mozog is),
   a főoldal aréna-részének címében (`.mark1v1`), a többi 1v1 oldal morzsamenüjében, és az 1v1, az ELO és a skinek megosztási
   képén. Ezek a másolatok vékony sötét szegélyt kapnak, mert a zöld 1-es a zöld fejlécbe beleolvadna.
@@ -104,7 +108,7 @@ ellenfél, köztük a fehér V: így a zászló is kiadja magát. Az anyaga és 
   szerverlistája semmilyen szerverikont nem mutat.
 - **Marad:** a csapatlogó üres közepű hatszöge (a pontszám kerül bele) és a falon a CS2HUN neon tábla.
 
-A jelenet és az időzítés: `scripts/render-1v1-logo.py`.
+A betűk és az állókép: `scripts/render-1v1-logo.py`; az animáció: `scripts/brand/attores.py`.
 
 ## A korábbi jel: trikolór célkereszt (2026-12-21)
 
@@ -228,7 +232,7 @@ Minden kép a fejlesztői gépen (vagy itt, a felhőben) készül, nem a szerver
 | **A végleges, zászlós szerverikon:** animálva (512×512, 4,2 mp: lobogó selyem, egy lövés, a hullámától felizzó tulipánok) és állóképként (1024×1024) | `assets/branding/zaszlos/szerverikon.gif`, `szerverikon.png` | `python scripts/render-zaszlos-ikon.py animacio`, illetve `ikon` (Blender) |
 | **A bot profilképe:** robotfej célkereszt szemekkel, átlátszó háttérrel, animálva (512×512, 4 mp) és állóképként (1024×1024) | `assets/branding/bot/bot-ikon.gif`, `bot-ikon.png` | `python scripts/render-bot-robot.py animacio`, illetve `ikon` (Blender) |
 | **A bot profilkártyájának bannere:** trikolór csövek és a CS2HUN.HU felirat (2040×720) | `assets/branding/bot/bot-banner.png` | `python scripts/render-bot-robot.py banner` (Blender) |
-| **Az 1v1 Aréna logója:** 3D-s 1V1 felirat átlátszó háttérrel: négyzetes és szélesre vágott állókép, és animálva (512×512, 4 mp; a `-sotet` a Discord sötét színével) | `assets/branding/1v1/1v1-logo.png`, `1v1-logo-szeles.png`, `1v1-logo.webp`, `1v1-logo.gif`, `1v1-logo-sotet.gif` | `python scripts/render-1v1-logo.py logo`, `animacio`; a weboldal másolatai: `web` (Blender) |
+| **Az 1v1 Aréna logója:** 3D-s 1V1 felirat átlátszó háttérrel: négyzetes és szélesre vágott állókép, és animálva (512×512, 5,6 mp; a `-sotet` a Discord sötét színével) | `assets/branding/1v1/1v1-logo.png`, `1v1-logo-szeles.png`, `1v1-logo.webp`, `1v1-logo.gif`, `1v1-logo-sotet.gif` | `python scripts/render-1v1-logo.py logo`, `animacio`; a weboldal másolatai: `web` (Blender) |
 | **Célkereszt:** a logó (jel magában; vízszintesen felirattal sötét és világos alapra; állva; egyszínű), SVG és PNG | `assets/branding/celkereszt/logo-jel`, `logo-vizszintes`, `logo-vizszintes-vilagos`, `logo-allo`, `logo-egyszinu` (`.svg`, `.png`) | `node scripts/render-crosshair.js` |
 | **Célkereszt:** animált szerverikon (512×512, 3 mp: hármas sorozat, villanás, csillanás) és állókép (1024) | `assets/branding/celkereszt/ikon.gif`, `ikon.png` | `node scripts/render-crosshair.js` |
 | **Célkereszt:** animált szerverbanner a csatornalista tetejére (960×540, 4 mp, csak a CS2HUN.HU felirat: füst, fénynyalábok, szikrák, a felirat részeinek villanása, csillanás) és állókép (960×540 és 1920×1080) | `assets/branding/celkereszt/banner.gif`, `banner.png`, `banner-nagy.png` | `node scripts/render-crosshair.js` |

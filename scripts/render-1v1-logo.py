@@ -4,14 +4,13 @@ Ugyanaz az anyag és fény, mint a bot robotjáé (scripts/render-bot-robot.py),
 Futtatás (telepítés: a scripts/render-tulipan.py elején):
 
     ~/blender-venv/bin/python scripts/render-1v1-logo.py logo        állókép (1024x1024) és szélesre vágva
-    ~/blender-venv/bin/python scripts/render-1v1-logo.py animacio    animált kép (512x512, 4 mp)
+    ~/blender-venv/bin/python scripts/render-1v1-logo.py animacio    animált kép (512x512, 5,6 mp)
 
     ~/blender-venv/bin/python scripts/render-1v1-logo.py web         a weboldal másolatai a kész képekből (Blender nélkül)
 
     --proba  gyors próba    --ki=mappa    --kockak=mappa  a kész kockák megmaradnak    --csak=0,30  csak ezek a kockák
 """
 import importlib
-import math
 import os
 import sys
 
@@ -21,15 +20,15 @@ import bpy  # noqa: E402
 import numpy as np  # noqa: E402
 from mathutils import Matrix  # noqa: E402
 from PIL import Image  # noqa: E402
-from scipy.ndimage import distance_transform_edt  # noqa: E402
+from scipy.ndimage import binary_opening, distance_transform_edt  # noqa: E402
 
+import attores  # noqa: E402
 from blender3d import add, aim, area, new_scene, shader, word  # noqa: E402
 from dombormu import card, smoothstep  # noqa: E402
 
 OUT = os.path.abspath(robot.option('ki', os.path.join(robot.ROOT, 'assets', 'branding', '1v1')))
 WIDTH = 1.50            # a felirat szélessége (a kép fele 1): mozgás közben is elfér a kör alakú kivágásban
 GAPS = (.035, -.005)    # a betűk köze; a V jobb szára kifelé dől, ezért ott kisebb szám látszik ugyanakkorának
-HIT = 40                # ekkor csapódik a két 1-es a V-nek
 
 
 def scene(size, samples):
@@ -73,28 +72,33 @@ def scene(size, samples):
     return dict(root=root, letters=letters, scale=scale)
 
 
-def move(stage, frame):
-    """A felirat lassan körbefordul; a két 1-es hátradől, nekicsapódik a V-nek, az előreugrik és felvillan, aztán megnyugszanak."""
-    t = 2 * math.pi * frame / robot.FRAMES
-    since = (frame - HIT) / robot.FPS
-    calm = 1 - smoothstep(62, 76, frame)
-    back = smoothstep(HIT - 14, HIT - 4, frame) * (1 - smoothstep(HIT - 4, HIT, frame))
-    ring = math.exp(-5 * since) * math.cos(2 * math.pi * 2.6 * since) * calm if since >= 0 else 0
-    flash = math.exp(-6 * since) * calm if since >= 0 else 0
-    stage['root'].rotation_euler = (math.radians(3 * math.sin(2 * t)), math.radians(12 * math.sin(t)), 0)
-    for (letter, home, front), side in zip(stage['letters'], (-1, 0, 1)):
-        lean = 5 * back - 5 * ring          # fok; pozitív: elfelé dől a V-től
-        letter.rotation_euler = (0, 0, math.radians(-side * lean))
-        pop = 1 + .10 * ring if side == 0 else 1
-        letter.scale = (stage['scale'] * pop,) * 3
-        letter.location = (home[0] + side * .01 * back, home[1] - (pop - 1) * .3, home[2] + (.16 * ring if side == 0 else 0))
-        front.inputs['Emission Color'].default_value = (1, 1, 1, 1) if side == 0 else front.inputs['Base Color'].default_value
-        front.inputs['Emission Strength'].default_value = float(flash * (.5 if side == 0 else 1.1))
+def shattering(size, samples):
+    stage = scene(size, samples)
+    attores.build(stage, robot.paint('v-homlok', robot.WHITE, .24, 0, .8))
+    return stage
+
+
+def shining(image, stage):
+    """Meleg ragyogás a robbanás és az összecsapódás közepe köré; az átlátszó háttéren is fény, nem folt."""
+    power = stage['glow']
+    if power < .01:
+        return image
+    size = image.width
+    y, x = np.mgrid[:size, :size] / size * 2 - 1
+    away = np.hypot(x, y * 1.15 + .02)
+    light = np.clip(power * (.95 * np.exp(-(away / .20) ** 2) + .50 * np.exp(-(away / .48) ** 2)) * np.clip((1 - away) * 5, 0, 1), 0, 1)[..., None]
+    data = np.asarray(image).astype(float) / 255
+    alpha = data[..., 3:]
+    glow = light * (np.array((1, .46, .13)) + np.array((0, .46, .62)) * np.clip(light * 1.5 - .5, 0, 1))
+    total = 1 - (1 - alpha) * (1 - light)
+    color = np.clip(data[..., :3] * alpha + glow * (1 - .35 * alpha), 0, 1)
+    color = np.clip(color / np.maximum(total, 1e-4), 0, 1)
+    return Image.fromarray((np.concatenate([color, total], -1) * 255 + .5).astype('uint8'), 'RGBA')
 
 
 def logo():
     size, up, samples = (512, 1, 16) if robot.DRAFT else (1024, 2, 40)
-    move(scene(size * up, samples), 0)
+    scene(size * up, samples)
     os.makedirs(OUT, exist_ok=True)
     image = robot.picture(up, size)
     image.save(os.path.join(OUT, '1v1-logo.png'), optimize=True)
@@ -110,7 +114,9 @@ def outlined(image, width):
     wide.paste(image, (width + 4, width + 4))
     pixels = np.asarray(wide).astype(float)
     alpha = pixels[..., 3:] / 255
-    edge = np.clip(width + .5 - distance_transform_edt(pixels[..., 3] < 128), 0, 1)[..., None]
+    # a szikrák, a gyűrű és a törmelék vékony: azok nem kapnak szegélyt
+    solid = binary_opening(pixels[..., 3] > 127, iterations=max(3, width // 2))
+    edge = np.clip(width + .5 - distance_transform_edt(~solid), 0, 1)[..., None]
     total = alpha + (1 - alpha) * edge
     color = (pixels[..., :3] * alpha + np.array((8, 14, 11)) * (1 - alpha) * edge) / np.maximum(total, 1e-6)
     return Image.fromarray(np.concatenate([color, total * 255], -1).round().astype('uint8'), 'RGBA')
@@ -128,22 +134,21 @@ def web():
     print(f'{folder}: logo.webp, logo-320.webp, logo-512.png')
     frames = robot.option('kockak', '')
     if frames:
-        # a mozgó változat és az állóképe (logo-mozgo.webp) ugyanaz a kivágás, hogy a csere ne látsszon; a kilendülő betűk is beleférnek
-        def cut(image, edge, scale):
-            left, top, right, bottom = (v * scale / 2 for v in square.getchannel('A').getbbox())
-            shift, room = edge + 4, 38 * scale
-            return outlined(image, edge).crop([round(v + shift) for v in (left - room, top - room, right + room, bottom + room)])
+        # a mozgó változat és az állóképe (robbanas-allo.webp) ugyanaz a kivágás (a teljes kép), hogy a csere ne látsszon
+        def cut(image, edge):
+            wide = outlined(image, edge)
+            return wide.crop((4, 4, wide.width - 4, wide.height - 4)).resize((880, 880) if edge > 6 else (440, 440), Image.LANCZOS)
 
-        cut(square, 12, 2).save(os.path.join(folder, 'logo-mozgo.webp'), quality=90, method=6, exact=True)
-        pictures = [cut(Image.open(os.path.join(frames, f'{i:03}.png')), 6, 1) for i in range(robot.FRAMES)]
-        out = os.path.join(folder, 'logo-animalt.webp')
-        pictures[0].save(out, save_all=True, append_images=pictures[1:], duration=1000 // robot.FPS, loop=0, quality=80, method=4)
+        cut(square, 12).save(os.path.join(folder, 'robbanas-allo.webp'), quality=90, method=6, exact=True)
+        pictures = [cut(Image.open(os.path.join(frames, f'{i:03}.png')), 6) for i in range(attores.FRAMES)]
+        out = os.path.join(folder, 'robbanas.webp')
+        pictures[0].save(out, save_all=True, append_images=pictures[1:], duration=1000 // robot.FPS, loop=0, quality=68, alpha_quality=40, method=4)
         print(f'{out}  {pictures[0].size}  {os.path.getsize(out) / 1e6:.2f} MB')
 
 
 if __name__ == '__main__':
-    robot.OUT = OUT
-    commands = {'logo': logo, 'web': web, 'animacio': lambda: robot.animation('1v1-logo', robot.FRAMES, move, make=scene)}
+    robot.OUT, robot.FPS = OUT, attores.FPS
+    commands = {'logo': logo, 'web': web, 'animacio': lambda: robot.animation('1v1-logo', attores.FRAMES, attores.step, make=shattering, after=shining)}
     chosen = [a for a in robot.ARGS if not a.startswith('--')]
     if len(chosen) != 1 or chosen[0] not in commands:
         sys.exit(f'Használat: render-1v1-logo.py {"|".join(commands)} [--proba] [--ki=mappa] [--kockak=mappa]')

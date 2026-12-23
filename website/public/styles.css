@@ -998,9 +998,15 @@ html[data-calm="on"] .slot {
 }
 
 .duelmark__logo {
+  /* A kép négyzetes: a felirat a közepén van, körülötte a robbanásnak marad hely, ezért túlnyúlhat az ábrán. */
   --u: min(100cqw / 400, 100cqh / 170);
-  width: calc(var(--u) * 238);
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(var(--u) * 256);
+  max-width: none;
   height: auto;
+  transform: translate(-50%, -50%);
 }
 
 /* Az 1v1 szerver logója a címben, az „1v1” szó helyén. */
