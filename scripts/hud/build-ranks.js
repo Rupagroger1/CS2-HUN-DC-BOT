@@ -316,9 +316,58 @@ FILES.mark_streak = svg(48, 48, shrink(small(flame, 0.68)));
 FILES.mark_ping = svg(48, 48, shrink(small(signal, 0.95)));
 ['#e8b43c', '#c9d5dc', '#c07a45'].forEach((color, k) => { FILES[`medal_${k + 1}`] = svg(48, 48, shrink(small(medal(color), 0.95))); });
 FILES.mark_pause = svg(48, 48, fill([[13, 8], [20, 8], [20, 40], [13, 40]], '#bcc8c1') + fill([[28, 8], [35, 8], [35, 40], [28, 40]], '#bcc8c1'));
-// A CS2 HUN jele a fejlécben: a nemzeti színű perem (mint a Global Elite-é), benne a célkereszt.
-const cross = [[-90, RED], [90, '#2c9a62'], [0, BONE], [180, BONE]].map(([deg, color]) => fill(spin([[CX + 8, CY - 3.6], [CX + 24, CY - 3.6], [CX + 24, CY + 3.6], [CX + 8, CY + 3.6]], deg), color)).join('');
-FILES.brand = svg(48, 48, shrink(small(rim(44, 35, [RED, BONE, GREEN, dark(GREEN, 0.25), dark(BONE, 0.14), light(RED, 0.16)]) + fill(hex(34), '#101a15') + cross + fill(hex(3.4), BONE), 0.53)));
+// A szerver logója a TAB fejlécében és a menüben: a 3D-s 1V1 (scripts/render-1v1-logo.py) lapokból rajzolva, ugyanazzal a
+// betűkészlettel (Saira Condensed Black körvonala). A betűk oldala a kép közepe felé fut, mint a 3D-s képen; a fény balról
+// fentről jön. Széle: sötét körvonal, hogy a menü zöldjén és a pályán is elváljon.
+const LOGO = { w: 84, h: 50 };
+const GLYPHS = {
+	1: [[7, 0], [18.6, 0], [28.2, 44.7], [19.6, 44.7], [9, 39.8], [6.9, 29.9], [13.8, 32.4]],
+	V: [[7.8, 0], [24.6, 0], [41.6, 44.7], [30, 44.7], [19.3, 12], [18.6, 12], [21.7, 44.7], [9.8, 44.7]],
+};
+// A körvonal párhuzamos eltolása befelé (d > 0) vagy kifelé (d < 0); a pontok az óramutatóval ellentétesen jönnek.
+function offset(points, d) {
+	const edges = points.map((a, k) => {
+		const b = points[(k + 1) % points.length];
+		const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+		const [nx, ny] = [-(b[1] - a[1]) / len, (b[0] - a[0]) / len];
+		return { nx, ny, c: nx * a[0] + ny * a[1] + d };
+	});
+	return edges.map((e, k) => {
+		const p = edges[(k + edges.length - 1) % edges.length];
+		const det = p.nx * e.ny - p.ny * e.nx;
+		const at = [(p.c * e.ny - p.ny * e.c) / det, (p.nx * e.c - p.c * e.nx) / det];
+		// Hegyes saroknál a csúcs nem szaladhat el.
+		const gap = Math.hypot(at[0] - points[k][0], at[1] - points[k][1]);
+		const most = Math.abs(d) * 1.9;
+		return gap <= most ? at : [points[k][0] + ((at[0] - points[k][0]) * most) / gap, points[k][1] + ((at[1] - points[k][1]) * most) / gap];
+	});
+}
+function logo1v1() {
+	const letters = [['1', RED, -1.2], ['V', '#eef1f6', 24.4], ['1', GREEN, 57.4]].map(([glyph, color, x]) => ({ color, at: move(GLYPHS[glyph], x, 0) }));
+	const [mx, my] = [45, 22.35];
+	const place = (points) => points.map(([x, y]) => [LOGO.w / 2 + (x - mx) * 0.98, LOGO.h / 2 - (y - my) * 0.98]);
+	const back = (points) => points.map(([x, y]) => [mx + (x - mx) * 0.86, my + (y - my) * 0.86]);
+	const outline = [];
+	const sides = [];
+	const fronts = [];
+	for (const { at, color } of letters) {
+		const inner = offset(at, 1.7);
+		const deep = back(at);
+		fronts.push(fill(place(at), color));
+		outline.push(fill(place(offset(at, -1.6)), '#060a08'), fill(place(offset(deep, -1.6)), '#060a08'));
+		at.forEach((a, k) => {
+			const m = (k + 1) % at.length;
+			const [b, len] = [at[m], Math.hypot(at[m][0] - a[0], at[m][1] - a[1])];
+			sides.push(fill(place([a, b, deep[m], deep[k]]), dark(color, 0.72)));
+			// A lap kifelé néző iránya a fényhez (balról fentről) képest.
+			const lit = (-(b[1] - a[1]) * 0.45 - (b[0] - a[0]) * 0.9) / len;
+			fronts.push(fill(place([a, b, inner[m], inner[k]]), lit > 0 ? light(color, lit * 0.5) : dark(color, -lit * 0.42)));
+		});
+		fronts.push(fill(place(inner), color));
+	}
+	return outline.join('') + sides.join('') + fronts.join('');
+}
+FILES.brand = svg(LOGO.w, LOGO.h, logo1v1());
 // Az aréna száma mögött: a saját arénádé világos.
 FILES.hex_plain = svg(48, 48, shrink(small(rim(44, 40.5, metal('#5b6761')) + fill(hex(40.5), '#1a231e'), 0.53)));
 FILES.hex_mine = svg(48, 48, shrink(small(fill(hex(44), '#eff4f0'), 0.53)));

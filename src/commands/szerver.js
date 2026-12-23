@@ -188,7 +188,8 @@ function buildArenaView(client) {
   if (!arena?.buildView) {
     const embed = new EmbedBuilder()
       .setColor(0x5865f2)
-      .setTitle('⚔️ CS2 HUN | 1v1 Aréna')
+      .setTitle('CS2 HUN | 1v1 Aréna')
+      .setThumbnail('https://cs2hun.hu/img/1v1/logo-512.png')
       .setDescription('A szerver állapota most nem érhető el. Részletek: https://cs2hun.hu/1v1');
     return { files: [], embeds: [embed], linkRows: [] };
   }

@@ -10,7 +10,7 @@ const path = require('node:path');
 
 const OUT = path.join(__dirname, '../../game-server/workshop/cs2hun_vote/panorama/layout/custom_game/cs2hun_hud.xml');
 // Az elrendezés változata (a csomag kibontásakor látszik): minden módosításnál eggyel több.
-const REVISION = 2;
+const REVISION = 3;
 const GROUPS = 3;
 const TILES_PER_GROUP = 6;
 const ROWS = 12;
@@ -58,10 +58,7 @@ const strip = (id, extra = '', side = true) =>
 	});
 
 // A jel (a weboldal logója): célkereszt a zászló színeivel, képfájl nélkül.
-const mark = () =>
-	panel('', 'mark', () => {
-		for (const part of ['up', 'left', 'dot', 'right', 'down']) panel('', `mark-${part}`);
-	});
+const mark = () => panel('', 'mark');
 
 const stat = (id, tone = '') =>
 	panel('', `stat${tone}`, () => {

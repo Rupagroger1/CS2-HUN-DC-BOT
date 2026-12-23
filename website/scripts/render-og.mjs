@@ -27,14 +27,14 @@ const splitFile = path.join(here, 'og-split.html');
 const PAGES = {
   home: 'og-13.jpg',
   kozosseg: 'og-kozosseg-5.jpg',
-  '1v1': 'og-1v1-6.jpg',
+  '1v1': 'og-1v1-7.jpg',
   biztonsag: 'og-biztonsag-7.jpg',
   parancsok: 'og-parancsok-8.jpg',
   csapattars: 'og-csapattars-7.jpg',
   toplista: 'og-toplista-7.jpg',
   tamogatas: 'og-tamogatas-5.jpg',
-  skins: 'og-skins-5.jpg',
-  elo: 'og-elo-5.jpg',
+  skins: 'og-skins-6.jpg',
+  elo: 'og-elo-6.jpg',
   // A Közösség oldal részeinek rövid linkjei (scripts/build-shortlinks.mjs)
   rolunk: 'og-rolunk-8.jpg',
   miert: 'og-miert-7.jpg',

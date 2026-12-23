@@ -306,16 +306,12 @@
       c.lineTo(226, 170);
       c.fill();
     },
-    // Két fél, egymással szemben: párbaj.
+    // Két fél, egymással szemben: párbaj. Köztük üres hely az 1v1 szerver logójának (.duelmark: a logó kép, a pontok
+    // közé a styles.css teszi).
     duel(c, w, h) {
-      fit(c, w, h, 300, 140);
-      person(c, 62, 6, 132, INK.lit);
-      person(c, 238, 6, 132, INK.lit);
-      c.fillStyle = INK.hot;
-      box(c, 146, 34, 8, 30, 3);
-      box(c, 146, 88, 8, 30, 3);
-      box(c, 108, 72, 30, 8, 3);
-      box(c, 162, 72, 30, 8, 3);
+      fit(c, w, h, 400, 170);
+      person(c, 52, 34, 126, INK.lit);
+      person(c, 348, 34, 126, INK.lit);
     },
     // Szöveg vagy szám.
     text(c, w, h, slot) {

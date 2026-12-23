@@ -164,8 +164,8 @@ check('cs2hun_hud.xml: egyezik a készítővel (node scripts/hud/build-layout.js
 check('cs2hun_hud.css: a mozgó animáció csak átlátszóságot változtat', hudStyle.frames.filter((r) => [...r.body.matchAll(/([a-z-]+)\s*:/g)].some((m) => m[1] !== 'opacity')).map((r) => r.selector));
 check('cs2hun_hud.css: méret és láthatóság nem animálható', hudStyle.all.filter((d) => d.property === 'transition-property' && /\b(width|height|visibility|margin|padding)\b/.test(d.value))
 	.map((d) => `${d.rule.selector}: ${d.value}`));
-check('cs2hun_hud.css: kép csak a játék saját ikonjai közül, a rang a mi jelvényünk', hudStyle.all.filter((d) => d.property === 'background-image' && d.value !== 'none'
-	&& !/^url\("s2r:\/\/panorama\/images\/icons\/(equipment|ui)\/[a-z0-9_]+\.vsvg"\)$/.test(d.value) && !(/^\.r-\d+$/.test(d.rule.selector) && OWN_IMAGE.test(d.value))).map((d) => `${d.rule.selector}: ${d.value}`));
+check('cs2hun_hud.css: kép csak a játék saját ikonjai közül, a rang a mi jelvényünk, a jel a szerver logója', hudStyle.all.filter((d) => d.property === 'background-image' && d.value !== 'none'
+	&& !/^url\("s2r:\/\/panorama\/images\/icons\/(equipment|ui)\/[a-z0-9_]+\.vsvg"\)$/.test(d.value) && !(/^\.(r-\d+|mark)$/.test(d.rule.selector) && OWN_IMAGE.test(d.value))).map((d) => `${d.rule.selector}: ${d.value}`));
 
 // --- A plugin nevei ---------------------------------------------------------------------------------------------------
 const source = fs.readFileSync(path.join(ROOT, 'game-server/plugin/CS2HUN/Hud/HudIds.cs'), 'utf8');
