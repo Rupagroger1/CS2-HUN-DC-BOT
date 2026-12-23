@@ -128,16 +128,14 @@ def web():
     print(f'{folder}: logo.webp, logo-320.webp, logo-512.png')
     frames = robot.option('kockak', '')
     if frames:
-        # a mozgó változat pontosan az állókép helyén és méretében (az első kocka ugyanaz)
-        still = Image.open(os.path.join(OUT, '1v1-logo.png')).getchannel('A').getbbox()
-        half = [v / 2 for v in still]
-        edge = (13 + 8 + 4) / 2 - 2
-        pictures = []
-        for i in range(robot.FRAMES):
-            frame = outlined(Image.open(os.path.join(frames, f'{i:03}.png')), 6)
-            grown = (frame.width - 512) / 2
-            box = (half[0] - edge * 2 + grown, half[1] - edge * 4 + grown, half[2] + edge * 2 + grown, half[3] + edge * 4 + grown)
-            pictures.append(frame.crop([round(v) for v in box]))
+        # a mozgó változat és az állóképe (logo-mozgo.webp) ugyanaz a kivágás, hogy a csere ne látsszon; a kilendülő betűk is beleférnek
+        def cut(image, edge, scale):
+            left, top, right, bottom = (v * scale / 2 for v in square.getchannel('A').getbbox())
+            shift, room = edge + 4, 38 * scale
+            return outlined(image, edge).crop([round(v + shift) for v in (left - room, top - room, right + room, bottom + room)])
+
+        cut(square, 12, 2).save(os.path.join(folder, 'logo-mozgo.webp'), quality=90, method=6, exact=True)
+        pictures = [cut(Image.open(os.path.join(frames, f'{i:03}.png')), 6, 1) for i in range(robot.FRAMES)]
         out = os.path.join(folder, 'logo-animalt.webp')
         pictures[0].save(out, save_all=True, append_images=pictures[1:], duration=1000 // robot.FPS, loop=0, quality=80, method=4)
         print(f'{out}  {pictures[0].size}  {os.path.getsize(out) / 1e6:.2f} MB')

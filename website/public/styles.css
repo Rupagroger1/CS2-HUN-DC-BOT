@@ -999,7 +999,7 @@ html[data-calm="on"] .slot {
 
 .duelmark__logo {
   --u: min(100cqw / 400, 100cqh / 170);
-  width: calc(var(--u) * 200);
+  width: calc(var(--u) * 238);
   height: auto;
 }
 
