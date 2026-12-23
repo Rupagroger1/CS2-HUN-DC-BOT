@@ -106,6 +106,10 @@ internal static class HudViews
     public static HudPart Paused(HudText text, bool idle) =>
         State(HudIds.Quiet, "i-pause", text("cs2hun.hud_paused")).Right(text, "", text(idle ? "cs2hun.hud_paused_idle" : "cs2hun.hud_paused_afk"));
 
+    // Régóta semmit nem csinál a párbajában: még egy mozdulat, és nem kerül szünetre (Arena/DuelWatch.cs).
+    public static HudPart StillThere(HudText text) =>
+        State(HudIds.Quiet, "i-pause", text("cs2hun.hud_idle_warn")).Right(text, "", text("cs2hun.hud_idle_warn_sub"));
+
     public static string Delta(bool won, string points) => (won ? "+" : "−") + points;
 
     // Az előző párbaj pontja: „fejlövés +1 | +12,4 | 880 ELO | út a következő rangig”.

@@ -49,7 +49,9 @@ public sealed partial class CS2HUNPlugin
         // Akit az ellenfele már eltalált (a kilépése feladás), és aki már mozdult (nem tétlen); DuelWatch.cs.
         public HashSet<ulong> Hurt { get; } = new();
         public HashSet<ulong> Active { get; } = new();
-        public Dictionary<ulong, IdleWatch> Idle { get; } = new();
+        // Az első bevitelükig, képkockánként (a játékossal együtt, hogy ne kelljen minden képkockán megkeresni).
+        public Dictionary<ulong, (CCSPlayerController Player, IdleWatch Watch)> Idle { get; } = new();
+        public HashSet<ulong> IdleWarned { get; } = new();
         // Akiről a botnak jeleztük, hogy AFK (ELO 2: ha ő veszít, nem számít; DuelWatch.cs).
         public HashSet<ulong> IdleSignaled { get; } = new();
         // A kezdés ideje a szerver órája szerint, a naplósor alakjában (a bot ebből tudja, melyik párbajról szól a jelzés).
@@ -484,7 +486,7 @@ public sealed partial class CS2HUNPlugin
             EndDuel(duel, winner: duel.Other(id), requeueDelay: Config.Arena.RespawnDelaySeconds);
         }
         // Aki kiszáll, annak a tétlen ideje nulláról indul, ha visszajön.
-        _idleMs.Remove(id);
+        _idleTally.Remove(id);
     }
 
     private void ClearArenaTag(CCSPlayerController player)
@@ -524,7 +526,7 @@ public sealed partial class CS2HUNPlugin
             EndDuel(duel, winner: null, requeueDelay: 0, DuelEnd.TimeUp);
         }
         // Aki a párbajaiban sokáig nem mozdul, szünetre kerül (DuelWatch.cs).
-        WatchIdle(now);
+        WatchIdle();
         WatchIdleReturn(now);
         // Aki a pálya alatti kezdődobozban ragadt, a helyére (SpawnBoxes.cs).
         RescueFromSpawnBoxes(now);
@@ -1390,7 +1392,7 @@ public sealed partial class CS2HUNPlugin
     {
         if (duel.Over) return;
         // A végig tétlen játékos ideje hozzáadódik (DuelWatch.cs).
-        CountIdle(duel, NowMs);
+        CountIdle(duel);
         duel.Over = true;
         // El sem kezdődött (az ellenfél a pihenő alatt kilépett: HandRest.cs): rögtön új ellenfél.
         if (!duel.Placed) requeueDelay = 0;
