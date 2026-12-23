@@ -48,5 +48,8 @@
     <Compile Include="../../game-server/plugin/CS2HUN/Hud/HudViews.cs" Link="HudViews.cs" />
     <Compile Include="../../game-server/plugin/CS2HUN/Hud/HudMenu.cs" Link="HudMenu.cs" />
     <Compile Include="../../game-server/plugin/CS2HUN/Hud/HudRules.cs" Link="HudRules.cs" />
+    <Compile Include="../../game-server/plugin/CS2HUN/Tab/TabIds.cs" Link="TabIds.cs" />
+    <Compile Include="../../game-server/plugin/CS2HUN/Tab/TabRows.cs" Link="TabRows.cs" />
+    <Compile Include="../../game-server/plugin/CS2HUN/Tab/TabView.cs" Link="TabView.cs" />
   </ItemGroup>
 </Project>

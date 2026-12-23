@@ -1,4 +1,4 @@
-# CS2 HUN – középső panelek, kattintható pályaszavazó menü, csapatlogó és neon tábla (Workshop-csomag)
+# CS2 HUN – középső panelek, játékoslista (TAB), kattintható pályaszavazó menü, csapatlogó és neon tábla (Workshop-csomag)
 
 A 1v1 szerver pálya végi és `!rtv`-szavazása ezzel a csomaggal egy egérrel kattintható panel lesz (a WASD-menü
 helyett). A panel kinézete ez a csomag: a játékosok gépére a szerver tölti le (MultiAddonManager), nekik semmit nem
@@ -12,6 +12,10 @@ tartalmukat a saját plugin küldi, leírás: `docs/kozepso-panelek.md`. Az elre
 (`node scripts/hud/build-layout.js`), kézzel nem írjuk. Amíg a feltöltött csomagban nincsenek benne, a szerveren a régi középső
 doboz megy.
 
+A saját játékoslista (TAB; `cs2hun_tab`) is itt van, a saját rangjelvényekkel (`panorama/images/custom_game/cs2hun`): leírás:
+`docs/tab-jatekoslista.md`. Az elrendezése és a rajzai is készített fájlok (`node scripts/hud/build-tab.js`,
+`node scripts/hud/build-ranks.js`). Amíg a feltöltött csomagban nincsenek benne, a gyári TAB látszik.
+
 A pályaszavazó fájljai a RockTheVote (M-archand/RockTheVote-CSS, 2.4.0) panorámás menüjén alapulnak, mert a szerver ugyanazt a
 RockTheVote-ot használja, és a panel elemeinek nevét ő adja. A változások: saját fájlnév (`cs2hun_vote`), magyar
 „Bezárás” gomb, és 2026-12-23 óta a középső panelek színei.
@@ -22,6 +26,9 @@ cs2hun_vote/
   panorama/styles/custom_game/cs2hun_vote.css   a kinézete
   panorama/layout/custom_game/cs2hun_hud.xml    a középső panelek és a menü felépítése
   panorama/styles/custom_game/cs2hun_hud.css    a kinézetük
+  panorama/layout/custom_game/cs2hun_tab.xml    a játékoslista (TAB) felépítése
+  panorama/styles/custom_game/cs2hun_tab.css    a kinézete
+  panorama/images/custom_game/cs2hun/*.svg      a 18 rang jelvénye, a státuszok jelei és a lapok (46 rajz)
   panorama/images/tournaments/teams/cs2hun.svg  a csapatlogó (a hatszög-jelvény)
   materials/cs2hun/neon_sign.vmat               a neon tábla anyaga (saját fényű, nem átlátszó)
   materials/cs2hun/neon_sign.png                a neon tábla képe (scripts/render-neon-sign.js rajzolja)
@@ -98,8 +105,9 @@ ugyanaz a számozott WASD-menü, mint előtte (`!3`, `3`, `css_3` is megy).
 1. A módosított fájlok a repóba kerülnek (PR).
 2. Újra `build.bat`.
 3. Workshop Tools → cs2hun_vote → Asset Browser → Tools → Workshop Manager → a meglévő tétel kijelölése →
-   **Update** (az azonosító marad, a szerveren nem kell semmit átírni). Feltöltés előtt a **Contents** gomb: 8 fájl
-   kell (2 vxml_c, 2 vcss_c, vsvg_c, vmat_c, vmdl_c, vtex_c; 2026-12-23-ig 6 volt, a `cs2hun_hud` két fájlja nélkül). Ha a vsvg_c hiányzik, lásd az Előkészület 3. pontját.
+   **Update** (az azonosító marad, a szerveren nem kell semmit átírni). Feltöltés előtt a **Contents** gomb: 56 fájl
+   kell (3 vxml_c, 3 vcss_c, 47 vsvg_c, vmat_c, vmdl_c, vtex_c). Ha csak a `tournaments/teams/cs2hun.vsvg_c` hiányzik, lásd
+   az Előkészület 3. pontját; a jelvények (`custom_game/cs2hun`) maguktól is bekerülnek, ahhoz a `gameinfo.gi`-t nem kell átírni.
    A feltöltés után a Workshop Tools bezárása, és az eredeti `gameinfo.gi` vissza a helyére (Előkészület 3.), különben
    a játék nem enged fel a szerverre.
 4. A szerver a frissítést magától letölti (a MultiAddonManager `mm_addon_mount_download 1`: pályaváltáskor kéri a

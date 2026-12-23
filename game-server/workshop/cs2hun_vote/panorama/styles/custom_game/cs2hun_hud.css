@@ -4,7 +4,8 @@
    Szabályok (docs/kozepso-panelek.md, scripts/hud/check.js nézi):
    - egy elem láthatósága mindig a „shown” osztály (a szerver kapcsolja), a kikapcsolt állapot az alap;
    - mozgás csak osztályváltással (transition); a @keyframes csak opacity-t mozgathat, és a neve idézőjelben áll;
-   - a képek a játék saját ikonjai (s2r://panorama/images/icons/…), a csomagba nem kerülnek. */
+   - a képek a játék saját ikonjai (s2r://panorama/images/icons/…), a csomagba nem kerülnek; csak a rangok jelvénye a miénk
+     (images/custom_game/cs2hun, scripts/hud/build-ranks.js), ugyanaz, mint a játékoslistán. */
 
 .hud-root
 {
@@ -12,6 +13,12 @@
 	height: 100%;
 	font-family: Stratum2, 'Arial Unicode MS';
 	color: #eff4f0ff;
+}
+
+/* Amíg a játékos a TAB-ot nyomja, a lista elől minden panel eltűnik. */
+.HUD_SCOREBOARD_VISIBLE .hud-root
+{
+	visibility: collapse;
 }
 
 .hud-version
@@ -257,11 +264,11 @@
 }
 
 /* A rangjelvény a saját színeivel, nagyobban, felirat nélkül. */
-.strip-rank .strip-icon
+.strip-rank .strip-tile.no-tag .strip-icon
 {
-	width: 156px;
-	height: 62px;
-	margin-top: 21px;
+	width: 164px;
+	height: 88px;
+	margin-top: 8px;
 }
 
 .strip-rank .strip-tag
@@ -1238,21 +1245,21 @@
 .i-play { background-image: url("s2r://panorama/images/icons/ui/play.vsvg"); }
 .i-menu { background-image: url("s2r://panorama/images/icons/ui/menu.vsvg"); }
 
-.r-0 { background-image: url("s2r://panorama/images/icons/skillgroups/skillgroup1.vsvg"); }
-.r-1 { background-image: url("s2r://panorama/images/icons/skillgroups/skillgroup2.vsvg"); }
-.r-2 { background-image: url("s2r://panorama/images/icons/skillgroups/skillgroup3.vsvg"); }
-.r-3 { background-image: url("s2r://panorama/images/icons/skillgroups/skillgroup4.vsvg"); }
-.r-4 { background-image: url("s2r://panorama/images/icons/skillgroups/skillgroup5.vsvg"); }
-.r-5 { background-image: url("s2r://panorama/images/icons/skillgroups/skillgroup6.vsvg"); }
-.r-6 { background-image: url("s2r://panorama/images/icons/skillgroups/skillgroup7.vsvg"); }
-.r-7 { background-image: url("s2r://panorama/images/icons/skillgroups/skillgroup8.vsvg"); }
-.r-8 { background-image: url("s2r://panorama/images/icons/skillgroups/skillgroup9.vsvg"); }
-.r-9 { background-image: url("s2r://panorama/images/icons/skillgroups/skillgroup10.vsvg"); }
-.r-10 { background-image: url("s2r://panorama/images/icons/skillgroups/skillgroup11.vsvg"); }
-.r-11 { background-image: url("s2r://panorama/images/icons/skillgroups/skillgroup12.vsvg"); }
-.r-12 { background-image: url("s2r://panorama/images/icons/skillgroups/skillgroup13.vsvg"); }
-.r-13 { background-image: url("s2r://panorama/images/icons/skillgroups/skillgroup14.vsvg"); }
-.r-14 { background-image: url("s2r://panorama/images/icons/skillgroups/skillgroup15.vsvg"); }
-.r-15 { background-image: url("s2r://panorama/images/icons/skillgroups/skillgroup16.vsvg"); }
-.r-16 { background-image: url("s2r://panorama/images/icons/skillgroups/skillgroup17.vsvg"); }
-.r-17 { background-image: url("s2r://panorama/images/icons/skillgroups/skillgroup18.vsvg"); }
+.r-0 { background-image: url("s2r://panorama/images/custom_game/cs2hun/rank_00.vsvg"); }
+.r-1 { background-image: url("s2r://panorama/images/custom_game/cs2hun/rank_01.vsvg"); }
+.r-2 { background-image: url("s2r://panorama/images/custom_game/cs2hun/rank_02.vsvg"); }
+.r-3 { background-image: url("s2r://panorama/images/custom_game/cs2hun/rank_03.vsvg"); }
+.r-4 { background-image: url("s2r://panorama/images/custom_game/cs2hun/rank_04.vsvg"); }
+.r-5 { background-image: url("s2r://panorama/images/custom_game/cs2hun/rank_05.vsvg"); }
+.r-6 { background-image: url("s2r://panorama/images/custom_game/cs2hun/rank_06.vsvg"); }
+.r-7 { background-image: url("s2r://panorama/images/custom_game/cs2hun/rank_07.vsvg"); }
+.r-8 { background-image: url("s2r://panorama/images/custom_game/cs2hun/rank_08.vsvg"); }
+.r-9 { background-image: url("s2r://panorama/images/custom_game/cs2hun/rank_09.vsvg"); }
+.r-10 { background-image: url("s2r://panorama/images/custom_game/cs2hun/rank_10.vsvg"); }
+.r-11 { background-image: url("s2r://panorama/images/custom_game/cs2hun/rank_11.vsvg"); }
+.r-12 { background-image: url("s2r://panorama/images/custom_game/cs2hun/rank_12.vsvg"); }
+.r-13 { background-image: url("s2r://panorama/images/custom_game/cs2hun/rank_13.vsvg"); }
+.r-14 { background-image: url("s2r://panorama/images/custom_game/cs2hun/rank_14.vsvg"); }
+.r-15 { background-image: url("s2r://panorama/images/custom_game/cs2hun/rank_15.vsvg"); }
+.r-16 { background-image: url("s2r://panorama/images/custom_game/cs2hun/rank_16.vsvg"); }
+.r-17 { background-image: url("s2r://panorama/images/custom_game/cs2hun/rank_17.vsvg"); }

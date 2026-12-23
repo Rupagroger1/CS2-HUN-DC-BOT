@@ -8,6 +8,12 @@ if (args.Length == 2 && args[0] == "--hud-scenes")
     HudScenarios.WriteScenes(args[1], Path.Combine("game-server", "plugin", "CS2HUN", "lang"));
     return 0;
 }
+// A saját játékoslista (TAB) jelenetei ugyanígy (preview.js --panel cs2hun_tab).
+if (args.Length == 2 && args[0] == "--tab-scenes")
+{
+    TabScenarios.WriteScenes(args[1], Path.Combine("game-server", "plugin", "CS2HUN", "lang"));
+    return 0;
+}
 
 var fails = 0;
 void Check(string name, bool ok, string detail = "")
@@ -1258,6 +1264,7 @@ ChatScenarios.Run(Check);
     }
     CenterPanelScenarios.Run(Check, langDir!);
     HudScenarios.Run(Check, langDir!);
+    TabScenarios.Run(Check, langDir!);
 }
 
 // --- Rangfelfedés-módok kipróbáláshoz (RankRevealGate.SetMode; 2026-12-06, a TAB-os rangvillanás) ---

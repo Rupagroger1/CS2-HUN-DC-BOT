@@ -1,14 +1,16 @@
-// Az új középső panelek (HUD) csomagjának ellenőrzése. A CS2 kliense a hibás elrendezést vagy stílust hangtalanul eldobja: a
+// A középső panelek (HUD) és a játékoslista (TAB) csomagjának ellenőrzése. A CS2 kliense a hibás elrendezést vagy stílust hangtalanul eldobja: a
 // játékos nem lát semmit, a szerver nem tud róla. Ezért minden ismert szabályt itt nézünk (források:
-// docs/kozepso-panelek.md), és azt is, hogy a plugin által használt nevek tényleg megvannak-e a csomagban.
+// docs/kozepso-panelek.md, docs/tab-jatekoslista.md), és azt is, hogy a plugin által használt nevek tényleg megvannak-e a csomagban.
 //
 //   node scripts/hud/check.js                      az elrendezések és a stílusok szabályai
-//   node scripts/hud/check.js <jelenetek.json>     ugyanez, és a plugin jeleneteinek minden neve és osztálya
-//     (a jelenetek: dotnet run --project scripts/arena-core-test -c Release -- --hud-scenes <jelenetek.json>)
+//   node scripts/hud/check.js <hud.json> [<tab.json>]   ugyanez, és a plugin jeleneteinek minden neve és osztálya
+//     (a jelenetek: dotnet run --project scripts/arena-core-test -c Release -- --hud-scenes <hud.json>, ill. --tab-scenes <tab.json>)
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
 const build = require('./build-layout.js');
+const tabBuild = require('./build-tab.js');
+const ranks = require('./build-ranks.js');
 
 const ROOT = path.join(__dirname, '../..');
 const ADDON = path.join(ROOT, 'game-server/workshop/cs2hun_vote');
@@ -149,6 +151,10 @@ function checkStyle(name) {
 	return { rules: plain, frames, all, classes };
 }
 
+// A csomag saját képei: a stílusban megnevezett mind megvan-e.
+const OWN_IMAGE = /^url\("s2r:\/\/panorama\/images\/custom_game\/cs2hun\/([a-z0-9_]+)\.vsvg"\)$/;
+const ownImages = (style) => style.all.filter((d) => d.property === 'background-image').map((d) => OWN_IMAGE.exec(d.value)?.[1]).filter(Boolean);
+
 const hud = checkLayout('cs2hun_hud', { ownVariables: true });
 const hudStyle = checkStyle('cs2hun_hud');
 checkLayout('cs2hun_vote', { ownVariables: false });
@@ -158,8 +164,8 @@ check('cs2hun_hud.xml: egyezik a készítővel (node scripts/hud/build-layout.js
 check('cs2hun_hud.css: a mozgó animáció csak átlátszóságot változtat', hudStyle.frames.filter((r) => [...r.body.matchAll(/([a-z-]+)\s*:/g)].some((m) => m[1] !== 'opacity')).map((r) => r.selector));
 check('cs2hun_hud.css: méret és láthatóság nem animálható', hudStyle.all.filter((d) => d.property === 'transition-property' && /\b(width|height|visibility|margin|padding)\b/.test(d.value))
 	.map((d) => `${d.rule.selector}: ${d.value}`));
-check('cs2hun_hud.css: kép csak a játék saját ikonjai közül', hudStyle.all.filter((d) => d.property === 'background-image' && d.value !== 'none'
-	&& !/^url\("s2r:\/\/panorama\/images\/icons\/(equipment|skillgroups|ui)\/[a-z0-9_]+\.vsvg"\)$/.test(d.value)).map((d) => `${d.rule.selector}: ${d.value}`));
+check('cs2hun_hud.css: kép csak a játék saját ikonjai közül, a rang a mi jelvényünk', hudStyle.all.filter((d) => d.property === 'background-image' && d.value !== 'none'
+	&& !/^url\("s2r:\/\/panorama\/images\/icons\/(equipment|ui)\/[a-z0-9_]+\.vsvg"\)$/.test(d.value) && !(/^\.r-\d+$/.test(d.rule.selector) && OWN_IMAGE.test(d.value))).map((d) => `${d.rule.selector}: ${d.value}`));
 
 // --- A plugin nevei ---------------------------------------------------------------------------------------------------
 const source = fs.readFileSync(path.join(ROOT, 'game-server/plugin/CS2HUN/Hud/HudIds.cs'), 'utf8');
@@ -174,36 +180,80 @@ const weapons = [...source.slice(source.indexOf('WeaponIcons = new(')).split('};
 check('minden fegyver és rang ikonja megvan a stílusban', weapons.length < 30 ? ['a fegyverlista nem olvasható'] : [...weapons.map((w) => `i-${w}`),
 	...Array.from({ length: 18 }, (_, i) => `r-${i}`)].filter((c) => !hudStyle.classes.has(c)));
 // Amit a stílus egy azonosítóra vagy osztályra ír, az az elrendezésben (vagy a plugin által ráadva) létezik.
-const toggled = new Set(['shown', 'on', 'link', 'active', 'minus', 'plus', 'breathe', 'no-tag', 'tone-red', 'tone-white', 'tone-dark', 'tone-gold']);
+// A HUD_SCOREBOARD_VISIBLE-t a játék teszi fel a felületre, amíg a játékos a TAB-ot nyomja.
+const toggled = new Set(['HUD_SCOREBOARD_VISIBLE', 'shown', 'on', 'link', 'active', 'minus', 'plus', 'breathe', 'no-tag', 'tone-red', 'tone-white', 'tone-dark', 'tone-gold']);
 check('cs2hun_hud.css: nincs gazdátlan osztály', [...hudStyle.classes].filter((c) => !hud.classes.has(c) && !toggled.has(c) && !/^[ir]-/.test(c)));
 check('cs2hun_hud.xml: minden osztálynak van stílusa', [...hud.classes].filter((c) => !hudStyle.classes.has(c)));
 
-const scenesFile = process.argv[2];
-if (scenesFile) {
-	const ops = JSON.parse(fs.readFileSync(scenesFile, 'utf8')).flatMap((s) => s.ops);
-	check(`jelenetek: ${ops.length} változás beolvasva`, ops.length > 500);
-	check('jelenetek: minden megnevezett elem megvan', [...new Set(ops.map((o) => o.panel))].filter((id) => !hud.ids.has(id)));
-	const labels = new Set(hud.elements.filter((n) => n.name === 'Label').map((n) => n.attrs.id));
-	check('jelenetek: szöveg csak feliratnak megy', [...new Set(ops.filter((o) => o.text != null).map((o) => o.panel))].filter((id) => !labels.has(id)));
-	check('jelenetek: minden ráadott osztálynak van stílusa', [...new Set(ops.filter((o) => o.cls).map((o) => o.cls))].filter((c) => !hudStyle.classes.has(c)));
+// --- A játékoslista (TAB) ---------------------------------------------------------------------------------------------
+const tab = checkLayout('cs2hun_tab', { ownVariables: false });
+const tabStyle = checkStyle('cs2hun_tab');
+check('cs2hun_tab.xml: egyezik a készítővel (node scripts/hud/build-tab.js)', fs.readFileSync(tabBuild.OUT, 'utf8') === tabBuild.xml);
+check('cs2hun_tab.xml: a felirat változója a saját neve (az oszlopok neve kétszer szerepel)', tab.elements.filter((n) => n.name === 'Label' && n.attrs.text.includes('{')
+	&& n.attrs.text !== `{s:${n.attrs.id}}` && !/^\{s:col_(kd|elo)\}$/.test(n.attrs.text)).map((n) => `${n.attrs.id}: ${n.attrs.text}`));
+check('cs2hun_tab.xml: semmi nem fogja el az egeret', tab.elements.filter((n) => n.attrs.hittest !== 'false').map((n) => n.attrs.id ?? n.attrs.class));
+check('cs2hun_tab.css: nincs mozgás és áttűnés (a TAB lenyomásakor azonnal kész)', tabStyle.frames.length + tabStyle.all.filter((d) => /^(transition|animation)/.test(d.property)).length === 0);
+const visibleRule = tabStyle.rules.find((r) => r.selector === '.HUD_SCOREBOARD_VISIBLE .tab.on');
+const hiddenRule = tabStyle.rules.find((r) => r.selector === '.tab');
+check('cs2hun_tab.css: alapból rejtve, és csak a TAB alatt, a bekapcsoltnak látszik', /visibility:\s*visible/.test(visibleRule?.body ?? '') && /visibility:\s*collapse/.test(hiddenRule?.body ?? ''));
+const tabToggled = new Set(['HUD_SCOREBOARD_VISIBLE', 'on', 'shown', 'mine', 'empty', 'free', 'winner', 'loser', 'resting', 'bot', 'owner', 'admin', 'vip', 'few', 'tall', 'd2', 'd3',
+	'm-1', 'm-2', 'm-3', 'f-silver', 'f-nova', 'f-guardian', 'f-eagle', 'f-supreme', 'f-global']);
+check('cs2hun_tab.css: nincs gazdátlan osztály', [...tabStyle.classes].filter((c) => !tab.classes.has(c) && !tabToggled.has(c) && !/^r-/.test(c)));
+check('cs2hun_tab.xml: minden osztálynak van stílusa', [...tab.classes].filter((c) => !tabStyle.classes.has(c)));
+check('cs2hun_tab.css: minden rangnak, az új játékosnak és a botnak is van jelvénye', [...Array.from({ length: 18 }, (_, i) => `r-${i}`), 'r-new', 'r-bot'].filter((c) => !tabStyle.classes.has(c)));
+const tabSource = fs.readFileSync(path.join(ROOT, 'game-server/plugin/CS2HUN/Tab/TabIds.cs'), 'utf8');
+check('TabIds.cs: a számok és a fájlnevek egyeznek az elrendezéssel', [['Arenas', tabBuild.ARENAS], ['Waiting', tabBuild.WAITING]]
+	.filter(([name, value]) => !tabSource.includes(`const int ${name} = ${value};`)).map(([name]) => name)
+	.concat(['panorama/layout/custom_game/cs2hun_tab.xml', 'panorama/layout/custom_game/cs2hun_tab.vxml_c', 'panorama/styles/custom_game/cs2hun_tab.vcss_c'].filter((f) => !tabSource.includes(`"${f}"`))));
+
+// --- A rajzok ---------------------------------------------------------------------------------------------------------
+const drawn = Object.keys(ranks.FILES);
+const onDisk = fs.readdirSync(ranks.OUT).map((f) => f.replace(/\.svg$/, ''));
+check('rajzok: a mappában pontosan a készítő rajzai vannak (node scripts/hud/build-ranks.js)', [...drawn.filter((n) => !onDisk.includes(n)), ...onDisk.filter((n) => !drawn.includes(n)),
+	...drawn.filter((n) => onDisk.includes(n) && fs.readFileSync(path.join(ranks.OUT, `${n}.svg`), 'utf8') !== ranks.FILES[n]).map((n) => `${n} régi`)]);
+check('rajzok: csak path és egyenes színátmenet (a CS2 rajzolója ennyit biztosan ért)', drawn.flatMap((n) => [...ranks.FILES[n].matchAll(/<([a-zA-Z]+)/g)].map((m) => m[1])
+	.filter((t) => !['svg', 'path', 'defs', 'linearGradient', 'stop'].includes(t)).map((t) => `${n}: <${t}>`)));
+check('rajzok: ép számok', drawn.filter((n) => /NaN|undefined|Infinity/.test(ranks.FILES[n])));
+check('rajzok: mind különböző', new Set(Object.values(ranks.FILES)).size === drawn.length);
+const usedImages = new Set([...ownImages(hudStyle), ...ownImages(tabStyle)]);
+check('rajzok: a stílusban megnevezett mind megvan, és mind használatban van', [...[...usedImages].filter((n) => !drawn.includes(n)), ...drawn.filter((n) => !usedImages.has(n))]);
+check('cs2hun_tab.css: kép csak a saját rajzok közül', tabStyle.all.filter((d) => d.property === 'background-image' && !OWN_IMAGE.test(d.value)).map((d) => `${d.rule.selector}: ${d.value}`));
+const named = new Set([...tabSource.slice(tabSource.indexOf('Compiled ='), tabSource.indexOf('.ToArray()')).matchAll(/"([a-z0-9_]+)"/g)].map((m) => m[1]));
+check('TabIds.cs: a szerver minden rajz meglétét nézi', drawn.filter((n) => !/^rank_\d+$/.test(n) && !named.has(n) && !named.has(/^plate_([a-z]+)_[lr]$/.exec(n)?.[1] ?? '')));
+
+// --- A jelenetek ------------------------------------------------------------------------------------------------------
+function checkScenes(name, file, layout, style, classes, skip) {
+	const ops = JSON.parse(fs.readFileSync(file, 'utf8')).flatMap((s) => s.ops);
+	check(`${name} jelenetei: ${ops.length} változás beolvasva`, ops.length > 500);
+	check(`${name} jelenetei: minden megnevezett elem megvan`, [...new Set(ops.map((o) => o.panel))].filter((id) => !layout.ids.has(id) && !/^col_(kd|elo)$/.test(id)));
+	const labels = new Set(layout.elements.filter((n) => n.name === 'Label').map((n) => n.attrs.id));
+	check(`${name} jelenetei: szöveg csak feliratnak megy`, [...new Set(ops.filter((o) => o.text != null).map((o) => o.panel))].filter((id) => !labels.has(id) && !/^col_(kd|elo)$/.test(id)));
+	check(`${name} jelenetei: minden ráadott osztálynak van stílusa`, [...new Set(ops.filter((o) => o.cls).map((o) => o.cls))].filter((c) => c !== 'd1' && !style.classes.has(c)));
 	// Az osztály ott hat, ahova a stílus írja: „elo.minus” csak akkor változtat, ha van rá szabály az elem osztályaival.
 	const styled = (id, cls) => {
-		const own = (hud.elements.find((n) => n.attrs.id === id)?.attrs.class ?? '').split(/\s+/);
-		return hudStyle.rules.some((r) => r.selector.split(',').some((part) => part.trim().split(/\s+/).some((unit) => {
+		const own = (layout.elements.find((n) => n.attrs.id === id)?.attrs.class ?? '').split(/\s+/);
+		return style.rules.some((r) => r.selector.split(',').some((part) => part.trim().split(/\s+/).some((unit) => {
 			const names = [...unit.matchAll(/\.([A-Za-z0-9_-]+)/g)].map((m) => m[1]);
-			return names.includes(cls) && names.every((n) => n === cls || own.includes(n) || toggled.has(n));
+			return names.includes(cls) && names.every((n) => n === cls || own.includes(n) || classes.has(n));
 		})));
 	};
-	check('jelenetek: a ráadott osztály az adott elemen is számít', [...new Set(ops.filter((o) => o.cls && o.on).map((o) => `${o.panel} ${o.cls}`))]
+	check(`${name} jelenetei: a ráadott osztály az adott elemen is számít`, [...new Set(ops.filter((o) => o.cls && o.on && o.cls !== 'd1').map((o) => `${o.panel} ${o.cls}`))]
 		.filter((pair) => !styled(...pair.split(' '))));
 	const used = new Set(ops.map((o) => o.panel));
-	check('jelenetek: az elrendezés minden azonosítóját használja valami', [...hud.ids].filter((id) => !used.has(id) && !/^(nav_|page_|act_|tile_|row_|group_)/.test(id)));
+	check(`${name} jelenetei: az elrendezés minden azonosítóját használja valami`, [...layout.ids].filter((id) => !used.has(id) && !skip.test(id)));
 }
+const [hudScenes, tabScenes] = process.argv.slice(2);
+if (hudScenes) checkScenes('panelek', hudScenes, hud, hudStyle, toggled, /^(nav_|page_|act_|tile_|row_|group_)/);
+// Az arénák oldala csak állapotot kap (üres, saját, státusz), a ritka jelek (érem, láng, gyenge kapcsolat) pedig nem minden helyen fordulnak elő.
+if (tabScenes) checkScenes('játékoslista', tabScenes, tab, tabStyle, tabToggled, /^(a\d+[lr](_(medal|place|role|fire|streak|net))?|w\d+_(role|away))$/);
 
 // --- A csomag készítője -----------------------------------------------------------------------------------------------
 const ps1 = read('build.ps1');
-check('build.ps1: az új panel fájljait is lefordítja és ellenőrzi', ['layout\\custom_game\\cs2hun_hud.xml', 'styles\\custom_game\\cs2hun_hud.css', 'layout\\custom_game\\cs2hun_hud.vxml_c', 'styles\\custom_game\\cs2hun_hud.vcss_c']
+check('build.ps1: az új panel fájljait is lefordítja és ellenőrzi', ['layout\\custom_game\\cs2hun_hud.xml', 'styles\\custom_game\\cs2hun_hud.css', 'layout\\custom_game\\cs2hun_hud.vxml_c', 'styles\\custom_game\\cs2hun_hud.vcss_c',
+	'layout\\custom_game\\cs2hun_tab.xml', 'styles\\custom_game\\cs2hun_tab.css', 'layout\\custom_game\\cs2hun_tab.vxml_c', 'styles\\custom_game\\cs2hun_tab.vcss_c']
 	.filter((f) => !ps1.includes(`"panorama\\${f}"`)));
+
+check('build.ps1: a rajzokat a mappából veszi', ps1.includes('$ImageDir = "panorama\\images\\custom_game\\cs2hun"') && ps1.includes('$Outputs += "$ImageDir\\$($image.BaseName).vsvg_c"'));
 
 console.log(fails === 0 ? 'Minden rendben.' : `${fails} hiba`);
 process.exitCode = fails === 0 ? 0 : 1;

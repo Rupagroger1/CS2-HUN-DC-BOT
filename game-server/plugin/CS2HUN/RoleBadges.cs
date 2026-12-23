@@ -23,16 +23,20 @@ public sealed partial class CS2HUNPlugin
     // A rang ne képkockánként dőljön el (jogosultság-lekérdezés): játékosonként legfeljebb másodpercenként.
     private readonly Dictionary<ulong, (PlayerRole Role, long At)> _badgeRoles = new();
 
+    private PlayerRole CachedRoleOf(CCSPlayerController player)
+    {
+        if (!Config.RoleTags || player.IsBot) return PlayerRole.None;
+        var now = Environment.TickCount64;
+        if (_badgeRoles.TryGetValue(player.SteamID, out var cached) && now - cached.At <= 1000) return cached.Role;
+        var role = RoleOf(player);
+        _badgeRoles[player.SteamID] = (role, now);
+        return role;
+    }
+
     private void ApplyRoleBadge(CCSPlayerController player)
     {
         if (!Config.RoleTags || player.IsBot || _iconTests.ContainsKey(player.SteamID)) return;
-        var now = Environment.TickCount64;
-        if (!_badgeRoles.TryGetValue(player.SteamID, out var cached) || now - cached.At > 1000)
-        {
-            cached = (RoleOf(player), now);
-            _badgeRoles[player.SteamID] = cached;
-        }
-        var badge = cached.Role switch
+        var badge = CachedRoleOf(player) switch
         {
             PlayerRole.Owner => Config.RoleBadges.Owner,
             PlayerRole.Admin => Config.RoleBadges.Admin,

@@ -1391,6 +1391,8 @@ public sealed partial class CS2HUNPlugin
         _duelOf.Remove(duel.B);
         // Az új paneleken az eredmény is látszik (Hud/HudGame.cs).
         ArenaSafely(() => ShowHudResult(duel, winner, end));
+        // A saját játékoslistán a pár még látszik egy pillanatig, a győztes zölden (Tab/TabRows.cs).
+        if (duel.Placed) _tabRows.NoteEnd(duel.Slot, duel.A, duel.B, winner, NowMs);
         // A győztes (döntetlennél az egyik fél) az arénában vár: amíg el nem megy, az aréna az övé.
         var holder = winner ?? duel.A;
         if (ArenaPlayer(holder) is { PawnIsAlive: true })
