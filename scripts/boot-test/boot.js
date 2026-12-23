@@ -228,6 +228,27 @@ fs.createWriteStream = (target) => {
   return new Writable({ write(chunk, encoding, callback) { callback(); } });
 };
 
+// Az adatbázis-mentés valódi fájllal és külön szálon dolgozik (a saját próbája: scripts/database-test/restore.js), a befejezése
+// futásonként máskorra esne: itt azonnal kész, és csak a tartalma kerül a naplóba.
+{
+  const backupFile = path.join(ROOT, 'src', 'services', 'backupFile.js');
+  if (fs.existsSync(backupFile)) {
+    const module_ = require(backupFile);
+    module_.BackupWriter = class {
+      constructor(target) { this.target = target; this.tables = {}; }
+
+      async start(header) { this.reason = header.reason; }
+
+      async table(name, rows) { this.tables[name] = rows.length; }
+
+      async finish() { rec('mentés', rel(this.target), this.reason, describe(this.tables)); }
+
+      async abort() {}
+    };
+    module_.verifyBackup = async () => ({});
+  }
+}
+
 // --- Hálózat: nincs ---
 
 globalThis.fetch = async (url) => {

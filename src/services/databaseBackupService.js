@@ -1,11 +1,12 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
-const { gzipSync } = require('node:zlib');
 const {
   initDatabase,
+  withTransaction,
   getDatabaseProvider,
   getDatabaseTarget,
 } = require('../database');
+const { BackupWriter, backupTime, verifyBackup } = require('./backupFile');
 
 const DEFAULT_BACKUP_TABLES = [
   'user_stats',
@@ -42,6 +43,40 @@ const DEFAULT_BACKUP_TABLES = [
 // Nincs a listában (szándékosan): command_usage (elemzési napló), audit_log_archive (tartós napló, saját megőrzéssel) és
 // message_snapshots (rövid életű pillanatképek).
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+// A legutóbbi mentések (retention) mellett ennyi napra visszamenőleg naponta egy, és ennyi hétre visszamenőleg hetente egy
+// marad: egy későn észrevett hiba elé is vissza lehet lépni, és a sűrű újraindítás sem tolja ki a régebbi mentéseket.
+const DAILY_KEPT = 14;
+const WEEKLY_KEPT = 8;
+// A mentések együtt legfeljebb ennyi helyet foglalhatnak (a legrégebbiek mennek), de a MIN_KEPT legfrissebb mindig marad.
+const MAX_TOTAL_BYTES = 512 * 1024 * 1024;
+const MIN_KEPT = 3;
+
+// Melyik mentések maradnak: a files időrendben csökkenő { time, size } lista; a megtartandók halmazát adja vissza.
+function backupsToKeep(files, retention, { maxTotalBytes = MAX_TOTAL_BYTES } = {}) {
+  const wanted = new Set(files.slice(0, retention));
+  const bucket = (size, limit) => {
+    const seen = new Set();
+    for (const file of files) {
+      const key = Math.floor(file.time / size);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      if (seen.size > limit) break;
+      wanted.add(file);
+    }
+  };
+  bucket(DAY_MS, DAILY_KEPT);
+  bucket(7 * DAY_MS, WEEKLY_KEPT);
+  const kept = new Set();
+  let total = 0;
+  for (const file of files) {
+    if (!wanted.has(file)) continue;
+    total += file.size;
+    if (total > maxTotalBytes && kept.size >= MIN_KEPT) break;
+    kept.add(file);
+  }
+  return kept;
+}
 
 // A mentés csak a kifejezett DATABASE_BACKUP_DISABLED=true (vagy 1 / yes / on / igen) értékkel kapcsolható ki. A korábbi
 // DATABASE_BACKUP_ENABLED beállítást szándékosan nem olvassuk: a régi mintafájl `false` értéke sok szerveren ottmaradt, és
@@ -82,6 +117,7 @@ class DatabaseBackupService {
     this.diagnosticReporter = typeof options.diagnosticReporter === 'function'
       ? options.diagnosticReporter
       : null;
+    this.verify = options.verify ?? verifyBackup;
     this.timer = null;
     this.running = false;
     this.lastBackupAt = null;
@@ -112,7 +148,7 @@ class DatabaseBackupService {
     };
   }
 
-  async collectSnapshot(reason) {
+  async readTables() {
     const db = await initDatabase();
     const tables = {};
     const tableCounts = {};
@@ -131,9 +167,16 @@ class DatabaseBackupService {
     if (!Object.keys(tables).length) {
       throw new Error(`Egyetlen tábla sem volt olvasható (${skippedTables[0]?.error ?? 'ismeretlen hiba'})`);
     }
+    return { tables, tableCounts, skippedTables };
+  }
 
+  // Minden tábla ugyanabból a pillanatból való (egy tranzakcióban olvasva): egy közben lezajló vásárlás vagy párbaj így nem
+  // kerülhet félig a mentésbe. MySQL-en ez nem zárolja a táblákat, a bot közben írhat.
+  async collectSnapshot(reason) {
+    const createdAt = new Date().toISOString();
+    const { tables, tableCounts, skippedTables } = await withTransaction('Adatbázis backup', () => this.readTables());
     return {
-      createdAt: new Date().toISOString(),
+      createdAt,
       reason,
       provider: getDatabaseProvider(),
       target: getDatabaseTarget(),
@@ -143,26 +186,60 @@ class DatabaseBackupService {
     };
   }
 
+  // Kiírja a pillanatképet, majd visszaolvassa és összeveti: a fájl csak így számít kész mentésnek.
+  async writeSnapshot(snapshot, fullPath) {
+    const { tables, ...header } = snapshot;
+    const writer = new BackupWriter(fullPath);
+    try {
+      await writer.start(header);
+      for (const [name, rows] of Object.entries(tables)) {
+        // eslint-disable-next-line no-await-in-loop
+        await writer.table(name, rows);
+      }
+      await writer.finish({});
+    } catch (error) {
+      await writer.abort();
+      throw error;
+    }
+    try {
+      await this.verify(fullPath, writer.tables);
+    } catch (error) {
+      await fs.rm(fullPath, { force: true }).catch(() => {});
+      throw new Error(`a kész mentés visszaolvasása nem sikerült: ${error.message}`);
+    }
+  }
+
   async pruneOldBackups() {
     await fs.mkdir(this.backupDir, { recursive: true });
     const entries = await fs.readdir(this.backupDir, { withFileTypes: true });
     const files = [];
 
     for (const entry of entries) {
-      if (!entry.isFile() || !entry.name.endsWith('.json.gz')) {
+      if (!entry.isFile()) {
         continue;
       }
       const fullPath = path.join(this.backupDir, entry.name);
-      const stat = await fs.stat(fullPath).catch(() => null);
-      if (!stat) {
+      const time = backupTime(entry.name);
+      // Leállítás miatt félbemaradt írás (egyszerre csak egy mentés fut, a mostani ekkorra már kész).
+      if (time === null && entry.name.endsWith('.json.gz.tmp')) {
+        await fs.rm(fullPath, { force: true }).catch(() => {});
         continue;
       }
-      files.push({ fullPath, mtimeMs: stat.mtimeMs });
+      if (time === null) {
+        continue;
+      }
+      const stat = await fs.stat(fullPath).catch(() => null);
+      if (stat) {
+        files.push({ fullPath, time, size: stat.size });
+      }
     }
 
-    files.sort((a, b) => b.mtimeMs - a.mtimeMs);
-    for (const stale of files.slice(this.retention)) {
-      await fs.rm(stale.fullPath, { force: true }).catch(() => {});
+    files.sort((a, b) => b.time - a.time);
+    const kept = backupsToKeep(files, this.retention);
+    for (const file of files) {
+      if (!kept.has(file)) {
+        await fs.rm(file.fullPath, { force: true }).catch(() => {});
+      }
     }
   }
 
@@ -193,12 +270,7 @@ class DatabaseBackupService {
       await fs.mkdir(this.backupDir, { recursive: true });
       const fileName = `db-backup-${formatTimestampForFile(new Date())}.json.gz`;
       const fullPath = path.join(this.backupDir, fileName);
-      const tempPath = `${fullPath}.tmp`;
-      const payload = Buffer.from(JSON.stringify(snapshot, null, 2));
-      const compressed = gzipSync(payload, { level: 9 });
-
-      await fs.writeFile(tempPath, compressed);
-      await fs.rename(tempPath, fullPath);
+      await this.writeSnapshot(snapshot, fullPath);
       await this.pruneOldBackups();
 
       this.lastBackupAt = snapshot.createdAt;
@@ -266,3 +338,5 @@ class DatabaseBackupService {
 
 module.exports = DatabaseBackupService;
 module.exports.isBackupEnabledFromEnv = isBackupEnabledFromEnv;
+module.exports.backupsToKeep = backupsToKeep;
+module.exports.DEFAULT_BACKUP_TABLES = DEFAULT_BACKUP_TABLES;

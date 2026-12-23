@@ -62,6 +62,7 @@ const RestMonitor = require('./services/restMonitor');
 const RuntimeState = require('./services/runtimeState');
 const StatusNotifier = require('./services/statusNotifier');
 const DatabaseBackupService = require('./services/databaseBackupService');
+const { runRequestedRestore } = require('./services/databaseRestore');
 const WeeklyXpHighlightsService = require('./services/weeklyXpHighlightsService');
 const { ActivityStatsService } = require('./services/activityStats');
 const { CommandUsageLog } = require('./services/commandUsageLog');
@@ -2846,27 +2847,34 @@ client.on(Events.InteractionCreate, async (interaction) => {
   }
 });
 
-loginTimeoutHandle = setTimeout(() => {
-  if (client.isReady?.()) {
-    return;
+const startLoginTimeout = () => {
+  loginTimeoutHandle = setTimeout(() => {
+    if (client.isReady?.()) {
+      return;
+    }
+    const statusValue = client.ws?.status;
+    const statusName = resolveWsStatusName(statusValue);
+    logStartupStatus('warn', 'Discord ready jel késik', `ws=${statusName}, timeout=${LOGIN_READY_TIMEOUT_MS}ms`);
+    runtimeState?.noteIssue('warn', 'discord_ready_timeout', `Discord nem lett ready ${LOGIN_READY_TIMEOUT_MS}ms utan (ws status=${statusName})`, {
+      timeoutMs: LOGIN_READY_TIMEOUT_MS,
+      statusName,
+      statusValue,
+    });
+    if (LOGIN_TIMEOUT_RESTART) {
+      requestProcessRestart(`discord_ready_timeout_${statusName}`);
+    }
+  }, LOGIN_READY_TIMEOUT_MS);
+  if (typeof loginTimeoutHandle.unref === 'function') {
+    loginTimeoutHandle.unref();
   }
-  const statusValue = client.ws?.status;
-  const statusName = resolveWsStatusName(statusValue);
-  logStartupStatus('warn', 'Discord ready jel késik', `ws=${statusName}, timeout=${LOGIN_READY_TIMEOUT_MS}ms`);
-  runtimeState?.noteIssue('warn', 'discord_ready_timeout', `Discord nem lett ready ${LOGIN_READY_TIMEOUT_MS}ms utan (ws status=${statusName})`, {
-    timeoutMs: LOGIN_READY_TIMEOUT_MS,
-    statusName,
-    statusValue,
-  });
-  if (LOGIN_TIMEOUT_RESTART) {
-    requestProcessRestart(`discord_ready_timeout_${statusName}`);
-  }
-}, LOGIN_READY_TIMEOUT_MS);
-if (typeof loginTimeoutHandle.unref === 'function') {
-  loginTimeoutHandle.unref();
-}
+};
 
-client.login(process.env.DISCORD_TOKEN)
+// Kért visszaállítás esetén előbb az adatbázis kerül helyre, a bot csak utána lép be (databaseRestore.js).
+runRequestedRestore({ backupDir: databaseBackupService.backupDir, backupService: databaseBackupService })
+  .then(() => {
+    startLoginTimeout();
+    return client.login(process.env.DISCORD_TOKEN);
+  })
   .catch((error) => {
     logStartupStatus('error', 'Discord login sikertelen', error?.message ?? String(error));
     runtimeState?.noteIssue('error', 'discord_login_failed', `Discord login failed: ${error?.message ?? error}`, {
@@ -2874,10 +2882,3 @@ client.login(process.env.DISCORD_TOKEN)
     });
     requestProcessRestart('discord_login_failed');
   });
-
-
-
-
-
-
-

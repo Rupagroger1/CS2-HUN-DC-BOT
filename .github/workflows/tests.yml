@@ -37,6 +37,15 @@ jobs:
       - name: Adatbázis-réteg (kamu MySQL – újrapróbálás, tranzakció, kapcsolathely, hiba utáni kétszeres írás)
         run: node scripts/database-test/mysql.js
 
+      # Valódi adatbázison: minden tábla feltöltve, mentve, megrongálva, visszaállítva, soronként összevetve. A MySQL a
+      # GitHub-gépen gyárilag telepítve van; a próba saját, eldobható adatbázist használ benne.
+      - name: Mentés és visszaállítás (SQLite és valódi MySQL)
+        run: |
+          sudo systemctl start mysql.service
+          mysql -h 127.0.0.1 -u root -proot -e "CREATE USER 'proba'@'%' IDENTIFIED BY 'proba'; GRANT ALL ON *.* TO 'proba'@'%';"
+          node scripts/database-test/restore.js
+          node scripts/database-test/restore.js mysql
+
       # A kártyát rajzoló próbák (gazdasági, nyereményjáték, /stat, téli téma) alatt a kártyamérő csendben feljegyzi a
       # kártyák szövegeit és fényfoltjait; az értékelés a „Kártyák olvashatósága” lépés (scripts/card-test/check.js).
       - name: Gazdasági próbák
@@ -68,6 +77,9 @@ jobs:
 
       - name: Figyelmeztetési lépcsők (1 óra, 8 óra, 1 nap timeout, kitiltás)
         run: node scripts/moderation-test/warn-policy.js
+
+      - name: Biztonsági riasztás gombjai (rangsor)
+        run: node scripts/moderation-test/alert-buttons.js
 
       - name: Szerver-átvizsgálás (/admin csatorna átvizsgálás, kamu szerverrel; csak olvas)
         run: node scripts/moderation-test/server-audit.js
@@ -188,7 +200,7 @@ jobs:
             exit 0
           fi
           files="$(git diff --name-only HEAD^1 HEAD)"
-          hits="$(grep -E '^(\.github/scripts/(game-server-cybrancee\.sh|a2s_info\.py|panel_console\.py)|\.github/workflows/tests\.yml|scripts/game-server-test/|game-server/)' <<<"$files" \
+          hits="$(grep -E '^(\.github/scripts/(game-server-cybrancee\.sh|addons\.sha256|a2s_info\.py|panel_console\.py)|\.github/workflows/tests\.yml|scripts/game-server-test/|game-server/)' <<<"$files" \
             | grep -Ev '^game-server/plugin/' || true)"
           lang="$(grep -E '^game-server/plugin/CS2HUN/lang/' <<<"$files" || true)"
           hits="$(printf '%s\n%s\n' "$hits" "$lang" | sed '/^$/d')"
