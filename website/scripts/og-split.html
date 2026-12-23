@@ -78,6 +78,14 @@
       text-wrap: balance;
     }
 
+    /* Az 1v1 szerver logója a cím fölött, a sáv tetején. */
+    .og__mark {
+      position: absolute;
+      left: 0;
+      top: 0;
+      height: 118px;
+    }
+
     /* Főoldal: a térkép a cím mögé is benyúlik, mint az oldalon. */
     .og[data-page="home"] .og__band {
       display: block;
@@ -125,8 +133,8 @@
       csapattars: { band: 'red', title: 'Csapattárs-\nkeresés', sub: 'Premier, Versengő, Szárnysegéd, Roham, Faceit', dots: 'squad' },
       toplista: { band: 'dark', title: 'Toplisták', sub: 'Discord-aktivitás és 1v1 Aréna ELO', dots: 'podium' },
       tamogatas: { band: 'red', title: 'Támogatás', sub: 'Patreon, egyszeri összeg vagy skin', dots: 'heart' },
-      skins: { band: 'green', title: 'Skinválasztó', sub: 'Kés, kesztyű és fegyverskinek az 1v1 Arénában', dots: 'knife', count: 2600 },
-      elo: { band: 'green', title: 'Az ELO-\nrendszer', sub: 'Esély, pontok, bónuszok és rangok', dots: 'curve' },
+      skins: { band: 'green', title: 'Skinválasztó', sub: 'Kés, kesztyű és fegyverskinek az 1v1 Arénában', dots: 'knife', count: 2600, mark: true },
+      elo: { band: 'green', title: 'Az ELO-\nrendszer', sub: 'Esély, pontok, bónuszok és rangok', dots: 'curve', mark: true },
       rolunk: { band: 'dark', title: 'Rólunk', sub: 'Magyar CS2-közösség 2023 óta', dots: 'logo' },
       miert: { band: 'red', title: 'Miért itt?', sub: 'Csapattársak, hírek, rangok, saját hangszobák', dots: 'chat' },
       modok: { band: 'red', title: 'Játékmódok', sub: 'Premier, Versengő, Szárnysegéd, Roham, Faceit', dots: 'text', text: '5v5' },
@@ -146,6 +154,8 @@
     at('sub').textContent = page.sub;
     at('slot').dataset.dots = page.dots;
     if (page.dots === 'bot') at('slot').innerHTML = '<div class="botslash"><img class="botslash__robot" src="/img/bot/robot.webp" alt=""></div>';
+    if (page.dots === 'duel') at('slot').innerHTML = '<div class="duelmark"><img class="duelmark__logo" src="/img/1v1/logo.webp" alt=""></div>';
+    if (page.mark) at('title').insertAdjacentHTML('beforebegin', '<img class="og__mark" src="/img/1v1/logo.webp" alt="">');
     if (page.text) at('slot').dataset.text = page.text;
     // A főoldal térképén kb. annyi pont van, ahány tag; a képen szám nem szerepel, ezért a napi eltérés nem számít.
     if (id === 'home') {

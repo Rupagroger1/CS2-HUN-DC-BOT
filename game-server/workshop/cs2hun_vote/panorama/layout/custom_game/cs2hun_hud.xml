@@ -4,7 +4,7 @@
 	</styles>
 	<Panel class="hud-root" hittest="false">
 		<!-- Változat: a csomag kibontásakor látszik, melyik van fent. -->
-		<Label class="hud-version" text="cs2hun_hud revision 2" hittest="false" />
+		<Label class="hud-version" text="cs2hun_hud revision 3" hittest="false" />
 		<!-- A párbaj sávja: párbaj, eredmény, ellenfélkeresés, szünet. Mindig ugyanott, ugyanakkora. -->
 		<Panel id="card" class="strip" hittest="false">
 			<Panel id="card_tile" class="strip-tile" hittest="false">
@@ -72,13 +72,7 @@
 		<!-- Üdvözlő: egyszer, aki először jár itt. -->
 		<Panel id="hello" class="hello" hittest="false">
 			<Panel class="hello-head" hittest="false">
-				<Panel class="mark" hittest="false">
-					<Panel class="mark-up" hittest="false" />
-					<Panel class="mark-left" hittest="false" />
-					<Panel class="mark-dot" hittest="false" />
-					<Panel class="mark-right" hittest="false" />
-					<Panel class="mark-down" hittest="false" />
-				</Panel>
+				<Panel class="mark" hittest="false" />
 				<Label id="hello_title" class="hello-title" text="{s:hello_title}" hittest="false" />
 			</Panel>
 			<Panel class="hello-row" hittest="false">
@@ -99,13 +93,7 @@
 			<Panel class="menu-box" hittest="true">
 				<Panel class="menu-nav" hittest="false">
 					<Panel class="menu-brand" hittest="false">
-						<Panel class="mark" hittest="false">
-							<Panel class="mark-up" hittest="false" />
-							<Panel class="mark-left" hittest="false" />
-							<Panel class="mark-dot" hittest="false" />
-							<Panel class="mark-right" hittest="false" />
-							<Panel class="mark-down" hittest="false" />
-						</Panel>
+						<Panel class="mark" hittest="false" />
 						<Label id="nav_brand" class="menu-brand-text" text="{s:nav_brand}" hittest="false" />
 					</Panel>
 					<Button id="nav_guns" class="nav-button">

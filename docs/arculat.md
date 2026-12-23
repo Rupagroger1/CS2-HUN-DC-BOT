@@ -86,6 +86,26 @@ a CS2-höz), AK-47 és karambit (nincs köze a bothoz).
 
 A jelenetek és az időzítés: `scripts/render-bot-robot.py`.
 
+## Az 1v1 Aréna logója: 1V1 (2026-12-23)
+
+A tulajdonos külön logót kért az 1v1 szervernek, és hat 3D-s vázlat közül (célgömb, célgömb lőszerekkel, két lőszer, két robot,
+kettéosztott robot, felirat) az önálló feliratot választotta: **3D-s 1V1, keret és háttér nélkül.** A piros és a zöld 1-es a két
+ellenfél, köztük a fehér V: így a zászló is kiadja magát. Az anyaga és a fényei a bot robotjáéval közösek.
+
+- **Az animáció** 4 mp, az első kockája az állókép: a felirat lassan körbefordul, a két 1-es hátradől és nekicsapódik a V-nek,
+  az előreugrik, és egy pillanatra mindhárom felvillan.
+- **A weboldalon** (`website/public/img/1v1/`): az `/1v1` fejlécében a két pontokból álló játékos között (`.duelmark`, mozog is),
+  a főoldal aréna-részének címében (`.mark1v1`), a többi 1v1 oldal morzsamenüjében, és az 1v1, az ELO és a skinek megosztási
+  képén. Ezek a másolatok vékony sötét szegélyt kapnak, mert a zöld 1-es a zöld fejlécbe beleolvadna.
+- **A Discordon** az állapotkártya címe mellett és a `/szerver` 1v1 fülén (`logo-512.png`), és az ELO-magyarázat fejlécképén.
+- **A játékban** a TAB fejlécében, a `!menu` tetején és az üdvözlésen: a CS2 felülete itt csak vektoros rajzot fogad biztosan, ezért ott
+  ugyanez a felirat lapokból rajzolva van (`scripts/hud/build-ranks.js` → `brand.svg`). A játékosok a Workshop-csomag következő
+  frissítésével kapják meg. Mozogni ott nem tud (a Panorama a szerver panelein csak átlátszóságot animál), és a CS2
+  szerverlistája semmilyen szerverikont nem mutat.
+- **Marad:** a csapatlogó üres közepű hatszöge (a pontszám kerül bele) és a falon a CS2HUN neon tábla.
+
+A jelenet és az időzítés: `scripts/render-1v1-logo.py`.
+
 ## A korábbi jel: trikolór célkereszt (2026-12-21)
 
 A tulajdonos 2026-12-21-én teljes, „prémium” arculatmegújítást kért (új logó, mozis banner, mindkettő animálva is),
@@ -208,6 +228,7 @@ Minden kép a fejlesztői gépen (vagy itt, a felhőben) készül, nem a szerver
 | **A végleges, zászlós szerverikon:** animálva (512×512, 4,2 mp: lobogó selyem, egy lövés, a hullámától felizzó tulipánok) és állóképként (1024×1024) | `assets/branding/zaszlos/szerverikon.gif`, `szerverikon.png` | `python scripts/render-zaszlos-ikon.py animacio`, illetve `ikon` (Blender) |
 | **A bot profilképe:** robotfej célkereszt szemekkel, átlátszó háttérrel, animálva (512×512, 4 mp) és állóképként (1024×1024) | `assets/branding/bot/bot-ikon.gif`, `bot-ikon.png` | `python scripts/render-bot-robot.py animacio`, illetve `ikon` (Blender) |
 | **A bot profilkártyájának bannere:** trikolór csövek és a CS2HUN.HU felirat (2040×720) | `assets/branding/bot/bot-banner.png` | `python scripts/render-bot-robot.py banner` (Blender) |
+| **Az 1v1 Aréna logója:** 3D-s 1V1 felirat átlátszó háttérrel: négyzetes és szélesre vágott állókép, és animálva (512×512, 4 mp; a `-sotet` a Discord sötét színével) | `assets/branding/1v1/1v1-logo.png`, `1v1-logo-szeles.png`, `1v1-logo.webp`, `1v1-logo.gif`, `1v1-logo-sotet.gif` | `python scripts/render-1v1-logo.py logo`, `animacio`; a weboldal másolatai: `web` (Blender) |
 | **Célkereszt:** a logó (jel magában; vízszintesen felirattal sötét és világos alapra; állva; egyszínű), SVG és PNG | `assets/branding/celkereszt/logo-jel`, `logo-vizszintes`, `logo-vizszintes-vilagos`, `logo-allo`, `logo-egyszinu` (`.svg`, `.png`) | `node scripts/render-crosshair.js` |
 | **Célkereszt:** animált szerverikon (512×512, 3 mp: hármas sorozat, villanás, csillanás) és állókép (1024) | `assets/branding/celkereszt/ikon.gif`, `ikon.png` | `node scripts/render-crosshair.js` |
 | **Célkereszt:** animált szerverbanner a csatornalista tetejére (960×540, 4 mp, csak a CS2HUN.HU felirat: füst, fénynyalábok, szikrák, a felirat részeinek villanása, csillanás) és állókép (960×540 és 1920×1080) | `assets/branding/celkereszt/banner.gif`, `banner.png`, `banner-nagy.png` | `node scripts/render-crosshair.js` |
