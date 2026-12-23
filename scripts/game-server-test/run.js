@@ -866,8 +866,9 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
       `${stamp(3)} [INFO] (cssharp:PluginContext) Finished loading plugin Masik`,
       `${stamp(4)} [EROR] plugin:CS2-SimpleAdmin (RELEASE) Detected setting "sv_hibernate_when_empty true", set false to make plugin work properly`,
       // A tétlenség miatti szünetek összesítése (DuelWatch.cs), nevek nélkül.
-      ...['30 mp-ig tétlen volt, szünetre került (néző).', 'megmozdult, visszajött a szünetről.', '30 mp-ig tétlen volt, szünetre került (néző).', 'megmozdult (gomb: Attack), visszajött a szünetről.']
-        .map((what) => `${stamp(2)} [INFO] plugin:CS2HUN CS2HUN: aréna: Kamu Tétlen ${what}`),
+      ...['30 mp-ig tétlen volt, szünetre került (néző).', 'megmozdult, visszajött a szünetről.', '30 mp-ig tétlen volt, szünetre került (néző).', 'megmozdult (gomb: Attack), visszajött a szünetről.',
+        '30 mp-ig tétlen volt, szünetre került (néző).', '', 'a pályaváltás után is szüneten marad (tétlen).', '30 mp-ig tétlen volt, szünetre került (néző).']
+        .map((what) => `${stamp(2)} [INFO] plugin:CS2HUN CS2HUN: ${what ? `aréna: Kamu Tétlen ${what}` : 'am_kamu: 12 aréna (24 kezdőpontból).'}`),
       `${stamp(2)} [INFO] plugin:CS2HUN CS2HUN: a chat-szűrő bekapcsolt (TextMsg, azonosító: 124).`,
       `${stamp(2)} [WARN] plugin:CS2HUN CS2HUN: a bot ELO-végpontja nem válaszol (Connection refused (10.20.30.40:5015) http://10.20.30.40:5015/cs2-api/titkos-kulcs-77); ELO nélkül megy tovább.`,
       `${stamp(1)} [INFO] plugin:CS2HUN CS2HUN: a bemelegítés kimarad (mp_warmup_end), a meccs rögtön indul.`,
@@ -897,7 +898,8 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     check('konzol: az ismeretlen hiba figyelendőként, szó szerint', /Figyelendő sorok:\n {2}\| Host_Error: kamu motorhiba a próbához/.test(out), out);
     check('konzol: a titkok (RCON, GSLT, napló-kulcs) rejtve', !out.replace(`::add-mask::${GSLT}`, '').includes(GSLT) && !out.includes('rcon-titok-55') && !out.includes(LOG_KEY), out);
     check('napló: a tétlenség miatti szünetek összesítése, nevek nélkül',
-      /2 szünet, 1 játékos; 2 visszatérés: legfeljebb 3 mp 2, .*; 1 alkalommal 180 mp-en belül megint szünet/.test(out)
+      /4 szünet, 1 játékos; 2 visszatérés: legfeljebb 3 mp 2, .*; 3 alkalommal 180 mp-en belül megint szünet \(váltakozás\); 1 alkalommal új szünet visszatérési sor nélkül/.test(out)
+      && /új pálya \(am_kamu\), szünetel: 1\. játékos\n.*1\. játékos az új pályán is szünetel/.test(out)
       && /1\. játékos visszajött 0 mp után \(gomb: Attack\)/.test(out), out);
     check('napló: a párbajkezdések napi összesítése, a javítással, és a párosításé is megmarad',
       /25 párbaj indult, 1 kezdést kellett javítani, 3 párbajnál jött a fegyver a kesztyű miatt később\nA győztes keze az új fegyver előtt 12 alkalommal pihent eleget \(legrövidebb 250 ms\), 1 alkalommal nem\n {2}[0-9:]{5} {2}párbajkezdés javítva: a\(z\) 1\. játékos nem kapott fegyvert \(mód: P\)\./.test(out)
