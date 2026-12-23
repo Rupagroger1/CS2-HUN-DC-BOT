@@ -6,8 +6,9 @@
 //     plugin zárja le a kört, és a pályaváltás a szokásos;
 //   - a pálya arénái a kezdőpontokból (ArenaLayout.cs); minden párbaj egy arénában, az egyik fél T, a másik CT (így a bot
 //     ELO-számolása változatlanul működik: minden ölés két ellenkező csapatú játékos között egy párbaj);
-//   - ha valaki meghal (vagy a párbaj DuelSeconds alatt sem dől el), RespawnDelaySeconds múlva mindketten a várakozók közé
-//     kerülnek, és a párosító (Matchmaker.cs) a hasonló ELO-jú szabad játékost adja ellenfélnek;
+//   - ha valaki meghal (vagy a párbaj DuelSeconds alatt sem dől el), mindketten a várakozók közé kerülnek, és a párosító
+//     (Matchmaker.cs) a hasonló ELO-jú szabad játékost adja ellenfélnek; az új kör RespawnDelaySeconds múlva indul (a
+//     párosítás HandRest.Seconds-cel előtte, hogy a győztes keze is pihenjen: HandRest.cs);
 //   - a győztes a saját arénájában marad, az új ellenfél oda érkezik; a vesztes addig néző;
 //   - más arénák játékosai nem sebezhetik egymást.
 // Minden eseménykezelő elkapja a hibáit: egy hiba itt legfeljebb egy párbajt ronthat el, a szervert nem.
@@ -41,6 +42,8 @@ public sealed partial class CS2HUNPlugin
         public required ArenaLoadout Loadout { get; init; }
         public required long StartedAt { get; init; }
         public bool Over { get; set; }
+        // A két játékos a helyén van-e már: a párosítás után HandRest.Seconds-ig még a régi helyükön vannak (HandRest.cs).
+        public bool Placed { get; set; }
         // A tárgyak ennyivel a helyére tevés után jönnek, mindkét játékosnál ugyanannyival (ArenaRules.LoadoutDelayFor).
         public float LoadoutDelay { get; set; } = ArenaRules.LoadoutDelay;
         // Akit az ellenfele már eltalált (a kilépése feladás), és aki már mozdult (nem tétlen); DuelWatch.cs.
@@ -334,6 +337,7 @@ public sealed partial class CS2HUNPlugin
         _lastSpot.Clear();
         _arenasUsed.Clear();
         _equipToken.Clear();
+        _handRest.ClearPlayers();
         _mapEquipRemoved = 0;
         _placeOnSpawn.Clear();
         _scoreArena.Clear();
@@ -424,12 +428,19 @@ public sealed partial class CS2HUNPlugin
         if (_duelOf.ContainsKey(id) || _matchmaker.Contains(id)) return;
         _matchmaker.Enqueue(id, ArenaMmr(id), null, NowMs, bot: player.IsBot, recent: RecentOpponents(id));
         SchedulePairing();
-        // Amíg nem jön ellenfél, középen kint marad (CenterShow.cs; legfeljebb 2 percig), hogy látszódjon, mi történik.
-        if (!player.IsBot)
-        {
-            var waiting = ArenaBanner.Waiting(Localizer["cs2hun.arena_waiting_eyebrow"].Value, Localizer["cs2hun.arena_waiting"].Value, 120);
-            ShowCenter(player, waiting, () => _matchmaker.Contains(id));
-        }
+        // Amíg nem jön ellenfél, középen kint marad (CenterShow.cs; legfeljebb 2 percig), hogy látszódjon, mi történik. Aki
+        // rögtön párt kapott (a következő képkockán), annál nem villan fel: nála mindjárt a párbaj kártyája jön.
+        if (!player.IsBot) AfterThisMap(WaitingCardAfterSeconds, () => ArenaSafely(() => ShowWaiting(player, id)));
+    }
+
+    private const float WaitingCardAfterSeconds = 0.1f;
+
+    private void ShowWaiting(CCSPlayerController player, ulong id)
+    {
+        if (!player.IsValid || ArenaId(player) != id || !_matchmaker.Contains(id)) return;
+        var waiting = ArenaBanner.Waiting(Localizer["cs2hun.arena_waiting_eyebrow"].Value, Localizer["cs2hun.arena_waiting"].Value, 120);
+        // Az ellenfél megtalálása után is, amíg a helyükre nem kerülnek: így a párbaj kártyája ugyanabban a dobozban jön.
+        ShowCenter(player, waiting, () => _matchmaker.Contains(id) || (_duelOf.TryGetValue(id, out var duel) && !duel.Placed));
     }
 
     // Vissza a várakozók közé a régi helyére (a várakozás kezdete marad), azonnali újrapróba és új kártya nélkül.
@@ -451,6 +462,7 @@ public sealed partial class CS2HUNPlugin
         _returning.Remove(id);
         _placeOnSpawn.Remove(id);
         _equipToken.Remove(id);
+        _handRest.Forget(id);
         ReleaseHold(id);
         if (_duelOf.TryGetValue(id, out var duel))
         {
@@ -661,8 +673,8 @@ public sealed partial class CS2HUNPlugin
         _arenaReportAt = now + 60_000;
         var players = ArenaPlayers().ToList();
         if (players.Count == 0 && _duelsStarted == 0) return;
-        Logger.LogInformation("CS2HUN: aréna az utolsó percben: {Duels} párbaj indult, {Decals} folttörlés, {Rescued} kimentés a kezdődobozból, {Commence} kimaradt újraindítás; most {Active} párbaj, {Waiting} várakozó, {Players} játékos ({Bots} bot, bot_quota {Quota}), {Arenas} aréna (ebből {Used} különbözőben indult párbaj), {KnifeFixes} késről fegyverre váltás, {Repaired} javított párbajkezdés, {Late} párbajnál kesztyű miatt később jövő fegyver; várakozás a sorban (emberek, a halál utáni {Respawn:0.0} mp nélkül): {Waits} párosítás, átlag {WaitAvg:0.0} mp, leghosszabb {WaitMax:0.0} mp, {Target:0} mp fölött {WaitsOverTarget}, {Limit:0} mp fölött {WaitsLong}; visszavágó {Rematches} ({ThirdInRow} harmadszor egymás után, {HumanDuels} emberi párbajból); pálya: {Map}.",
-            _duelsStarted, _decalClears, _rescued, _commenceSkipped, _duelOf.Values.Distinct().Count(d => !d.Over), _matchmaker.Count, players.Count, players.Count(p => p.IsBot), BotQuota(), _arenaList.Count, _arenasUsed.Count, _knifeFixes, _startsRepaired, _lateLoadouts,
+        Logger.LogInformation("CS2HUN: aréna az utolsó percben: {Duels} párbaj indult, {Decals} folttörlés, {Rescued} kimentés a kezdődobozból, {Commence} kimaradt újraindítás; most {Active} párbaj, {Waiting} várakozó, {Players} játékos ({Bots} bot, bot_quota {Quota}), {Arenas} aréna (ebből {Used} különbözőben indult párbaj), {KnifeFixes} késről fegyverre váltás, {Repaired} javított párbajkezdés, {Late} párbajnál kesztyű miatt később jövő fegyver, {Rested} győztes keze pihent az új fegyver előtt (legrövidebb {RestMin} ms), {RestMissed} nem; várakozás a sorban (emberek, a halál utáni {Respawn:0.0} mp nélkül): {Waits} párosítás, átlag {WaitAvg:0.0} mp, leghosszabb {WaitMax:0.0} mp, {Target:0} mp fölött {WaitsOverTarget}, {Limit:0} mp fölött {WaitsLong}; visszavágó {Rematches} ({ThirdInRow} harmadszor egymás után, {HumanDuels} emberi párbajból); pálya: {Map}.",
+            _duelsStarted, _decalClears, _rescued, _commenceSkipped, _duelOf.Values.Distinct().Count(d => !d.Over), _matchmaker.Count, players.Count, players.Count(p => p.IsBot), BotQuota(), _arenaList.Count, _arenasUsed.Count, _knifeFixes, _startsRepaired, _lateLoadouts, _handRest.Rested, _handRest.ShortestMs, _handRest.Missed,
             Math.Max(0.05f, Config.Arena.RespawnDelaySeconds), _waits, _waits > 0 ? _waitSumMs / 1000.0 / _waits : 0.0, _waitMaxMs / 1000.0,
             TargetWaitMs / 1000.0, _waitsOverTarget, LongWaitMs / 1000.0, _waitsLong, _rematches, _thirdInRow, _humanDuels, Server.MapName);
         _duelsStarted = 0;
@@ -681,6 +693,7 @@ public sealed partial class CS2HUNPlugin
         _knifeFixes = 0;
         _startsRepaired = 0;
         _lateLoadouts = 0;
+        _handRest.ResetCounts();
     }
 
     // Mennyit várt az ember a sorban a párbaja előtt (a percenkénti naplósorba). A két határ a tulajdonosé (2026-12-08):
@@ -804,13 +817,38 @@ public sealed partial class CS2HUNPlugin
         duel.LoadoutDelay = _spawnLook is not null || !WeaponPaintsBridge.Loaded
             ? ArenaRules.SpawnLoadoutDelay
             : ArenaRules.LoadoutDelayFor(RespawnsWithGloves(playerA, teamA) || RespawnsWithGloves(playerB, teamB));
-        void PlaceBoth() => PlaceDuel(duel, playerA, teamA, playerB, teamB);
-        // A következő képkocka elején, a játék saját lépésében (FrameStart.cs): így nem jön elő kétszer a fegyver.
-        if (!AtFrameStart(duel, PlaceBoth)) PlaceBoth();
+        // Az élve maradt győztes régi fegyverei most kerülnek el, a kör HandRest.Seconds múlva indul: így a keze a játékos gépén
+        // tiszta lappal indul, ahogy a vesztesé (HandRest.cs). A párosítás ennyivel hamarabb jön (EndDuel), a kör nem lassabb.
+        RestHands(playerA);
+        RestHands(playerB);
+        AfterThisMap(HandRest.Seconds, () => ArenaSafely(() => BeginPlacing(duel, () => PlaceDuel(duel, playerA, teamA, playerB, teamB))));
+    }
+
+    private readonly HandRest _handRest = new();
+
+    private void RestHands(CCSPlayerController player)
+    {
+        if (!player.PawnIsAlive) return;
+        if (Armed(player)) player.RemoveWeapons();
+        _handRest.Emptied(ArenaId(player), NowMs);
+    }
+
+    // Van-e fegyvere; a kezében lévő külön is, mert a játékos gépe azt nézi.
+    private static bool Armed(CCSPlayerController player) =>
+        player.PlayerPawn.Value is { IsValid: true, WeaponServices: { } services }
+        && (services.ActiveWeapon.Value is { IsValid: true } || services.MyWeapons.Any(w => w.IsValid));
+
+    // A pihenő letelt: a helyükre, az újraéledés és a fegyverek a következő képkocka elején, a játék saját lépésében
+    // (FrameStart.cs): így nem jön elő kétszer a fegyver.
+    private void BeginPlacing(ArenaDuel duel, Action place)
+    {
+        if (!ReadyToPlace(duel)) return;
+        if (!AtFrameStart(duel, place)) place();
     }
 
     private void PlaceDuel(ArenaDuel duel, CCSPlayerController playerA, CsTeam teamA, CCSPlayerController playerB, CsTeam teamB)
     {
+        duel.Placed = true;
         Place(playerA, duel.Arena, teamA, duel, duel.B);
         Place(playerB, duel.Arena, teamB, duel, duel.A);
         // Mindkettő újraéledt (a kesztyű-döntésük, és vele a párbaj várakozása, kész): a helyükre és a fegyvereik még ebben
@@ -862,11 +900,13 @@ public sealed partial class CS2HUNPlugin
         // Az élve maradt győztes is újraéled, ugyanúgy, mint a vesztes (2026-12-11, a tulajdonos második videója: győztesként
         // az M4A1-S előkerült, ~0,2 mp múlva a kéz eltűnt, és újra előkerült). A szerver ekkor is csak egy elővételt látott
         // (item_equip: kés, M4A1-S; a mért kiosztásban 0 ismétlés): a második előhúzást a játékos gépe csinálja. Ezért a győztes
-        // régi fegyverei most rögtön elkerülnek, és ő is újraéled: a két játékos útja egy. Az akkori feltevés, hogy az
+        // régi fegyverei elkerülnek, és ő is újraéled: a két játékos útja egy. Az akkori feltevés, hogy az
         // újraéledő vesztesnél ilyen nem jön, téves volt (2026-12-14, a tulajdonos két új videója: vesztesként és győztesként
         // is): a második előhúzást a WeaponPaints születéskori kesztyű-újraírása okozta (SpawnLook.cs).
+        // A régi fegyverei a párosításkor elkerültek (RestHands); ha közben mégis kapott valamit, az most.
         if (player.PawnIsAlive)
         {
+            _handRest.Placed(id, Armed(player), NowMs);
             player.RemoveWeapons();
             var prior = PriorLookOf(player, id);
             RespawnFor(player, duel);
@@ -1089,7 +1129,7 @@ public sealed partial class CS2HUNPlugin
                 continue;
             }
             SpawnSpot target;
-            if (_duelOf.ContainsKey(id) && _duelTarget.TryGetValue(id, out var duelSpot))
+            if (_duelOf.TryGetValue(id, out var duel) && duel.Placed && _duelTarget.TryGetValue(id, out var duelSpot))
             {
                 target = duelSpot;
             }
@@ -1301,6 +1341,8 @@ public sealed partial class CS2HUNPlugin
         if (victim is not { IsValid: true }) return;
         var id = ArenaId(victim);
         if (!_duelOf.TryGetValue(id, out var duel) || duel.Over) return;
+        // Még nincsenek a helyükön (HandRest.cs): a kör úgyis újraéleszti, a párbaj indul.
+        if (!duel.Placed) return;
         // Nem az ellenfele ölte meg (megölte magát, leesett): ha már sérült volt, feladás (DuelWatch.cs).
         var attacker = @event.Attacker;
         if (attacker is not { IsValid: true } || ArenaId(attacker) != duel.Other(id)) TryForfeit(duel, id);
@@ -1321,6 +1363,8 @@ public sealed partial class CS2HUNPlugin
         // A végig tétlen játékos ideje hozzáadódik (DuelWatch.cs).
         CountIdle(duel, NowMs);
         duel.Over = true;
+        // El sem kezdődött (az ellenfél a pihenő alatt kilépett: HandRest.cs): rögtön új ellenfél.
+        if (!duel.Placed) requeueDelay = 0;
         ShadowEnded(duel, winner);
         _duelOf.Remove(duel.A);
         _duelOf.Remove(duel.B);
@@ -1333,7 +1377,9 @@ public sealed partial class CS2HUNPlugin
             _holderSlot[holder] = duel.Slot;
         }
         var ids = winner is { } first ? new[] { first, duel.Other(first) } : new[] { duel.A, duel.B };
-        var delay = Math.Max(0.05f, requeueDelay);
+        // Az új kör a párosítás után még HandRest.Seconds-ig vár: ennyivel hamarabb a várakozók közé, így a párbaj vége és az
+        // új kör között továbbra is requeueDelay telik el.
+        var delay = HandRest.RequeueAfter(requeueDelay);
         foreach (var id in ids) _returning.Add(id, NowMs + (long)(delay * 1000));
         NoteTestEnd(ids);
         After(delay, () => ArenaSafely(() =>
@@ -1369,6 +1415,7 @@ public sealed partial class CS2HUNPlugin
         _returning.Clear();
         _placeOnSpawn.Clear();
         _equipToken.Clear();
+        _handRest.ClearPlayers();
         _frameStart.Clear();
         _matchmaker.Clear();
         ResetShadow(newMap: false);

@@ -496,7 +496,8 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           ellenfelét kapta vissza mindenki.) **Harmadszor egymás után nem** (2026-12-15, a tulajdonos: „amikor négy játékos tartózkodik a szerveren, a párosítás gyakorlatilag mindig ugyanúgy történik … a párok egyáltalán nem váltakoznak”, és a döntése: ezért néha 5 mp-nél tovább is várhatnak): két ember, aki már kétszer egymás után játszott, csak akkor kerül harmadszor össze, ha senki más nem játszik és nem is vár (pl. ketten vannak), vagy 20 mp alatt sem szabadult fel senki más (`Matchmaker.StreakBreakMaxWaitMs`); ez a 4,5 mp-es felső határ kivétele. A bottal játszott sorozatra nem vonatkozik. Az ok: négy játékosnál két párbaj fut egyszerre, és a cseréhez a kettőnek 2, illetve 4,5 mp-en belül kellett véget érnie, ami ritka; szimulációban a párbajok ~49%-a volt visszavágó, ~19%-a legalább a harmadik egymás után ugyanazzal, a leghosszabb sorozat 8. Most (szimuláció, 4 játékos): visszavágó ~38%, harmadik egymás után 0, leghosszabb sorozat 2; az átlagos várakozás nem nőtt (1,9 → 1,8 mp, mert a két pár ettől összehangolódik), a várakozások ~7%-a 5 mp fölött (legfeljebb a másik párbaj végéig, jellemzően 5–15 mp). 3 ember és a bot, 6 és 10 játékos: a leghosszabb sorozat 5/5/3 → 2, az átlagos várakozás legfeljebb 0,2 mp-cel több. A percenkénti aréna-sor 12-15 óta a visszavágókat is számolja („visszavágó N (M harmadszor egymás után, K emberi párbajból)”), a `console` művelet „Párok váltakozása” sora összesíti. **Az újraéledési szünet is „játszónak” számít** (2026-12-15 este; élesben a fenti szabály után is 91% visszavágó volt, 82% legalább a harmadik egymás után, és egy elfogadott `!párbaj` párja más ellenfelet kapott): a párbaj vége és a visszatérés közötti 1 mp-ben (`RespawnDelaySeconds`) a párosító eddig senkit sem látott, ezért a várakozó két ember ilyenkor rögtön újra egymást kapta, és a `!párbaj` / `/kihívás` párjára váró sem várt tovább. Most ezek a játékosok is számítanak (`Arena/ReturningPlayers.cs`, legfeljebb 3 mp-cel a várt visszatérés után). A szimuláció az 1 mp-es szünettel: a régi változat 99% visszavágó, sorozat 69 (mint élesben), az új 37%, sorozat 2. A párbaj vége után 1 mp-cel jön az új ellenfél, és a párosítás rögtön lefut, amint valaki a
           várakozók közé kerül, nem csak a 0,25 mp-es ütemben (2026-12-04, a tulajdonos: „valamivel lehetne gyorsabb a
           játékostalálás … gördülékenyebben”; előtte 1,5 mp és 4 mp, két játékosnál minden párbaj előtt ~5,5 mp;
-          `RespawnDelaySeconds`, `RematchWaitSeconds`). Átnézés a gyors váltások miatt (2026-12-05, a tulajdonos: „ne
+          `RespawnDelaySeconds`, `RematchWaitSeconds`; 2026-12-23 óta az 1 mp-ből az utolsó 0,25 a párosítás után telik el,
+          lent: „A győztes kezének pihenője”). Átnézés a gyors váltások miatt (2026-12-05, a tulajdonos: „ne
           menjen a szerver rovására … semmi bug ne keletkezzen ebből”): ha egy pár mégsem kap arénát (kevés arénás pályán
           sok játékos), a régi helyére kerül vissza a sorban, és a negyedmásodperces ütemben jön az újabb próba (nem
           képkockánként, és az „ellenfél keresése” kártya sem indul újra; `Requeue`);
@@ -536,7 +537,8 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           elő a fegyvert”; amióta a parancs a játékos gépének megy és tényleg hat, kétszer látszott az előhúzás), csak a lenti
           kés-őr vált, ha kés került a kézbe. Előtte: a fegyver a párbaj elején kicsivel a kiosztása után (0,3 mp) újra elő
           volt húzva (kés, majd a kör fegyvere; `RedeployWeapon`): 2026-12-05-én, a tulajdonos képén, az SSG 08 rossz tartásban volt (a cső szembe nézett, a két kéz
-          széttárva, mint az előző kör R8 Revolverénél), mert a skinplugin a kiosztás közben cseréli a fegyvert.
+          széttárva, mint az előző kör R8 Revolverénél), mert a skinplugin a kiosztás közben cseréli a fegyvert (a valódi ok valószínűleg más: lent,
+          „A győztes kezének pihenője”).
           2026-12-05 és 06 között a kés a fegyver után került a játékoshoz (a tulajdonos: „sokszor egyből a kést veszi elő a
           rifle körökben is”); 2026-12-06 és 10 között embernél fegyveres körben 1 mp-cel később (lent: „A kés 1 mp-cel
           később”), 2026-12-10 óta a fegyverrel együtt (lent: „Kés és fegyver egyszerre”).
@@ -686,6 +688,24 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           következő képkockában zárult le, miközben a fegyver már a kezében volt. A helyére tevés, az újraélesztés és a fegyver
           azóta a következő képkocka elején, a játék saját lépésében megy (`OnServerPreEntityThink`): a tulajdonos így 30
           párbajból egy duplát sem látott, ugyanolyan gyors újrakezdéssel. A próbák és a mérések: `docs/ujraepites.md`.
+          **A győztes kezének pihenője** (2026-12-23, `HandRest.cs`; a tulajdonos: „a fegyvert a karakterem nagyon furcsa,
+          hibás pozícióban tartja, viszont amint célzok vele, helyreáll”, SSG 08; valószínűleg ugyanez volt a 12-05-i kép is, nem a
+          skinplugin). Ami biztos, a játék kliensének kódjából (1.42.0.2):
+          a kéz és a fegyver mozgását a játékos gépén egy állapotgép viszi, amely csak akkor indul tiszta lappal, ha a kéz
+          legalább 0,1 mp-ig nem látszott, és utána fegyver van benne; különben a futó állapotgép vált fegyvert. A vesztes keze
+          a halál és az újraéledés között nem látszik, nála mindig újraindul. A győztes régi fegyvere viszont 12-21 óta
+          ugyanabban a képkockában tűnt el, amelyikben az új megjött (12-10 és 12-21 között 0,2–0,4 mp-cel előbb), így nála
+          soha. A tulajdonos képén ő volt a győztes, SSG 08 után SSG 08-cal, és a kéz a fegyver mozgáskészletének egyik
+          megnézett helyzetével sem egyezik, hanem az alaphelyzettel: a fegyver ága nem adott mozdulatot. A távcső alatt a kéz
+          rejtve van, ezért hozza helyre a célzás: utána tiszta lappal indul. Ami nem bizonyított: a kliensen belül pontosan mi
+          hagyja üresen az ágat (a mi oldalunkról nem javítható).
+          A javítás ezért a kiváltó helyzetet szünteti meg: az élve maradt játékos fegyverei a párosításkor elkerülnek, és a
+          helyére tevés, az újraéledés és az új fegyver 0,25 mp múlva jön (`HandRest.Seconds`, a határ két és félszerese a
+          csomagvesztés miatt), továbbra is egy képkockában. A körök nem lassabbak: a párosítás ennyivel hamarabb történik
+          (`HandRest.RequeueAfter`), a párbaj vége és az új kör között továbbra is 1 mp telik el. Amíg a győztes ellenfélre
+          vár, a fegyvere nála marad. Ha a 0,25 mp alatt valamelyikük kilép, a párbaj elmarad (nem feladás), a másik rögtön új
+          ellenfelet kap. A percenkénti aréna-sor számolja: „N győztes keze pihent az új fegyver előtt (legrövidebb … ms),
+          M nem”; a `console` „Párbajkezdés a képkocka elején” része összesíti. Az M-nek nullának kell lennie.
           A fegyverek neve mindenhol (kártya, menü, weboldal) a játékbeli: **SSG 08**,
           **Desert Eagle** (2026-11-10, átnézés: korábban helyenként „Scout” és „Deagle” állt);
         - **EGYÉB KÖRÖK** (2026-11-10, átnézés): a Desert Eagle-, a kés- és (2026-12-04 óta) az R8 Revolver-kör a

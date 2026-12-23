@@ -1227,6 +1227,7 @@ DuelInviteScenarios.Run(Check);
 // A dupla fegyverelővétel próbájának számlálója (csak !proba után fut), és a képkocka elejére váró párbajkezdések sora.
 DrawTestScenarios.Run(Check);
 FrameStartScenarios.Run(Check);
+HandRestScenarios.Run(Check);
 
 // --- Árnyék-próba (Arena/ShadowRecording.cs, Arena/ShadowPilot.cs) ----------------------------------------------------
 ShadowScenarios.Run(Check);

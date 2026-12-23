@@ -52,16 +52,20 @@ public sealed partial class CS2HUNPlugin
         if (late) Logger.LogWarning("CS2HUN: aréna: a képkocka eleje nem jött meg, {Count} párbajkezdés a régi módon megy.", _frameStart.Count);
         _frameStart.Run((duel, work) =>
         {
-            if (!StillOn(duel)) return;
-            if (!InTeam(ArenaPlayer(duel.A)) || !InTeam(ArenaPlayer(duel.B)))
-            {
-                // A várakozás egy képkockája alatt kilépett vagy nézőnek ment: a párbaj elmarad, a másik új ellenfelet kap.
-                ArenaSafely(() => EndDuel(duel, winner: null, requeueDelay: 0));
-                return;
-            }
+            if (!ReadyToPlace(duel)) return;
             if (late) duel.Repaired = true;
             ArenaSafely(work);
         });
+    }
+
+    // Indulhat-e még: ha a várakozás alatt (HandRest.Seconds és egy képkocka) valamelyikük kilépett vagy nézőnek ment, a párbaj
+    // elmarad, és a másik új ellenfelet kap.
+    private bool ReadyToPlace(ArenaDuel duel)
+    {
+        if (!StillOn(duel)) return false;
+        if (InTeam(ArenaPlayer(duel.A)) && InTeam(ArenaPlayer(duel.B))) return true;
+        ArenaSafely(() => EndDuel(duel, winner: null, requeueDelay: 0));
+        return false;
     }
 
     // Még ez a két játékos párbaja: közben véget érhetett, vagy egy új kör törölhette (OnArenaRoundStart), és azóta másik megy.
