@@ -1474,7 +1474,9 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
         const sources = [...build.matchAll(/^\s*"((?:panorama|materials|models)\\[^"]+\.(?:xml|css|svg|vmat|vmdl|png|smd))"/gm)].map((m) => m[1]);
         check('csapatlogó: a csomagban van (tournaments/teams/cs2hun.svg, 512×512, csak rect és path), és a build.ps1 fordítja',
           /^<svg [^>]*viewBox="0 0 512 512"/.test(logo) && tags[0] === 'svg' && tags.slice(1).every((t) => t === 'rect' || t === 'path')
-          && tags.includes('path') && sources.length === 7 && sources.includes('panorama\\images\\tournaments\\teams\\cs2hun.svg')
+          && tags.includes('path') && sources.length === 9 && sources.includes('panorama\\images\\tournaments\\teams\\cs2hun.svg')
+          // A középső panelek (cs2hun_hud, 2026-12-23) is; a szabályaikat a scripts/hud/check.js nézi.
+          && sources.includes('panorama\\layout\\custom_game\\cs2hun_hud.xml') && sources.includes('panorama\\styles\\custom_game\\cs2hun_hud.css')
           && sources.every((s) => fs.existsSync(path.join(pkg, ...s.split('\\'))))
           && build.includes('"panorama\\images\\tournaments\\teams\\cs2hun.vsvg_c"'),
           `${tags.join(',')} | ${sources.join(', ')}`);
