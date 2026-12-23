@@ -68,8 +68,10 @@ cs2hun_vote/
 
 ## 3. Feltöltés a Workshopra
 
-1. Steam → **Counter-Strike 2** → **Indítás** → a felugró ablakban **Launch Counter-Strike 2 Workshop Tools**.
-2. A kiegészítők listájában jelöld ki a **cs2hun_vote**-ot → **Launch Tools**.
+1. Steam → **Counter-Strike 2** → **Indítás** → a felugró ablakban **Launch Counter-Strike 2 Workshop Tools** (nem az
+   Item Editor, az a skinkészítő).
+2. A kiegészítők listájában jelöld ki a **cs2hun_vote**-ot → **Launch Tools** (nem a *Launch Workshop Item Tools*). Enélkül a
+   Workshop Manager üres, és a **New** gomb sincs ott.
 3. Az **Asset Browser** ablakban: felül **Tools** menü → **Workshop Manager** (vagy a felső eszköztár Workshop Manager
    gombja).
 4. **New** (új tétel), és töltsd ki:
@@ -120,17 +122,28 @@ ugyanaz a számozott WASD-menü, mint előtte (`!3`, `3`, `css_3` is megy).
 
 ## Frissítés (ha a kinézet változik)
 
+**Minden új csomag új Workshop-tétel, új azonosítóval.** A meglévő tétel frissítése nem jut el mindenkihez: a Steam csak annál
+cseréli le magától, aki feliratkozott rá. Aki a szerveren keresztül kapta meg, annak a gépén a régi csomag maradt, a CS2
+újraindítása után is, és az új panelekből semmit nem látott (2026-12-23: a frissítés után csak a feltöltő látta őket; egy
+játékosnál a feliratkozás után jelentek meg). Az új azonosítót mindenki elölről tölti le.
+
 1. A módosított fájlok a repóba kerülnek (PR).
-2. Újra `build.bat`.
-3. Workshop Tools → cs2hun_vote → Asset Browser → Tools → Workshop Manager → a meglévő tétel kijelölése →
-   **Update** (az azonosító marad, a szerveren nem kell semmit átírni; a név, a leírás és a kép is itt módosítható). Feltöltés előtt a **Contents** gomb: 111 fájl
-   kell (3 vxml_c, 3 vcss_c, 102 vsvg_c, vmat_c, vmdl_c, vtex_c). Ha csak a `tournaments/teams/cs2hun.vsvg_c` hiányzik, lásd
-   az Előkészület 3. pontját; a jelvények (`custom_game/cs2hun`) maguktól is bekerülnek, ahhoz a `gameinfo.gi`-t nem kell átírni.
-   A feltöltés után a Workshop Tools bezárása, és az eredeti `gameinfo.gi` vissza a helyére (Előkészület 3.), különben
-   a játék nem enged fel a szerverre.
-4. A szerver a frissítést magától letölti (a MultiAddonManager `mm_addon_mount_download 1`: pályaváltáskor kéri a
-   frissítést, 2026-12-10 óta), és a következő pályától használja. Előtte ez ki volt kapcsolva, és a szerver a régi
-   csomagnál maradt.
+2. Újra `build.bat`, a `gameinfo.gi` cseréje (Előkészület 3.), és feltöltés új tételként: „3. Feltöltés a Workshopra” (**New**).
+   Küldés előtt a **Contents** gomb: 111 fájl kell (3 vxml_c, 3 vcss_c, 102 vsvg_c, vmat_c, vmdl_c, vtex_c). Ha csak a
+   `tournaments/teams/cs2hun.vsvg_c` hiányzik, lásd az Előkészület 3. pontját; a jelvények (`custom_game/cs2hun`) maguktól is
+   bekerülnek, ahhoz a `gameinfo.gi`-t nem kell átírni. A feltöltés után a Workshop Tools bezárása, és az eredeti `gameinfo.gi`
+   vissza a helyére, különben a játék nem enged fel a szerverre.
+3. Az új azonosító a `vote_panorama.json` `WorkshopId` mezőjébe kerül (PR), és üres szerveren `install-addons`. A régi tétel
+   addig maradjon fent: a szerver az átállásig azt használja.
+4. Ha az új elemet a plugin is használja, előbb a csomag álljon át, utána kapcsoljuk be mindenkinek (`!panelek be`,
+   `!tablista be`).
+
+A meglévő tétel gombjai a Workshop Managerben (kijelölés után): az **Edit** csak a nevet, a leírást és a képet módosítja, a
+**Re-Upload** a fájlokat cseréli (ott van a **Contents** is). Mindkét ablak a leírásnak csak az elejét tölti vissza, és a
+**Küldés** azzal írja felül a teljeset: küldés előtt újra be kell illeszteni a teljes szöveget.
+
+A szerver a saját példányát frissíti (a MultiAddonManager `mm_addon_mount_download 1`: pályaváltáskor kéri, 2026-12-10 óta), és
+a következő pályától használja. Ez csak a szerverre igaz, a játékosok gépére nem.
 
 ## Csapatlogó
 
