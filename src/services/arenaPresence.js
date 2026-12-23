@@ -21,6 +21,8 @@ const { isAnonymous } = require('./arenaAnonymous');
 
 const MAX_BEAT_GAP_MS = 20_000;
 const FRESH_MS = 20_000;
+// Ennyi időn belül kellett látnia a pluginnak valakit ahhoz, hogy „a szerveren volt” (bothSeen).
+const SEEN_MS = 90_000;
 const FLUSH_MS = 2 * 60_000;
 const SEED_DELAY_MS = 2 * 60_000;
 const SESSION_GAP_MS = 5 * 60_000;
@@ -62,6 +64,9 @@ class ArenaPresence {
     this.online = new Map();
     // SteamID → { ms, firstAt, lastAt } (még nem mentett játékidő).
     this.pending = new Map();
+    // SteamID → mikor látta utoljára a plugin; steadySince: mióta folyamatosak a jelzések.
+    this.seen = new Map();
+    this.steadySince = 0;
     this.flushTimer = null;
     this.seedTimer = null;
     this.flushing = null;
@@ -84,8 +89,20 @@ class ArenaPresence {
         this.pending.set(id, entry);
       }
     }
+    for (const id of ids) this.seen.set(id, at);
+    if (this.seen.size > MAX_IDS) {
+      for (const [id, seenAt] of this.seen) if (at - seenAt > SEEN_MS) this.seen.delete(id);
+    }
+    if (credit === 0) this.steadySince = at;
     this.online = next;
     this.lastBeatAt = at;
+  }
+
+  // Mindegyik játékos a szerveren volt az utóbbi SEEN_MS-ban? null, ha nem tudható (a jelzések nem folyamatosak). A napló
+  // párbajainak megerősítéséhez (arenaLog.js).
+  bothSeen(steamIds, at = this.now()) {
+    if (!this.isFresh(at) || at - this.steadySince < SEEN_MS) return null;
+    return steamIds.every((id) => this.seen.has(String(id)) && at - this.seen.get(String(id)) <= SEEN_MS);
   }
 
   isFresh(at = this.now()) {

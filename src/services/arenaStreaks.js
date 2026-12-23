@@ -212,7 +212,11 @@ class ArenaStreakRewards {
     const discordId = await this.discordIdOf(steamId64);
     if (!discordId) return { credits: 0, discordId: null, capped: false, reason: 'not-linked' };
     const day = getZonedParts(this.now()).dayKey;
-    const stored = await getJsonState(this.stateKey).catch(() => null);
+    // Ha az adatbázis épp nem érhető el, hiba (a hívó naplózza): üres állásról folytatva a napi keret újraindulna.
+    const stored = await getJsonState(this.stateKey).catch((error) => {
+      if (isDatabaseUnavailableError(error)) throw error;
+      return null;
+    });
     const state = stored?.day === day && stored.paid && typeof stored.paid === 'object' ? stored : { day, paid: {} };
     const already = toInt(state.paid[discordId]);
     const credits = Math.max(0, Math.min(full, this.dailyCap - already));

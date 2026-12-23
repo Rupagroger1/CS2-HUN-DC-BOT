@@ -103,7 +103,8 @@ class ArenaAdmins {
   // Amíg a taglista nem teljes, nem dönt: hibát ad, így senki joga nem vész el egy pillanatnyi Discord-hiba miatt.
   async refresh() {
     const guild = this.guild();
-    if (!guild) return [];
+    // Üres lista minden játékbeli adminjogot elvenne: ha a Discord-szerver nem látszik (kiesés, induló bot), az hiba.
+    if (!guild) throw new Error('a Discord-szerver most nem érhető el');
     if (!await this.ensureDirectory(guild)) throw new Error('a Discord-taglista még nem teljes');
     const db = await initDatabase();
     const links = await db.all('SELECT discord_id, steam_id64 FROM user_steam_links');

@@ -7,6 +7,7 @@
 //   node scripts/arena-test/elo.js
 const fs = require('node:fs');
 const http = require('node:http');
+const net = require('node:net');
 const path = require('node:path');
 const { Collection } = require('discord.js');
 const { boot, createRunner, src } = require('../economy-test/harness.js');
@@ -118,6 +119,19 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
     check('bot: nincs Steam-azonosító', bot?.victim.bot === true && bot.victim.steamId64 === null);
     check('World triggered', JSON.stringify(parseLogLine(world('Match_Start', 'aim_redline_fp'))) === JSON.stringify({ type: 'world', event: 'Match_Start', value: 'aim_redline_fp' }));
     check('öngyilkosság és más sor: semmi', parseLogLine(`${stamp()}"A<2><[U:1:5]><CT>" [1 2 3] committed suicide with "world"`) === null && parseLogLine('szemét') === null && parseLogLine('') === null);
+    // Biztonsági átvizsgálás (2026-12-23): a játékos által írt szöveg nem lehet esemény; mindig a sor első jelölése számít.
+    const line = kill(players.anna(), players.bela()).slice(stamp().length);
+    for (const say of ['say', 'say_team']) {
+      const said = parseLogLine(`${stamp()}${players.cili()} ${say} "${line.slice(1)}`);
+      check(`chat-sor (${say}) sosem ölés, akármit ír bele a játékos`, said === null, JSON.stringify(said));
+    }
+    const odd = parseLogLine(kill(P('x<1><[U:1:7]><CT>', 2, '[U:1:1001]', 'CT'), players.bela()));
+    check('jelölésre hasonlító név: a valódi azonosító számít', odd?.attacker.steamId64 === ID.anna && odd.victim.steamId64 === ID.bela, JSON.stringify(odd));
+    const longLine = `${stamp()}"${'<1><BOT><'.repeat(100)}`;
+    const startedAt = process.hrtime.bigint();
+    for (let i = 0; i < 200; i += 1) parseLogLine(longLine);
+    const ms = Number(process.hrtime.bigint() - startedAt) / 1e6;
+    check('rosszindulatú, hosszú sor sem lassítja a feldolgozást (200 sor < 200 ms)', ms < 200, `${ms} ms`);
     check('Steam-azonosító átváltás', toSteamId64('[U:1:1]') === '76561197960265729' && toSteamId64('STEAM_0:0:1') === '76561197960265730' && toSteamId64('BOT') === null);
   });
 
@@ -546,11 +560,25 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
     const denied2 = await request(port2, `/cs2-log/${token}`, kill(players.anna(), players.dani()));
     check('idegen IP: 403', denied.status === 403 && denied2.status === 403);
     check('egy figyelmeztetés az IP-vel', warnings().filter((line) => line.includes('ismeretlen IP-ről (127.0.0.1)')).length === 1, JSON.stringify(warnings()));
+    // Idegen címről legfeljebb 20 nyitott kapcsolat; a játékszerver címét ez nem korlátozza.
+    const flood = async (expected) => {
+      const sockets = Array.from({ length: 40 }, () => net.connect(port2, '127.0.0.1').on('error', () => {}));
+      await waitFor(async () => sockets.every((socket) => !socket.connecting));
+      for (let i = 0; i < 200; i += 1) await tickReal(); // eslint-disable-line no-await-in-loop
+      await waitFor(async () => sockets.filter((socket) => !socket.destroyed).length <= expected);
+      const open = sockets.filter((socket) => !socket.destroyed).length;
+      sockets.forEach((socket) => socket.destroy());
+      return open;
+    };
+    const left = await flood(20); // az előző kérések életben tartott kapcsolata is számít
+    check('idegen címről 40 kapcsolatból legfeljebb 20 marad nyitva', left <= 20 && left >= 15, String(left));
+    check('a lezárt kapcsolatok helye felszabadul', await waitFor(async () => foreign.strangers <= 2), String(foreign.strangers));
     foreign.stop();
 
     const allowList = new ArenaLogReceiver({ token, port: port2, host: '127.0.0.1', serverAddress: '10.9.8.7:27015', allowedIps: '127.0.0.1', ingest: local });
     await settle(allowList.start());
     check('ARENA_LOG_ALLOWED_IPS-szel engedélyezve', (await request(port2, `/cs2-log/${token}`, '')).status === 200);
+    check('a játékszerver címéről nincs kapcsolatkorlát', await flood(40) === 40);
     allowList.stop();
 
     const short = new ArenaLogReceiver({ token: 'rovid', port: port2, serverAddress: '127.0.0.1', ingest: local });
@@ -913,6 +941,9 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
     const port2 = await freePort();
     const failing = new ArenaLogReceiver({ token, port: port2, host: '127.0.0.1', serverAddress: '127.0.0.1:27015', ingest: new ArenaLogIngest({ ratings }), api: ratings, admins: cold });
     await settle(failing.start());
+    const noGuild = new ArenaAdmins({ guilds: { cache: new Collection() } }, { guildId, ensureDirectory: async () => true });
+    const refused = await settle(noGuild.getAdmins().then(() => null, (error) => error));
+    check('nem látszik a Discord-szerver: hiba, nem üres lista (az mindenki jogát elvenné)', refused instanceof Error, String(refused));
     check('végpont hibánál: 503 (a plugin nem vesz el jogot)', (await request(port2, `/cs2-api/${token}/admins`, '', { method: 'GET' })).status === 503);
     failing.stop();
     const port3 = await freePort();
@@ -1131,8 +1162,9 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
     const [raceHs2] = await signals.ingestText(timedKill('21:01:08.000', players.anna(), players.bela()));
     check('fordítva is: a sima párbaj ölése bónusszal, a „csak fejlövés” jelzése a saját párbajára marad',
       raceNormal2.bonus === 1 && raceHs2.bonus === 0, JSON.stringify([raceNormal2, raceHs2]));
-    signals.noteDuelStart({ a: ID.anna, b: ID.bela, headshotOnly: true, serverTime: '12/05/2026 - 23:30:00.000' });
-    const [skewed] = await signals.ingestText(timedKill('21:02:00.000', players.anna(), players.bela()));
+    const skewedClock = new ArenaLogIngest({ ratings: signalRatings });
+    skewedClock.noteDuelStart({ a: ID.anna, b: ID.bela, headshotOnly: true, serverTime: '12/05/2026 - 23:30:00.000' });
+    const [skewed] = await skewedClock.ingestText(timedKill('21:02:00.000', players.anna(), players.bela()));
     check('ha a két óra nem egyezik (pl. más időzóna), a régi út: az utolsó jelzés számít', skewed.bonus === 0, JSON.stringify(skewed));
 
     const before = await signalRow(ID.dani);
@@ -1151,8 +1183,8 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
     const receiver = new ArenaLogReceiver({ token, port, host: '127.0.0.1', serverAddress: '127.0.0.1:27015', ingest: signals, api: signalRatings });
     check('a fogadó elindul', await settle(receiver.start()) === true);
     const post = (body, path = `/cs2-api/${token}/duel`) => request(port, path, typeof body === 'string' ? body : JSON.stringify(body));
-    check('POST start: 200', (await post({ type: 'start', a: ID.anna, b: ID.bela, headshotOnly: true })).status === 200);
-    const [viaApi] = await signals.ingestText(kill(players.anna(), players.bela(), 'awp', 'headshot'));
+    check('POST start: 200', (await post({ type: 'start', a: ID.anna, b: ID.bela, headshotOnly: true, at: '12/05/2026 - 21:05:00.000' })).status === 200);
+    const [viaApi] = await signals.ingestText(timedKill('21:05:04.000', players.anna(), players.bela()));
     check('a végponton jelzett „csak fejlövés” körben sincs bónusz', viaApi.bonus === 0, JSON.stringify(viaApi));
     const forfeitRes = await post({ type: 'forfeit', winner: ID.anna, loser: ID.bela, winnerName: 'Anna', loserName: 'Béla', id: 'p2-456' });
     check('POST forfeit: 200, rögzítve', forfeitRes.status === 200 && forfeitRes.body.includes('recorded'), JSON.stringify(forfeitRes));
@@ -1173,6 +1205,61 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
     await settle(foreign.start());
     check('idegen IP-ről: 403', (await request(port2, `/cs2-api/${token}/duel`, JSON.stringify({ type: 'forfeit', winner: ID.anna, loser: ID.bela, id: 'z' }))).status === 403);
     foreign.stop();
+  });
+
+  // Biztonsági átvizsgálás (2026-12-23): egy naplózott ölés csak akkor párbaj, ha a plugin is jelezte a pár párbaját, és
+  // mindketten a szerveren vannak; ha a jelzések nem jönnek, a szabály nem állít meg valódi párbajt.
+  await section('E11d az ölés megerősítése a plugin jelzéséből', async () => {
+    const { ArenaPresence } = require(src('services/arenaPresence.js'));
+    const g = `${guildId}-megerosites`;
+    const ratings = new ArenaRatings({ guildId: g });
+    let clock = 1_000_000;
+    const presence = new ArenaPresence({ guildId: g, now: () => clock });
+    const ingest = new ArenaLogIngest({ ratings, presence });
+    ingest.styleWaitMs = 150;
+    const at = (seconds) => `12/23/2026 - 20:${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}.000`;
+    const timedKill = (seconds, attacker, victim) => `${at(seconds)} - ${attacker} [1 2 3] killed ${victim} [4 5 6] with "ak47"`;
+    const outcome = (result) => (result.status === 'ignored' ? result.reason : result.status);
+    const send = async (...lines) => {
+      const pending = ingest.ingestText(lines.join('\n'));
+      await env.advance(400);
+      return (await pending).map(outcome);
+    };
+    check('jelzések nélkül (más plugin, frissen indult bot) a napló dönt', (await send(timedKill(1, players.anna(), players.bela())))[0] === 'recorded');
+    for (const second of [10, 20, 30]) {
+      ingest.noteDuelStart({ a: ID.anna, b: ID.bela, serverTime: at(second) });
+      // eslint-disable-next-line no-await-in-loop
+      check(`jelzett párbaj (${second}): számít`, (await send(timedKill(second + 4, players.anna(), players.bela())))[0] === 'recorded');
+    }
+    check('jelzett párbajok után a jelzés nélküli ölés nem számít', (await send(timedKill(36, players.cili(), players.dani())))[0] === 'unconfirmed');
+    ingest.noteDuelStart({ a: ID.anna, b: ID.bela, serverTime: at(40) });
+    const trade = await send(timedKill(44, players.anna(), players.bela()), timedKill(44, players.bela(), players.anna()));
+    check('egymást lövik meg egyszerre: egy párbaj, egy győztes (az első ölés)', JSON.stringify(trade) === '["recorded","unconfirmed"]', JSON.stringify(trade));
+    const late = ingest.ingestText(timedKill(54, players.anna(), players.bela()));
+    await env.advance(60);
+    ingest.noteDuelKill({ a: ID.anna, b: ID.bela, winner: ID.anna, serverTime: at(50) });
+    await env.advance(400);
+    check('elveszett kezdésjelzés, de a párbaj végéé megjön: számít', outcome((await late)[0]) === 'recorded');
+    const lost = [];
+    for (let i = 0; i < 8; i += 1) {
+      // eslint-disable-next-line no-await-in-loop
+      lost.push((await send(timedKill(60 + i, players.anna(), players.bela())))[0]);
+    }
+    check('ha a jelzések leállnak, hat ölés után újra a napló dönt', lost.slice(0, 6).every((x) => x === 'unconfirmed') && lost.slice(6).every((x) => x === 'recorded'), JSON.stringify(lost));
+    ingest.noteDuelStart({ a: ID.anna, b: ID.bela, serverTime: at(80) });
+    await send(timedKill(84, players.anna(), players.bela()));
+    check('az első jelzett párbajtól a szabály újra él', (await send(timedKill(86, players.cili(), players.dani())))[0] === 'unconfirmed');
+    check('jelenlét-jelzés nélkül nem tudható, ki van fent', presence.bothSeen([ID.anna, ID.bela]) === null);
+    for (let i = 0; i <= 40; i += 1) {
+      clock += 3000;
+      presence.note([ID.anna, ID.bela]);
+    }
+    check('folyamatos jelzésnél igen vagy nem', presence.bothSeen([ID.anna, ID.bela]) === true && presence.bothSeen([ID.anna, ID.cili]) === false);
+    ingest.noteDuelStart({ a: ID.anna, b: ID.cili, serverTime: at(90) });
+    check('aki nincs a szerveren, azzal nincs párbaj', (await send(timedKill(94, players.anna(), players.cili('TERRORIST'))))[0] === 'not_present');
+    clock += 60_000;
+    presence.note([ID.anna]);
+    check('kimaradt jelzések után újra nem tudható', presence.bothSeen([ID.anna, ID.cili]) === null);
   });
 
   // ELO 2 (2026-12-07; Azu panasza: „pár mp AFK −60 ELO”): ha a vesztes a párbajban meg sem mozdult (és az előzőben sem),

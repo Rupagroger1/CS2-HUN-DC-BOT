@@ -115,6 +115,18 @@ const { boot, createRunner } = require('./harness.js');
     check('egyszerre négy mérföldkő (500+1000+1500+1500): összesen sem több a keretnél (600)',
       parallel.reduce((sum, x) => sum + x.credits, 0) === 600 && await env.balance(dani.user) === 600, JSON.stringify(parallel));
 
+    // A keret elfogyott; ha az állás egy adatbázis-kiesés miatt nem olvasható, nem indulhat elölről.
+    const db = raw();
+    const { get } = db;
+    db.get = async (sql, ...params) => {
+      if (/app_state/.test(sql)) throw Object.assign(new Error('kamu kiesés'), { code: 'ECONNRESET' });
+      return get.call(db, sql, ...params);
+    };
+    const outage = await rewards.reward({ steamId64: dani.steamId64, streak: 10 }).then(() => 'fizetett', (error) => error.code);
+    db.get = get;
+    check('adatbázis-kiesés közben: nem fizet, a napi keret nem indul újra', outage === 'ECONNRESET' && await env.balance(dani.user) === 600
+      && (await rewards.reward({ steamId64: dani.steamId64, streak: 10 })).reason === 'daily-cap', String(outage));
+
     const off = new ArenaStreakRewards({ guildId, credits: 'off' });
     const offResult = await off.reward({ steamId64: dani.steamId64, streak: 10 });
     check('ARENA_STREAK_CREDITS=off: nincs kredit', offResult.credits === 0 && off.enabled() === false && await env.balance(dani.user) === 600);

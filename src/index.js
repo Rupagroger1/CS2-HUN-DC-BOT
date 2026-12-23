@@ -1470,7 +1470,7 @@ const arenaLogReceiver = new ArenaLogReceiver({
   port: process.env.ARENA_LOG_PORT || process.env.SERVER_PORT,
   allowedIps: process.env.ARENA_LOG_ALLOWED_IPS,
   serverAddress: process.env.ARENA_SERVER_ADDRESS,
-  ingest: new ArenaLogIngest({ ratings: arenaRatings }),
+  ingest: new ArenaLogIngest({ ratings: arenaRatings, presence: arenaPresence }),
   // A játékszerver saját pluginjának olvasó végpontja (ELO a táblán, !elo, !top).
   api: arenaRatings,
   // A játékszerver adminjai a Discord-rangból és a Steam-összekötésből (/párosítás) (a CS2HUN plugin percenként kérdezi).

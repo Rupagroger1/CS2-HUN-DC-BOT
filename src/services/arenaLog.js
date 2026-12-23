@@ -18,7 +18,11 @@ const crypto = require('node:crypto');
 
 const STEAM_ID64_BASE = 76561197960265728n;
 const PREFIX = /^(?:L\s+)?\d{2}\/\d{2}\/\d{4}\s+-\s+\d{2}:\d{2}:\d{2}(?:\.\d+)?(?::\s+|\s+-\s+)/;
-const ENTITY = String.raw`"(.{1,160}?)<(\d*)><(\[U:[01]:\d+\]|STEAM_[0-5]:[01]:\d+|BOT|Console)><([A-Za-z]*)>"`;
+// Egy szereplő: "Név<sorszám><azonosító><csapat>". A név tetszőleges szöveg (idézőjel, „<3” is lehet benne), de teljes
+// szereplő-jelölés nem: mindig a sor első jelölése számít. Így a játékos által írt szöveg (chat) sosem lehet a naplóban
+// szereplő esemény része (biztonsági átvizsgálás, 2026-12-23).
+const IDENTITY = String.raw`<(\d*)><(\[U:[01]:\d+\]|STEAM_[0-5]:[01]:\d+|BOT|Console)><([A-Za-z]*)>"`;
+const ENTITY = String.raw`"((?:(?!<\d*><(?:\[U:[01]:\d+\]|STEAM_[0-5]:[01]:\d+|BOT|Console)><[A-Za-z]*>" ).){1,160}?)${IDENTITY}`;
 const VECTOR = String.raw`\[(-?[\d.]+ -?[\d.]+ -?[\d.]+)\]`;
 const KILL = new RegExp(String.raw`^${ENTITY} ${VECTOR} killed ${ENTITY} ${VECTOR} with "([^"]*)"(?: \(([^)]*)\))?\s*$`);
 const WORLD = /^World triggered "([A-Za-z_]+)"(?: on "([^"]*)")?\s*$/;
@@ -26,6 +30,14 @@ const MAX_LINE_LENGTH = 1024;
 const STEAM_ID64_PATTERN = /^7656\d{13}$/;
 // A „csak fejlövés” párbaj jelzése ennyi ideig érvényes (a párbaj legfeljebb 60 mp, a napló pár mp-cel később jön).
 const HEADSHOT_ONLY_TTL_MS = 120_000;
+// Megerősítés a plugintól (biztonsági átvizsgálás, 2026-12-23): egy naplózott ölés csak akkor párbaj, ha a plugin is
+// jelezte a pár párbaját (type: start vagy kill), és a jelenlét szerint mindketten a szerveren vannak. Csak akkor szab
+// feltételt, ha a jelzések biztosan jönnek: CONFIRM_AFTER igazolt párbaj után (a bot indulásakor futó párbajok jelzése
+// elveszett). Ha egymás után CONFIRM_GIVE_UP ölés jön igazolás nélkül (pl. a plugin jelzése leállt), a szabály a
+// következő igazolt párbajig szünetel, hogy valódi párbaj ne vesszen el.
+const CONFIRM_AFTER = 3;
+const CONFIRM_GIVE_UP = 6;
+const UNCONFIRMED_LOG_MS = 10 * 60_000;
 const pairKey = (a, b) => [String(a), String(b)].sort().join(':');
 // A naplósor ideje („10/26/2026 - 21:40:01.123”) a játékszerver órája szerint, összehasonlítható számként (a plugin a párbaj
 // kezdetét ugyanígy, ugyanazzal az órával küldi; lásd noteDuelStart). Időzónát nem számol: mindkettő ugyanaz a helyi idő.
@@ -94,9 +106,14 @@ function duelRejectionReason(event) {
 // A naplót soronként, sorrendben feldolgozó állapotgép. Az egyidejű kéréseket sorba állítja, így a körök állapota
 // (kör közben vagyunk-e) mindig a sorok sorrendjét követi.
 class ArenaLogIngest {
-  constructor({ ratings, now = () => Date.now() } = {}) {
+  constructor({ ratings, presence = null, now = () => Date.now() } = {}) {
     this.ratings = ratings;
+    // A szerveren lévők a plugin jelzéséből (arenaPresence.js); nélküle a jelenlétet nem nézi.
+    this.presence = presence;
     this.now = now;
+    this.confirmed = 0;
+    this.unconfirmedInRow = 0;
+    this.unconfirmedLoggedAt = null;
     // Induláskor kör közben (lásd fent): az első „Round_End”/„Match_Start” után már a naplósorok szerint.
     this.inRound = true;
     this.warmup = false;
@@ -242,6 +259,43 @@ class ArenaLogIngest {
     entry.styleWaiter = null;
   }
 
+  // Megerősíti-e a plugin, hogy ez a két játékos most párbajozott (lásd CONFIRM_AFTER)? null, ha igen vagy nem tudható;
+  // különben az ok, amiért az ölés nem számít.
+  async unconfirmedReason(a, b, killTime) {
+    const present = this.presence?.bothSeen?.([a, b]);
+    if (present === false) return 'not_present';
+    if (killTime == null) return null;
+    if (!this.peekDuel(a, b, killTime) && this.confirmed >= CONFIRM_AFTER && this.unconfirmedInRow < CONFIRM_GIVE_UP) {
+      // A kezdés jelzése elveszhetett; a párbaj végéé (type: kill) még jöhet.
+      await this.waitForEntry(a, b, killTime);
+    }
+    if (this.peekDuel(a, b, killTime)) {
+      this.confirmed += 1;
+      this.unconfirmedInRow = 0;
+      return null;
+    }
+    if (this.confirmed < CONFIRM_AFTER) return null;
+    this.unconfirmedInRow += 1;
+    return this.unconfirmedInRow > CONFIRM_GIVE_UP ? null : 'unconfirmed';
+  }
+
+  async waitForEntry(a, b, killTime) {
+    const step = 50;
+    for (let waited = 0; waited < this.styleWaitMs && !this.peekDuel(a, b, killTime); waited += step) {
+      // eslint-disable-next-line no-await-in-loop
+      await new Promise((resolve) => { setTimeout(resolve, step); });
+    }
+  }
+
+  noteUnconfirmed(reason, receivedAt) {
+    if (this.unconfirmedLoggedAt == null || receivedAt - this.unconfirmedLoggedAt >= UNCONFIRMED_LOG_MS) {
+      this.unconfirmedLoggedAt = receivedAt;
+      console.warn(`1v1 napló: egy ölés nem számított párbajnak, mert ${reason === 'not_present'
+        ? 'az egyik játékos a plugin szerint nincs a szerveren' : 'a plugin nem jelzett párbajt a két játékos között'}.`);
+    }
+    return this.ignore(reason);
+  }
+
   // Egy párbaj bejegyzése a kezdés ideje szerint (ha még nincs, létrehozza; a régieket elhagyja).
   duelEntry(key, startedAt, at) {
     const list = (this.duelStarts.get(key) ?? []).filter((entry) => entry.until >= at);
@@ -342,6 +396,8 @@ class ArenaLogIngest {
     const reason = duelRejectionReason(event);
     if (reason) return this.ignore(reason);
     const killTime = parseLogTime(line);
+    const unconfirmed = await this.unconfirmedReason(event.attacker.steamId64, event.victim.steamId64, killTime);
+    if (unconfirmed) return this.noteUnconfirmed(unconfirmed, receivedAt);
     await this.waitForStyle(this.peekDuel(event.attacker.steamId64, event.victim.steamId64, killTime));
     const duel = this.takeDuel(event.attacker.steamId64, event.victim.steamId64, receivedAt, killTime);
     // A stílusbónusz csak a jelzett győztesnek (ha a napló szerint más nyert, a jelzés nem erről az ölésről szól).

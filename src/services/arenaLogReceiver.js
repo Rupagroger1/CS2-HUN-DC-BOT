@@ -40,6 +40,8 @@ const MAX_BODY_BYTES = 512 * 1024;
 const MAX_API_BODY_BYTES = 16 * 1024;
 const MIN_TOKEN_LENGTH = 24;
 const TOKEN_PATTERN = /^[A-Za-z0-9_-]+$/;
+// Ennyi kapcsolat lehet egyszerre nyitva nem a játékszerver címéről (limitStrangers).
+const MAX_STRANGERS = 20;
 const ALLOWED_REFRESH_MS = 10 * 60_000;
 const REQUEST_TIMEOUT_MS = 15_000;
 
@@ -87,6 +89,7 @@ class ArenaLogReceiver {
     this.allowed = new Set(this.staticIps);
     this.allowedRefreshedAt = 0;
     this.rejectedIps = new Set();
+    this.strangers = 0;
     this.firstDataLogged = false;
     this.ingestWarned = false;
     this.tokenDigest = this.token ? digest(this.token) : null;
@@ -122,6 +125,8 @@ class ArenaLogReceiver {
     server.requestTimeout = REQUEST_TIMEOUT_MS;
     server.headersTimeout = REQUEST_TIMEOUT_MS;
     server.keepAliveTimeout = 30_000;
+    server.maxHeadersCount = 50;
+    server.on('connection', (socket) => this.limitStrangers(socket));
     const listening = await new Promise((resolve, reject) => {
       server.once('error', reject);
       server.listen(this.port, this.host, () => {
@@ -139,6 +144,18 @@ class ArenaLogReceiver {
     const allowed = this.allowed.size ? [...this.allowed].join(', ') : 'még egy sem (a cím nem oldható fel)';
     console.log(`1v1 napló-fogadó: figyel a ${this.port}-es porton, a játékszerver címe(i): ${allowed}.`);
     return true;
+  }
+
+  // A port nyilvános: idegen címről egyszerre legfeljebb MAX_STRANGERS kapcsolat lehet nyitva, a többit azonnal bontja. A
+  // játékszerver kapcsolatait ez nem érinti, így tömeges kapcsolódás sem szorítja ki őket.
+  limitStrangers(socket) {
+    if (this.allowed.has(normalizeIp(socket.remoteAddress))) return;
+    if (this.strangers >= MAX_STRANGERS) {
+      socket.destroy();
+      return;
+    }
+    this.strangers += 1;
+    socket.once('close', () => { this.strangers -= 1; });
   }
 
   stop() {
