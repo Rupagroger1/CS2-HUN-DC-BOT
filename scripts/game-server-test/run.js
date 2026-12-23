@@ -867,7 +867,8 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
       `${stamp(4)} [EROR] plugin:CS2-SimpleAdmin (RELEASE) Detected setting "sv_hibernate_when_empty true", set false to make plugin work properly`,
       // A tétlenség miatti szünetek összesítése (DuelWatch.cs), nevek nélkül.
       ...['30 mp-ig tétlen volt, szünetre került (néző).', 'megmozdult, visszajött a szünetről.', '30 mp-ig tétlen volt, szünetre került (néző).', 'megmozdult (gomb: Attack), visszajött a szünetről.',
-        '30 mp-ig tétlen volt, szünetre került (néző).', '', 'a pályaváltás után is szüneten marad (tétlen).', '30 mp-ig tétlen volt, szünetre került (néző).']
+        '30 mp-ig tétlen volt, szünetre került (néző).', '', 'csapatválasztása a pálya betöltésekor nem hozza vissza a szünetről.',
+        'a pályaváltás után is szüneten marad (tétlen).', '30 mp-ig tétlen volt, szünetre került (néző).', 'szünete véget ért (kilépett).']
         .map((what) => `${stamp(2)} [INFO] plugin:CS2HUN CS2HUN: ${what ? `aréna: Kamu Tétlen ${what}` : 'am_kamu: 12 aréna (24 kezdőpontból).'}`),
       // Az AFK-jelzések és a figyelmeztetések: a tétlen játékosé után szünet jött, az aktívé után nem.
       ...['Kamu Tétlen az előző párbajában sem mozdult: ha most veszít, nem számít (AFK).', 'Kamu Aktív az előző párbajában sem mozdult: ha most veszít, nem számít (AFK).',
@@ -902,7 +903,7 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     check('konzol: a titkok (RCON, GSLT, napló-kulcs) rejtve', !out.replace(`::add-mask::${GSLT}`, '').includes(GSLT) && !out.includes('rcon-titok-55') && !out.includes(LOG_KEY), out);
     check('napló: a tétlenség miatti szünetek összesítése, nevek nélkül',
       /4 szünet, 1 játékos; 2 visszatérés: legfeljebb 3 mp 2, .*; 3 alkalommal 180 mp-en belül megint szünet \(váltakozás\); 1 alkalommal új szünet visszatérési sor nélkül/.test(out)
-      && /új pálya \(am_kamu\), szünetel: 1\. játékos\n.*1\. játékos az új pályán is szünetel/.test(out)
+      && /új pálya \(am_kamu\), szünetel: 1\. játékos\n.*1\. játékostól csapatválasztás .*\n.*1\. játékos az új pályán is szünetel\n.*\n.*1\. játékos szünete véget ért \(kilépett\)/.test(out)
       && /1\. játékos visszajött 0 mp után \(gomb: Attack\)/.test(out), out);
     check('napló: az AFK-jelzések és figyelmeztetések száma, és hány után nem lett szünet (téves érzékelés gyanúja), nevek nélkül',
       /AFK-jelzés: 2 \(2 játékos\), ebből 60 mp-en belül szünet lett 1, nem lett 1\n„Itt vagy\?” figyelmeztetés: 1 \(1 játékos\), ebből 60 mp-en belül szünet lett 0, nem lett 1/.test(out)

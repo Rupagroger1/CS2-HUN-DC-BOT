@@ -236,6 +236,15 @@ internal static class IdleScenarios
         check("AFK, pályaváltás közben kilépett játékos: 2 perc után elfelejtve, addig semmi nem hozza vissza",
             gone.Back == null && !gone.Forgotten(121_000) && gone.Forgotten(121_001), "");
 
+        // 2026-12-23, a napló: egy szünet elveszett a pályaváltáskor. Töltés közben a csapatválasztás nem hozhatja vissza
+        // (InstantArena.cs, OnArenaJoinTeam: WaitingForMap), a megérkezése után már igen; a név a kilépés naplósorához kell.
+        var loading = new IdleBreak(0, 0, "Kamu");
+        loading.MapChanged(1000);
+        var whileLoading = loading.WaitingForMap;
+        loading.Sample(5000, Forward, 0, 0, _ => "x");
+        check("AFK, pályaváltás: töltés közben sem a csapatválasztás, sem egy gomb nem számít, a megérkezése után igen",
+            whileLoading && loading.Back == null && loading.Resume(9000) && !loading.WaitingForMap && loading.Name == "Kamu", "");
+
         // --- A minták ---
         var watch = new IdleWatch(0, 0, 359, 0);
         check("AFK, minta: az egér összes mozgása számít, 1°-tól (körbefordulva is): 0,6° oda és 0,6° vissza már bevitel, 0,6° még nem",

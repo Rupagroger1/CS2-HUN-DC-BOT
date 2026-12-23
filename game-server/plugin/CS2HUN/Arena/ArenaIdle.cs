@@ -79,8 +79,9 @@ internal readonly record struct IdleTally(long Ms, int Duels)
     public IdleTally Add(long idleMs) => new(Ms + Math.Max(0, idleMs), Duels + 1);
 }
 
-// Egy tétlenség miatti szünet, az első gombnyomásig. held: a szünet előtt lenyomva álló (beragadt) gombok.
-internal sealed class IdleBreak(long since, ulong held)
+// Egy tétlenség miatti szünet, az első gombnyomásig. held: a szünet előtt lenyomva álló (beragadt) gombok; name: a naplóba, ha
+// a játékos közben kilép.
+internal sealed class IdleBreak(long since, ulong held, string name = "")
 {
     // A nézővé tétel után a gép újra elküldi, ami eleve le volt nyomva: ennyi ideig az nem új gombnyomás.
     public const long GraceMs = 1500;
@@ -93,6 +94,8 @@ internal sealed class IdleBreak(long since, ulong held)
     private long? _waitingSince;
     private (float Pitch, float Yaw)? _view;
 
+    public string Name { get; } = name;
+
     // A gomb (vagy a nézői parancs), amivel a játékos visszajött; null: még nincs itt.
     public string? Back { get; private set; }
 
@@ -100,7 +103,8 @@ internal sealed class IdleBreak(long since, ulong held)
     // a régi szabály ekkor hozta volna vissza.
     public long? ViewTurnedAfterMs { get; private set; }
 
-    // Új pálya: a játékos még tölt, a szünete megmarad.
+    // Új pálya: a játékos még tölt, a szünete megmarad. A csapatválasztás ekkor nem hozza vissza: a gépe a betöltéskor magától
+    // is küldheti (2026-12-23: egy szünet elveszett a pályaváltáskor). Ha tényleg itt van, az első gombja visszahozza.
     public bool WaitingForMap => _waitingSince != null;
     public void MapChanged(long now) => _waitingSince = now;
     public bool Forgotten(long now) => _waitingSince is { } start && now - start > MapWaitMs;
@@ -118,7 +122,7 @@ internal sealed class IdleBreak(long since, ulong held)
         return true;
     }
 
-    public void Sample(long now, ulong buttons, float pitch, float yaw, Func<ulong, string> name)
+    public void Sample(long now, ulong buttons, float pitch, float yaw, Func<ulong, string> describe)
     {
         if (WaitingForMap) return;
         var pressed = IdleInput.Pressed(_buttons, buttons);
@@ -129,7 +133,7 @@ internal sealed class IdleBreak(long since, ulong held)
         {
             ViewTurnedAfterMs ??= now - _since;
         }
-        if (pressed != 0) Back ??= name(pressed);
+        if (pressed != 0) Back ??= describe(pressed);
     }
 
     // A néző kattintását és ugrását a gépe elnyelheti, és helyette parancsot küld (Source SDK, HandleSpectatorKeyInput:

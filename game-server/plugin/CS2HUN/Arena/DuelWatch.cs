@@ -189,7 +189,7 @@ public sealed partial class CS2HUNPlugin
         LeaveArena(id);
         StopDuelCard(player);
         player.ChangeTeam(CsTeam.Spectator);
-        _idleBreak[id] = new IdleBreak(NowMs, watch?.Buttons ?? 0);
+        _idleBreak[id] = new IdleBreak(NowMs, watch?.Buttons ?? 0, player.PlayerName);
         // Az új panel a visszatérésig kint van, és mindent elmond; a régi doboz 7 mp-ig, ezért mellé chat-sor is.
         if (HudFor(player))
         {
@@ -226,23 +226,37 @@ public sealed partial class CS2HUNPlugin
         {
             if (rest.WaitingForMap)
             {
-                if (rest.Forgotten(now)) _idleBreak.Remove(id);
+                if (rest.Forgotten(now)) DropIdleBreak(id, rest, "a pályaváltás után nem csatlakozott");
                 continue;
             }
             var player = ArenaPlayer(id);
             if (player is not { IsValid: true, IsBot: false } || player.Team != CsTeam.Spectator)
             {
-                // Kilépett, vagy más úton már visszajött (!afk, csapatválasztás).
-                _idleBreak.Remove(id);
+                // Az !afk és a csapatválasztó maga zárja le a szünetet (EndIdleBreak).
+                DropIdleBreak(id, rest, player == null ? "kilépett" : "csapatot váltott");
                 continue;
             }
             if (rest.Back is not { } back) continue;
-            _idleBreak.Remove(id);
-            Logger.LogInformation("CS2HUN: aréna: {Name} megmozdult ({Back}{View}), visszajött a szünetről.", player.PlayerName, back,
-                rest.ViewTurnedAfterMs is { } turned ? $"; a nézési iránya gomb nélkül is változott, {turned / 1000.0:0.0} mp után" : "");
-            JoinArena(player, assignTeam: true);
+            JoinArena(player, assignTeam: true, back + (rest.ViewTurnedAfterMs is { } turned
+                ? $"; a nézési iránya gomb nélkül is változott, {turned / 1000.0:0.0} mp után" : ""));
             if (!HudFor(player)) player.PrintToChat(Msg("cs2hun.arena_afk_off"));
         }
+    }
+
+    // A szünet vége a játékos bevitelére, bármelyik úton: mindig a naplóban, az okával (a console művelet összesíti).
+    private void EndIdleBreak(CCSPlayerController player, string how)
+    {
+        if (_idleBreak.Remove(ArenaId(player)))
+        {
+            Logger.LogInformation("CS2HUN: aréna: {Name} megmozdult ({How}), visszajött a szünetről.", player.PlayerName, how);
+        }
+    }
+
+    // A szünet vége a játékos bevitele nélkül.
+    private void DropIdleBreak(ulong id, IdleBreak rest, string why)
+    {
+        _idleBreak.Remove(id);
+        Logger.LogInformation("CS2HUN: aréna: {Name} szünete véget ért ({Why}).", rest.Name, why);
     }
 
     // Belépéskor: aki az előző pályán tétlenség miatt szünetelt, és azóta sem nyomott semmit, az új pályán is szünetel (különben
@@ -252,7 +266,7 @@ public sealed partial class CS2HUNPlugin
         if (!player.IsValid || player.IsBot || !_idleBreak.TryGetValue(ArenaId(player), out var rest) || !rest.WaitingForMap) return false;
         if (!rest.Resume(NowMs))
         {
-            _idleBreak.Remove(ArenaId(player));
+            EndIdleBreak(player, $"{rest.Back}, még az előző pályán");
             return false;
         }
         if (player.Team != CsTeam.Spectator) player.ChangeTeam(CsTeam.Spectator);

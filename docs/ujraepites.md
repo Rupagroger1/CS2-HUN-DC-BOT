@@ -289,6 +289,10 @@ emiatt a fegyver néha rossz tartásban maradt (SSG 08). Azóta a győztes keze 
 fegyver továbbra is egy képkockában jön. Részletek: `docs/1v1-szerver.md`, „A győztes kezének pihenője”. A `!proba` minden módja
 ezzel megy, így a dupla előhúzás szempontjából is újra ellenőrizhető.
 
+**Az első teljes nap mindenkinél (2026-12-23):** 5066 párbaj indult a P módon, legfeljebb 7 játékossal, emberek között is. Egy
+kezdést sem kellett javítani, 174 párbajnál jött később a fegyver a kesztyű miatt, hiba nem volt, a tick végig 64. (A tulajdonos
+30 párbaja bot ellen ment; a régi út 6/18-as mérése is.) A duplát a szerver nem látja: azt a játékosok jelzik.
+
 ## Visszaállítás
 
 - **Próbaablak után:** `test-mode` `vissza`: a félretett pluginok a jelölőfájl

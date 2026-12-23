@@ -1071,9 +1071,14 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           nézetben nem különböztethető meg a nézett játékosétól;
         - a TAB nem számít (az ALT+TAB része), és az sem, ami végig lenyomva áll (beragadt gomb);
         - párbajban a helyzet változása sem (lökhetik is), a helyére tétel utáni 0,4 mp-ben pedig semmi;
-        - a szünet a pályaváltáson is átmegy: aki nem nyom semmit, az új pályán sem kap ellenfelet.
+        - a szünet a pályaváltáson is átmegy: aki nem nyom semmit, az új pályán sem kap ellenfelet. Az első estén egyszer
+          mégis elveszett (20:41 szünet, 20:52 új pálya, 20:53 megint szünet; UTC). A napló kizárta, hogy a párosító törölte
+          volna; ami maradt: gombnyomás a szavazás alatt, `!afk`, vagy a pálya betöltésekor érkező csapatválasztás. Azóta az
+          utóbbi nem számít (az első gomb úgyis visszahozza), és a szünet **minden** vége a naplóba kerül, az okával.
         A naplóban a visszatérésnél az oka is ott van („megmozdult (gomb: Attack; a nézési iránya gomb nélkül is változott,
-        1,8 mp után)”), a `console` művelet pedig összesíti a szüneteket. Próbák: `scripts/arena-core-test/IdleScenarios.cs`.
+        1,8 mp után)”), a `console` művelet pedig összesíti a szüneteket. Az első estén (2026-12-23, 11 szünet) mind a 10
+        visszatérés gombnyomásra jött, és négyszer látszott, hogy a nézési irány 2–3 mp után gomb nélkül változott: a régi
+        szabály ezeknél hozta volna vissza a játékost. Próbák: `scripts/arena-core-test/IdleScenarios.cs`.
         **Aki játszik, nem kerülhet szünetre** (2026-12-23, a tulajdonos: a játékosok szerint a rendszer „véletlenszerűen
         AFK-ba helyezte őket, annak ellenére, hogy aktívan játszottak”). Lehetséges volt, a valódi érzékelő kóddal
         megismételve: a párbajt csak negyedmásodpercenként néztük, így egy 60–130 ms-os lenyomás (egy lövés, egy távcső)
