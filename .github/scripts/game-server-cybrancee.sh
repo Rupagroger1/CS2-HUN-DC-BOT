@@ -137,6 +137,7 @@ MAM_FILE="MultiAddonManager-${MAM_TAG}-steamrt3.tar.gz"
 MAM_VDF="${CSGO_DIR}/addons/metamod/multiaddonmanager.vdf"
 MAM_CFG="${CSGO_DIR}/cfg/multiaddonmanager/multiaddonmanager.cfg"
 GITHUB_DOWNLOAD="${GITHUB_DOWNLOAD:-https://github.com}"
+ADDON_HASHES="${ADDON_HASHES:-${SCRIPT_DIR}/addons.sha256}"
 STEAM_API="${STEAM_API:-https://api.steampowered.com}"
 SA_DIR="${CSS_DIR}/plugins/CS2-SimpleAdmin"
 SA_CONFIG="${CSS_DIR}/configs/plugins/CS2-SimpleAdmin/CS2-SimpleAdmin.json"
@@ -529,6 +530,14 @@ verify_plugins() {
 # --- K4-Arenas (aréna plugin) -------------------------------------------------------------------------------------------
 # A plugin MySQL-t kér (a játékosok fegyver- és körbeállításai). A játékszerver saját adatbázisa a panelen jön létre
 # (Databases fül); ha már van „arena” végű, azt használjuk. A jelszó csak a beállítófájlba kerül, a kimenetben maszkolva.
+# A naplóban (a tároló nyilvános) az adatbázisnak nemcsak a jelszava, hanem a címe, neve és felhasználója sem jelenik meg.
+mask_database() {
+  local value
+  for value in "$DB_PASS" "$DB_HOST" "$DB_NAME" "$DB_USER"; do
+    if [[ -n "$value" && "$value" != "null" ]]; then echo "::add-mask::${value}"; fi
+  done
+}
+
 ensure_database() {
   local list db
   list="$(api GET "${API}/databases?include=password")"
@@ -551,13 +560,13 @@ ensure_database() {
   DB_NAME="$(jq -r '.attributes.name' <<<"$db")"
   DB_USER="$(jq -r '.attributes.username' <<<"$db")"
   DB_PASS="$(jq -r '.attributes.relationships.password.attributes.password // empty' <<<"$db")"
-  [[ -n "$DB_PASS" ]] && echo "::add-mask::${DB_PASS}"
+  mask_database
   if [[ -z "$DB_HOST" || "$DB_HOST" == "null" || -z "$DB_PASS" ]]; then
     echo "::error::A játékszerver adatbázisának adatai nem olvashatók ki a panelből."
     exit 1
   fi
-  echo "Adatbázis: ${DB_NAME} (${DB_HOST}:${DB_PORT})"
-  summary "- Adatbázis: \`${DB_NAME}\`"
+  echo "Adatbázis: megvan, az adatai olvashatók"
+  summary "- Adatbázis: rendben"
 }
 
 # A kiadás zip-je K4-Arenas/{plugins,shared} szerkezetű: a CounterStrikeSharp mappájába átcsomagoljuk
@@ -968,12 +977,25 @@ k4_check_log() {
 # plugins/ + shared/ a gyökérben, vagy csak a plugin mappája):
 # mind a CounterStrikeSharp mappaszerkezetébe kerülnek, egy zipbe. A más rendszerekhez való natív könyvtárak és a
 # hibakereső fájlok kimaradnak (kisebb feltöltés). A kimenet (stdout) csak a zip útvonala; a többi a hibakimenetre megy.
+# Egy rögzített kiadás letöltése. Csak akkor használjuk, ha bájtra azonos a kipróbálttal (.github/scripts/addons.sha256): egy
+# utólag kicserélt kiadás (pl. feltört GitHub-fiók) így nem kerülhet a szerverre.
+fetch_addon() {
+  local repo="$1" tag="$2" file="$3" expected actual
+  curl -fsSL --retry 3 --max-time 300 -o "${WORK}/${file}" "${GITHUB_DOWNLOAD}/${repo}/releases/download/${tag}/${file}"
+  expected="$(awk -v f="$file" '$2 == f { print $1 }' "$ADDON_HASHES" 2>/dev/null || true)"
+  actual="$(sha256sum "${WORK}/${file}" | cut -d' ' -f1)"
+  if [[ -z "$expected" || "$actual" != "$expected" ]]; then
+    echo "::error::A letöltött ${file} (${repo} ${tag}) nem a kipróbált fájl: a lenyomata ${actual}, a várt ${expected:-hiányzik (addons.sha256)}. Nem települ." >&2
+    exit 1
+  fi
+}
+
 package_addons() {
   local stage="${WORK}/addons" entry repo tag file dir root skip out
   mkdir -p "${stage}/addons/counterstrikesharp"
   for entry in "${ADDONS[@]}"; do
     IFS='|' read -r repo tag file <<<"$entry"
-    curl -fsSL --retry 3 --max-time 300 -o "${WORK}/${file}" "${GITHUB_DOWNLOAD}/${repo}/releases/download/${tag}/${file}"
+    fetch_addon "$repo" "$tag" "$file"
     dir="${WORK}/unpacked-${file%.zip}"
     mkdir -p "$dir"
     unzip -q -o "${WORK}/${file}" -d "$dir"
@@ -1311,7 +1333,7 @@ check_vote_panorama() {
 # A MultiAddonManager (Metamod-bővítmény) a csomagba: addons/metamod/multiaddonmanager.vdf és a Linuxos .so.
 package_multiaddonmanager() {
   local stage="$1" dir="${WORK}/unpacked-mam"
-  curl -fsSL --retry 3 --max-time 300 -o "${WORK}/${MAM_FILE}" "${GITHUB_DOWNLOAD}/${MAM_REPO}/releases/download/${MAM_TAG}/${MAM_FILE}"
+  fetch_addon "$MAM_REPO" "$MAM_TAG" "$MAM_FILE"
   mkdir -p "$dir"
   tar -xzf "${WORK}/${MAM_FILE}" -C "$dir"
   if [[ ! -f "${dir}/addons/metamod/multiaddonmanager.vdf" || -z "$(find "${dir}/addons/multiaddonmanager" -name '*.so' -print -quit 2>/dev/null)" ]]; then
@@ -1858,11 +1880,14 @@ set_slots() {
 # --- Beállítások megtekintése (csak olvasás) -----------------------------------------------------------------------
 read_file() { api GET "${API}/files/contents?file=$(uri "$1")" 2>/dev/null || true; }
 
-# A jelszó, token, kulcs jellegű értékek elrejtése: JSON-kulcsoknál ("password": "…", "DatabasePassword": "…"), a
-# napló-továbbítás címének kulcsrészénél (…/cs2-log/<kulcs>) és a cfg-k jelszavas parancsainál.
+# A jelszó, token, kulcs jellegű értékek elrejtése: JSON-kulcsoknál ("password": "…", "DatabasePassword": "…"), az adatbázis
+# címe, neve és felhasználója, a napló-továbbítás címe a kulccsal (…/cs2-log/<kulcs>) és a cfg-k jelszavas parancsai.
 mask_secrets() {
   sed -E \
     -e 's/("[A-Za-z_-]*([Pp]assword|[Tt]oken|[Ss]ecret|[Aa]pi[Kk]ey|[Ww]ebhook)[A-Za-z_-]*"[[:space:]]*:[[:space:]]*")[^"]*"/\1••••"/g' \
+    -e 's/("(([Dd]atabase|[Dd]b)[_-]?([Hh]ost|[Uu]ser|[Nn]ame)|[Hh]ost|[Uu]ser([Nn]ame)?)"[[:space:]]*:[[:space:]]*")[^"]*"/\1••••"/g' \
+    -e 's/("[Dd]atabase"[[:space:]]*:[[:space:]]*")[^"]*"/\1••••"/g' \
+    -e 's#https?://[^/"[:space:]]*(/cs2-log/)[^"[:space:]]*#••••\1••••#g' \
     -e 's#(/cs2-log/)[^"[:space:]]*#\1••••#g' \
     -e 's/^([[:space:]]*(rcon_password|sv_password|sv_setsteamaccount)[[:space:]]+).*/\1"••••"/'
 }
@@ -2881,7 +2906,7 @@ read_database() {
   DB_NAME="$(jq -r '.attributes.name' <<<"$db")"
   DB_USER="$(jq -r '.attributes.username' <<<"$db")"
   DB_PASS="$(jq -r '.attributes.relationships.password.attributes.password // empty' <<<"$db")"
-  [[ -n "$DB_PASS" ]] && echo "::add-mask::${DB_PASS}"
+  mask_database
   [[ -n "$DB_HOST" && "$DB_HOST" != "null" && -n "$DB_PASS" ]]
 }
 
@@ -2904,7 +2929,7 @@ backup_database() {
     summary "- Adatbázis: nincs"
     return 0
   fi
-  echo "Adatbázis: ${DB_NAME} (${DB_HOST}:${DB_PORT})"
+  echo "Adatbázis: megvan, az adatai olvashatók"
   if ! command -v "$MYSQLDUMP" > /dev/null; then
     backup_problem "Az adatbázis mentése kimaradt: nincs mysqldump a gépen."
     return 0
