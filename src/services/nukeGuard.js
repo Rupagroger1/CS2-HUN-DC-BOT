@@ -22,7 +22,7 @@ const {
   PermissionFlagsBits,
   escapeMarkdown,
 } = require('discord.js');
-const { FOADMIN_ROLE_IDS, STAFF_LEVELS, ensureMinimumStaffLevel, resolveMemberStaffLevel } = require('./commandAccess');
+const { FOADMIN_ROLE_IDS, STAFF_LEVELS, ensureMinimumStaffLevel, hierarchyDenial, resolveMemberStaffLevel } = require('./commandAccess');
 const { closeActiveCases, recordModerationAction } = require('./moderationService');
 
 const MINUTE_MS = 60 * 1000;
@@ -776,7 +776,7 @@ class NukeGuard {
 
     if (action === 'strip') {
       await interaction.deferReply({ flags: MessageFlags.Ephemeral }).catch(() => {});
-      const denial = this.hierarchyDenial(interaction, incident.executorId);
+      const denial = hierarchyDenial(interaction, incident.executorId);
       if (denial) {
         await interaction.editReply({ content: denial }).catch(() => {});
         return;
@@ -799,7 +799,7 @@ class NukeGuard {
     }
 
     if (action === 'ban') {
-      const denial = this.hierarchyDenial(interaction, incident.executorId);
+      const denial = hierarchyDenial(interaction, incident.executorId);
       if (denial) {
         await interaction.reply({ content: denial, flags: MessageFlags.Ephemeral }).catch(() => {});
         return;
@@ -821,7 +821,7 @@ class NukeGuard {
         await interaction.reply({ content: 'Ehhez nincs meg a szükséges Discord-jogosultságod.', flags: MessageFlags.Ephemeral }).catch(() => {});
         return;
       }
-      const denial = this.hierarchyDenial(interaction, incident.executorId);
+      const denial = hierarchyDenial(interaction, incident.executorId);
       if (denial) {
         await interaction.reply({ content: denial, flags: MessageFlags.Ephemeral }).catch(() => {});
         return;
@@ -832,18 +832,6 @@ class NukeGuard {
       await interaction.editReply({ content: ok ? '🔨 Kitiltva.' : 'A kitiltás nem sikerült (rangsor / jog).', components: [] }).catch(() => {});
       if (ok) await this.markResolved(incident.messageId ? await this.fetchAlertMessage(incident.messageId) : null, '🔨 Végrehajtó kitiltva', moderatorId);
     }
-  }
-
-  // A kattintó csak nála alacsonyabb rangú, nem tulajdonos tagon dönthet.
-  hierarchyDenial(interaction, targetId) {
-    const guild = interaction.guild;
-    if (targetId === guild.ownerId) return 'A szerver tulajdonosán ez nem hajtható végre.';
-    if (targetId === this.client.user?.id) return 'A boton ez nem hajtható végre.';
-    if (interaction.user.id === guild.ownerId) return null;
-    const target = guild.members.cache.get(targetId);
-    if (!target) return null; // már nincs a szerveren: a kitiltás id alapján is megy, rangsor nincs
-    if (interaction.member?.roles?.highest?.comparePositionTo?.(target.roles.highest) <= 0) return 'Ennek a tagnak a rangja a tiéddel egyenlő vagy magasabb.';
-    return null;
   }
 
   async restoreIncident(guild, incident, reason) {
@@ -899,7 +887,7 @@ class NukeGuard {
       await interaction.reply({ content: 'A saját kérésedet nem hagyhatod jóvá.', flags: MessageFlags.Ephemeral }).catch(() => {});
       return;
     }
-    const denial = this.hierarchyDenial(interaction, String(targetId));
+    const denial = hierarchyDenial(interaction, String(targetId));
     if (denial) {
       await interaction.reply({ content: denial, flags: MessageFlags.Ephemeral }).catch(() => {});
       return;

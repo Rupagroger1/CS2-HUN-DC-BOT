@@ -271,6 +271,19 @@ async function ensureMinimumStaffLevel(interaction, minimumLevel, errorMessage =
   return false;
 }
 
+// A riasztások gombjaihoz (nukeGuard.js, securityGuard.js): a kattintó csak nála alacsonyabb rangú, nem tulajdonos tagon
+// dönthet. A tiltás szövege, vagy null, ha megteheti.
+function hierarchyDenial(interaction, targetId) {
+  const { guild } = interaction;
+  if (targetId === guild.ownerId) return 'A szerver tulajdonosán ez nem hajtható végre.';
+  if (targetId === guild.client?.user?.id) return 'A boton ez nem hajtható végre.';
+  if (interaction.user.id === guild.ownerId) return null;
+  const target = guild.members.cache.get(targetId);
+  if (!target) return null; // már nincs a szerveren: a kitiltás id alapján is megy, rangsor nincs
+  if (interaction.member?.roles?.highest?.comparePositionTo?.(target.roles.highest) <= 0) return 'Ennek a tagnak a rangja a tiéddel egyenlő vagy magasabb.';
+  return null;
+}
+
 module.exports = {
   ADMIN_ROLES,
   ADMIN_LEVEL_ROLE_IDS,
@@ -286,6 +299,7 @@ module.exports = {
   ensureRoleAccess,
   getStaffLevelLabel,
   hasMinimumStaffLevel,
+  hierarchyDenial,
   initCommandAccess,
   memberHasAnyRole,
   resolveMemberStaffLevel,
