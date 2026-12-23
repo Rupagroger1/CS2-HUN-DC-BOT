@@ -482,6 +482,9 @@ IDLE_LINE = re.compile(r"CS2HUN: aréna: (?P<name>.*) \d+ mp-ig tétlen volt, sz
 BACK_LINE = re.compile(r"CS2HUN: aréna: (?P<name>.*?) megmozdult(?: \((?P<how>[^)]*)\))?, visszajött a szünetről")
 # A pályaváltás után is szünetelő játékos, és maga az új pálya (2026-12-23: a szünet nem ment át a pályaváltáson).
 KEPT_LINE = re.compile(r"CS2HUN: aréna: (?P<name>.*) a pályaváltás után is szüneten marad")
+TEAM_LINE = re.compile(r"CS2HUN: aréna: (?P<name>.*) csapatválasztása a pálya betöltésekor nem hozza vissza")
+# A szünet vége bevitel nélkül (kilépett, csapatot váltott).
+LEFT_LINE = re.compile(r"CS2HUN: aréna: (?P<name>.*) szünete véget ért \((?P<how>[^)]*)\)")
 MAP_LINE = re.compile(r"CS2HUN: (?P<map>[\w./-]+): \d+ aréna \(\d+ kezdőpontból\)")
 # Ha valaki a visszatérése után ennyi másodpercen belül megint szünetre kerül, a visszatérése gyanús: nem volt ott.
 AGAIN_SECONDS = 180
@@ -518,7 +521,8 @@ def ping_total(rows):
 def idle_report(breaks):
     """A tétlenség miatti szünetek (idő mp-ben, mi történt, név, részlet), nevek nélkül: ki mennyi idő után jött vissza,
     utána megint szünetre került-e (a váltakozás a hiba, amit 2026-12-23-án a tulajdonos jelzett), és a pályaváltáson
-    átment-e a szünete. Ami történhet: „away” (szünetre került), „back” (visszajött), „kept” (új pályán is szünetel), „map”."""
+    átment-e a szünete. Ami történhet: „away” (szünetre került), „back” (visszajött), „kept” (új pályán is szünetel),
+    „team” (a csapatválasztása nem számít, mert még tölt), „left” (bevitel nélkül véget ért), „map”."""
     print("=== Szünetek tétlenség miatt (nevek nélkül) ===")
     if not any(what == "away" for _at, what, _name, _how in breaks):
         print("  (nem volt ilyen szünet ebben a naplóban)")
@@ -535,6 +539,11 @@ def idle_report(breaks):
         who = order.setdefault(name, len(order) + 1)
         if what == "kept":
             rows.append(f"  {clock}  {who}. játékos az új pályán is szünetel")
+        elif what == "team":
+            rows.append(f"  {clock}  {who}. játékostól csapatválasztás jött a pálya betöltésekor (nem számít)")
+        elif what == "left":
+            del since[name]
+            rows.append(f"  {clock}  {who}. játékos szünete véget ért ({how})")
         elif what == "away":
             # Az előző szünetéből nincs visszatérés a naplóban: !afk, csapatválasztás, újracsatlakozás, vagy elveszett szünet.
             lost += name in since
@@ -581,7 +590,8 @@ def perf_report(text, limit=150):
         if match:
             fixes.append((stamp, match.group("what")))
             continue
-        found = [(what, match) for what, pattern in (("away", IDLE_LINE), ("back", BACK_LINE), ("kept", KEPT_LINE), ("map", MAP_LINE))
+        found = [(what, match) for what, pattern in (("away", IDLE_LINE), ("back", BACK_LINE), ("kept", KEPT_LINE),
+                                                ("team", TEAM_LINE), ("left", LEFT_LINE), ("map", MAP_LINE))
                  if (match := pattern.search(message))]
         if found:
             what, match = found[0]

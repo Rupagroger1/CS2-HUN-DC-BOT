@@ -417,7 +417,7 @@ public sealed partial class CS2HUNPlugin
 
     // A várakozók közé. Csapatot (T) csak az kap, aki most lépett be (és még nem választott nézőt), vagy maga kért csapatot
     // (assignTeam): a néző és a csapat nélküli játékos (pl. az admin !hide után) a párbaj végén nem kerül vissza magától.
-    private void JoinArena(CCSPlayerController player, bool assignTeam = false)
+    private void JoinArena(CCSPlayerController player, bool assignTeam = false, string how = "csapatba került")
     {
         if (!player.IsValid || _arenaList.Count == 0) return;
         // Pályaváltás után még szünetel (DuelWatch.cs): magától nem kerül be, csak ha ő kéri.
@@ -432,7 +432,7 @@ public sealed partial class CS2HUNPlugin
                 break;
         }
         var id = ArenaId(player);
-        _idleBreak.Remove(id);
+        EndIdleBreak(player, how);
         if (_duelOf.ContainsKey(id) || _matchmaker.Contains(id)) return;
         _matchmaker.Enqueue(id, ArenaMmr(id), null, NowMs, bot: player.IsBot, recent: RecentOpponents(id));
         SchedulePairing();
@@ -505,7 +505,14 @@ public sealed partial class CS2HUNPlugin
             return HookResult.Continue;
         }
         if (player.Team is CsTeam.Terrorist or CsTeam.CounterTerrorist) return HookResult.Handled;
+        // Tétlenség miatt szünetelt az előző pályán, és még tölt: marad a szüneten (IdleBreak.WaitingForMap).
+        if (_idleBreak.TryGetValue(ArenaId(player), out var rest) && rest.WaitingForMap)
+        {
+            Logger.LogInformation("CS2HUN: aréna: {Name} csapatválasztása a pálya betöltésekor nem hozza vissza a szünetről.", player.PlayerName);
+            return HookResult.Handled;
+        }
         // Nézőből / csapat nélkül: beléphet (maga kérte), és a várakozók közé kerül.
+        EndIdleBreak(player, "csapatválasztó");
         After(0.5f, () => ArenaSafely(() => JoinArena(player, assignTeam: true)));
         return HookResult.Continue;
     }
@@ -1350,7 +1357,7 @@ public sealed partial class CS2HUNPlugin
         }
         else
         {
-            JoinArena(player, assignTeam: true);
+            JoinArena(player, assignTeam: true, "!afk");
             if (!HudFor(player)) player.PrintToChat(Msg("cs2hun.arena_afk_off"));
         }
     }
