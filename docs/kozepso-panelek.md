@@ -191,7 +191,7 @@ Ezeket a `scripts/hud/check.js` nézi, a CI-ban is.
    második a csomag szabályait; a harmadik képet készít minden panelről; a negyedik azt nézi, hogy egyik panel sem lóg-e a játék
    kijelzőire. A szavazás jelenetei: `--vote-scenes`, a képei `--panel cs2hun_vote`. A játék ikonjai és betűje nincsenek a repóban (a
    Valve-é), ezért a képen helyettük helyőrző van.
-3. Szöveg vagy viselkedés: elég az `install-addons`. Elrendezés vagy kinézet: új Workshop-csomag is kell, új azonosítóval
+3. Szöveg vagy viselkedés: elég az `install-addons`. Elrendezés vagy kinézet: a Workshop-csomag frissítése is kell
    (`game-server/workshop/cs2hun_vote/README.md`, „Frissítés”).
 4. **Sorrend, ha új elem kell:** előbb a csomag, utána a plugin. A plugin azt nézi, hogy a fájlok megvannak-e, azt nem, hogy
    egy meglévő fájl régi-e.

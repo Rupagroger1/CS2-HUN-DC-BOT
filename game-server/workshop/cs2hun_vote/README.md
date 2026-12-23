@@ -122,21 +122,21 @@ ugyanaz a számozott WASD-menü, mint előtte (`!3`, `3`, `css_3` is megy).
 
 ## Frissítés (ha a kinézet változik)
 
-**Minden új csomag új Workshop-tétel, új azonosítóval.** A meglévő tétel frissítése nem jut el mindenkihez: a Steam csak annál
-cseréli le magától, aki feliratkozott rá. Aki a szerveren keresztül kapta meg, annak a gépén a régi csomag maradt, a CS2
-újraindítása után is, és az új panelekből semmit nem látott (2026-12-23: a frissítés után csak a feltöltő látta őket; egy
-játékosnál a feliratkozás után jelentek meg). Az új azonosítót mindenki elölről tölti le.
-
 1. A módosított fájlok a repóba kerülnek (PR).
-2. Újra `build.bat`, a `gameinfo.gi` cseréje (Előkészület 3.), és feltöltés új tételként: „3. Feltöltés a Workshopra” (**New**).
-   Küldés előtt a **Contents** gomb: 111 fájl kell (3 vxml_c, 3 vcss_c, 102 vsvg_c, vmat_c, vmdl_c, vtex_c). Ha csak a
-   `tournaments/teams/cs2hun.vsvg_c` hiányzik, lásd az Előkészület 3. pontját; a jelvények (`custom_game/cs2hun`) maguktól is
-   bekerülnek, ahhoz a `gameinfo.gi`-t nem kell átírni. A feltöltés után a Workshop Tools bezárása, és az eredeti `gameinfo.gi`
-   vissza a helyére, különben a játék nem enged fel a szerverre.
-3. Az új azonosító a `vote_panorama.json` `WorkshopId` mezőjébe kerül (PR), és üres szerveren `install-addons`. A régi tétel
-   addig maradjon fent: a szerver az átállásig azt használja.
-4. Ha az új elemet a plugin is használja, előbb a csomag álljon át, utána kapcsoljuk be mindenkinek (`!panelek be`,
-   `!tablista be`).
+2. Újra `build.bat`, és a `gameinfo.gi` cseréje (Előkészület 3.).
+3. Workshop Tools → cs2hun_vote → Asset Browser → Tools → Workshop Manager → a meglévő tétel kijelölése → **Re-Upload** (az
+   azonosító marad, a szerveren nem kell semmit átírni). Küldés előtt a **Contents** gomb: 111 fájl kell (3 vxml_c, 3 vcss_c,
+   102 vsvg_c, vmat_c, vmdl_c, vtex_c). Ha csak a `tournaments/teams/cs2hun.vsvg_c` hiányzik, lásd az Előkészület 3. pontját; a
+   jelvények (`custom_game/cs2hun`) maguktól is bekerülnek, ahhoz a `gameinfo.gi`-t nem kell átírni. A feltöltés után a
+   Workshop Tools bezárása, és az eredeti `gameinfo.gi` vissza a helyére, különben a játék nem enged fel a szerverre.
+4. **Az új elem maradjon próba módban (`!panelek proba`, `!tablista proba`), amíg más játékosnál is megjelenik.** A frissítés nem
+   ér oda mindenkihez azonnal, és akinél még a régi csomag van, az az új panelből semmit nem lát, a régit pedig nem kapja meg.
+   - 2026-12-23: a feltöltés 19:54-kor (UTC) volt. A szerver a pár perccel korábbi telepítéskor még a régi csomagot használta,
+     20:11-kor, pályaváltás után már az újat. A játékosoknál 20:20-kor még a régi volt (a CS2 újraindítása után is), 20:46-kor már
+     az új. Közben 20:23-kor a szerver újraindult, és volt, aki feliratkozott a tételre: hogy melyik segített, vagy csak az idő,
+     az nem derült ki.
+   - Ha órák múlva sem ér oda, a csomag új tételként (**New**) is feltölthető: az új azonosító a `vote_panorama.json`
+     `WorkshopId` mezőjébe kerül, és `install-addons`. A régi tétel addig maradjon fent.
 
 A meglévő tétel gombjai a Workshop Managerben (kijelölés után): az **Edit** csak a nevet, a leírást és a képet módosítja, a
 **Re-Upload** a fájlokat cseréli (ott van a **Contents** is). Mindkét ablak a leírásnak csak az elejét tölti vissza, és a
