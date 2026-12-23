@@ -850,8 +850,8 @@
 
 .hello-brand
 {
-	width: 46px;
-	height: 46px;
+	width: 76px;
+	height: 45px;
 	margin-right: 14px;
 	vertical-align: center;
 	background-image: url("s2r://panorama/images/custom_game/cs2hun/brand.vsvg");
@@ -861,7 +861,7 @@
 
 .hello-title
 {
-	width: 460px;
+	width: 430px;
 	vertical-align: center;
 	font-size: 32px;
 	font-weight: bold;
@@ -881,8 +881,8 @@
 {
 	width: 26px;
 	height: 26px;
-	margin-left: 10px;
-	margin-right: 24px;
+	margin-left: 25px;
+	margin-right: 39px;
 	vertical-align: center;
 	background-size: contain;
 	background-position: 50% 50%;
@@ -892,7 +892,7 @@
 
 .hello-text
 {
-	width: 440px;
+	width: 430px;
 	vertical-align: center;
 	font-size: 22px;
 	color: #eff4f0ff;
@@ -949,9 +949,10 @@
 
 .menu-brand
 {
-	width: 54px;
-	height: 54px;
-	margin-right: 10px;
+	width: 84px;
+	height: 50px;
+	margin-right: 8px;
+	vertical-align: center;
 	background-image: url("s2r://panorama/images/custom_game/cs2hun/brand.vsvg");
 	background-size: contain;
 	background-repeat: no-repeat;
@@ -960,17 +961,18 @@
 /* A gomb a két rés közepéig ér, a lapja ferdén túlnyúlik rajta. */
 .tab
 {
-	width: 146px;
+	width: 142px;
 	height: 54px;
 	overflow: noclip;
 }
 
 .tab-plate
 {
-	width: 160px;
+	width: 156px;
 	height: 54px;
 	margin-left: -7px;
 	background-image: url("s2r://panorama/images/custom_game/cs2hun/menu_tab.vsvg");
+	background-size: 100% 100%;
 	wash-color: #16201bff;
 	transition-property: wash-color;
 	transition-duration: 0.12s;

@@ -79,7 +79,7 @@ Párbaj közben kérve a menü a párbaj végén nyílik ki. 90 másodperc katti
 ## 5. A kinézet
 
 **Az alapforma a vágás.** Minden felület ugyanabból épül: egyetlen dőlésszögű ferde él, és ahol két fél találkozik, a vágáson
-egy hatszög (a szerver jele). Benne az, ami a legfontosabb: az ellenfél rangja, az eredmény jele, a hátralévő másodperc.
+egy hatszög (a csapatlogó alakja). Benne az, ami a legfontosabb: az ellenfél rangja, az eredmény jele, a hátralévő másodperc.
 Lekerekített sarok, árnyék, fénykör nincs.
 
 | Szín | Jelentése | Kód |
@@ -97,7 +97,7 @@ Szín csak ezzel a jelentéssel van. A betű a játéké (Stratum2), 18 képpont
 fénycsík fut végig a lapon, az ELO és a szavazatok sávja kicsúszik. A TAB-on nincs mozgás: amikor lenyomod, már kész.
 
 **A rajzok** mind sajátok, kóddal készülnek (`scripts/hud/draw.js` a közös ecset; `build-ranks.js` a 18 rang,
-`build-shapes.js` a lapok, jelek, ikonok, érmek). A `node scripts/hud/build-images.js` írja ki őket. Csak a fegyverek ikonja a
+`build-shapes.js` a lapok, jelek, ikonok, érmek, `logo-1v1.js` a szerver logója). A `node scripts/hud/build-images.js` írja ki őket. Csak a fegyverek ikonja a
 játéké.
 
 **A játék kijelzői** (1080 képpont magas képernyőn, a CS2 felületének fájljaiból mérve) a `scripts/hud/preview.js` `ZONES`

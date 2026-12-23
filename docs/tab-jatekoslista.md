@@ -35,7 +35,8 @@ játszik, és melyik arénában vagy te. Ilyen listát csak egy arénaszerver tu
 
 ### A 18 rang jelvénye
 
-Mind saját rajz (`scripts/hud/build-ranks.js`; közös ecset: `draw.js`), hatszögben, mint a szerver jele. A család a színéről, a fokozat a jeléről
+Mind saját rajz (`scripts/hud/build-ranks.js`; közös ecset: `draw.js`), hatszögben, mint a csapatlogó. A fejlécben
+a szerver logója van (1V1, `docs/arculat.md`). A család a színéről, a fokozat a jeléről
 ismerszik meg, szín nélkül is:
 
 | Rang | Szín | Jel |

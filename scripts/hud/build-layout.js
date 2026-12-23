@@ -10,7 +10,7 @@ const path = require('node:path');
 
 const OUT = path.join(__dirname, '../../game-server/workshop/cs2hun_vote/panorama/layout/custom_game/cs2hun_hud.xml');
 // Az elrendezés változata (a csomag kibontásakor látszik): minden módosításnál eggyel több.
-const REVISION = 3;
+const REVISION = 4;
 const GROUPS = 3;
 const TILES_PER_GROUP = 6;
 const ROWS = 12;

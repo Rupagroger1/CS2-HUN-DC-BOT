@@ -4,7 +4,7 @@
 	</styles>
 	<Panel class="hud-root" hittest="false">
 		<!-- Változat: a csomag kibontásakor látszik, melyik van fent. -->
-		<Label class="hud-version" text="cs2hun_hud revision 3" hittest="false" />
+		<Label class="hud-version" text="cs2hun_hud revision 4" hittest="false" />
 		<!-- A párbaj kártyája: bal fele a fegyver vagy az állapot, középen az ellenfél rangja (vagy az állapot jele), jobb fele az ellenfél. -->
 		<Panel id="card" class="versus" hittest="false">
 			<Panel class="half half-l" hittest="false">

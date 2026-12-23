@@ -250,9 +250,8 @@ FILES.mark_streak = mark(flame, 0.68);
 FILES.mark_ping = mark(signal, 0.95);
 // Érem a ranglista első három helyezettjének (a szám felirat, rajta).
 [GOLD, '#c9d5dc', '#c07a45'].forEach((color, k) => { FILES[`medal_${k + 1}`] = mark(fill(hex(24), INK) + rim(21.5, 16.5, metal(color)) + fill(hex(16.5), dark(color, 0.62)), 0.95); });
-// A CS2 HUN jele: a nemzeti színű perem (mint a Global Elite-é), benne a célkereszt.
-FILES.brand = mark(rim(44, 35, [RED, BONE, GREEN, dark(GREEN, 0.25), dark(BONE, 0.14), light(RED, 0.16)]) + fill(hex(34), '#101a15')
-	+ [[-90, RED], [90, '#2c9a62'], [0, BONE], [180, BONE]].map(([deg, color]) => fill(spin([[CX + 8, CY - 3.6], [CX + 24, CY - 3.6], [CX + 24, CY + 3.6], [CX + 8, CY + 3.6]], deg), color)).join('') + fill(hex(3.4), BONE), 0.53);
+// A szerver logója: a 3D-s 1V1, lapokból rajzolva.
+FILES.brand = require('./logo-1v1.js').brand;
 // Szám mögé: az aréna száma a listán (a saját arénádé világos), a hátralévő idő a szavazáson.
 FILES.hex_plain = mark(rim(44, 40.5, metal('#5b6761')) + fill(cut(hex(40.5), false), '#1f2a24') + fill(cut(hex(40.5), true), '#151d19'), 0.53);
 FILES.hex_mine = mark(fill(hex(44), '#eff4f0'), 0.53);

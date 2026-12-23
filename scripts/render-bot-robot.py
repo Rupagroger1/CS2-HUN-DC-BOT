@@ -324,10 +324,10 @@ def icon():
     print(f'{out}  {os.path.getsize(out) / 1e6:.2f} MB')
 
 
-def animation(name='bot-ikon', count=FRAMES, step=move, text=False):
+def animation(name='bot-ikon', count=FRAMES, step=move, text=False, make=scene):
     size, up, samples = (256, 1, 12) if DRAFT else (512, 2, 16)
     only = [int(f) for f in option('csak', '').split(',') if f]
-    stage = scene(size * up, samples)
+    stage = make(size * up, samples)
     if text:
         stage['text'] = display_text(stage['head'])
     with tempfile.TemporaryDirectory() as tmp:

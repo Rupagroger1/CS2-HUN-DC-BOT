@@ -35,9 +35,9 @@ async function main() {
 	ctx.fillStyle = '#0b110e';
 	ctx.fillRect(0, 0, SIZE, SIZE);
 
-	await art('brand', MARGIN, 28, 76, 76);
-	text('CS2 HUN', MARGIN + 92, 60, '62px "Saira Condensed"', '#eff4f0');
-	text('A szerver saját felülete', MARGIN + 94, 98, '18px "Inter SemiBold"', '#a9b7af');
+	await art('brand', MARGIN - 4, 30, 126, 75);
+	text('CS2 HUN', MARGIN + 140, 60, '62px "Saira Condensed"', '#eff4f0');
+	text('A szerver saját felülete', MARGIN + 142, 98, '18px "Inter SemiBold"', '#a9b7af');
 
 	// A pályaszavazás négy sora: a vezető zölddel, a saját szavazat fehér kerettel, a nyertes aranyban.
 	const [left, width, height] = [MARGIN, SIZE - MARGIN * 2, 48];
@@ -65,7 +65,7 @@ async function main() {
 	// Pár a 18 rangjelvényből, a sávostól a zászlósig.
 	const ranks = ['rank_03', 'rank_09', 'rank_12', 'rank_15', 'rank_17'];
 	const step = (SIZE - MARGIN * 2) / ranks.length;
-	for (const [i, rank] of ranks.entries()) await art(rank, MARGIN + step * i + (step - 105) / 2, 378, 105, 84);
+	for (const [i, rank] of ranks.entries()) await art(rank, MARGIN + step * i + (step - 95) / 2, 382, 95, 76);
 
 	const out = createCanvas(SIZE, SIZE);
 	const small = out.getContext('2d');

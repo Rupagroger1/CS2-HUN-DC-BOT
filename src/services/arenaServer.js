@@ -22,9 +22,11 @@ const {
   MediaGalleryBuilder,
   MediaGalleryItemBuilder,
   MessageFlags,
+  SectionBuilder,
   SeparatorBuilder,
   SeparatorSpacingSize,
   TextDisplayBuilder,
+  ThumbnailBuilder,
   escapeMarkdown,
 } = require('discord.js');
 const { getJsonState, setJsonState, isDatabaseUnavailableError } = require('../database');
@@ -83,6 +85,8 @@ function contestBannerName() {
 const MAX_LISTED_PLAYERS = 8;
 const MAX_NAME_LENGTH = 32;
 const DEFAULT_PAGE_URL = 'https://cs2hun.hu/1v1';
+// Az 1v1 szerver logója (docs/arculat.md) a kártya címe mellett. Új képhez új fájlnév kell: a Discord a címhez jegyzi meg.
+const LOGO_URL = 'https://cs2hun.hu/img/1v1/logo-512.png';
 const LEADERBOARD_PATH = '/1v1-toplista';
 // A weboldal 1v1 oldala ezzel a horgonnyal magától megnyitja a Steamet (a Discord link gombja steam:// címet nem fogad el).
 const DEFAULT_CONNECT_URL = 'https://cs2hun.hu/1v1#csatlakozas';
@@ -415,7 +419,7 @@ class ArenaServerService {
   // Az állapotkártya: kép nélküli, letisztult embed (2026-12-04). Fejléc: állapot · pálya · létszám; mezők: csatlakozás,
   // a szezon top 3-a rangképpel, és ha van, a most fent lévők (lábléc nélkül, 2026-12-05).
   buildView(status = this.getStatus()) {
-    const embed = new EmbedBuilder().setTitle(this.title).setURL(this.pageUrl);
+    const embed = new EmbedBuilder().setTitle(this.title).setURL(this.pageUrl).setThumbnail(LOGO_URL);
     if (!status.configured) {
       embed
         .setColor(COLORS.unknown)
@@ -514,7 +518,7 @@ class ArenaServerService {
 
   // A csatorna kártyája: egyetlen Components V2-es doboz, mint a bejelentések (2026-12-05, a tulajdonos kérése). Ugyanaz a
   // tartalom, mint a buildView embedjében (az /szerver parancs azt használja): a verseny alatt felül a banner teljes
-  // szélességben, alatta a cím és az állapot, a részek (csatlakozás, toplista, fent lévők, párbajok) vékony elválasztóval,
+  // szélességben, alatta a cím és az állapot (mellettük a szerver logója), a részek (csatlakozás, toplista, fent lévők, párbajok) vékony elválasztóval,
   // alul a gombok. A banner a felhívás PNG-je csatolmányként; `existing` a szerkesztett kártya: ha már rajta van ugyanez a
   // kép, csak megtartjuk (attachments: [{ id }]), különben feltöltjük. Más csatolmány nem marad a kártyán.
   buildCardPayload(status = this.getStatus(), { existing = null } = {}) {
@@ -534,7 +538,9 @@ class ArenaServerService {
       else files.push(new AttachmentBuilder(fs.readFileSync(CONTEST_BANNER_FILE), { name: banner, description: '1v1 Aréna verseny' }));
     }
     const text = (content) => new TextDisplayBuilder().setContent(content);
-    container.addTextDisplayComponents(text([`## ${data.title}`, data.description].filter(Boolean).join('\n')));
+    container.addSectionComponents(new SectionBuilder()
+      .addTextDisplayComponents(text([`## ${data.title}`, data.description].filter(Boolean).join('\n')))
+      .setThumbnailAccessory(new ThumbnailBuilder().setURL(LOGO_URL).setDescription('Az 1v1 Aréna logója')));
     for (const field of data.fields ?? []) {
       container.addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small));
       container.addTextDisplayComponents(text(`**${field.name}**\n${field.value}`));
