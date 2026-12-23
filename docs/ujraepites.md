@@ -284,6 +284,11 @@ Hogyan döntünk:
 - **Az M-nél is előjön:** a kör újraindításának egy eddig nem utánzott része számít; a mérések alapján keressük tovább, és
   jöhet a csupasz próba második köre.
 
+**2026-12-23, a győztes kezének pihenője.** A P módban a győztes régi és új fegyvere ugyanabban a képkockában cserélődött, és
+emiatt a fegyver néha rossz tartásban maradt (SSG 08). Azóta a győztes keze az új fegyver előtt 0,25 mp-ig üres; a születés és a
+fegyver továbbra is egy képkockában jön. Részletek: `docs/1v1-szerver.md`, „A győztes kezének pihenője”. A `!proba` minden módja
+ezzel megy, így a dupla előhúzás szempontjából is újra ellenőrizhető.
+
 ## Visszaállítás
 
 - **Próbaablak után:** `test-mode` `vissza`: a félretett pluginok a jelölőfájl
