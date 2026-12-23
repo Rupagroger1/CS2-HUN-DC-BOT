@@ -72,7 +72,8 @@ public sealed partial class CS2HUNPlugin
         var limit = Config.Arena.AfkSeconds;
         if (limit <= 0 || _duelOf.Count == 0) return;
         var idle = new List<(CCSPlayerController Player, ArenaDuel Duel)>();
-        foreach (var duel in _duelOf.Values.Distinct().Where(d => !d.Over).ToList())
+        // Amíg a két játékos nincs a helyén, nincs mihez képest mozdulniuk (a helyére tevés mozdulatnak látszana).
+        foreach (var duel in _duelOf.Values.Distinct().Where(d => !d.Over && d.Placed).ToList())
         {
             foreach (var id in new[] { duel.A, duel.B })
             {

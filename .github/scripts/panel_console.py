@@ -473,6 +473,8 @@ ARENA_LINE = re.compile(
 
 # A percsor párbajkezdési része (2026-12-22 óta, FrameStart.cs: a kezdés a képkocka elején), és a javítások külön sorai.
 START_PART = re.compile(r"(?P<repaired>\d+) javított párbajkezdés, (?P<late>\d+) párbajnál kesztyű miatt később jövő fegyver")
+# A győztes kezének pihenője az új fegyver előtt (2026-12-23 óta, HandRest.cs: az SSG 08 hibás tartása).
+HANDS_PART = re.compile(r"(?P<rested>\d+) győztes keze pihent az új fegyver előtt \(legrövidebb (?P<min>\d+) ms\), (?P<missed>\d+) nem")
 START_LINE = re.compile(r"CS2HUN: aréna: (?P<what>párbajkezdés javítva: .*|a képkocka eleje nem jött meg.*)")
 
 
@@ -506,7 +508,7 @@ def ping_total(rows):
 
 def perf_report(text, limit=150):
     """A CS2HUN plugin teljesítmény-, akadás- és párosítási sorai egy CounterStrikeSharp-naplóból, összesítve."""
-    rows, hitches, arena, starts, fixes = [], [], [], [], []
+    rows, hitches, arena, starts, fixes, hands = [], [], [], [], [], []
     for line in text.splitlines():
         entry = CSS_ENTRY.match(line)
         if not entry:
@@ -534,6 +536,9 @@ def perf_report(text, limit=150):
             start = START_PART.search(message)
             if start:
                 starts.append((int(match.group("duels")), int(start.group("repaired")), int(start.group("late"))))
+            rest = HANDS_PART.search(message)
+            if rest and int(rest.group("rested")) + int(rest.group("missed")) > 0:
+                hands.append((int(rest.group("rested")), int(rest.group("missed")), int(rest.group("min"))))
             values = {key: number(value) for key, value in match.groupdict().items() if value is not None}
             now = ARENA_NOW.search(message)
             values["now"] = now.group(0) if now else ""
@@ -573,6 +578,9 @@ def perf_report(text, limit=150):
     if starts:
         print(f"{sum(s[0] for s in starts)} párbaj indult, {sum(s[1] for s in starts)} kezdést kellett javítani, "
               f"{sum(s[2] for s in starts)} párbajnál jött a fegyver a kesztyű miatt később")
+        if hands:
+            print(f"A győztes keze az új fegyver előtt {sum(h[0] for h in hands)} alkalommal pihent eleget "
+                  f"(legrövidebb {min(h[2] for h in hands)} ms), {sum(h[1] for h in hands)} alkalommal nem")
     else:
         print("  (nincs ilyen sor ebben a naplóban)")
     for stamp, what in fixes[-20:]:
