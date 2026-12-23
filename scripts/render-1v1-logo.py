@@ -20,7 +20,7 @@ import bpy  # noqa: E402
 import numpy as np  # noqa: E402
 from mathutils import Matrix  # noqa: E402
 from PIL import Image  # noqa: E402
-from scipy.ndimage import distance_transform_edt  # noqa: E402
+from scipy.ndimage import binary_opening, distance_transform_edt  # noqa: E402
 
 import attores  # noqa: E402
 from blender3d import add, aim, area, new_scene, shader, word  # noqa: E402
@@ -114,7 +114,9 @@ def outlined(image, width):
     wide.paste(image, (width + 4, width + 4))
     pixels = np.asarray(wide).astype(float)
     alpha = pixels[..., 3:] / 255
-    edge = np.clip(width + .5 - distance_transform_edt(pixels[..., 3] < 128), 0, 1)[..., None]
+    # a szikrák, a gyűrű és a törmelék vékony: azok nem kapnak szegélyt
+    solid = binary_opening(pixels[..., 3] > 127, iterations=max(3, width // 2))
+    edge = np.clip(width + .5 - distance_transform_edt(~solid), 0, 1)[..., None]
     total = alpha + (1 - alpha) * edge
     color = (pixels[..., :3] * alpha + np.array((8, 14, 11)) * (1 - alpha) * edge) / np.maximum(total, 1e-6)
     return Image.fromarray(np.concatenate([color, total * 255], -1).round().astype('uint8'), 'RGBA')
@@ -132,15 +134,15 @@ def web():
     print(f'{folder}: logo.webp, logo-320.webp, logo-512.png')
     frames = robot.option('kockak', '')
     if frames:
-        # a mozgó változat és az állóképe (logo-mozgo.webp) ugyanaz a kivágás (a teljes kép), hogy a csere ne látsszon
+        # a mozgó változat és az állóképe (robbanas-allo.webp) ugyanaz a kivágás (a teljes kép), hogy a csere ne látsszon
         def cut(image, edge):
             wide = outlined(image, edge)
-            return wide.crop((4, 4, wide.width - 4, wide.height - 4))
+            return wide.crop((4, 4, wide.width - 4, wide.height - 4)).resize((880, 880) if edge > 6 else (440, 440), Image.LANCZOS)
 
-        cut(square, 12).save(os.path.join(folder, 'logo-mozgo.webp'), quality=90, method=6, exact=True)
+        cut(square, 12).save(os.path.join(folder, 'robbanas-allo.webp'), quality=90, method=6, exact=True)
         pictures = [cut(Image.open(os.path.join(frames, f'{i:03}.png')), 6) for i in range(attores.FRAMES)]
-        out = os.path.join(folder, 'logo-animalt.webp')
-        pictures[0].save(out, save_all=True, append_images=pictures[1:], duration=1000 // robot.FPS, loop=0, quality=80, method=4)
+        out = os.path.join(folder, 'robbanas.webp')
+        pictures[0].save(out, save_all=True, append_images=pictures[1:], duration=1000 // robot.FPS, loop=0, quality=68, alpha_quality=40, method=4)
         print(f'{out}  {pictures[0].size}  {os.path.getsize(out) / 1e6:.2f} MB')
 
 
