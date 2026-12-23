@@ -1,11 +1,16 @@
-/* CS2 HUN – a játék középső paneljei (cs2hun_hud.xml). Az arculat a weboldalé: sötétzöldes fekete lap, telt színű
-   csempék (zöld, piros, fehér a zászlóból, arany a rangnak), kis lekerekítés, fény és keret nélkül.
+/* CS2 HUN – a játék középső paneljei (cs2hun_hud.xml): a párbaj kártyája, a pont, a ranglépés, a mérleg, a kihívás, az
+   üdvözlő és a menü. Ugyanaz a nyelv, mint a játékoslistán és a pályaszavazáson (docs/kozepso-panelek.md, „A kinézet”):
+   - a vágás: minden lap vége ugyanolyan ferde (26/72), a két fél között rés van, a lap színes éle a vágásnál fut;
+   - a hatszög: a rangok jelvénye és az állapotok jele, mindig a vágáson;
+   - a szín jelent valamit: zöld = győzelem, bekapcsolva; piros = vereség, különleges szabály; arany = rang; fehér = kijelölve.
 
-   Szabályok (docs/kozepso-panelek.md, scripts/hud/check.js nézi):
+   Szabályok (scripts/hud/check.js nézi):
    - egy elem láthatósága mindig a „shown” osztály (a szerver kapcsolja), a kikapcsolt állapot az alap;
-   - mozgás csak osztályváltással (transition); a @keyframes csak opacity-t mozgathat, és a neve idézőjelben áll;
-   - a képek a játék saját ikonjai (s2r://panorama/images/icons/…), a csomagba nem kerülnek; csak a rangok jelvénye a miénk
-     (images/custom_game/cs2hun, scripts/hud/build-ranks.js), ugyanaz, mint a játékoslistán. */
+   - mozgás csak osztályváltással (transition), és csak átlátszóság, eltolás vagy szín; a @keyframes csak opacity-t mozgathat,
+     és a neve idézőjelben áll;
+   - a fegyverek képe a játéké (s2r://panorama/images/icons/equipment/…), a csomagba nem kerül; minden más rajz a miénk
+     (images/custom_game/cs2hun, scripts/hud/build-images.js), és a lapok pontosan akkorák, amekkorának a stílus kéri;
+   - semmi nem lóg a játék saját kijelzőire (scripts/hud/preview.js --zones). */
 
 .hud-root
 {
@@ -27,105 +32,771 @@
 }
 
 /* ------------------------------------------------------------------ */
-/* A szerver logója (1V1), ugyanaz a rajz, mint a TAB fejlécében       */
+/* Közös: lap, fénycsík, haladássáv                                    */
 /* ------------------------------------------------------------------ */
 
-.mark
+.plate
 {
-	width: 84px;
-	height: 50px;
-	vertical-align: center;
-	background-image: url("s2r://panorama/images/custom_game/cs2hun/brand.vsvg");
+	width: 100%;
+	height: 100%;
 	background-size: 100% 100%;
+	background-repeat: no-repeat;
 }
 
-/* ------------------------------------------------------------------ */
-/* A sáv: párbaj, eredmény, ellenfélkeresés, szünet, ranglépés         */
-/* ------------------------------------------------------------------ */
-
-.strip
+/* A fénycsík egyszer fut végig a lapon; a visszaállása azonnali, így a következő alkalommal elölről indul. */
+.sweep
 {
-	width: 620px;
-	height: 104px;
-	horizontal-align: center;
-	vertical-align: top;
-	margin-top: 128px;
-	flow-children: right;
-	background-color: #0e1512f0;
-	border-radius: 6px;
-	opacity: 0;
-	transform: translateY( -14px );
-	transition-property: opacity, transform;
-	transition-duration: 0.16s;
+	width: 100%;
+	height: 100%;
+	overflow: clip;
+}
+
+.glint
+{
+	width: 120px;
+	height: 88px;
+	background-image: url("s2r://panorama/images/custom_game/cs2hun/glint.vsvg");
+	background-size: 100% 100%;
+	background-repeat: no-repeat;
+	transform: translateX( -130px );
+	transition-property: transform;
+	transition-duration: 0s;
+	transition-timing-function: ease-in-out;
+}
+
+.track
+{
+	overflow: clip;
+}
+
+.track-base
+{
+	background-size: 100% 100%;
+	background-repeat: no-repeat;
+	wash-color: #35453dff;
+}
+
+/* A kitöltés ugyanakkora, mint a sáv, és balról csúszik be (p-0 … p-20: huszadonként). */
+.track-fill
+{
+	background-size: 100% 100%;
+	background-repeat: no-repeat;
+	wash-color: #f0c75eff;
+	transform: translateX( -100% );
+	transition-property: transform;
+	transition-duration: 0.6s;
+	transition-delay: 0.25s;
 	transition-timing-function: ease-out;
 }
 
-.strip.shown
+.track-fill.p-1 { transform: translateX( -95% ); }
+.track-fill.p-2 { transform: translateX( -90% ); }
+.track-fill.p-3 { transform: translateX( -85% ); }
+.track-fill.p-4 { transform: translateX( -80% ); }
+.track-fill.p-5 { transform: translateX( -75% ); }
+.track-fill.p-6 { transform: translateX( -70% ); }
+.track-fill.p-7 { transform: translateX( -65% ); }
+.track-fill.p-8 { transform: translateX( -60% ); }
+.track-fill.p-9 { transform: translateX( -55% ); }
+.track-fill.p-10 { transform: translateX( -50% ); }
+.track-fill.p-11 { transform: translateX( -45% ); }
+.track-fill.p-12 { transform: translateX( -40% ); }
+.track-fill.p-13 { transform: translateX( -35% ); }
+.track-fill.p-14 { transform: translateX( -30% ); }
+.track-fill.p-15 { transform: translateX( -25% ); }
+.track-fill.p-16 { transform: translateX( -20% ); }
+.track-fill.p-17 { transform: translateX( -15% ); }
+.track-fill.p-18 { transform: translateX( -10% ); }
+.track-fill.p-19 { transform: translateX( -5% ); }
+.track-fill.p-20 { transform: translateX( 0% ); }
+
+.track-small
+{
+	width: 96px;
+	height: 12px;
+}
+
+.track-small-image
+{
+	width: 96px;
+	height: 12px;
+	background-image: url("s2r://panorama/images/custom_game/cs2hun/track_small.vsvg");
+}
+
+.track-large
+{
+	width: 520px;
+	height: 14px;
+}
+
+.track-large-image
+{
+	width: 520px;
+	height: 14px;
+	background-image: url("s2r://panorama/images/custom_game/cs2hun/track_large.vsvg");
+}
+
+/* ------------------------------------------------------------------ */
+/* A párbaj kártyája (és aranyban a ranglépésé)                        */
+/* ------------------------------------------------------------------ */
+
+.versus
+{
+	width: 900px;
+	height: 116px;
+	horizontal-align: center;
+	vertical-align: top;
+	margin-top: 114px;
+	opacity: 0;
+	transition-property: opacity;
+	transition-duration: 0.12s;
+	transition-timing-function: ease-out;
+}
+
+.versus.shown
 {
 	opacity: 1;
-	transform: translateY( 0px );
 }
 
-/* A ranglépés a párbaj sávja alatt (az előző párbaj pontja után). */
-.strip.strip-rank
+/* Megjelenéskor a két fél a hatszög mögül csúszik ki, a vágás két oldalára. */
+.half
 {
-	margin-top: 292px;
+	width: 461px;
+	height: 88px;
+	vertical-align: center;
+	transition-property: transform;
+	transition-duration: 0.12s;
+	transition-timing-function: ease-out;
 }
 
-.strip-tile
+.half-l
 {
-	width: 176px;
-	height: 100%;
-	flow-children: down;
-	background-color: #17693fff;
-	border-radius: 6px 0px 0px 6px;
+	horizontal-align: left;
+	transform: translateX( 64px );
 }
 
-.strip-icon
+.half-r
 {
-	width: 148px;
-	height: 50px;
-	margin-top: 15px;
+	horizontal-align: right;
+	transform: translateX( -64px );
+}
+
+.versus.shown .half
+{
+	transform: translateX( 0px );
+	transition-duration: 0.24s;
+}
+
+.versus-hex
+{
+	z-index: 2;
+	width: 145px;
+	height: 116px;
 	horizontal-align: center;
+	vertical-align: center;
 	background-size: contain;
 	background-position: 50% 50%;
 	background-repeat: no-repeat;
 }
 
-.strip-tag
+/* A bal fél színe: a rendes párbajé sötét, zöld éllel. */
+.half-l-dark { background-image: url("s2r://panorama/images/custom_game/cs2hun/half_l_dark.vsvg"); }
+.half-l-quiet { background-image: url("s2r://panorama/images/custom_game/cs2hun/half_l_quiet.vsvg"); }
+.half-l-green { background-image: url("s2r://panorama/images/custom_game/cs2hun/half_l_green.vsvg"); }
+.half-l-red { background-image: url("s2r://panorama/images/custom_game/cs2hun/half_l_red.vsvg"); }
+.half-l-gold { background-image: url("s2r://panorama/images/custom_game/cs2hun/half_l_gold.vsvg"); }
+.half-r-dark { background-image: url("s2r://panorama/images/custom_game/cs2hun/half_r_dark.vsvg"); }
+.half-r-gold { background-image: url("s2r://panorama/images/custom_game/cs2hun/half_r_gold.vsvg"); }
+
+.half-l-quiet
 {
-	width: 164px;
-	margin-top: 5px;
-	horizontal-align: center;
-	text-align: center;
-	font-size: 19px;
+	opacity: 0;
+	transition-property: opacity;
+	transition-duration: 0.16s;
+}
+
+.half-l-green
+{
+	opacity: 0;
+	transition-property: opacity;
+	transition-duration: 0.16s;
+}
+
+.half-l-red
+{
+	opacity: 0;
+	transition-property: opacity;
+	transition-duration: 0.16s;
+}
+
+.versus.quiet .half-l-quiet
+{
+	opacity: 1;
+}
+
+.versus.win .half-l-green
+{
+	opacity: 1;
+}
+
+.versus.loss .half-l-red
+{
+	opacity: 1;
+}
+
+.versus.special .half-l-red
+{
+	opacity: 1;
+}
+
+.versus.win.shown .glint
+{
+	transform: translateX( 470px );
+	transition-duration: 0.7s;
+	transition-delay: 0.12s;
+}
+
+/* Bal fél: a fegyver neve és képe (a csöve az ellenfél felé néz), vagy az állapot szava. */
+.duel-tag
+{
+	width: 158px;
+	margin-left: 44px;
+	vertical-align: center;
+	font-size: 25px;
 	font-weight: bold;
 	color: #ffffffff;
 	white-space: nowrap;
 	text-overflow: shrink;
 }
 
-.strip-body
+.duel-gun
 {
-	width: fill-parent-flow( 1.0 );
-	height: fit-children;
+	width: 154px;
+	height: 58px;
+	margin-left: 210px;
+	vertical-align: center;
+	background-size: contain;
+	background-position: 100% 50%;
+	background-repeat: no-repeat;
+}
+
+.duel-word
+{
+	width: 322px;
+	margin-left: 44px;
+	vertical-align: center;
+	font-size: 38px;
+	font-weight: bold;
+	color: #ffffffff;
+	white-space: nowrap;
+	text-overflow: shrink;
+	visibility: collapse;
+}
+
+.duel-more
+{
+	width: 110px;
+	margin-left: 252px;
+	vertical-align: center;
+	text-align: right;
+	font-size: 22px;
+	font-weight: bold;
+	color: #d6f7e5ff;
+	white-space: nowrap;
+	text-overflow: shrink;
+	visibility: collapse;
+}
+
+.versus.state .duel-word
+{
+	visibility: visible;
+}
+
+.versus.state .duel-more
+{
+	visibility: visible;
+}
+
+.versus.state .duel-tag
+{
+	visibility: collapse;
+}
+
+.versus.state .duel-gun
+{
+	visibility: collapse;
+}
+
+/* Jobb fél: az ellenfél. */
+.versus-body
+{
+	width: 324px;
+	margin-left: 95px;
 	vertical-align: center;
 	flow-children: down;
-	padding-left: 22px;
-	padding-right: 12px;
 }
 
-.strip-title
+.versus-title
 {
 	width: 100%;
-	font-size: 34px;
+	font-size: 33px;
 	font-weight: bold;
 	color: #ffffffff;
 	white-space: nowrap;
 	text-overflow: shrink;
 }
 
-.strip-sub
+.versus-sub
+{
+	width: 100%;
+	margin-top: -1px;
+	font-size: 21px;
+	color: #bcc8c1ff;
+	white-space: nowrap;
+	text-overflow: shrink;
+}
+
+/* Az egymás elleni mérleg a külső szélen: ha van, a név helye rövidebb. */
+.versus-side
+{
+	width: 84px;
+	margin-left: 339px;
+	vertical-align: center;
+	flow-children: down;
+	visibility: collapse;
+}
+
+.versus.record .versus-side
+{
+	visibility: visible;
+}
+
+.versus.record .versus-body
+{
+	width: 238px;
+}
+
+.versus-num
+{
+	width: 100%;
+	text-align: right;
+	font-size: 33px;
+	font-weight: bold;
+	color: #ffffffff;
+	white-space: nowrap;
+	text-overflow: shrink;
+}
+
+.versus-unit
+{
+	width: 100%;
+	margin-top: -1px;
+	text-align: right;
+	font-size: 18px;
+	color: #a9b7afff;
+	white-space: nowrap;
+	text-overflow: shrink;
+}
+
+/* Csak egy sor van a jobb félben: középen áll, és nagyobb. */
+.versus.no-sub .versus-sub
+{
+	visibility: collapse;
+}
+
+.versus.solo .versus-title
+{
+	visibility: collapse;
+}
+
+.versus.solo .versus-sub
+{
+	font-size: 25px;
+	color: #eff4f0ff;
+}
+
+/* Várakozás közben a célkereszt lassan lüktet: látszik, hogy a keresés megy. */
+@keyframes 'hud-breathe'
+{
+	0%
+	{
+		opacity: 1;
+	}
+	50%
+	{
+		opacity: 0.45;
+	}
+	100%
+	{
+		opacity: 1;
+	}
+}
+
+.versus-hex.breathe
+{
+	animation-name: hud-breathe;
+	animation-duration: 1.8s;
+	animation-timing-function: ease-in-out;
+	animation-iteration-count: infinite;
+}
+
+/* A ranglépés a pont helyén: arany, nagyobb jelvénnyel, a célkereszt fölött. */
+.versus.versus-rank
+{
+	height: 136px;
+	margin-top: 236px;
+}
+
+.versus-rank .versus-hex
+{
+	width: 170px;
+	height: 136px;
+}
+
+.versus-rank .duel-word
+{
+	width: 306px;
+	text-align: right;
+	font-size: 34px;
+	visibility: visible;
+}
+
+.versus-rank .versus-body
+{
+	width: 312px;
+	margin-left: 107px;
+}
+
+.versus-rank .versus-title
+{
+	color: #f6d67dff;
+}
+
+.versus-rank .versus-sub
+{
+	color: #e6dcc0ff;
+}
+
+.versus-rank.shown .glint
+{
+	transform: translateX( 470px );
+	transition-duration: 0.9s;
+	transition-delay: 0.22s;
+}
+
+/* ------------------------------------------------------------------ */
+/* Az előző párbaj pontja                                              */
+/* ------------------------------------------------------------------ */
+
+.points
+{
+	width: 640px;
+	height: 58px;
+	horizontal-align: center;
+	vertical-align: top;
+	margin-top: 236px;
+	opacity: 0;
+	transition-property: opacity;
+	transition-duration: 0.12s;
+	transition-timing-function: ease-out;
+}
+
+.points.shown
+{
+	opacity: 1;
+}
+
+.thin
+{
+	width: 326px;
+	height: 58px;
+	transition-property: transform;
+	transition-duration: 0.12s;
+	transition-timing-function: ease-out;
+}
+
+.thin-l
+{
+	horizontal-align: left;
+	transform: translateX( 36px );
+}
+
+.thin-r
+{
+	horizontal-align: right;
+	transform: translateX( -36px );
+}
+
+.points.shown .thin
+{
+	transform: translateX( 0px );
+	transition-duration: 0.22s;
+}
+
+.thin-l-green { background-image: url("s2r://panorama/images/custom_game/cs2hun/thin_l_green.vsvg"); }
+.thin-l-red { background-image: url("s2r://panorama/images/custom_game/cs2hun/thin_l_red.vsvg"); }
+.thin-r-plate { background-image: url("s2r://panorama/images/custom_game/cs2hun/thin_r.vsvg"); }
+
+.thin-l-red
+{
+	opacity: 0;
+}
+
+.points.minus .thin-l-red
+{
+	opacity: 1;
+}
+
+.points.minus .thin-l-green
+{
+	opacity: 0;
+}
+
+.points-note
+{
+	width: 146px;
+	margin-left: 32px;
+	vertical-align: center;
+	font-size: 19px;
+	color: #bcc8c1ff;
+	white-space: nowrap;
+	text-overflow: shrink;
+}
+
+.points-delta
+{
+	width: 112px;
+	margin-left: 180px;
+	vertical-align: center;
+	text-align: right;
+	font-size: 34px;
+	font-weight: bold;
+	color: #6fe0a5ff;
+	white-space: nowrap;
+	text-overflow: shrink;
+}
+
+.points.minus .points-delta
+{
+	color: #ff7b88ff;
+}
+
+.points-now
+{
+	width: 108px;
+	margin-left: 32px;
+	vertical-align: center;
+	font-size: 25px;
+	font-weight: bold;
+	color: #ffffffff;
+	white-space: nowrap;
+	text-overflow: shrink;
+}
+
+.points .track
+{
+	margin-left: 144px;
+	vertical-align: center;
+}
+
+/* A következő rang jelvénye a sáv végén. */
+.points-next
+{
+	width: 55px;
+	height: 44px;
+	margin-left: 244px;
+	vertical-align: center;
+	background-size: contain;
+	background-position: 50% 50%;
+	background-repeat: no-repeat;
+}
+
+.points.top .track
+{
+	visibility: collapse;
+}
+
+.points.top .points-now
+{
+	width: 200px;
+}
+
+/* ------------------------------------------------------------------ */
+/* A pálya végi mérleg                                                 */
+/* ------------------------------------------------------------------ */
+
+.tally
+{
+	width: 1054px;
+	height: 92px;
+	horizontal-align: center;
+	vertical-align: top;
+	margin-top: 124px;
+	flow-children: right;
+	opacity: 0;
+	transition-property: opacity;
+	transition-duration: 0.16s;
+}
+
+.tally.shown
+{
+	opacity: 1;
+}
+
+.tally-head
+{
+	width: 330px;
+	height: 92px;
+}
+
+.tally-head-plate { background-image: url("s2r://panorama/images/custom_game/cs2hun/tally_head.vsvg"); }
+.tally-part-plate { background-image: url("s2r://panorama/images/custom_game/cs2hun/tally_part.vsvg"); }
+
+.tally-title
+{
+	width: 242px;
+	margin-left: 44px;
+	vertical-align: center;
+	font-size: 25px;
+	font-weight: bold;
+	color: #ffffffff;
+	white-space: nowrap;
+	text-overflow: shrink;
+}
+
+/* A négy szám sorban egymás után csúszik a helyére. */
+.tally-part
+{
+	width: 206px;
+	height: 92px;
+	margin-left: -25px;
+	opacity: 0;
+	transform: translateX( -28px );
+	transition-property: opacity, transform;
+	transition-duration: 0.12s;
+	transition-timing-function: ease-out;
+}
+
+.tally.shown .tally-part
+{
+	opacity: 1;
+	transform: translateX( 0px );
+	transition-duration: 0.24s;
+}
+
+.tally.shown .tally-part-loss
+{
+	transition-delay: 0.06s;
+}
+
+.tally.shown .tally-part-elo
+{
+	transition-delay: 0.12s;
+}
+
+.tally.shown .tally-part-streak
+{
+	transition-delay: 0.18s;
+}
+
+.tally-num
+{
+	width: 130px;
+	margin-top: 13px;
+	horizontal-align: center;
+	text-align: center;
+	font-size: 36px;
+	font-weight: bold;
+	color: #ffffffff;
+	white-space: nowrap;
+	text-overflow: shrink;
+}
+
+.tally-num.plus
+{
+	color: #6fe0a5ff;
+}
+
+.tally-num.minus
+{
+	color: #ff7b88ff;
+}
+
+.tally-label
+{
+	width: 140px;
+	margin-top: 54px;
+	horizontal-align: center;
+	text-align: center;
+	font-size: 18px;
+	color: #bcc8c1ff;
+	white-space: nowrap;
+	text-overflow: shrink;
+}
+
+/* ------------------------------------------------------------------ */
+/* Kihívás (a jobb szélen)                                             */
+/* ------------------------------------------------------------------ */
+
+.note
+{
+	width: 500px;
+	height: 100px;
+	horizontal-align: right;
+	vertical-align: top;
+	margin-top: 640px;
+	opacity: 0;
+	transform: translateX( 60px );
+	transition-property: opacity, transform;
+	transition-duration: 0.14s;
+	transition-timing-function: ease-out;
+}
+
+.note.shown
+{
+	opacity: 1;
+	transform: translateX( 0px );
+	transition-duration: 0.26s;
+}
+
+.note-plate
+{
+	width: 460px;
+	height: 92px;
+	horizontal-align: right;
+	vertical-align: center;
+	background-image: url("s2r://panorama/images/custom_game/cs2hun/note_plate.vsvg");
+}
+
+.note-sign
+{
+	width: 125px;
+	height: 100px;
+	vertical-align: center;
+	background-size: contain;
+	background-position: 50% 50%;
+	background-repeat: no-repeat;
+}
+
+.note-body
+{
+	width: 358px;
+	margin-left: 124px;
+	vertical-align: center;
+	flow-children: down;
+}
+
+.note-title
+{
+	width: 100%;
+	font-size: 28px;
+	font-weight: bold;
+	color: #ffffffff;
+	white-space: nowrap;
+	text-overflow: shrink;
+}
+
+.note-sub
 {
 	width: 100%;
 	margin-top: 1px;
@@ -135,366 +806,21 @@
 	text-overflow: shrink;
 }
 
-.strip-side
-{
-	width: 112px;
-	height: fit-children;
-	vertical-align: center;
-	flow-children: down;
-	margin-right: 14px;
-	visibility: collapse;
-}
-
-.strip-side.shown
-{
-	visibility: visible;
-}
-
-.strip-num
-{
-	width: 100%;
-	text-align: center;
-	font-size: 36px;
-	font-weight: bold;
-	color: #ffffffff;
-	white-space: nowrap;
-	text-overflow: shrink;
-}
-
-.strip-unit
-{
-	width: 100%;
-	text-align: center;
-	font-size: 17px;
-	color: #98a69eff;
-	white-space: nowrap;
-	text-overflow: shrink;
-}
-
-/* A csempe színe: zöld a rendes párbaj és a győzelem, piros a különleges szabály és a vereség, fehér a várakozás és a
-   szünet, arany a ranglépés. */
-.strip-tile.tone-red
-{
-	background-color: #d32a3cff;
-}
-
-.strip-tile.tone-white
-{
-	background-color: #eef1eaff;
-}
-
-.strip-tile.tone-gold
-{
-	background-color: #f0c75eff;
-}
-
-.strip-tile.tone-dark
-{
-	background-color: #212d27ff;
-}
-
-.strip-tile.tone-white .strip-tag
-{
-	color: #0e1512ff;
-}
-
-.strip-tile.tone-gold .strip-tag
-{
-	color: #0e1512ff;
-}
-
-.strip-tile.tone-white .strip-icon
-{
-	wash-color: #0e1512ff;
-}
-
-/* Felirat nélküli csempe: az ikon középen. */
-.strip-tile.no-tag .strip-tag
-{
-	visibility: collapse;
-}
-
-.strip-tile.no-tag .strip-icon
-{
-	height: 56px;
-	margin-top: 24px;
-}
-
-/* A rangjelvény a saját színeivel, nagyobban, felirat nélkül. */
-.strip-rank .strip-tile.no-tag .strip-icon
-{
-	width: 164px;
-	height: 88px;
-	margin-top: 8px;
-}
-
-.strip-rank .strip-tag
-{
-	visibility: collapse;
-}
-
-.strip-rank .strip-title
-{
-	color: #f0c75eff;
-}
-
-/* Várakozás közben az ikon lassan lüktet: látszik, hogy a keresés megy. */
-@keyframes 'hud-breathe'
-{
-	0%
-	{
-		opacity: 1;
-	}
-	50%
-	{
-		opacity: 0.35;
-	}
-	100%
-	{
-		opacity: 1;
-	}
-}
-
-.strip-icon.breathe
-{
-	animation-name: hud-breathe;
-	animation-duration: 1.4s;
-	animation-timing-function: ease-in-out;
-	animation-iteration-count: infinite;
-}
-
 /* ------------------------------------------------------------------ */
-/* Az előző párbaj pontja                                              */
-/* ------------------------------------------------------------------ */
-
-.elo
-{
-	height: 44px;
-	width: fit-children;
-	horizontal-align: center;
-	vertical-align: top;
-	margin-top: 240px;
-	padding: 0px 18px;
-	flow-children: right;
-	background-color: #0e1512f0;
-	border-radius: 6px;
-	opacity: 0;
-	transform: translateY( -10px );
-	transition-property: opacity, transform;
-	transition-duration: 0.16s;
-	transition-timing-function: ease-out;
-}
-
-.elo.shown
-{
-	opacity: 1;
-	transform: translateY( 0px );
-}
-
-.elo-delta
-{
-	vertical-align: center;
-	font-size: 28px;
-	font-weight: bold;
-	color: #58d493ff;
-	white-space: nowrap;
-}
-
-.elo.minus .elo-delta
-{
-	color: #ff6473ff;
-}
-
-.elo-now
-{
-	vertical-align: center;
-	margin-left: 14px;
-	font-size: 22px;
-	font-weight: bold;
-	color: #ffffffff;
-	white-space: nowrap;
-}
-
-.elo-note
-{
-	vertical-align: center;
-	margin-left: 14px;
-	font-size: 19px;
-	color: #bcc8c1ff;
-	white-space: nowrap;
-	visibility: collapse;
-}
-
-.elo-note.shown
-{
-	visibility: visible;
-}
-
-/* ------------------------------------------------------------------ */
-/* A pálya végi mérleg                                                 */
-/* ------------------------------------------------------------------ */
-
-.tally
-{
-	width: 760px;
-	height: fit-children;
-	horizontal-align: center;
-	vertical-align: top;
-	margin-top: 128px;
-	padding: 20px 28px 22px 28px;
-	flow-children: down;
-	background-color: #0e1512f0;
-	border-radius: 6px;
-	opacity: 0;
-	transition-property: opacity;
-	transition-duration: 0.25s;
-	transition-timing-function: ease-out;
-}
-
-.tally.shown
-{
-	opacity: 1;
-}
-
-.tally-title
-{
-	font-size: 24px;
-	font-weight: bold;
-	color: #ffffffff;
-	white-space: nowrap;
-}
-
-.tally-row
-{
-	width: 100%;
-	margin-top: 10px;
-	flow-children: right;
-}
-
-.stat
-{
-	width: fill-parent-flow( 1.0 );
-	flow-children: down;
-}
-
-.stat-num
-{
-	width: 100%;
-	font-size: 46px;
-	font-weight: bold;
-	color: #ffffffff;
-	white-space: nowrap;
-	text-overflow: shrink;
-}
-
-.stat-num.plus
-{
-	color: #58d493ff;
-}
-
-.stat-num.minus
-{
-	color: #ff6473ff;
-}
-
-.stat-label
-{
-	width: 100%;
-	font-size: 20px;
-	color: #bcc8c1ff;
-	white-space: nowrap;
-	text-overflow: shrink;
-}
-
-/* ------------------------------------------------------------------ */
-/* Rövid üzenet, amire lépni kell                                      */
-/* ------------------------------------------------------------------ */
-
-.note
-{
-	width: fit-children;
-	height: 84px;
-	horizontal-align: center;
-	vertical-align: bottom;
-	margin-bottom: 236px;
-	padding-right: 24px;
-	flow-children: right;
-	background-color: #0e1512f0;
-	border-radius: 6px;
-	opacity: 0;
-	transform: translateY( 14px );
-	transition-property: opacity, transform;
-	transition-duration: 0.18s;
-	transition-timing-function: ease-out;
-}
-
-.note.shown
-{
-	opacity: 1;
-	transform: translateY( 0px );
-}
-
-.note-tile
-{
-	width: 84px;
-	height: 84px;
-	margin-right: 20px;
-	background-color: #eef1eaff;
-	border-radius: 6px 0px 0px 6px;
-}
-
-/* A festés (wash-color) az egész elemre hat, a háttérszínre is: ezért külön elem az ikon és a lapja. */
-.note-icon
-{
-	width: 42px;
-	height: 42px;
-	horizontal-align: center;
-	vertical-align: center;
-	wash-color: #0e1512ff;
-	background-size: contain;
-	background-position: 50% 50%;
-	background-repeat: no-repeat;
-}
-
-.note-body
-{
-	vertical-align: center;
-	flow-children: down;
-}
-
-.note-title
-{
-	font-size: 26px;
-	font-weight: bold;
-	color: #ffffffff;
-	white-space: nowrap;
-}
-
-.note-sub
-{
-	font-size: 20px;
-	color: #bcc8c1ff;
-	white-space: nowrap;
-}
-
-/* ------------------------------------------------------------------ */
-/* Üdvözlő                                                             */
+/* Üdvözlő (a bal szélen)                                              */
 /* ------------------------------------------------------------------ */
 
 .hello
 {
-	width: 500px;
-	height: fit-children;
+	width: 660px;
+	height: 236px;
 	horizontal-align: left;
-	vertical-align: center;
-	margin-left: 40px;
-	flow-children: down;
-	background-color: #0e1512f0;
-	border-radius: 6px;
+	vertical-align: top;
+	margin-top: 352px;
 	opacity: 0;
-	transform: translateX( -24px );
+	transform: translateX( -70px );
 	transition-property: opacity, transform;
-	transition-duration: 0.3s;
+	transition-duration: 0.16s;
 	transition-timing-function: ease-out;
 }
 
@@ -502,24 +828,42 @@
 {
 	opacity: 1;
 	transform: translateX( 0px );
+	transition-duration: 0.3s;
+}
+
+.hello-plate { background-image: url("s2r://panorama/images/custom_game/cs2hun/hello_plate.vsvg"); }
+
+.hello-body
+{
+	width: 520px;
+	margin-left: 30px;
+	vertical-align: center;
+	flow-children: down;
 }
 
 .hello-head
 {
 	width: 100%;
-	height: 84px;
-	padding: 0px 24px;
+	margin-bottom: 14px;
 	flow-children: right;
-	background-color: #0a100dff;
-	border-radius: 6px 6px 0px 0px;
+}
+
+.hello-brand
+{
+	width: 76px;
+	height: 45px;
+	margin-right: 14px;
+	vertical-align: center;
+	background-image: url("s2r://panorama/images/custom_game/cs2hun/brand.vsvg");
+	background-size: contain;
+	background-repeat: no-repeat;
 }
 
 .hello-title
 {
-	width: fill-parent-flow( 1.0 );
+	width: 430px;
 	vertical-align: center;
-	padding-left: 18px;
-	font-size: 28px;
+	font-size: 32px;
 	font-weight: bold;
 	color: #ffffffff;
 	white-space: nowrap;
@@ -529,28 +873,35 @@
 .hello-row
 {
 	width: 100%;
-	padding: 18px 24px 2px 24px;
+	height: 42px;
 	flow-children: right;
 }
 
-.hello-num
+.hello-icon
 {
-	width: 40px;
-	font-size: 34px;
-	font-weight: bold;
-	color: #58d493ff;
+	width: 26px;
+	height: 26px;
+	margin-left: 25px;
+	margin-right: 39px;
+	vertical-align: center;
+	background-size: contain;
+	background-position: 50% 50%;
+	background-repeat: no-repeat;
+	wash-color: #58d493ff;
 }
 
 .hello-text
 {
-	width: fill-parent-flow( 1.0 );
-	padding-bottom: 14px;
+	width: 430px;
+	vertical-align: center;
 	font-size: 22px;
 	color: #eff4f0ff;
+	white-space: nowrap;
+	text-overflow: shrink;
 }
 
 /* ------------------------------------------------------------------ */
-/* Menü (!menu)                                                        */
+/* A menü                                                              */
 /* ------------------------------------------------------------------ */
 
 .menu
@@ -558,7 +909,6 @@
 	width: 100%;
 	height: 100%;
 	visibility: collapse;
-	background-color: #0a100dcc;
 }
 
 .menu.shown
@@ -566,186 +916,337 @@
 	visibility: visible;
 }
 
+/* A csapatok sora alatt kezdődik, és a chat fölött véget ér (4:3-as képernyőn is). */
 .menu-box
 {
-	width: 1120px;
-	height: 700px;
+	width: 1096px;
+	height: 476px;
 	horizontal-align: center;
-	vertical-align: center;
-	flow-children: right;
-	background-color: #0e1512ff;
-	border-radius: 6px;
+	vertical-align: top;
+	margin-top: 116px;
+	flow-children: down;
+	opacity: 0;
+	transform: translateY( -16px );
+	transition-property: opacity, transform;
+	transition-duration: 0.18s;
+	transition-timing-function: ease-out;
 }
 
-.menu-nav
+.menu.shown .menu-box
 {
-	width: 264px;
-	height: 100%;
-	flow-children: down;
-	background-color: #17693fff;
-	border-radius: 6px 0px 0px 6px;
+	opacity: 1;
+	transform: translateY( 0px );
+}
+
+.menu-tabs
+{
+	width: 100%;
+	height: 54px;
+	margin-bottom: 10px;
+	flow-children: right;
+	overflow: noclip;
 }
 
 .menu-brand
 {
-	width: 100%;
-	height: 92px;
-	padding-left: 26px;
-	flow-children: right;
-	background-color: #0a100dff;
-	border-radius: 6px 0px 0px 0px;
-}
-
-.menu-brand-text
-{
-	margin-left: 10px;
+	width: 84px;
+	height: 50px;
+	margin-right: 8px;
 	vertical-align: center;
-	font-size: 28px;
-	font-weight: bold;
-	color: #ffffffff;
-	white-space: nowrap;
+	background-image: url("s2r://panorama/images/custom_game/cs2hun/brand.vsvg");
+	background-size: contain;
+	background-repeat: no-repeat;
 }
 
-.nav-button
+/* A gomb a két rés közepéig ér, a lapja ferdén túlnyúlik rajta. */
+.tab
 {
-	width: 100%;
-	height: 58px;
-	padding-left: 28px;
-	flow-children: right;
-	background-color: #17693f00;
-	transition-property: background-color;
+	width: 142px;
+	height: 54px;
+	overflow: noclip;
+}
+
+.tab-plate
+{
+	width: 156px;
+	height: 54px;
+	margin-left: -7px;
+	background-image: url("s2r://panorama/images/custom_game/cs2hun/menu_tab.vsvg");
+	background-size: 100% 100%;
+	wash-color: #16201bff;
+	transition-property: wash-color;
 	transition-duration: 0.12s;
 }
 
-.nav-button:hover
+.tab:hover .tab-plate
 {
-	background-color: #0e151240;
+	wash-color: #30423aff;
 }
 
-.nav-icon
+.tab.active .tab-plate
 {
-	width: 26px;
-	height: 26px;
+	wash-color: #eff4f0ff;
+}
+
+.tab-close:hover .tab-plate
+{
+	wash-color: #c92a3cff;
+}
+
+.tab-body
+{
+	horizontal-align: center;
+	vertical-align: center;
+	margin-right: 4px;
+	flow-children: right;
+}
+
+.tab-icon
+{
+	width: 20px;
+	height: 20px;
+	margin-right: 6px;
+	vertical-align: center;
+	background-size: contain;
+	background-position: 50% 50%;
+	background-repeat: no-repeat;
+	wash-color: #8fa198ff;
+	transition-property: wash-color;
+	transition-duration: 0.12s;
+}
+
+.tab:hover .tab-icon
+{
+	wash-color: #ffffffff;
+}
+
+.tab.active .tab-icon
+{
+	wash-color: #17693fff;
+}
+
+.tab-text
+{
+	vertical-align: center;
+	font-size: 19px;
+	font-weight: bold;
+	color: #dbe4deff;
+	white-space: nowrap;
+}
+
+.tab.active .tab-text
+{
+	color: #0e1512ff;
+}
+
+.menu-main
+{
+	width: 1096px;
+	height: 412px;
+}
+
+.menu-body-plate { background-image: url("s2r://panorama/images/custom_game/cs2hun/menu_body.vsvg"); }
+
+/* A fejléc: vissza, cím (csak ha többet mond a fülnél), egy sor segítség, jobbra a gombok. */
+.page-head
+{
+	width: 1036px;
+	height: 44px;
+	margin-left: 30px;
+	margin-top: 24px;
+	flow-children: right;
+}
+
+.page-title
+{
+	margin-right: 18px;
+	vertical-align: center;
+	font-size: 31px;
+	font-weight: bold;
+	color: #ffffffff;
+	white-space: nowrap;
+	visibility: collapse;
+}
+
+.page-title.shown
+{
+	visibility: visible;
+}
+
+.page-sub
+{
+	width: fill-parent-flow( 1.0 );
+	vertical-align: center;
+	font-size: 22px;
+	color: #bcc8c1ff;
+	white-space: nowrap;
+	text-overflow: shrink;
+}
+
+/* Amire most válaszolni kell. */
+.page-sub.ask
+{
+	font-weight: bold;
+	color: #ffffffff;
+}
+
+.button
+{
+	height: 44px;
+	visibility: collapse;
+}
+
+.button.shown
+{
+	visibility: visible;
+}
+
+.button-wide
+{
+	width: 194px;
+	margin-left: 2px;
+}
+
+.button-small
+{
+	width: 66px;
+	visibility: visible;
+}
+
+.button-small.button-back
+{
+	margin-left: -8px;
+	margin-right: 14px;
+	visibility: collapse;
+}
+
+.button-small.button-back.shown
+{
+	visibility: visible;
+}
+
+.button-wide-plate
+{
+	background-image: url("s2r://panorama/images/custom_game/cs2hun/button_plate.vsvg");
+	wash-color: #2a3932ff;
+	transition-property: wash-color;
+	transition-duration: 0.12s;
+}
+
+.button-small-plate
+{
+	background-image: url("s2r://panorama/images/custom_game/cs2hun/button_small.vsvg");
+	wash-color: #2a3932ff;
+	transition-property: wash-color;
+	transition-duration: 0.12s;
+}
+
+.button:hover .button-wide-plate
+{
+	wash-color: #40564bff;
+}
+
+.button:hover .button-small-plate
+{
+	wash-color: #40564bff;
+}
+
+.button-main .button-wide-plate
+{
+	wash-color: #e3e9e5ff;
+}
+
+.button-main:hover .button-wide-plate
+{
+	wash-color: #ffffffff;
+}
+
+.button-text
+{
+	width: 150px;
+	horizontal-align: center;
+	vertical-align: center;
+	text-align: center;
+	font-size: 20px;
+	font-weight: bold;
+	color: #ffffffff;
+	white-space: nowrap;
+	text-overflow: shrink;
+}
+
+.button-main .button-text
+{
+	color: #0e1512ff;
+}
+
+.button-icon
+{
+	width: 20px;
+	height: 20px;
+	horizontal-align: center;
 	vertical-align: center;
 	background-size: contain;
 	background-position: 50% 50%;
 	background-repeat: no-repeat;
 }
 
-.nav-text
+.pager
 {
-	margin-left: 16px;
-	vertical-align: center;
-	font-size: 23px;
-	font-weight: bold;
-	color: #ffffffff;
-	white-space: nowrap;
+	height: 44px;
+	flow-children: right;
+	visibility: collapse;
 }
 
-/* A kiválasztott oldal: fehér gomb sötét szöveggel, mint a weboldalon. */
-.nav-button.active
+.pager.shown
 {
-	background-color: #eef1eaff;
+	visibility: visible;
 }
 
-.nav-button.active .nav-text
+.pager-no
 {
-	color: #0e1512ff;
-}
-
-.nav-button.active .nav-icon
-{
-	wash-color: #0e1512ff;
-}
-
-.menu-nav-foot
-{
-	width: 100%;
-	height: fill-parent-flow( 1.0 );
-}
-
-.nav-button.nav-quiet
-{
-	vertical-align: bottom;
-	margin-bottom: 78px;
-}
-
-.nav-button.nav-close
-{
-	width: 224px;
-	height: 52px;
-	padding-left: 0px;
-	horizontal-align: center;
-	vertical-align: bottom;
-	margin-bottom: 20px;
-	background-color: #0e1512ff;
-	border-radius: 4px;
-}
-
-.nav-button.nav-close:hover
-{
-	background-color: #212d27ff;
-}
-
-.nav-close-text
-{
-	width: 224px;
+	width: 62px;
 	vertical-align: center;
 	text-align: center;
-	font-size: 21px;
-	font-weight: bold;
-	color: #ffffffff;
+	font-size: 20px;
+	color: #dbe4deff;
 	white-space: nowrap;
 }
 
-.menu-main
-{
-	width: 856px;
-	height: 100%;
-	padding: 28px 36px 24px 36px;
-}
-
-.page-title
-{
-	vertical-align: top;
-	font-size: 38px;
-	font-weight: bold;
-	color: #ffffffff;
-	white-space: nowrap;
-}
-
-.page-sub
-{
-	vertical-align: top;
-	width: 784px;
-	margin-top: 54px;
-	font-size: 21px;
-	color: #bcc8c1ff;
-	white-space: nowrap;
-	text-overflow: shrink;
-}
-
+/* Az oldalak: lapváltáskor a tartalom jobbról csúszik a helyére. */
 .page
 {
-	width: 784px;
-	height: 470px;
-	vertical-align: top;
-	margin-top: 104px;
-	flow-children: down;
+	width: 1066px;
+	height: 304px;
+	margin-left: 30px;
+	margin-top: 84px;
 	visibility: collapse;
+	opacity: 0;
+	transform: translateX( 18px );
+	transition-property: opacity, transform;
+	transition-duration: 0.16s;
+	transition-timing-function: ease-out;
 }
 
 .page.shown
 {
 	visibility: visible;
+	opacity: 1;
+	transform: translateX( 0px );
 }
 
-/* Csempék: fegyverek és körök. */
+/* Fegyverek és skinek: soronként egy fajta. */
+#tiles
+{
+	flow-children: down;
+}
+
 .group
 {
 	width: 100%;
-	flow-children: down;
-	margin-bottom: 14px;
+	height: 92px;
+	margin-bottom: 12px;
+	flow-children: right;
+	overflow: noclip;
 	visibility: collapse;
 }
 
@@ -756,28 +1257,20 @@
 
 .group-title
 {
-	font-size: 20px;
-	color: #98a69eff;
-	margin-bottom: 6px;
+	width: 126px;
+	vertical-align: center;
+	font-size: 21px;
+	color: #a9b7afff;
 	white-space: nowrap;
-}
-
-.group-row
-{
-	flow-children: right;
+	text-overflow: shrink;
 }
 
 .tile
 {
-	width: 124px;
-	height: 104px;
-	margin-right: 8px;
-	flow-children: down;
-	background-color: #19231eff;
-	border-radius: 4px;
+	width: 149px;
+	height: 92px;
+	overflow: noclip;
 	visibility: collapse;
-	transition-property: background-color;
-	transition-duration: 0.12s;
 }
 
 .tile.shown
@@ -785,31 +1278,79 @@
 	visibility: visible;
 }
 
-.tile:hover
+.tile .plate
 {
-	background-color: #2a3831ff;
+	width: 174px;
+	height: 92px;
+	margin-left: -12px;
 }
 
-.tile.on
+.tile-off { background-image: url("s2r://panorama/images/custom_game/cs2hun/tile_off.vsvg"); }
+.tile-link { background-image: url("s2r://panorama/images/custom_game/cs2hun/tile_link.vsvg"); }
+.tile-on { background-image: url("s2r://panorama/images/custom_game/cs2hun/tile_on.vsvg"); }
+.tile-hover { background-image: url("s2r://panorama/images/custom_game/cs2hun/tile_hover.vsvg"); }
+
+.tile-link
 {
-	background-color: #17693fff;
+	opacity: 0;
 }
 
-.tile.on:hover
+.tile-on
 {
-	background-color: #1f8450ff;
+	opacity: 0;
+	transition-property: opacity;
+	transition-duration: 0.14s;
+}
+
+.tile-hover
+{
+	opacity: 0;
+	transition-property: opacity;
+	transition-duration: 0.1s;
+}
+
+.tile.link .tile-link
+{
+	opacity: 1;
+}
+
+.tile.on .tile-on
+{
+	opacity: 1;
+}
+
+.tile:hover .tile-hover
+{
+	opacity: 1;
 }
 
 .tile-icon
 {
-	width: 100px;
-	height: 42px;
-	margin-top: 17px;
+	width: 112px;
+	height: 40px;
+	margin-top: 14px;
+	margin-left: 8px;
 	horizontal-align: center;
 	background-size: contain;
 	background-position: 50% 50%;
 	background-repeat: no-repeat;
-	opacity: 0.4;
+	opacity: 0.38;
+	transition-property: opacity;
+	transition-duration: 0.14s;
+}
+
+.tile-text
+{
+	width: 114px;
+	margin-top: 59px;
+	margin-right: 22px;
+	horizontal-align: center;
+	text-align: center;
+	font-size: 19px;
+	font-weight: bold;
+	color: #8b9a92ff;
+	white-space: nowrap;
+	text-overflow: shrink;
 }
 
 .tile.on .tile-icon
@@ -817,16 +1358,9 @@
 	opacity: 1;
 }
 
-.tile-text
+.tile.link .tile-icon
 {
-	width: 116px;
-	margin-top: 10px;
-	horizontal-align: center;
-	text-align: center;
-	font-size: 18px;
-	color: #98a69eff;
-	white-space: nowrap;
-	text-overflow: shrink;
+	opacity: 1;
 }
 
 .tile.on .tile-text
@@ -834,40 +1368,34 @@
 	color: #ffffffff;
 }
 
-/* Nem kapcsoló, hanem továbbvisz (Skinek oldal): az ikon és a felirat világos, a lap sötét. */
-.tile.link .tile-icon
-{
-	opacity: 1;
-}
-
 .tile.link .tile-text
 {
-	color: #eff4f0ff;
+	color: #ffffffff;
 }
 
-/* Lista: skinek, ellenfelek. */
-.rows-cols
+/* Lista két hasábban: skinek, ellenfelek, jelentés. */
+#rows
+{
+	flow-children: right;
+}
+
+#help
 {
 	flow-children: right;
 }
 
 .rows-col
 {
-	width: 386px;
-	margin-right: 12px;
+	width: 522px;
 	flow-children: down;
 }
 
 .row
 {
-	width: 386px;
-	height: 60px;
-	margin-bottom: 8px;
-	background-color: #19231eff;
-	border-radius: 4px;
+	width: 514px;
+	height: 44px;
+	margin-bottom: 7px;
 	visibility: collapse;
-	transition-property: background-color;
-	transition-duration: 0.12s;
 }
 
 .row.shown
@@ -875,26 +1403,64 @@
 	visibility: visible;
 }
 
-.row:hover
+.row-plate { background-image: url("s2r://panorama/images/custom_game/cs2hun/row_plate.vsvg"); }
+.row-on { background-image: url("s2r://panorama/images/custom_game/cs2hun/row_on.vsvg"); }
+.row-hover { background-image: url("s2r://panorama/images/custom_game/cs2hun/row_hover.vsvg"); }
+
+.row-on
 {
-	background-color: #2a3831ff;
+	opacity: 0;
+	transition-property: opacity;
+	transition-duration: 0.14s;
 }
 
-.row.on
+.row-hover
 {
-	background-color: #17693fff;
+	opacity: 0;
+	transition-property: opacity;
+	transition-duration: 0.1s;
 }
 
-.row.on:hover
+.row.on .row-on
 {
-	background-color: #1f8450ff;
+	opacity: 1;
+}
+
+.row:hover .row-hover
+{
+	opacity: 1;
+}
+
+.row-body
+{
+	width: 476px;
+	height: 100%;
+	margin-left: 16px;
+	flow-children: right;
+}
+
+/* A játékos rangja; a skinek listáján nincs. */
+.row-badge
+{
+	width: 45px;
+	height: 36px;
+	margin-left: -4px;
+	margin-right: 10px;
+	vertical-align: center;
+	background-size: contain;
+	background-position: 50% 50%;
+	background-repeat: no-repeat;
+	visibility: collapse;
+}
+
+.row-badge.shown
+{
+	visibility: visible;
 }
 
 .row-text
 {
-	width: 264px;
-	margin-left: 18px;
-	horizontal-align: left;
+	width: fill-parent-flow( 1.0 );
 	vertical-align: center;
 	font-size: 23px;
 	font-weight: bold;
@@ -905,20 +1471,25 @@
 
 .row-side
 {
-	margin-right: 18px;
-	horizontal-align: right;
+	margin-left: 12px;
 	vertical-align: center;
-	font-size: 19px;
+	font-size: 20px;
 	color: #bcc8c1ff;
 	white-space: nowrap;
 }
 
+.row.on .row-side
+{
+	color: #e4f8edff;
+}
+
 .rows-empty
 {
-	width: 720px;
-	margin-top: 12px;
-	font-size: 24px;
-	color: #bcc8c1ff;
+	font-size: 25px;
+	color: #dbe4deff;
+	ignore-parent-flow: true;
+	horizontal-align: left;
+	margin-top: 8px;
 	visibility: collapse;
 }
 
@@ -927,79 +1498,125 @@
 	visibility: visible;
 }
 
-/* A saját adatok. */
-.me-head
-{
-	width: 100%;
-	height: 132px;
-	margin-top: 6px;
-	padding: 0px 26px;
-	flow-children: right;
-	background-color: #19231eff;
-	border-radius: 4px;
-}
-
+/* A saját adatok: a jelvény a főszereplő, mellette a szám és az út a következő rangig. */
 .me-badge
 {
-	width: 196px;
-	height: 80px;
-	vertical-align: center;
+	width: 300px;
+	height: 240px;
+	margin-top: 10px;
 	background-size: contain;
 	background-position: 50% 50%;
 	background-repeat: no-repeat;
 }
 
-.me-names
+.me-body
 {
-	width: fill-parent-flow( 1.0 );
-	padding-left: 26px;
-	vertical-align: center;
+	width: 690px;
+	margin-left: 336px;
+	margin-top: 10px;
 	flow-children: down;
 }
 
 .me-rank
 {
 	width: 100%;
-	font-size: 36px;
+	font-size: 38px;
 	font-weight: bold;
-	color: #f0c75eff;
+	color: #f6d67dff;
 	white-space: nowrap;
 	text-overflow: shrink;
+}
+
+.me-numbers
+{
+	height: 72px;
+	margin-top: 4px;
+	flow-children: right;
+}
+
+.me-num
+{
+	vertical-align: bottom;
+	font-size: 58px;
+	font-weight: bold;
+	color: #ffffffff;
+	white-space: nowrap;
+}
+
+.me-num-second
+{
+	margin-left: 52px;
+}
+
+.me-unit
+{
+	vertical-align: bottom;
+	margin-left: 10px;
+	margin-bottom: 9px;
+	font-size: 23px;
+	color: #a9b7afff;
+	white-space: nowrap;
+}
+
+.me-road
+{
+	width: 100%;
+	height: 72px;
+	margin-top: 8px;
+	flow-children: right;
+}
+
+.me-road .track
+{
+	vertical-align: center;
+}
+
+.me-goal
+{
+	width: 90px;
+	height: 72px;
+	margin-left: 18px;
+	background-size: contain;
+	background-position: 50% 50%;
+	background-repeat: no-repeat;
 }
 
 .me-next
 {
 	width: 100%;
-	font-size: 22px;
-	color: #bcc8c1ff;
+	font-size: 23px;
+	color: #eff4f0ff;
 	white-space: nowrap;
 	text-overflow: shrink;
 }
 
-.me-stats
-{
-	width: 100%;
-	margin-top: 34px;
-	padding-left: 4px;
-	flow-children: right;
-}
-
 .me-foot
 {
-	width: 100%;
-	margin-top: 40px;
-	padding-left: 4px;
-	font-size: 21px;
-	color: #bcc8c1ff;
+	margin-left: 336px;
+	margin-bottom: 0px;
+	vertical-align: bottom;
+	font-size: 20px;
+	color: #a9b7afff;
+	white-space: nowrap;
 }
 
-/* Segítség. */
+/* Az első párbaj előtt és a legfelső rangnál nincs út. */
+.page.no-road .me-road
+{
+	visibility: collapse;
+}
+
+.page.no-road .me-next
+{
+	margin-top: 22px;
+}
+
+/* Segítség: a parancs és amit csinál. */
 .help-row
 {
-	width: 100%;
-	height: 52px;
-	flow-children: right;
-	border-bottom: 1px solid #dceee41f;
+	width: 514px;
+	height: 68px;
+	margin-bottom: 9px;
 	visibility: collapse;
 }
 
@@ -1008,152 +1625,117 @@
 	visibility: visible;
 }
 
+.help-plate { background-image: url("s2r://panorama/images/custom_game/cs2hun/help_plate.vsvg"); }
+
+.help-body
+{
+	width: 460px;
+	height: 100%;
+	margin-left: 20px;
+	flow-children: right;
+}
+
 .help-cmd
 {
-	width: 200px;
+	width: 118px;
 	vertical-align: center;
-	font-size: 23px;
+	font-size: 25px;
 	font-weight: bold;
-	color: #58d493ff;
+	color: #6fe0a5ff;
 	white-space: nowrap;
+	text-overflow: shrink;
 }
 
 .help-text
 {
 	width: fill-parent-flow( 1.0 );
 	vertical-align: center;
-	font-size: 22px;
+	font-size: 21px;
 	color: #eff4f0ff;
 	white-space: nowrap;
 	text-overflow: shrink;
 }
 
-/* Az oldal alja: gombok és lapozó. */
-.menu-foot
+/* ------------------------------------------------------------------ */
+/* Keskenyebb képernyő (4:3, 16:10): az ölések listája (jobbra fent)   */
+/* és a játék többi kijelzője ott is szabad marad.                     */
+/* ------------------------------------------------------------------ */
+
+.AspectRatio4x3 .versus
 {
-	width: 784px;
-	height: 52px;
-	vertical-align: bottom;
-	flow-children: right;
+	transform: scale3d( 0.8, 0.8, 1 );
+	transform-origin: 50% 0%;
 }
 
-.act
+.AspectRatio4x3 .points
 {
-	height: 52px;
-	min-width: 150px;
-	margin-right: 12px;
-	padding: 0px 22px;
-	background-color: #212d27ff;
-	border-radius: 4px;
-	visibility: collapse;
-	transition-property: background-color;
-	transition-duration: 0.12s;
+	transform: scale3d( 0.8, 0.8, 1 );
+	transform-origin: 50% 0%;
+	margin-top: 212px;
 }
 
-.act.shown
+.AspectRatio4x3 .versus.versus-rank
 {
-	visibility: visible;
+	margin-top: 212px;
 }
 
-.act:hover
+.AspectRatio4x3 .tally
 {
-	background-color: #33443bff;
+	transform: scale3d( 0.8, 0.8, 1 );
+	transform-origin: 50% 0%;
 }
 
-.act-text
+/* A kihívás a súgósáv mellett, az üdvözlő a célkereszttől távol marad. */
+.AspectRatio4x3 .note.shown
 {
-	horizontal-align: center;
-	vertical-align: center;
-	font-size: 21px;
-	font-weight: bold;
-	color: #ffffffff;
-	white-space: nowrap;
+	transform: scale3d( 0.8, 0.8, 1 );
+	transform-origin: 100% 0%;
 }
 
-.act.act-main
+.AspectRatio4x3 .hello.shown
 {
-	background-color: #eef1eaff;
+	transform: scale3d( 0.76, 0.76, 1 );
+	transform-origin: 0% 0%;
 }
 
-.act.act-main:hover
+.AspectRatio4x3 .menu-box
 {
-	background-color: #ffffffff;
+	horizontal-align: left;
+	margin-left: 12px;
 }
 
-.act.act-main .act-text
+.AspectRatio16x10 .menu-box
 {
-	color: #0e1512ff;
-}
-
-.pager
-{
-	height: 52px;
-	flow-children: right;
-	visibility: collapse;
-}
-
-.pager.shown
-{
-	visibility: visible;
-}
-
-.pager-button
-{
-	width: 52px;
-	height: 52px;
-	background-color: #212d27ff;
-	border-radius: 4px;
-	transition-property: background-color;
-	transition-duration: 0.12s;
-}
-
-.pager-button:hover
-{
-	background-color: #33443bff;
-}
-
-.pager-arrow
-{
-	width: 18px;
-	height: 18px;
-	horizontal-align: center;
-	vertical-align: center;
-	background-image: url("s2r://panorama/images/icons/ui/arrowhead.vsvg");
-	background-size: contain;
-	background-position: 50% 50%;
-	background-repeat: no-repeat;
-}
-
-.pager-arrow-prev
-{
-	transform: rotateZ( -90deg );
-}
-
-.pager-arrow-next
-{
-	transform: rotateZ( 90deg );
-}
-
-.pager-no
-{
-	min-width: 88px;
-	vertical-align: center;
-	text-align: center;
-	font-size: 21px;
-	color: #bcc8c1ff;
-	white-space: nowrap;
+	margin-right: 40px;
 }
 
 /* ------------------------------------------------------------------ */
-/* Ikonok (a játék saját képei)                                        */
+/* Képek                                                               */
 /* ------------------------------------------------------------------ */
 
-.nav-icon-guns { background-image: url("s2r://panorama/images/icons/ui/loadout.vsvg"); }
-.nav-icon-skins { background-image: url("s2r://panorama/images/icons/ui/sticker.vsvg"); }
-.nav-icon-duel { background-image: url("s2r://panorama/images/icons/ui/dominated.vsvg"); }
-.nav-icon-me { background-image: url("s2r://panorama/images/icons/ui/stats.vsvg"); }
-.nav-icon-help { background-image: url("s2r://panorama/images/icons/ui/info.vsvg"); }
+.icon-guns { background-image: url("s2r://panorama/images/custom_game/cs2hun/icon_guns.vsvg"); }
+.icon-skins { background-image: url("s2r://panorama/images/custom_game/cs2hun/icon_skins.vsvg"); }
+.icon-duel { background-image: url("s2r://panorama/images/custom_game/cs2hun/icon_duel.vsvg"); }
+.icon-me { background-image: url("s2r://panorama/images/custom_game/cs2hun/icon_me.vsvg"); }
+.icon-help { background-image: url("s2r://panorama/images/custom_game/cs2hun/icon_help.vsvg"); }
+.icon-close { background-image: url("s2r://panorama/images/custom_game/cs2hun/icon_close.vsvg"); }
+.icon-prev { background-image: url("s2r://panorama/images/custom_game/cs2hun/icon_prev.vsvg"); }
+.icon-next { background-image: url("s2r://panorama/images/custom_game/cs2hun/icon_next.vsvg"); }
+.icon-pause { background-image: url("s2r://panorama/images/custom_game/cs2hun/icon_pause.vsvg"); }
+.icon-play { background-image: url("s2r://panorama/images/custom_game/cs2hun/icon_play.vsvg"); }
 
+/* Az állapotok jele hatszögben. */
+.i-win { background-image: url("s2r://panorama/images/custom_game/cs2hun/sign_win.vsvg"); }
+.i-loss { background-image: url("s2r://panorama/images/custom_game/cs2hun/sign_loss.vsvg"); }
+.i-draw { background-image: url("s2r://panorama/images/custom_game/cs2hun/sign_draw.vsvg"); }
+.i-search { background-image: url("s2r://panorama/images/custom_game/cs2hun/sign_search.vsvg"); }
+.i-pause { background-image: url("s2r://panorama/images/custom_game/cs2hun/sign_pause.vsvg"); }
+.i-duel { background-image: url("s2r://panorama/images/custom_game/cs2hun/sign_duel.vsvg"); }
+.i-menu { background-image: url("s2r://panorama/images/custom_game/cs2hun/sign_menu.vsvg"); }
+.r-new { background-image: url("s2r://panorama/images/custom_game/cs2hun/rank_new.vsvg"); }
+.r-bot { background-image: url("s2r://panorama/images/custom_game/cs2hun/rank_bot.vsvg"); }
+
+/* A fegyverek: a játék saját képei. */
 .i-ak47 { background-image: url("s2r://panorama/images/icons/equipment/ak47.vsvg"); }
 .i-m4a1 { background-image: url("s2r://panorama/images/icons/equipment/m4a1.vsvg"); }
 .i-m4a1_silencer { background-image: url("s2r://panorama/images/icons/equipment/m4a1_silencer.vsvg"); }
@@ -1189,18 +1771,8 @@
 .i-sawedoff { background-image: url("s2r://panorama/images/icons/equipment/sawedoff.vsvg"); }
 .i-m249 { background-image: url("s2r://panorama/images/icons/equipment/m249.vsvg"); }
 .i-negev { background-image: url("s2r://panorama/images/icons/equipment/negev.vsvg"); }
-
 .i-gloves { background-image: url("s2r://panorama/images/icons/equipment/clothing_hands.vsvg"); }
 .i-agent { background-image: url("s2r://panorama/images/icons/equipment/customplayer.vsvg"); }
-
-.i-search { background-image: url("s2r://panorama/images/icons/ui/crosshair.vsvg"); }
-.i-pause { background-image: url("s2r://panorama/images/icons/ui/pause.vsvg"); }
-.i-win { background-image: url("s2r://panorama/images/icons/ui/trophy.vsvg"); }
-.i-loss { background-image: url("s2r://panorama/images/icons/ui/kill.vsvg"); }
-.i-draw { background-image: url("s2r://panorama/images/icons/ui/timer.vsvg"); }
-.i-duel { background-image: url("s2r://panorama/images/icons/ui/dominated.vsvg"); }
-.i-play { background-image: url("s2r://panorama/images/icons/ui/play.vsvg"); }
-.i-menu { background-image: url("s2r://panorama/images/icons/ui/menu.vsvg"); }
 
 .r-0 { background-image: url("s2r://panorama/images/custom_game/cs2hun/rank_00.vsvg"); }
 .r-1 { background-image: url("s2r://panorama/images/custom_game/cs2hun/rank_01.vsvg"); }

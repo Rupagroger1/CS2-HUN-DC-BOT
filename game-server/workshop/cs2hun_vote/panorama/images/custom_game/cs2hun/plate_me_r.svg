@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1120" height="144" viewBox="0 0 560 72" preserveAspectRatio="none">
-<path fill="#eff4f0" fill-opacity="0.07" d="M26 0L560 0L560 72L0 72Z"/>
-<path fill="#eff4f0" d="M26 0L560 0L557 3L30.2 3Z"/>
-<path fill="#eff4f0" d="M560 0L560 72L557 69L557 3Z"/>
-<path fill="#eff4f0" d="M560 72L0 72L4.2 69L557 69Z"/>
-<path fill="#eff4f0" d="M0 72L26 0L30.2 3L4.2 69Z"/>
+<path fill="#eff4f0" fill-opacity="0.07" d="M28.81 4L556 4L556 68L5.7 68Z"/>
+<path fill="#eff4f0" d="M26.7 1L559 1L556 4L28.81 4Z"/>
+<path fill="#eff4f0" d="M559 1L559 71L556 68L556 4Z"/>
+<path fill="#eff4f0" d="M559 71L1.42 71L5.7 68L556 68Z"/>
+<path fill="#eff4f0" d="M1.42 71L26.7 1L28.81 4L5.7 68Z"/>
 </svg>

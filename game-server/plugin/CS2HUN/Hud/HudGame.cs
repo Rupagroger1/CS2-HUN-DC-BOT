@@ -44,7 +44,7 @@ public sealed partial class CS2HUNPlugin
     private void ShowHudDuel(CCSPlayerController player, ArenaDuel duel, ulong opponent, DuelCard card, string? special)
     {
         var id = ArenaId(player);
-        var part = HudViews.Duel(HudLine, new HudDuel(HudIds.WeaponIcon(duel.Loadout), card.Weapon, special, HudName(opponent), card.Elo, card.Bot,
+        var part = HudViews.Duel(HudLine, new HudDuel(HudIds.WeaponIcon(duel.Loadout), card.Weapon, special, HudName(opponent), card.Elo, HudTierOf(opponent), card.Bot,
             duel.Shadow?.Bot == opponent, card.NewPlayer, card.Record, _hudStreaks.GetValueOrDefault(opponent)));
         SeatOf(player).ResultUntilMs = 0;
         ShowHud(player, HudIds.Card, part, Math.Clamp(Config.Arena.InfoSeconds, 2, 30) + (special != null ? ArenaBanner.SpecialExtraSeconds : 0),
@@ -104,12 +104,32 @@ public sealed partial class CS2HUNPlugin
     private void ShowHudPaused(CCSPlayerController player, bool idle)
     {
         var id = ArenaId(player);
-        HideHud(player, HudIds.Elo);
+        HideHud(player, HudIds.Elo, HudIds.Rank);
         ShowHud(player, HudIds.Card, HudViews.Paused(HudLine, idle), WhileValid, () => !InTeam(player) && (!idle || _idleBreak.ContainsKey(id)));
     }
 
-    private void ShowHudPoints(CCSPlayerController player, bool won, double points, int elo, string? note) =>
-        ShowHud(player, HudIds.Elo, HudViews.Points(HudLine, won, DuelPointsText.Format(points), elo, note), PointsSeconds);
+    private void ShowHudPoints(CCSPlayerController player, bool won, double points, int elo, string? note)
+    {
+        var shown = DuelPointsText.Format(points);
+        SeatOf(player).LastPoints = (HudViews.Delta(won, shown), elo, NowMs);
+        HideHud(player, HudIds.Rank);
+        ShowHud(player, HudIds.Elo, HudViews.Points(HudLine, won, shown, elo, note, Config.SkillGroupElo), PointsSeconds);
+    }
+
+    // A ranglépés a pont helyén jelenik meg, ezért a pontot is kiírja (ugyanabból a hírből jön a kettő, a pont előbb).
+    private void ShowHudRankUp(CCSPlayerController player, int tier)
+    {
+        var last = SeatOf(player).LastPoints is { } points && NowMs - points.AtMs < 1000 ? points : ((string Delta, int Elo, long AtMs)?)null;
+        HideHud(player, HudIds.Elo);
+        ShowHud(player, HudIds.Rank, HudViews.RankUp(HudLine, tier, last?.Delta, last?.Elo), RankSeconds);
+    }
+
+    // A pálya végi mérleg a kártya helyén: ami még kint van, eltűnik.
+    private void ShowHudTally(CCSPlayerController player, int wins, int losses, double points, int bestStreak)
+    {
+        HideHud(player, HudIds.Card, HudIds.Hello);
+        ShowHud(player, HudIds.Tally, HudViews.Tally(HudLine, wins, losses, points, bestStreak), TallySeconds);
+    }
 
     // A bot szerinti sorozatok (a párbajok hírfolyamából); a nem számított párbaj nem változtat rajta.
     private void NoteHudStreak(DuelFeedItem duel)
@@ -123,7 +143,7 @@ public sealed partial class CS2HUNPlugin
     {
         var id = ArenaId(player);
         HudText text = HudLine;
-        var duel = new HudDuel("i-ak47", "AK-47", null, "Kovács Bence", 1042, false, false, false, (3, 1));
+        var duel = new HudDuel("i-ak47", "AK-47", null, "Kovács Bence", 1042, 17, false, false, false, (3, 1));
         var info = (float)Math.Clamp(Config.Arena.InfoSeconds, 2, 30);
         var special = info + ArenaBanner.SpecialExtraSeconds;
         var name = NameOf(player);
@@ -131,15 +151,15 @@ public sealed partial class CS2HUNPlugin
         {
             (HudIds.Card, HudViews.Duel(text, duel), info, info),
             (HudIds.Card, HudViews.Won(text, "Kovács Bence", (4, 1), 3, false), ResultSeconds, 1.5f),
-            (HudIds.Elo, HudViews.Points(text, true, "12,4", 880, HudLine("cs2hun.duel_win_bonus", 1, HudLine("cs2hun.bonus_headshot"))), PointsSeconds, 1f),
-            (HudIds.Card, HudViews.Duel(text, duel with { Icon = "i-ssg08", Weapon = "SSG 08", Special = Special("noscope").Title, Opponent = "Matyi", Elo = 1187, Record = (0, 0), Streak = 4 }), special, special),
+            (HudIds.Elo, HudViews.Points(text, true, "12,4", 880, HudLine("cs2hun.duel_win_bonus", 1, HudLine("cs2hun.bonus_headshot")), Config.SkillGroupElo), PointsSeconds, 1f),
+            (HudIds.Card, HudViews.Duel(text, duel with { Icon = "i-ssg08", Weapon = "SSG 08", Special = Special("noscope").Title, Opponent = "Matyi", Elo = 913, Tier = 14, Record = (0, 0), Streak = 4 }), special, special),
             (HudIds.Card, HudViews.Lost(text, "Matyi", (0, 1), false), ResultSeconds, 1.5f),
-            (HudIds.Elo, HudViews.Points(text, false, "8,1", 872, null), PointsSeconds, 1f),
-            (HudIds.Card, HudViews.Duel(text, duel with { Icon = "i-knife", Weapon = Special("knife").Title, Special = Special("knife").Title, Opponent = "Akani", Elo = null, Bot = true, Record = null }), special, special),
+            (HudIds.Elo, HudViews.Points(text, false, "8,1", 872, null, Config.SkillGroupElo), PointsSeconds, 1f),
+            (HudIds.Card, HudViews.Duel(text, duel with { Icon = "i-knife", Weapon = Special("knife").Title, Special = Special("knife").Title, Opponent = "Akani", Elo = null, Tier = null, Bot = true, Record = null }), special, special),
             (HudIds.Card, HudViews.Draw(text, Math.Clamp(Config.Arena.DuelSeconds, 15, 600)), ResultSeconds, ResultSeconds),
             (HudIds.Card, HudViews.Waiting(text, HudMeOf(id), false), 3f, 3f),
             (HudIds.Card, HudViews.Paused(text, true), 3f, 1f),
-            (HudIds.Rank, HudViews.RankUp(text, 10), RankSeconds, RankSeconds),
+            (HudIds.Rank, HudViews.RankUp(text, 10, "+12,4", 664), RankSeconds, RankSeconds),
             (HudIds.Note, HudViews.Note("i-duel", HudLine("cs2hun.hud_invite", "Matyi"), HudLine("cs2hun.hud_invite_sub")), 4f, 4f),
             (HudIds.Tally, HudViews.Tally(text, 14, 6, 48.2, 5), 5f, 5f),
             (HudIds.Hello, HudViews.Hello(text, name), 6f, 6f),

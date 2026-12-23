@@ -99,7 +99,7 @@ ellenfél, köztük a fehér V: így a zászló is kiadja magát. Az anyaga és 
   képén. Ezek a másolatok vékony sötét szegélyt kapnak, mert a zöld 1-es a zöld fejlécbe beleolvadna.
 - **A Discordon** az állapotkártya címe mellett és a `/szerver` 1v1 fülén (`logo-512.png`), és az ELO-magyarázat fejlécképén.
 - **A játékban** a TAB fejlécében, a `!menu` tetején és az üdvözlésen: a CS2 felülete itt csak vektoros rajzot fogad biztosan, ezért ott
-  ugyanez a felirat lapokból rajzolva van (`scripts/hud/build-ranks.js` → `brand.svg`). A játékosok a Workshop-csomag következő
+  ugyanez a felirat lapokból rajzolva van (`scripts/hud/logo-1v1.js` → `brand.svg`). A játékosok a Workshop-csomag következő
   frissítésével kapják meg. Mozogni ott nem tud (a Panorama a szerver panelein csak átlátszóságot animál), és a CS2
   szerverlistája semmilyen szerverikont nem mutat.
 - **Marad:** a csapatlogó üres közepű hatszöge (a pontszám kerül bele) és a falon a CS2HUN neon tábla.
@@ -269,3 +269,8 @@ Ezeket a bot nem tudja (vagy nem szabad neki) beállítani, a tulajdonos teszi f
    vagy a feliratos változat: `bot-ikon-cs2hun-sotet.gif` (átlátszó: `bot-ikon-cs2hun.webp`), 5 mp, a kijelzőn feltárul a CS2HUN
    (állóképként a `bot-ikon.png`).
    Ugyanott a Banner: `assets/branding/bot/bot-banner.png`.
+
+## Játékon belüli felületek
+
+A játékban látszó panelek (párbaj, eredmény, menü, TAB, pályaszavazás) közös designja, színei és rajzai:
+`docs/kozepso-panelek.md`, „A kinézet”. A rajzok kóddal készülnek: `node scripts/hud/build-images.js`.

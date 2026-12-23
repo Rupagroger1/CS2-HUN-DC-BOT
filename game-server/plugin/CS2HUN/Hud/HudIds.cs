@@ -1,6 +1,7 @@
 // Az új középső panelek (HUD) elemeinek nevei. Ugyanezek vannak a Workshop-csomag elrendezésében (cs2hun_hud.xml) és
 // stílusában (cs2hun_hud.css); hogy tényleg megvannak-e, a scripts/hud/check.js nézi (a kliens a hiányzót némán kihagyja).
 // A CounterStrikeSharp-tól független (scripts/arena-core-test).
+using System.Globalization;
 using CS2HUN.Arena;
 
 namespace CS2HUN.Hud;
@@ -8,12 +9,25 @@ namespace CS2HUN.Hud;
 internal static class HudIds
 {
     public const string Layout = "panorama/layout/custom_game/cs2hun_hud.xml";
-    // A csomagban ezek vannak lefordítva: ha bármelyik hiányzik, a játékosnál nem jelenne meg semmi.
-    public static readonly string[] Compiled =
-    {
-        "panorama/layout/custom_game/cs2hun_hud.vxml_c",
-        "panorama/styles/custom_game/cs2hun_hud.vcss_c",
-    };
+    // A csomagban ezek vannak lefordítva. Ha bármelyik hiányzik, a játékosnál nem jelenne meg semmi, vagy (régi csomagnál) lap
+    // nélküli feliratok lebegnének; olyankor a régi középső doboz megy.
+    public static readonly string[] Compiled = new[]
+        {
+            "panorama/layout/custom_game/cs2hun_hud.vxml_c",
+            "panorama/styles/custom_game/cs2hun_hud.vcss_c",
+        }
+        .Concat(Enumerable.Range(0, 18).Select(tier => $"rank_{tier.ToString("00", CultureInfo.InvariantCulture)}")
+            .Concat(new[]
+            {
+                "brand", "button_plate", "button_small", "glint", "half_l_dark", "half_l_gold", "half_l_green", "half_l_quiet", "half_l_red",
+                "half_r_dark", "half_r_gold", "hello_plate", "help_plate", "icon_close", "icon_duel", "icon_guns", "icon_help", "icon_me",
+                "icon_next", "icon_pause", "icon_play", "icon_prev", "icon_skins", "menu_body", "menu_tab", "note_plate", "rank_bot", "rank_new",
+                "row_hover", "row_on", "row_plate", "sign_draw", "sign_duel", "sign_loss", "sign_menu", "sign_pause", "sign_search", "sign_win",
+                "tally_head", "tally_part", "thin_l_green", "thin_l_red", "thin_r", "tile_hover", "tile_link", "tile_off", "tile_on", "track_large",
+                "track_small",
+            })
+            .Select(image => $"panorama/images/custom_game/cs2hun/{image}.vsvg_c"))
+        .ToArray();
 
     public const string Shown = "shown";
 
@@ -33,10 +47,13 @@ internal static class HudIds
     public const int Rows = 12;
     public const int HelpRows = 8;
 
-    // A csempe színe: zöld (rendes párbaj, győzelem) az alap, ehhez nem kell osztály.
-    public const string Red = "tone-red";
-    public const string White = "tone-white";
-    public const string Dark = "tone-dark";
+    // Ennyi lépésből áll az út a következő rangig (.p-1 … .p-20 a stílusban).
+    public const int RoadSteps = 20;
+
+    // A kártya bal felének színe; a rendes párbajé sötét, ehhez nem kell osztály.
+    public const string Win = "win";
+    public const string Loss = "loss";
+    public const string Quiet = "quiet";
 
     // A fegyverek, amelyeknek ikonja van a stílusfájlban (.i-…).
     private static readonly HashSet<string> WeaponIcons = new(StringComparer.Ordinal)
@@ -57,8 +74,9 @@ internal static class HudIds
     public static string WeaponIcon(ArenaLoadout loadout) =>
         WeaponIcon(loadout.Primary.Length > 0 ? loadout.Primary : loadout.Secondary);
 
-    // A játék rangjelvénye (0 = Silver I … 17 = Global Elite).
-    public static string RankIcon(int tier) => $"r-{Math.Clamp(tier, 0, RankUpBanner.Names.Length - 1)}";
+    // A rang jelvénye (0 = Silver I … 17 = Global Elite; null: még nincs rangja).
+    public static string RankIcon(int? tier) => tier is int t ? $"r-{Math.Clamp(t, 0, RankUpBanner.Names.Length - 1)}" : "r-new";
+    public const string BotRank = "r-bot";
 
     public static IEnumerable<string> AllWeaponIcons => WeaponIcons.Select(name => $"i-{name}");
 }

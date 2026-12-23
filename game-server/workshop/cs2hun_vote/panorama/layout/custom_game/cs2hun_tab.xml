@@ -5,7 +5,7 @@
 	</styles>
 	<Panel class="tab-root" hittest="false">
 		<!-- Változat: a csomag kibontásakor látszik, melyik van fent. -->
-		<Label class="tab-version" text="cs2hun_tab revision 2" hittest="false" />
+		<Label class="tab-version" text="cs2hun_tab revision 3" hittest="false" />
 		<!-- Csak a TAB alatt látszik (a játék HUD_SCOREBOARD_VISIBLE osztálya), és csak akinek a szerver bekapcsolta (on). -->
 		<Panel id="tab" class="tab" hittest="false">
 			<Panel class="board" hittest="false">

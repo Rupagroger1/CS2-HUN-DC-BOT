@@ -290,4 +290,5 @@ jobs:
         run: |
           dotnet run --project scripts/arena-core-test -c Release -- --hud-scenes "${RUNNER_TEMP}/hud-scenes.json"
           dotnet run --project scripts/arena-core-test -c Release -- --tab-scenes "${RUNNER_TEMP}/tab-scenes.json"
-          node scripts/hud/check.js "${RUNNER_TEMP}/hud-scenes.json" "${RUNNER_TEMP}/tab-scenes.json"
+          dotnet run --project scripts/arena-core-test -c Release -- --vote-scenes "${RUNNER_TEMP}/vote-scenes.json"
+          node scripts/hud/check.js "${RUNNER_TEMP}/hud-scenes.json" "${RUNNER_TEMP}/tab-scenes.json" "${RUNNER_TEMP}/vote-scenes.json"

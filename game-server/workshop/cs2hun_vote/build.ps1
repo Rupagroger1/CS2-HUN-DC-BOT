@@ -46,7 +46,7 @@ $Outputs = @(
     "materials\cs2hun\neon_sign.vmat_c",
     "models\cs2hun\neon_sign.vmdl_c"
 )
-# A rangok jelvényei és a játékoslista rajzai: a mappa minden SVG-je (46 darab, scripts/hud/build-ranks.js készíti).
+# A felületek rajzai (jelvények, lapok, jelek, ikonok): a mappa minden SVG-je (101 darab, scripts/hud/build-images.js készíti).
 $ImageDir = "panorama\images\custom_game\cs2hun"
 $Images = @(Get-ChildItem -LiteralPath (Join-Path $Here $ImageDir) -File -Filter "*.svg" -ErrorAction SilentlyContinue | Sort-Object Name)
 foreach ($image in $Images) {
@@ -130,6 +130,12 @@ foreach ($output in $Outputs) {
     if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old -Force }
 }
 Get-ChildItem -LiteralPath $gameDir -Recurse -File -Filter $TextureFilter -ErrorAction SilentlyContinue | Remove-Item -Force
+
+# Egy korábbi fordításból maradt rajz, ami már nincs a csomagban, ne kerüljön fel.
+foreach ($dir in @((Join-Path $contentDir $ImageDir), (Join-Path $gameDir $ImageDir))) {
+    if (-not (Test-Path -LiteralPath $dir)) { continue }
+    Get-ChildItem -LiteralPath $dir -File | Where-Object { $Images.BaseName -notcontains $_.BaseName } | Remove-Item -Force
+}
 
 $number = 0
 foreach ($source in $Sources) {

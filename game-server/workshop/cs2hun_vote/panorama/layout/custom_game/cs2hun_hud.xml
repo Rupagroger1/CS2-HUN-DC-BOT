@@ -4,354 +4,582 @@
 	</styles>
 	<Panel class="hud-root" hittest="false">
 		<!-- Változat: a csomag kibontásakor látszik, melyik van fent. -->
-		<Label class="hud-version" text="cs2hun_hud revision 3" hittest="false" />
-		<!-- A párbaj sávja: párbaj, eredmény, ellenfélkeresés, szünet. Mindig ugyanott, ugyanakkora. -->
-		<Panel id="card" class="strip" hittest="false">
-			<Panel id="card_tile" class="strip-tile" hittest="false">
-				<Panel id="card_icon" class="strip-icon" hittest="false" />
-				<Label id="card_tag" class="strip-tag" text="{s:card_tag}" hittest="false" />
+		<Label class="hud-version" text="cs2hun_hud revision 4" hittest="false" />
+		<!-- A párbaj kártyája: bal fele a fegyver vagy az állapot, középen az ellenfél rangja (vagy az állapot jele), jobb fele az ellenfél. -->
+		<Panel id="card" class="versus" hittest="false">
+			<Panel class="half half-l" hittest="false">
+				<Panel class="plate half-l-dark" hittest="false" />
+				<Panel class="plate half-l-quiet" hittest="false" />
+				<Panel class="plate half-l-green" hittest="false" />
+				<Panel class="plate half-l-red" hittest="false" />
+				<Panel class="sweep" hittest="false">
+					<Panel class="glint" hittest="false" />
+				</Panel>
+				<Label id="card_tag" class="duel-tag" text="{s:card_tag}" hittest="false" />
+				<Panel id="card_gun" class="duel-gun" hittest="false" />
+				<Label id="card_word" class="duel-word" text="{s:card_word}" hittest="false" />
+				<Label id="card_more" class="duel-more" text="{s:card_more}" hittest="false" />
 			</Panel>
-			<Panel class="strip-body" hittest="false">
-				<Label id="card_title" class="strip-title" text="{s:card_title}" hittest="false" />
-				<Label id="card_sub" class="strip-sub" text="{s:card_sub}" hittest="false" />
+			<Panel class="half half-r" hittest="false">
+				<Panel class="plate half-r-dark" hittest="false" />
+				<Panel class="sweep" hittest="false">
+					<Panel class="glint" hittest="false" />
+				</Panel>
+				<Panel class="versus-body" hittest="false">
+					<Label id="card_title" class="versus-title" text="{s:card_title}" hittest="false" />
+					<Label id="card_sub" class="versus-sub" text="{s:card_sub}" hittest="false" />
+				</Panel>
+				<Panel class="versus-side" hittest="false">
+					<Label id="card_num" class="versus-num" text="{s:card_num}" hittest="false" />
+					<Label id="card_unit" class="versus-unit" text="{s:card_unit}" hittest="false" />
+				</Panel>
 			</Panel>
-			<Panel id="card_side" class="strip-side" hittest="false">
-				<Label id="card_num" class="strip-num" text="{s:card_num}" hittest="false" />
-				<Label id="card_unit" class="strip-unit" text="{s:card_unit}" hittest="false" />
+			<Panel id="card_hex" class="versus-hex" hittest="false" />
+		</Panel>
+		<!-- Az előző párbaj pontja a kártya alatt, a következő rangig hátralévő úttal: a következő párbaj kártyája mellett is elfér. -->
+		<Panel id="elo" class="points" hittest="false">
+			<Panel class="thin thin-l" hittest="false">
+				<Panel class="plate thin-l-green" hittest="false" />
+				<Panel class="plate thin-l-red" hittest="false" />
+				<Label id="elo_note" class="points-note" text="{s:elo_note}" hittest="false" />
+				<Label id="elo_delta" class="points-delta" text="{s:elo_delta}" hittest="false" />
+			</Panel>
+			<Panel class="thin thin-r" hittest="false">
+				<Panel class="plate thin-r-plate" hittest="false" />
+				<Label id="elo_now" class="points-now" text="{s:elo_now}" hittest="false" />
+				<Panel class="track track-small" hittest="false">
+					<Panel class="track-base track-small-image" hittest="false" />
+					<Panel id="elo_fill" class="track-fill track-small-image" hittest="false" />
+				</Panel>
+				<Panel id="elo_next" class="points-next" hittest="false" />
 			</Panel>
 		</Panel>
-		<!-- Az előző párbaj pontja: a sáv alatt, hogy a következő párbaj kártyája mellett is elférjen. -->
-		<Panel id="elo" class="elo" hittest="false">
-			<Label id="elo_delta" class="elo-delta" text="{s:elo_delta}" hittest="false" />
-			<Label id="elo_now" class="elo-now" text="{s:elo_now}" hittest="false" />
-			<Label id="elo_note" class="elo-note" text="{s:elo_note}" hittest="false" />
-		</Panel>
-		<!-- Ranglépés: külön sáv a párbajé alatt. -->
-		<Panel id="rank" class="strip strip-rank" hittest="false">
-			<Panel id="rank_tile" class="strip-tile" hittest="false">
-				<Panel id="rank_icon" class="strip-icon" hittest="false" />
-				<Label id="rank_tag" class="strip-tag" text="{s:rank_tag}" hittest="false" />
+		<!-- Ranglépés: ugyanaz a kártya aranyban, nagyobb jelvénnyel, a pont helyén. -->
+		<Panel id="rank" class="versus versus-rank" hittest="false">
+			<Panel class="half half-l" hittest="false">
+				<Panel class="plate half-l-gold" hittest="false" />
+				<Panel class="sweep" hittest="false">
+					<Panel class="glint" hittest="false" />
+				</Panel>
+				<Label id="rank_word" class="duel-word" text="{s:rank_word}" hittest="false" />
 			</Panel>
-			<Panel class="strip-body" hittest="false">
-				<Label id="rank_title" class="strip-title" text="{s:rank_title}" hittest="false" />
-				<Label id="rank_sub" class="strip-sub" text="{s:rank_sub}" hittest="false" />
+			<Panel class="half half-r" hittest="false">
+				<Panel class="plate half-r-gold" hittest="false" />
+				<Panel class="sweep" hittest="false">
+					<Panel class="glint" hittest="false" />
+				</Panel>
+				<Panel class="versus-body" hittest="false">
+					<Label id="rank_title" class="versus-title" text="{s:rank_title}" hittest="false" />
+					<Label id="rank_sub" class="versus-sub" text="{s:rank_sub}" hittest="false" />
+				</Panel>
 			</Panel>
+			<Panel id="rank_hex" class="versus-hex" hittest="false" />
 		</Panel>
-		<!-- A pálya végi mérleg, a szavazás alatt. -->
+		<!-- A pálya végi mérleg. -->
 		<Panel id="tally" class="tally" hittest="false">
-			<Label id="tally_title" class="tally-title" text="{s:tally_title}" hittest="false" />
-			<Panel class="tally-row" hittest="false">
-				<Panel class="stat" hittest="false">
-					<Label id="tally_win" class="stat-num" text="{s:tally_win}" hittest="false" />
-					<Label id="tally_win_l" class="stat-label" text="{s:tally_win_l}" hittest="false" />
-				</Panel>
-				<Panel class="stat" hittest="false">
-					<Label id="tally_loss" class="stat-num" text="{s:tally_loss}" hittest="false" />
-					<Label id="tally_loss_l" class="stat-label" text="{s:tally_loss_l}" hittest="false" />
-				</Panel>
-				<Panel class="stat" hittest="false">
-					<Label id="tally_elo" class="stat-num" text="{s:tally_elo}" hittest="false" />
-					<Label id="tally_elo_l" class="stat-label" text="{s:tally_elo_l}" hittest="false" />
-				</Panel>
-				<Panel class="stat" hittest="false">
-					<Label id="tally_streak" class="stat-num" text="{s:tally_streak}" hittest="false" />
-					<Label id="tally_streak_l" class="stat-label" text="{s:tally_streak_l}" hittest="false" />
-				</Panel>
+			<Panel class="tally-head" hittest="false">
+				<Panel class="plate tally-head-plate" hittest="false" />
+				<Label id="tally_title" class="tally-title" text="{s:tally_title}" hittest="false" />
+			</Panel>
+			<Panel class="tally-part" hittest="false">
+				<Panel class="plate tally-part-plate" hittest="false" />
+				<Label id="tally_win" class="tally-num" text="{s:tally_win}" hittest="false" />
+				<Label id="tally_win_l" class="tally-label" text="{s:tally_win_l}" hittest="false" />
+			</Panel>
+			<Panel class="tally-part tally-part-loss" hittest="false">
+				<Panel class="plate tally-part-plate" hittest="false" />
+				<Label id="tally_loss" class="tally-num" text="{s:tally_loss}" hittest="false" />
+				<Label id="tally_loss_l" class="tally-label" text="{s:tally_loss_l}" hittest="false" />
+			</Panel>
+			<Panel class="tally-part tally-part-elo" hittest="false">
+				<Panel class="plate tally-part-plate" hittest="false" />
+				<Label id="tally_elo" class="tally-num" text="{s:tally_elo}" hittest="false" />
+				<Label id="tally_elo_l" class="tally-label" text="{s:tally_elo_l}" hittest="false" />
+			</Panel>
+			<Panel class="tally-part tally-part-streak" hittest="false">
+				<Panel class="plate tally-part-plate" hittest="false" />
+				<Label id="tally_streak" class="tally-num" text="{s:tally_streak}" hittest="false" />
+				<Label id="tally_streak_l" class="tally-label" text="{s:tally_streak_l}" hittest="false" />
 			</Panel>
 		</Panel>
-		<!-- Rövid üzenet, amire a játékosnak lépnie kell (kihívás érkezett, a menü a párbaj után nyílik). -->
+		<!-- Amire a játékosnak válaszolnia kell (kihívás érkezett, a menü a párbaj után nyílik): a jobb szélen. -->
 		<Panel id="note" class="note" hittest="false">
-			<Panel class="note-tile" hittest="false">
-				<Panel id="note_icon" class="note-icon" hittest="false" />
-			</Panel>
+			<Panel class="plate note-plate" hittest="false" />
+			<Panel id="note_icon" class="note-sign" hittest="false" />
 			<Panel class="note-body" hittest="false">
 				<Label id="note_title" class="note-title" text="{s:note_title}" hittest="false" />
 				<Label id="note_sub" class="note-sub" text="{s:note_sub}" hittest="false" />
 			</Panel>
 		</Panel>
-		<!-- Üdvözlő: egyszer, aki először jár itt. -->
+		<!-- Üdvözlő a bal szélen: egyszer, aki először jár itt. -->
 		<Panel id="hello" class="hello" hittest="false">
-			<Panel class="hello-head" hittest="false">
-				<Panel class="mark" hittest="false" />
-				<Label id="hello_title" class="hello-title" text="{s:hello_title}" hittest="false" />
-			</Panel>
-			<Panel class="hello-row" hittest="false">
-				<Label id="hello_n1" class="hello-num" text="{s:hello_n1}" hittest="false" />
-				<Label id="hello_t1" class="hello-text" text="{s:hello_t1}" hittest="false" />
-			</Panel>
-			<Panel class="hello-row" hittest="false">
-				<Label id="hello_n2" class="hello-num" text="{s:hello_n2}" hittest="false" />
-				<Label id="hello_t2" class="hello-text" text="{s:hello_t2}" hittest="false" />
-			</Panel>
-			<Panel class="hello-row" hittest="false">
-				<Label id="hello_n3" class="hello-num" text="{s:hello_n3}" hittest="false" />
-				<Label id="hello_t3" class="hello-text" text="{s:hello_t3}" hittest="false" />
+			<Panel class="plate hello-plate" hittest="false" />
+			<Panel class="hello-body" hittest="false">
+				<Panel class="hello-head" hittest="false">
+					<Panel class="hello-brand" hittest="false" />
+					<Label id="hello_title" class="hello-title" text="{s:hello_title}" hittest="false" />
+				</Panel>
+				<Panel class="hello-row" hittest="false">
+					<Panel class="hello-icon icon-duel" hittest="false" />
+					<Label id="hello_t1" class="hello-text" text="{s:hello_t1}" hittest="false" />
+				</Panel>
+				<Panel class="hello-row" hittest="false">
+					<Panel class="hello-icon icon-me" hittest="false" />
+					<Label id="hello_t2" class="hello-text" text="{s:hello_t2}" hittest="false" />
+				</Panel>
+				<Panel class="hello-row" hittest="false">
+					<Panel class="hello-icon icon-guns" hittest="false" />
+					<Label id="hello_t3" class="hello-text" text="{s:hello_t3}" hittest="false" />
+				</Panel>
 			</Panel>
 		</Panel>
-		<!-- A menü (!menu): kattintható. -->
+		<!-- A menü (!menu): kattintható. A chat, az élet és a lőszer fölött fér el. -->
 		<Panel id="menu" class="menu" hittest="true">
-			<Panel class="menu-box" hittest="true">
-				<Panel class="menu-nav" hittest="false">
-					<Panel class="menu-brand" hittest="false">
-						<Panel class="mark" hittest="false" />
-						<Label id="nav_brand" class="menu-brand-text" text="{s:nav_brand}" hittest="false" />
-					</Panel>
-					<Button id="nav_guns" class="nav-button">
-						<Panel class="nav-icon nav-icon-guns" hittest="false" />
-						<Label id="nav_guns_t" class="nav-text" text="{s:nav_guns_t}" hittest="false" />
+			<Panel class="menu-box" hittest="false">
+				<Panel class="menu-tabs" hittest="false">
+					<Panel class="menu-brand" hittest="false" />
+					<Button id="nav_guns" class="tab">
+						<Panel class="plate tab-plate" hittest="false" />
+						<Panel class="tab-body" hittest="false">
+							<Panel class="tab-icon icon-guns" hittest="false" />
+							<Label id="nav_guns_t" class="tab-text" text="{s:nav_guns_t}" hittest="false" />
+						</Panel>
 					</Button>
-					<Button id="nav_skins" class="nav-button">
-						<Panel class="nav-icon nav-icon-skins" hittest="false" />
-						<Label id="nav_skins_t" class="nav-text" text="{s:nav_skins_t}" hittest="false" />
+					<Button id="nav_skins" class="tab">
+						<Panel class="plate tab-plate" hittest="false" />
+						<Panel class="tab-body" hittest="false">
+							<Panel class="tab-icon icon-skins" hittest="false" />
+							<Label id="nav_skins_t" class="tab-text" text="{s:nav_skins_t}" hittest="false" />
+						</Panel>
 					</Button>
-					<Button id="nav_duel" class="nav-button">
-						<Panel class="nav-icon nav-icon-duel" hittest="false" />
-						<Label id="nav_duel_t" class="nav-text" text="{s:nav_duel_t}" hittest="false" />
+					<Button id="nav_duel" class="tab">
+						<Panel class="plate tab-plate" hittest="false" />
+						<Panel class="tab-body" hittest="false">
+							<Panel class="tab-icon icon-duel" hittest="false" />
+							<Label id="nav_duel_t" class="tab-text" text="{s:nav_duel_t}" hittest="false" />
+						</Panel>
 					</Button>
-					<Button id="nav_me" class="nav-button">
-						<Panel class="nav-icon nav-icon-me" hittest="false" />
-						<Label id="nav_me_t" class="nav-text" text="{s:nav_me_t}" hittest="false" />
+					<Button id="nav_me" class="tab">
+						<Panel class="plate tab-plate" hittest="false" />
+						<Panel class="tab-body" hittest="false">
+							<Panel class="tab-icon icon-me" hittest="false" />
+							<Label id="nav_me_t" class="tab-text" text="{s:nav_me_t}" hittest="false" />
+						</Panel>
 					</Button>
-					<Button id="nav_help" class="nav-button">
-						<Panel class="nav-icon nav-icon-help" hittest="false" />
-						<Label id="nav_help_t" class="nav-text" text="{s:nav_help_t}" hittest="false" />
+					<Button id="nav_help" class="tab">
+						<Panel class="plate tab-plate" hittest="false" />
+						<Panel class="tab-body" hittest="false">
+							<Panel class="tab-icon icon-help" hittest="false" />
+							<Label id="nav_help_t" class="tab-text" text="{s:nav_help_t}" hittest="false" />
+						</Panel>
 					</Button>
-					<Panel class="menu-nav-foot" hittest="false">
-						<Button id="nav_pause" class="nav-button nav-quiet">
-							<Panel id="nav_pause_i" class="nav-icon" hittest="false" />
-							<Label id="nav_pause_t" class="nav-text" text="{s:nav_pause_t}" hittest="false" />
-						</Button>
-						<Button id="nav_close" class="nav-button nav-close">
-							<Label id="nav_close_t" class="nav-close-text" text="{s:nav_close_t}" hittest="false" />
-						</Button>
-					</Panel>
+					<Button id="nav_pause" class="tab">
+						<Panel class="plate tab-plate" hittest="false" />
+						<Panel class="tab-body" hittest="false">
+							<Panel id="nav_pause_i" class="tab-icon" hittest="false" />
+							<Label id="nav_pause_t" class="tab-text" text="{s:nav_pause_t}" hittest="false" />
+						</Panel>
+					</Button>
+					<Button id="nav_close" class="tab tab-close">
+						<Panel class="plate tab-plate" hittest="false" />
+						<Panel class="tab-body" hittest="false">
+							<Panel class="tab-icon icon-close" hittest="false" />
+							<Label id="nav_close_t" class="tab-text" text="{s:nav_close_t}" hittest="false" />
+						</Panel>
+					</Button>
 				</Panel>
-				<Panel class="menu-main" hittest="false">
-					<Label id="page_title" class="page-title" text="{s:page_title}" hittest="false" />
-					<Label id="page_sub" class="page-sub" text="{s:page_sub}" hittest="false" />
+				<Panel class="menu-main" hittest="true">
+					<Panel class="plate menu-body-plate" hittest="false" />
+					<Panel class="page-head" hittest="false">
+						<Button id="page_back" class="button button-small button-back">
+							<Panel class="plate button-small-plate" hittest="false" />
+							<Panel class="button-icon icon-prev" hittest="false" />
+						</Button>
+						<Label id="page_title" class="page-title" text="{s:page_title}" hittest="false" />
+						<Label id="page_sub" class="page-sub" text="{s:page_sub}" hittest="false" />
+						<Panel id="pager" class="pager" hittest="false">
+							<Button id="page_prev" class="button button-small">
+								<Panel class="plate button-small-plate" hittest="false" />
+								<Panel class="button-icon icon-prev" hittest="false" />
+							</Button>
+							<Label id="page_no" class="pager-no" text="{s:page_no}" hittest="false" />
+							<Button id="page_next" class="button button-small">
+								<Panel class="plate button-small-plate" hittest="false" />
+								<Panel class="button-icon icon-next" hittest="false" />
+							</Button>
+						</Panel>
+						<Button id="act_2" class="button button-wide">
+							<Panel class="plate button-wide-plate" hittest="false" />
+							<Label id="act_2_t" class="button-text" text="{s:act_2_t}" hittest="false" />
+						</Button>
+						<Button id="act_1" class="button button-wide button-main">
+							<Panel class="plate button-wide-plate" hittest="false" />
+							<Label id="act_1_t" class="button-text" text="{s:act_1_t}" hittest="false" />
+						</Button>
+					</Panel>
 					<Panel id="tiles" class="page" hittest="false">
 						<Panel id="group_1" class="group" hittest="false">
 							<Label id="group_1_t" class="group-title" text="{s:group_1_t}" hittest="false" />
-							<Panel class="group-row" hittest="false">
-								<Button id="tile_1" class="tile">
-									<Panel id="tile_1_i" class="tile-icon" hittest="false" />
-									<Label id="tile_1_t" class="tile-text" text="{s:tile_1_t}" hittest="false" />
-								</Button>
-								<Button id="tile_2" class="tile">
-									<Panel id="tile_2_i" class="tile-icon" hittest="false" />
-									<Label id="tile_2_t" class="tile-text" text="{s:tile_2_t}" hittest="false" />
-								</Button>
-								<Button id="tile_3" class="tile">
-									<Panel id="tile_3_i" class="tile-icon" hittest="false" />
-									<Label id="tile_3_t" class="tile-text" text="{s:tile_3_t}" hittest="false" />
-								</Button>
-								<Button id="tile_4" class="tile">
-									<Panel id="tile_4_i" class="tile-icon" hittest="false" />
-									<Label id="tile_4_t" class="tile-text" text="{s:tile_4_t}" hittest="false" />
-								</Button>
-								<Button id="tile_5" class="tile">
-									<Panel id="tile_5_i" class="tile-icon" hittest="false" />
-									<Label id="tile_5_t" class="tile-text" text="{s:tile_5_t}" hittest="false" />
-								</Button>
-								<Button id="tile_6" class="tile">
-									<Panel id="tile_6_i" class="tile-icon" hittest="false" />
-									<Label id="tile_6_t" class="tile-text" text="{s:tile_6_t}" hittest="false" />
-								</Button>
-							</Panel>
+							<Button id="tile_1" class="tile">
+								<Panel class="plate tile-off" hittest="false" />
+								<Panel class="plate tile-link" hittest="false" />
+								<Panel class="plate tile-on" hittest="false" />
+								<Panel class="plate tile-hover" hittest="false" />
+								<Panel id="tile_1_i" class="tile-icon" hittest="false" />
+								<Label id="tile_1_t" class="tile-text" text="{s:tile_1_t}" hittest="false" />
+							</Button>
+							<Button id="tile_2" class="tile">
+								<Panel class="plate tile-off" hittest="false" />
+								<Panel class="plate tile-link" hittest="false" />
+								<Panel class="plate tile-on" hittest="false" />
+								<Panel class="plate tile-hover" hittest="false" />
+								<Panel id="tile_2_i" class="tile-icon" hittest="false" />
+								<Label id="tile_2_t" class="tile-text" text="{s:tile_2_t}" hittest="false" />
+							</Button>
+							<Button id="tile_3" class="tile">
+								<Panel class="plate tile-off" hittest="false" />
+								<Panel class="plate tile-link" hittest="false" />
+								<Panel class="plate tile-on" hittest="false" />
+								<Panel class="plate tile-hover" hittest="false" />
+								<Panel id="tile_3_i" class="tile-icon" hittest="false" />
+								<Label id="tile_3_t" class="tile-text" text="{s:tile_3_t}" hittest="false" />
+							</Button>
+							<Button id="tile_4" class="tile">
+								<Panel class="plate tile-off" hittest="false" />
+								<Panel class="plate tile-link" hittest="false" />
+								<Panel class="plate tile-on" hittest="false" />
+								<Panel class="plate tile-hover" hittest="false" />
+								<Panel id="tile_4_i" class="tile-icon" hittest="false" />
+								<Label id="tile_4_t" class="tile-text" text="{s:tile_4_t}" hittest="false" />
+							</Button>
+							<Button id="tile_5" class="tile">
+								<Panel class="plate tile-off" hittest="false" />
+								<Panel class="plate tile-link" hittest="false" />
+								<Panel class="plate tile-on" hittest="false" />
+								<Panel class="plate tile-hover" hittest="false" />
+								<Panel id="tile_5_i" class="tile-icon" hittest="false" />
+								<Label id="tile_5_t" class="tile-text" text="{s:tile_5_t}" hittest="false" />
+							</Button>
+							<Button id="tile_6" class="tile">
+								<Panel class="plate tile-off" hittest="false" />
+								<Panel class="plate tile-link" hittest="false" />
+								<Panel class="plate tile-on" hittest="false" />
+								<Panel class="plate tile-hover" hittest="false" />
+								<Panel id="tile_6_i" class="tile-icon" hittest="false" />
+								<Label id="tile_6_t" class="tile-text" text="{s:tile_6_t}" hittest="false" />
+							</Button>
 						</Panel>
 						<Panel id="group_2" class="group" hittest="false">
 							<Label id="group_2_t" class="group-title" text="{s:group_2_t}" hittest="false" />
-							<Panel class="group-row" hittest="false">
-								<Button id="tile_7" class="tile">
-									<Panel id="tile_7_i" class="tile-icon" hittest="false" />
-									<Label id="tile_7_t" class="tile-text" text="{s:tile_7_t}" hittest="false" />
-								</Button>
-								<Button id="tile_8" class="tile">
-									<Panel id="tile_8_i" class="tile-icon" hittest="false" />
-									<Label id="tile_8_t" class="tile-text" text="{s:tile_8_t}" hittest="false" />
-								</Button>
-								<Button id="tile_9" class="tile">
-									<Panel id="tile_9_i" class="tile-icon" hittest="false" />
-									<Label id="tile_9_t" class="tile-text" text="{s:tile_9_t}" hittest="false" />
-								</Button>
-								<Button id="tile_10" class="tile">
-									<Panel id="tile_10_i" class="tile-icon" hittest="false" />
-									<Label id="tile_10_t" class="tile-text" text="{s:tile_10_t}" hittest="false" />
-								</Button>
-								<Button id="tile_11" class="tile">
-									<Panel id="tile_11_i" class="tile-icon" hittest="false" />
-									<Label id="tile_11_t" class="tile-text" text="{s:tile_11_t}" hittest="false" />
-								</Button>
-								<Button id="tile_12" class="tile">
-									<Panel id="tile_12_i" class="tile-icon" hittest="false" />
-									<Label id="tile_12_t" class="tile-text" text="{s:tile_12_t}" hittest="false" />
-								</Button>
-							</Panel>
+							<Button id="tile_7" class="tile">
+								<Panel class="plate tile-off" hittest="false" />
+								<Panel class="plate tile-link" hittest="false" />
+								<Panel class="plate tile-on" hittest="false" />
+								<Panel class="plate tile-hover" hittest="false" />
+								<Panel id="tile_7_i" class="tile-icon" hittest="false" />
+								<Label id="tile_7_t" class="tile-text" text="{s:tile_7_t}" hittest="false" />
+							</Button>
+							<Button id="tile_8" class="tile">
+								<Panel class="plate tile-off" hittest="false" />
+								<Panel class="plate tile-link" hittest="false" />
+								<Panel class="plate tile-on" hittest="false" />
+								<Panel class="plate tile-hover" hittest="false" />
+								<Panel id="tile_8_i" class="tile-icon" hittest="false" />
+								<Label id="tile_8_t" class="tile-text" text="{s:tile_8_t}" hittest="false" />
+							</Button>
+							<Button id="tile_9" class="tile">
+								<Panel class="plate tile-off" hittest="false" />
+								<Panel class="plate tile-link" hittest="false" />
+								<Panel class="plate tile-on" hittest="false" />
+								<Panel class="plate tile-hover" hittest="false" />
+								<Panel id="tile_9_i" class="tile-icon" hittest="false" />
+								<Label id="tile_9_t" class="tile-text" text="{s:tile_9_t}" hittest="false" />
+							</Button>
+							<Button id="tile_10" class="tile">
+								<Panel class="plate tile-off" hittest="false" />
+								<Panel class="plate tile-link" hittest="false" />
+								<Panel class="plate tile-on" hittest="false" />
+								<Panel class="plate tile-hover" hittest="false" />
+								<Panel id="tile_10_i" class="tile-icon" hittest="false" />
+								<Label id="tile_10_t" class="tile-text" text="{s:tile_10_t}" hittest="false" />
+							</Button>
+							<Button id="tile_11" class="tile">
+								<Panel class="plate tile-off" hittest="false" />
+								<Panel class="plate tile-link" hittest="false" />
+								<Panel class="plate tile-on" hittest="false" />
+								<Panel class="plate tile-hover" hittest="false" />
+								<Panel id="tile_11_i" class="tile-icon" hittest="false" />
+								<Label id="tile_11_t" class="tile-text" text="{s:tile_11_t}" hittest="false" />
+							</Button>
+							<Button id="tile_12" class="tile">
+								<Panel class="plate tile-off" hittest="false" />
+								<Panel class="plate tile-link" hittest="false" />
+								<Panel class="plate tile-on" hittest="false" />
+								<Panel class="plate tile-hover" hittest="false" />
+								<Panel id="tile_12_i" class="tile-icon" hittest="false" />
+								<Label id="tile_12_t" class="tile-text" text="{s:tile_12_t}" hittest="false" />
+							</Button>
 						</Panel>
 						<Panel id="group_3" class="group" hittest="false">
 							<Label id="group_3_t" class="group-title" text="{s:group_3_t}" hittest="false" />
-							<Panel class="group-row" hittest="false">
-								<Button id="tile_13" class="tile">
-									<Panel id="tile_13_i" class="tile-icon" hittest="false" />
-									<Label id="tile_13_t" class="tile-text" text="{s:tile_13_t}" hittest="false" />
-								</Button>
-								<Button id="tile_14" class="tile">
-									<Panel id="tile_14_i" class="tile-icon" hittest="false" />
-									<Label id="tile_14_t" class="tile-text" text="{s:tile_14_t}" hittest="false" />
-								</Button>
-								<Button id="tile_15" class="tile">
-									<Panel id="tile_15_i" class="tile-icon" hittest="false" />
-									<Label id="tile_15_t" class="tile-text" text="{s:tile_15_t}" hittest="false" />
-								</Button>
-								<Button id="tile_16" class="tile">
-									<Panel id="tile_16_i" class="tile-icon" hittest="false" />
-									<Label id="tile_16_t" class="tile-text" text="{s:tile_16_t}" hittest="false" />
-								</Button>
-								<Button id="tile_17" class="tile">
-									<Panel id="tile_17_i" class="tile-icon" hittest="false" />
-									<Label id="tile_17_t" class="tile-text" text="{s:tile_17_t}" hittest="false" />
-								</Button>
-								<Button id="tile_18" class="tile">
-									<Panel id="tile_18_i" class="tile-icon" hittest="false" />
-									<Label id="tile_18_t" class="tile-text" text="{s:tile_18_t}" hittest="false" />
-								</Button>
-							</Panel>
+							<Button id="tile_13" class="tile">
+								<Panel class="plate tile-off" hittest="false" />
+								<Panel class="plate tile-link" hittest="false" />
+								<Panel class="plate tile-on" hittest="false" />
+								<Panel class="plate tile-hover" hittest="false" />
+								<Panel id="tile_13_i" class="tile-icon" hittest="false" />
+								<Label id="tile_13_t" class="tile-text" text="{s:tile_13_t}" hittest="false" />
+							</Button>
+							<Button id="tile_14" class="tile">
+								<Panel class="plate tile-off" hittest="false" />
+								<Panel class="plate tile-link" hittest="false" />
+								<Panel class="plate tile-on" hittest="false" />
+								<Panel class="plate tile-hover" hittest="false" />
+								<Panel id="tile_14_i" class="tile-icon" hittest="false" />
+								<Label id="tile_14_t" class="tile-text" text="{s:tile_14_t}" hittest="false" />
+							</Button>
+							<Button id="tile_15" class="tile">
+								<Panel class="plate tile-off" hittest="false" />
+								<Panel class="plate tile-link" hittest="false" />
+								<Panel class="plate tile-on" hittest="false" />
+								<Panel class="plate tile-hover" hittest="false" />
+								<Panel id="tile_15_i" class="tile-icon" hittest="false" />
+								<Label id="tile_15_t" class="tile-text" text="{s:tile_15_t}" hittest="false" />
+							</Button>
+							<Button id="tile_16" class="tile">
+								<Panel class="plate tile-off" hittest="false" />
+								<Panel class="plate tile-link" hittest="false" />
+								<Panel class="plate tile-on" hittest="false" />
+								<Panel class="plate tile-hover" hittest="false" />
+								<Panel id="tile_16_i" class="tile-icon" hittest="false" />
+								<Label id="tile_16_t" class="tile-text" text="{s:tile_16_t}" hittest="false" />
+							</Button>
+							<Button id="tile_17" class="tile">
+								<Panel class="plate tile-off" hittest="false" />
+								<Panel class="plate tile-link" hittest="false" />
+								<Panel class="plate tile-on" hittest="false" />
+								<Panel class="plate tile-hover" hittest="false" />
+								<Panel id="tile_17_i" class="tile-icon" hittest="false" />
+								<Label id="tile_17_t" class="tile-text" text="{s:tile_17_t}" hittest="false" />
+							</Button>
+							<Button id="tile_18" class="tile">
+								<Panel class="plate tile-off" hittest="false" />
+								<Panel class="plate tile-link" hittest="false" />
+								<Panel class="plate tile-on" hittest="false" />
+								<Panel class="plate tile-hover" hittest="false" />
+								<Panel id="tile_18_i" class="tile-icon" hittest="false" />
+								<Label id="tile_18_t" class="tile-text" text="{s:tile_18_t}" hittest="false" />
+							</Button>
 						</Panel>
 					</Panel>
 					<Panel id="rows" class="page" hittest="false">
-						<Panel class="rows-cols" hittest="false">
-							<Panel class="rows-col" hittest="false">
-								<Button id="row_1" class="row">
+						<Panel class="rows-col" hittest="false">
+							<Button id="row_1" class="row">
+								<Panel class="plate row-plate" hittest="false" />
+								<Panel class="plate row-on" hittest="false" />
+								<Panel class="plate row-hover" hittest="false" />
+								<Panel class="row-body" hittest="false">
+									<Panel id="row_1_i" class="row-badge" hittest="false" />
 									<Label id="row_1_t" class="row-text" text="{s:row_1_t}" hittest="false" />
 									<Label id="row_1_s" class="row-side" text="{s:row_1_s}" hittest="false" />
-								</Button>
-								<Button id="row_2" class="row">
+								</Panel>
+							</Button>
+							<Button id="row_2" class="row">
+								<Panel class="plate row-plate" hittest="false" />
+								<Panel class="plate row-on" hittest="false" />
+								<Panel class="plate row-hover" hittest="false" />
+								<Panel class="row-body" hittest="false">
+									<Panel id="row_2_i" class="row-badge" hittest="false" />
 									<Label id="row_2_t" class="row-text" text="{s:row_2_t}" hittest="false" />
 									<Label id="row_2_s" class="row-side" text="{s:row_2_s}" hittest="false" />
-								</Button>
-								<Button id="row_3" class="row">
+								</Panel>
+							</Button>
+							<Button id="row_3" class="row">
+								<Panel class="plate row-plate" hittest="false" />
+								<Panel class="plate row-on" hittest="false" />
+								<Panel class="plate row-hover" hittest="false" />
+								<Panel class="row-body" hittest="false">
+									<Panel id="row_3_i" class="row-badge" hittest="false" />
 									<Label id="row_3_t" class="row-text" text="{s:row_3_t}" hittest="false" />
 									<Label id="row_3_s" class="row-side" text="{s:row_3_s}" hittest="false" />
-								</Button>
-								<Button id="row_4" class="row">
+								</Panel>
+							</Button>
+							<Button id="row_4" class="row">
+								<Panel class="plate row-plate" hittest="false" />
+								<Panel class="plate row-on" hittest="false" />
+								<Panel class="plate row-hover" hittest="false" />
+								<Panel class="row-body" hittest="false">
+									<Panel id="row_4_i" class="row-badge" hittest="false" />
 									<Label id="row_4_t" class="row-text" text="{s:row_4_t}" hittest="false" />
 									<Label id="row_4_s" class="row-side" text="{s:row_4_s}" hittest="false" />
-								</Button>
-								<Button id="row_5" class="row">
+								</Panel>
+							</Button>
+							<Button id="row_5" class="row">
+								<Panel class="plate row-plate" hittest="false" />
+								<Panel class="plate row-on" hittest="false" />
+								<Panel class="plate row-hover" hittest="false" />
+								<Panel class="row-body" hittest="false">
+									<Panel id="row_5_i" class="row-badge" hittest="false" />
 									<Label id="row_5_t" class="row-text" text="{s:row_5_t}" hittest="false" />
 									<Label id="row_5_s" class="row-side" text="{s:row_5_s}" hittest="false" />
-								</Button>
-								<Button id="row_6" class="row">
+								</Panel>
+							</Button>
+							<Button id="row_6" class="row">
+								<Panel class="plate row-plate" hittest="false" />
+								<Panel class="plate row-on" hittest="false" />
+								<Panel class="plate row-hover" hittest="false" />
+								<Panel class="row-body" hittest="false">
+									<Panel id="row_6_i" class="row-badge" hittest="false" />
 									<Label id="row_6_t" class="row-text" text="{s:row_6_t}" hittest="false" />
 									<Label id="row_6_s" class="row-side" text="{s:row_6_s}" hittest="false" />
-								</Button>
-							</Panel>
-							<Panel class="rows-col" hittest="false">
-								<Button id="row_7" class="row">
+								</Panel>
+							</Button>
+						</Panel>
+						<Panel class="rows-col" hittest="false">
+							<Button id="row_7" class="row">
+								<Panel class="plate row-plate" hittest="false" />
+								<Panel class="plate row-on" hittest="false" />
+								<Panel class="plate row-hover" hittest="false" />
+								<Panel class="row-body" hittest="false">
+									<Panel id="row_7_i" class="row-badge" hittest="false" />
 									<Label id="row_7_t" class="row-text" text="{s:row_7_t}" hittest="false" />
 									<Label id="row_7_s" class="row-side" text="{s:row_7_s}" hittest="false" />
-								</Button>
-								<Button id="row_8" class="row">
+								</Panel>
+							</Button>
+							<Button id="row_8" class="row">
+								<Panel class="plate row-plate" hittest="false" />
+								<Panel class="plate row-on" hittest="false" />
+								<Panel class="plate row-hover" hittest="false" />
+								<Panel class="row-body" hittest="false">
+									<Panel id="row_8_i" class="row-badge" hittest="false" />
 									<Label id="row_8_t" class="row-text" text="{s:row_8_t}" hittest="false" />
 									<Label id="row_8_s" class="row-side" text="{s:row_8_s}" hittest="false" />
-								</Button>
-								<Button id="row_9" class="row">
+								</Panel>
+							</Button>
+							<Button id="row_9" class="row">
+								<Panel class="plate row-plate" hittest="false" />
+								<Panel class="plate row-on" hittest="false" />
+								<Panel class="plate row-hover" hittest="false" />
+								<Panel class="row-body" hittest="false">
+									<Panel id="row_9_i" class="row-badge" hittest="false" />
 									<Label id="row_9_t" class="row-text" text="{s:row_9_t}" hittest="false" />
 									<Label id="row_9_s" class="row-side" text="{s:row_9_s}" hittest="false" />
-								</Button>
-								<Button id="row_10" class="row">
+								</Panel>
+							</Button>
+							<Button id="row_10" class="row">
+								<Panel class="plate row-plate" hittest="false" />
+								<Panel class="plate row-on" hittest="false" />
+								<Panel class="plate row-hover" hittest="false" />
+								<Panel class="row-body" hittest="false">
+									<Panel id="row_10_i" class="row-badge" hittest="false" />
 									<Label id="row_10_t" class="row-text" text="{s:row_10_t}" hittest="false" />
 									<Label id="row_10_s" class="row-side" text="{s:row_10_s}" hittest="false" />
-								</Button>
-								<Button id="row_11" class="row">
+								</Panel>
+							</Button>
+							<Button id="row_11" class="row">
+								<Panel class="plate row-plate" hittest="false" />
+								<Panel class="plate row-on" hittest="false" />
+								<Panel class="plate row-hover" hittest="false" />
+								<Panel class="row-body" hittest="false">
+									<Panel id="row_11_i" class="row-badge" hittest="false" />
 									<Label id="row_11_t" class="row-text" text="{s:row_11_t}" hittest="false" />
 									<Label id="row_11_s" class="row-side" text="{s:row_11_s}" hittest="false" />
-								</Button>
-								<Button id="row_12" class="row">
+								</Panel>
+							</Button>
+							<Button id="row_12" class="row">
+								<Panel class="plate row-plate" hittest="false" />
+								<Panel class="plate row-on" hittest="false" />
+								<Panel class="plate row-hover" hittest="false" />
+								<Panel class="row-body" hittest="false">
+									<Panel id="row_12_i" class="row-badge" hittest="false" />
 									<Label id="row_12_t" class="row-text" text="{s:row_12_t}" hittest="false" />
 									<Label id="row_12_s" class="row-side" text="{s:row_12_s}" hittest="false" />
-								</Button>
-							</Panel>
+								</Panel>
+							</Button>
 						</Panel>
 						<Label id="rows_empty" class="rows-empty" text="{s:rows_empty}" hittest="false" />
 					</Panel>
 					<Panel id="me" class="page" hittest="false">
-						<Panel class="me-head" hittest="false">
-							<Panel id="me_badge" class="me-badge" hittest="false" />
-							<Panel class="me-names" hittest="false">
-								<Label id="me_rank" class="me-rank" text="{s:me_rank}" hittest="false" />
-								<Label id="me_next" class="me-next" text="{s:me_next}" hittest="false" />
+						<Panel id="me_badge" class="me-badge" hittest="false" />
+						<Panel class="me-body" hittest="false">
+							<Label id="me_rank" class="me-rank" text="{s:me_rank}" hittest="false" />
+							<Panel class="me-numbers" hittest="false">
+								<Label id="me_elo" class="me-num" text="{s:me_elo}" hittest="false" />
+								<Label id="me_elo_l" class="me-unit" text="{s:me_elo_l}" hittest="false" />
+								<Label id="me_place" class="me-num me-num-second" text="{s:me_place}" hittest="false" />
+								<Label id="me_place_l" class="me-unit" text="{s:me_place_l}" hittest="false" />
 							</Panel>
-						</Panel>
-						<Panel class="me-stats" hittest="false">
-							<Panel class="stat" hittest="false">
-								<Label id="me_elo" class="stat-num" text="{s:me_elo}" hittest="false" />
-								<Label id="me_elo_l" class="stat-label" text="{s:me_elo_l}" hittest="false" />
+							<Panel class="me-road" hittest="false">
+								<Panel class="track track-large" hittest="false">
+									<Panel class="track-base track-large-image" hittest="false" />
+									<Panel id="me_fill" class="track-fill track-large-image" hittest="false" />
+								</Panel>
+								<Panel id="me_goal" class="me-goal" hittest="false" />
 							</Panel>
-							<Panel class="stat" hittest="false">
-								<Label id="me_place" class="stat-num" text="{s:me_place}" hittest="false" />
-								<Label id="me_place_l" class="stat-label" text="{s:me_place_l}" hittest="false" />
-							</Panel>
-							<Panel class="stat" hittest="false">
-								<Label id="me_wins" class="stat-num" text="{s:me_wins}" hittest="false" />
-								<Label id="me_wins_l" class="stat-label" text="{s:me_wins_l}" hittest="false" />
-							</Panel>
-							<Panel class="stat" hittest="false">
-								<Label id="me_rate" class="stat-num" text="{s:me_rate}" hittest="false" />
-								<Label id="me_rate_l" class="stat-label" text="{s:me_rate_l}" hittest="false" />
-							</Panel>
+							<Label id="me_next" class="me-next" text="{s:me_next}" hittest="false" />
 						</Panel>
 						<Label id="me_foot" class="me-foot" text="{s:me_foot}" hittest="false" />
 					</Panel>
 					<Panel id="help" class="page" hittest="false">
-						<Panel id="help_1" class="help-row" hittest="false">
-							<Label id="help_1_c" class="help-cmd" text="{s:help_1_c}" hittest="false" />
-							<Label id="help_1_t" class="help-text" text="{s:help_1_t}" hittest="false" />
+						<Panel class="rows-col" hittest="false">
+							<Panel id="help_1" class="help-row" hittest="false">
+								<Panel class="plate help-plate" hittest="false" />
+								<Panel class="help-body" hittest="false">
+									<Label id="help_1_c" class="help-cmd" text="{s:help_1_c}" hittest="false" />
+									<Label id="help_1_t" class="help-text" text="{s:help_1_t}" hittest="false" />
+								</Panel>
+							</Panel>
+							<Panel id="help_2" class="help-row" hittest="false">
+								<Panel class="plate help-plate" hittest="false" />
+								<Panel class="help-body" hittest="false">
+									<Label id="help_2_c" class="help-cmd" text="{s:help_2_c}" hittest="false" />
+									<Label id="help_2_t" class="help-text" text="{s:help_2_t}" hittest="false" />
+								</Panel>
+							</Panel>
+							<Panel id="help_3" class="help-row" hittest="false">
+								<Panel class="plate help-plate" hittest="false" />
+								<Panel class="help-body" hittest="false">
+									<Label id="help_3_c" class="help-cmd" text="{s:help_3_c}" hittest="false" />
+									<Label id="help_3_t" class="help-text" text="{s:help_3_t}" hittest="false" />
+								</Panel>
+							</Panel>
+							<Panel id="help_4" class="help-row" hittest="false">
+								<Panel class="plate help-plate" hittest="false" />
+								<Panel class="help-body" hittest="false">
+									<Label id="help_4_c" class="help-cmd" text="{s:help_4_c}" hittest="false" />
+									<Label id="help_4_t" class="help-text" text="{s:help_4_t}" hittest="false" />
+								</Panel>
+							</Panel>
 						</Panel>
-						<Panel id="help_2" class="help-row" hittest="false">
-							<Label id="help_2_c" class="help-cmd" text="{s:help_2_c}" hittest="false" />
-							<Label id="help_2_t" class="help-text" text="{s:help_2_t}" hittest="false" />
-						</Panel>
-						<Panel id="help_3" class="help-row" hittest="false">
-							<Label id="help_3_c" class="help-cmd" text="{s:help_3_c}" hittest="false" />
-							<Label id="help_3_t" class="help-text" text="{s:help_3_t}" hittest="false" />
-						</Panel>
-						<Panel id="help_4" class="help-row" hittest="false">
-							<Label id="help_4_c" class="help-cmd" text="{s:help_4_c}" hittest="false" />
-							<Label id="help_4_t" class="help-text" text="{s:help_4_t}" hittest="false" />
-						</Panel>
-						<Panel id="help_5" class="help-row" hittest="false">
-							<Label id="help_5_c" class="help-cmd" text="{s:help_5_c}" hittest="false" />
-							<Label id="help_5_t" class="help-text" text="{s:help_5_t}" hittest="false" />
-						</Panel>
-						<Panel id="help_6" class="help-row" hittest="false">
-							<Label id="help_6_c" class="help-cmd" text="{s:help_6_c}" hittest="false" />
-							<Label id="help_6_t" class="help-text" text="{s:help_6_t}" hittest="false" />
-						</Panel>
-						<Panel id="help_7" class="help-row" hittest="false">
-							<Label id="help_7_c" class="help-cmd" text="{s:help_7_c}" hittest="false" />
-							<Label id="help_7_t" class="help-text" text="{s:help_7_t}" hittest="false" />
-						</Panel>
-						<Panel id="help_8" class="help-row" hittest="false">
-							<Label id="help_8_c" class="help-cmd" text="{s:help_8_c}" hittest="false" />
-							<Label id="help_8_t" class="help-text" text="{s:help_8_t}" hittest="false" />
-						</Panel>
-					</Panel>
-					<Panel class="menu-foot" hittest="false">
-						<Button id="act_1" class="act act-main">
-							<Label id="act_1_t" class="act-text" text="{s:act_1_t}" hittest="false" />
-						</Button>
-						<Button id="act_2" class="act">
-							<Label id="act_2_t" class="act-text" text="{s:act_2_t}" hittest="false" />
-						</Button>
-						<Panel id="pager" class="pager" hittest="false">
-							<Button id="page_prev" class="pager-button">
-								<Panel class="pager-arrow pager-arrow-prev" hittest="false" />
-							</Button>
-							<Label id="page_no" class="pager-no" text="{s:page_no}" hittest="false" />
-							<Button id="page_next" class="pager-button">
-								<Panel class="pager-arrow pager-arrow-next" hittest="false" />
-							</Button>
+						<Panel class="rows-col" hittest="false">
+							<Panel id="help_5" class="help-row" hittest="false">
+								<Panel class="plate help-plate" hittest="false" />
+								<Panel class="help-body" hittest="false">
+									<Label id="help_5_c" class="help-cmd" text="{s:help_5_c}" hittest="false" />
+									<Label id="help_5_t" class="help-text" text="{s:help_5_t}" hittest="false" />
+								</Panel>
+							</Panel>
+							<Panel id="help_6" class="help-row" hittest="false">
+								<Panel class="plate help-plate" hittest="false" />
+								<Panel class="help-body" hittest="false">
+									<Label id="help_6_c" class="help-cmd" text="{s:help_6_c}" hittest="false" />
+									<Label id="help_6_t" class="help-text" text="{s:help_6_t}" hittest="false" />
+								</Panel>
+							</Panel>
+							<Panel id="help_7" class="help-row" hittest="false">
+								<Panel class="plate help-plate" hittest="false" />
+								<Panel class="help-body" hittest="false">
+									<Label id="help_7_c" class="help-cmd" text="{s:help_7_c}" hittest="false" />
+									<Label id="help_7_t" class="help-text" text="{s:help_7_t}" hittest="false" />
+								</Panel>
+							</Panel>
+							<Panel id="help_8" class="help-row" hittest="false">
+								<Panel class="plate help-plate" hittest="false" />
+								<Panel class="help-body" hittest="false">
+									<Label id="help_8_c" class="help-cmd" text="{s:help_8_c}" hittest="false" />
+									<Label id="help_8_t" class="help-text" text="{s:help_8_t}" hittest="false" />
+								</Panel>
+							</Panel>
 						</Panel>
 					</Panel>
 				</Panel>

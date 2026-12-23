@@ -1170,6 +1170,7 @@ write_addon_configs() {
   # MaxMapExtensions 0). Közben a CS2HUN plugin megállítja az arénát (Arena/InstantArena.cs, CheckMapTime).
   # A pálya végi szavazásban a „Maradjon” sor is egy hely a MapsToShow-ból: ezért eggyel több (különben egy pálya kimaradt).
   # A kattintható (panorámás) menü legfeljebb 10 sort rajzol: 9 pálya + „Maradjon”, a többi !nominate-tel jöhet be.
+  # HideHudAfterVote false: aki szavazott, az is látja, hogyan áll a szavazás (az egerét a CS2HUN plugin felszabadítja).
   # A szavazás vége után a váltás (2026-12-10, a tulajdonos: „30 másodperc után egyből dobja is be őket a választott
   # pályára”): a RockTheVote 3 mp-cel később vált (ennyi idő alatt mindenki látja, melyik pálya nyert); az !rtv után eddig
   # ez elé jött még 5 mp (Rtv.MapChangeDelay, gyárilag 5): most 0, és nem a kör végén (a saját aréna köre nem ér véget).
@@ -1186,6 +1187,7 @@ write_addon_configs() {
     | if $panorama == "" then . else
         .EndOfMapVote.MenuType = "panorama" | .EndOfMapVote.MapsToShow = ([$shown + 1, 10] | min)
         | .Rtv.MapsToShow = ([$shown, 10] | min)
+        | .General.HideHudAfterVote = false
         | .PanoramaMenu = {AddonName: $vp[0].Layout, EnableClickVoting: true, MapVoteMenuPosition: $vp[0].Position}
       end' \
     > "${WORK}/rtv.ours.json"

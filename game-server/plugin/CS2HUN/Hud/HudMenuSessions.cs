@@ -174,7 +174,7 @@ public sealed partial class CS2HUNPlugin
     {
         if (seat.Menu is not { } menu) return;
         var screen = HudScreenOf(player, menu);
-        if (menu.Notice != null) screen = screen with { Sub = menu.Notice };
+        if (menu.Notice != null) screen = screen with { Sub = menu.Notice, Ask = true };
         var view = HudMenu.Render(HudLine, screen, menu.PageIndex);
         menu.Clicks = view.Clicks;
         menu.PageIndex = view.PageIndex;
@@ -195,18 +195,18 @@ public sealed partial class CS2HUNPlugin
                     _hudSkins.TryGetValue((id, menu.Defindex), out var paint) ? paint : WeaponPaintsBridge.SkinOf(player.Slot, menu.Defindex), paused);
             case HudPage.Duel:
                 var rivals = HumanPlayers().Where(p => ArenaId(p) != id)
-                    .Select(p => new HudRival(ArenaId(p), p.PlayerName, _stats.TryGetValue(ArenaId(p), out var s) ? s.Elo : null, InTeam(p))).ToList();
+                    .Select(p => new HudRival(ArenaId(p), p.PlayerName, _stats.TryGetValue(ArenaId(p), out var s) ? s.Elo : null, InTeam(p), HudTierOf(ArenaId(p)))).ToList();
                 var inviter = _duelInvites.InviterOf(id, NowMs) is ulong from ? ArenaPlayer(from)?.PlayerName : null;
                 return HudMenu.Duel(HudLine, rivals, _duelInvites.PartnerOf(id), inviter, paused);
             case HudPage.Me:
-                return HudMenu.Me(HudLine, HudMeOf(id) ?? new HudMe(null, null, null, 0, 0), Config.SkillGroupElo, paused);
+                return HudMenu.Me(HudLine, HudMeOf(id) ?? new HudMe(null, null, null), Config.SkillGroupElo, paused);
             case HudPage.Help:
                 return HudMenu.Help(HudLine, paused);
             case HudPage.ReportReason when DraftOf(player.SteamID) is { Target: { } target }:
                 return HudMenu.ReportReason(HudLine, target.Name, paused);
             case HudPage.Report:
             case HudPage.ReportReason:
-                return HudMenu.Report(HudLine, DraftOf(player.SteamID)?.Choices ?? NewReportDraft(player).Choices, LastOpponentOf(id), paused);
+                return HudMenu.Report(HudLine, DraftOf(player.SteamID)?.Choices ?? NewReportDraft(player).Choices, LastOpponentOf(id), paused, HudTierOf);
             default:
                 return HudMenu.Guns(HudLine, ArenaWeapons.Categories(ArenaRounds), HudCategoryName, ItemName,
                     key => HudIds.WeaponIcon(ArenaRounds.FirstOrDefault(r => ArenaWeapons.PrefKey(r) == key) is { } round ? ArenaWeapons.PrefWeapon(round) : key),
@@ -214,9 +214,11 @@ public sealed partial class CS2HUNPlugin
         }
     }
 
-    private HudMe? HudMeOf(ulong id) =>
-        !_stats.TryGetValue(id, out var stats) ? null
-            : new HudMe(stats.Elo, stats.Elo is int elo ? stats.Tier is int tier and >= 0 and <= 17 ? tier : SkillGroupOf(elo) - 1 : null, stats.Rank, stats.Wins, stats.Losses);
+    private HudMe? HudMeOf(ulong id) => _stats.TryGetValue(id, out var stats) ? new HudMe(stats.Elo, HudTierOf(id), stats.Rank) : null;
+
+    // A rangja (0–17); null: még nincs ELO-ja, vagy nem tudjuk.
+    private int? HudTierOf(ulong id) =>
+        !_stats.TryGetValue(id, out var stats) || stats.Elo is not int elo ? null : stats.Tier is int tier and >= 0 and <= 17 ? tier : SkillGroupOf(elo) - 1;
 
     private string HudCategoryName(string id)
     {

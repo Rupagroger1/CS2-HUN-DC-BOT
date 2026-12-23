@@ -244,7 +244,7 @@ public sealed partial class CS2HUNPlugin
         if (player is not { IsValid: true, IsBot: false } || _mapTally.Take(player.SteamID) is not { } tally) return;
         if (HudFor(player))
         {
-            ShowHud(player, HudIds.Tally, HudViews.Tally(HudLine, tally.Wins, tally.Losses, tally.Points, tally.BestStreak), TallySeconds);
+            ShowHudTally(player, tally.Wins, tally.Losses, tally.Points, tally.BestStreak);
             return;
         }
         var points = $"{(tally.Points < 0 ? "−" : "+")}{DuelPointsText.Format(Math.Abs(tally.Points))}";

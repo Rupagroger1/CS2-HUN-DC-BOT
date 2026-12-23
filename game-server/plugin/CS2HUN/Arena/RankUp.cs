@@ -38,10 +38,10 @@ public sealed partial class CS2HUNPlugin
             player.PrintToChat(Msg("cs2hun.rankup_chat", newName));
         }
         PlayRankUpSound(player);
-        // Az új panelen a ranglépésnek saját sávja van a párbaj kártyája alatt: nem kell a kettőt összevonni.
+        // Az új panelen a ranglépésnek saját helye van a párbaj kártyája alatt: nem kell a kettőt összevonni.
         if (HudFor(player))
         {
-            ShowHud(player, HudIds.Rank, HudViews.RankUp(HudLine, newTier), RankSeconds);
+            ShowHudRankUp(player, newTier);
             return;
         }
         var rank = new RankUpShow(oldTier, newTier, Localizer["cs2hun.rankup_header"].Value);

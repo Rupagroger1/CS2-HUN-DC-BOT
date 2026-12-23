@@ -14,11 +14,11 @@ doboz megy.
 
 A saját játékoslista (TAB; `cs2hun_tab`) is itt van, a saját rangjelvényekkel (`panorama/images/custom_game/cs2hun`): leírás:
 `docs/tab-jatekoslista.md`. Az elrendezése és a rajzai is készített fájlok (`node scripts/hud/build-tab.js`,
-`node scripts/hud/build-ranks.js`). Amíg a feltöltött csomagban nincsenek benne, a gyári TAB látszik.
+`node scripts/hud/build-images.js`). Amíg a feltöltött csomagban nincsenek benne, a gyári TAB látszik.
 
 A pályaszavazó fájljai a RockTheVote (M-archand/RockTheVote-CSS, 2.4.0) panorámás menüjén alapulnak, mert a szerver ugyanazt a
-RockTheVote-ot használja, és a panel elemeinek nevét ő adja. A változások: saját fájlnév (`cs2hun_vote`), magyar
-„Bezárás” gomb, és 2026-12-23 óta a középső panelek színei.
+RockTheVote-ot használja, és a panel elemeinek nevét ő adja. A 3. változattól (2026-12-23) csak a nevek az övéi: a felépítés
+(`node scripts/hud/build-vote.js`) és a kinézet a CS2 HUN saját designja (`docs/kozepso-panelek.md`, „A kinézet”).
 
 ```
 cs2hun_vote/
@@ -28,7 +28,7 @@ cs2hun_vote/
   panorama/styles/custom_game/cs2hun_hud.css    a kinézetük
   panorama/layout/custom_game/cs2hun_tab.xml    a játékoslista (TAB) felépítése
   panorama/styles/custom_game/cs2hun_tab.css    a kinézete
-  panorama/images/custom_game/cs2hun/*.svg      a 18 rang jelvénye, a státuszok jelei és a lapok (46 rajz)
+  panorama/images/custom_game/cs2hun/*.svg      a 18 rang jelvénye, a lapok, jelek és ikonok (101 rajz)
   panorama/images/tournaments/teams/cs2hun.svg  a csapatlogó (a hatszög-jelvény)
   materials/cs2hun/neon_sign.vmat               a neon tábla anyaga (saját fényű, nem átlátszó)
   materials/cs2hun/neon_sign.png                a neon tábla képe (scripts/render-neon-sign.js rajzolja)
@@ -105,8 +105,8 @@ ugyanaz a számozott WASD-menü, mint előtte (`!3`, `3`, `css_3` is megy).
 1. A módosított fájlok a repóba kerülnek (PR).
 2. Újra `build.bat`.
 3. Workshop Tools → cs2hun_vote → Asset Browser → Tools → Workshop Manager → a meglévő tétel kijelölése →
-   **Update** (az azonosító marad, a szerveren nem kell semmit átírni). Feltöltés előtt a **Contents** gomb: 56 fájl
-   kell (3 vxml_c, 3 vcss_c, 47 vsvg_c, vmat_c, vmdl_c, vtex_c). Ha csak a `tournaments/teams/cs2hun.vsvg_c` hiányzik, lásd
+   **Update** (az azonosító marad, a szerveren nem kell semmit átírni). Feltöltés előtt a **Contents** gomb: 111 fájl
+   kell (3 vxml_c, 3 vcss_c, 102 vsvg_c, vmat_c, vmdl_c, vtex_c). Ha csak a `tournaments/teams/cs2hun.vsvg_c` hiányzik, lásd
    az Előkészület 3. pontját; a jelvények (`custom_game/cs2hun`) maguktól is bekerülnek, ahhoz a `gameinfo.gi`-t nem kell átírni.
    A feltöltés után a Workshop Tools bezárása, és az eredeti `gameinfo.gi` vissza a helyére (Előkészület 3.), különben
    a játék nem enged fel a szerverre.
@@ -168,6 +168,7 @@ ezzel a képpel.
 
 - A sorok a Workshop-gyűjtemény sorrendjében (a RockTheVote keverné őket).
 - Egyszerre legfeljebb 10 sor: 9 pálya + „Maradjon ez a pálya (+15 perc)”; a többi pálya `!nominate`-tel kerülhet be.
+- A szavazatok sávja, a fogyó idő és a végeredmény (`docs/kozepso-panelek.md`, „A pályaszavazás”).
 - A szavazás elején a chatben is ott vannak a sorok számmal, és a `!3` / `3` / `css_3` a 3. sorra szavaz – annak is,
   akinél a panel nem jelent meg.
 

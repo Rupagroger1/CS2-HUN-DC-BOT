@@ -1491,17 +1491,19 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
         const logo = REPO_FILE('workshop', 'cs2hun_vote', 'panorama', 'images', 'tournaments', 'teams', 'cs2hun.svg');
         const tags = [...logo.matchAll(/<([a-zA-Z]+)/g)].map((m) => m[1]);
         const build = fs.readFileSync(path.join(pkg, 'build.ps1'), 'utf8');
+        const drawn = fs.readdirSync(path.join(pkg, 'panorama', 'images', 'custom_game', 'cs2hun')).sort();
+        const expected = Object.keys(require('../hud/build-images.js').FILES).map((name) => `${name}.svg`).sort();
         const sources = [...build.matchAll(/^\s*"((?:panorama|materials|models)\\[^"]+\.(?:xml|css|svg|vmat|vmdl|png|smd))"/gm)].map((m) => m[1]);
         check('csapatlogó: a csomagban van (tournaments/teams/cs2hun.svg, 512×512, csak rect és path), és a build.ps1 fordítja',
           /^<svg [^>]*viewBox="0 0 512 512"/.test(logo) && tags[0] === 'svg' && tags.slice(1).every((t) => t === 'rect' || t === 'path')
           && tags.includes('path') && sources.length === 11 && sources.includes('panorama\\images\\tournaments\\teams\\cs2hun.svg')
           // A középső panelek (cs2hun_hud) és a játékoslista (cs2hun_tab, 2026-12-23) is; a szabályaikat a scripts/hud/check.js nézi.
           && ['cs2hun_hud', 'cs2hun_tab'].every((name) => sources.includes(`panorama\\layout\\custom_game\\${name}.xml`) && sources.includes(`panorama\\styles\\custom_game\\${name}.css`))
-          // A rangok jelvényeit és a lista lapjait a mappából veszi (név szerint a check.js nézi).
-          && build.includes('$ImageDir = "panorama\\images\\custom_game\\cs2hun"') && fs.readdirSync(path.join(pkg, 'panorama', 'images', 'custom_game', 'cs2hun')).length === 46
+          // A felületek rajzait a mappából veszi: pontosan azok vannak benne, amiket a scripts/hud/build-images.js készít.
+          && build.includes('$ImageDir = "panorama\\images\\custom_game\\cs2hun"') && drawn.join() === expected.join()
           && sources.every((s) => fs.existsSync(path.join(pkg, ...s.split('\\'))))
           && build.includes('"panorama\\images\\tournaments\\teams\\cs2hun.vsvg_c"'),
-          `${tags.join(',')} | ${sources.join(', ')}`);
+          `${tags.join(',')} | ${sources.join(', ')} | rajzok: ${drawn.length} / ${expected.length}`);
         // 2026-12-10 óta be is van kapcsolva: mindkét játékmód (K4 és saját aréna) a csomag logóját nevezi meg.
         check('csapatlogó: bekapcsolva mindkét játékmódban (mp_teamlogo_1/2 "cs2hun", a csomag logójának neve)',
           ['k4-gameconfig.cfg', 'cs2hun-arena.cfg'].every((cfg) => /^mp_teamlogo_1 "cs2hun"$/m.test(REPO_FILE('configs', cfg))
@@ -1546,7 +1548,7 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
       check('szavazómenü be: a RockTheVote „panorama” menüje (9 pálya + „Maradjon”, kattintással, a repó Layout-ja), a jelölés WASD marad',
         onRtv.EndOfMapVote?.MenuType === 'panorama' && onRtv.EndOfMapVote.MapsToShow === Math.min(maplist.split('\n').filter((l) => l && !l.startsWith('//')).length + 1, 10)
         && onRtv.Rtv.MapsToShow <= 10 && onRtv.PanoramaMenu?.AddonName === repoVote.Layout && onRtv.PanoramaMenu.EnableClickVoting === true
-        && onRtv.PanoramaMenu.MapVoteMenuPosition === repoVote.Position && onRtv.Nominate.MenuType === 'WasdMenu'
+        && onRtv.General?.HideHudAfterVote === false && onRtv.PanoramaMenu.MapVoteMenuPosition === repoVote.Position && onRtv.Nominate.MenuType === 'WasdMenu'
         && /Pályaszavazás: kattintható menü \(Workshop: 3851234567\)/.test(on.out), JSON.stringify(onRtv));
       check('szavazómenü be: az újraindítás konzoljából a MultiAddonManager sorai (betöltődött, letöltötte a csomagot)',
         /--- MultiAddonManager \(a konzolból\)/.test(on.out) && /\| \[MultiAddonManager\] Addon 3851234567 downloaded successfully/.test(on.out)

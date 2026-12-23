@@ -42,6 +42,8 @@ public sealed partial class CS2HUNPlugin
         public (HudPage Page, int Defindex)? MenuLater;
         // A párbaj eredménye eddig van kint: az ellenfélkeresés megvárja (HudGame.cs).
         public long ResultUntilMs;
+        // A legutóbbi párbaj pontja: a ranglépés panelje is kiírja.
+        public (string Delta, int Elo, long AtMs)? LastPoints;
         // Eddig a születéskor is újraküldünk mindent (a belépő kliense a betöltése közben kapott állapotot felülírhatja).
         public required long FreshUntilMs { get; init; }
     }
@@ -138,8 +140,7 @@ public sealed partial class CS2HUNPlugin
         if (!MapReady) return false;
         if (_hudCheckedMap == Server.MapName) return _hudInAddon;
         _hudCheckedMap = Server.MapName;
-        var searched = "";
-        var missing = HudIds.Compiled.Where(file => FindAddonWith(file, out searched) == null).ToList();
+        var missing = MissingFromAddon(HudIds.Compiled, out var searched);
         _hudInAddon = missing.Count == 0;
         if (_hudInAddon) Logger.LogInformation("CS2HUN: új középső panelek: a Workshop-csomagban megvannak (mód: {Mode}).", HudRules.NameOf(_hudMode));
         else Logger.LogInformation("CS2HUN: új középső panelek: a szerver Workshop-csomagjaiban ({Searched}) még nincs benne: {Missing}. Addig a régi középső doboz megy.",

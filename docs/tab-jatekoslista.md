@@ -35,7 +35,8 @@ játszik, és melyik arénában vagy te. Ilyen listát csak egy arénaszerver tu
 
 ### A 18 rang jelvénye
 
-Mind saját rajz (`scripts/hud/build-ranks.js`), hatszögben, mint a csapatlogó. A fejlécben a szerver logója (1V1, `docs/arculat.md`). A család a színéről, a fokozat a jeléről
+Mind saját rajz (`scripts/hud/build-ranks.js`; közös ecset: `draw.js`), hatszögben, mint a csapatlogó. A fejlécben
+a szerver logója van (1V1, `docs/arculat.md`). A család a színéről, a fokozat a jeléről
 ismerszik meg, szín nélkül is:
 
 | Rang | Szín | Jel |
@@ -109,7 +110,7 @@ A tábla mindig eltakarja a gyári listát, mert azt elrejteni nem lehet: a maga
 
 | Fájl | Mi van benne |
 |---|---|
-| `scripts/hud/build-ranks.js` | a jelvények, jelek és lapok rajza → `images/custom_game/cs2hun/*.svg` |
+| `scripts/hud/build-images.js` | a jelvények (`build-ranks.js`), a jelek és a lapok (`build-shapes.js`) rajza → `images/custom_game/cs2hun/*.svg` |
 | `scripts/hud/build-tab.js` | az elrendezés → `cs2hun_tab.xml` |
 | `panorama/styles/custom_game/cs2hun_tab.css` | a kinézet; a méretei a `TabView.cs` `Sizes` táblájával egyeznek |
 | `plugin/CS2HUN/Tab/TabRows.cs` | ki melyik sorban, melyik oldalon áll |

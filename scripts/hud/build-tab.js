@@ -12,7 +12,7 @@ const path = require('node:path');
 
 const OUT = path.join(__dirname, '../../game-server/workshop/cs2hun_vote/panorama/layout/custom_game/cs2hun_tab.xml');
 // Az elrendezés változata (a csomag kibontásakor látszik): minden módosításnál eggyel több.
-const REVISION = 2;
+const REVISION = 3;
 const ARENAS = 16;
 const WAITING = 32;
 
