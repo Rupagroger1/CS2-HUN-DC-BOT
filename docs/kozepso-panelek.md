@@ -4,6 +4,9 @@
 működniük, milyen szerepet töltsenek be … Nem szeretnék egyszerű ráncfelvarrást.” Ez a leírás előbb értékeli a régi
 paneleket, utána leírja az újakat, a végén azt, hogyan működnek és hogyan kell őket kiadni.
 
+Ugyanezen a napon a tulajdonos második kérésére („valóban prémium, egyedi és professzionális megjelenést”) minden játékbeli
+felület közös designt kapott: a középső panelek, a menü, a TAB és a pályaszavazás is. A kinézet szabályai: 5. pont.
+
 ## 1. Miért volt mind egyforma: a régi doboz
 
 Minden középső panel a CS2 beépített középső szövegdobozában (`PrintToCenterHtml`) jelent meg. Ez a doboz
@@ -16,7 +19,7 @@ Minden középső panel a CS2 beépített középső szövegdobozában (`PrintTo
 
 A CS2 2026 augusztusa óta saját panelt is enged (`custom_hud_layout`): bármekkora, bárhol lehet, ikonokkal, gombokkal, és csak
 a változást kell elküldeni. A pályaszavazás nálunk már ilyen. Az új panelek mind erre épülnek; a régi doboz tartaléknak marad
-(5. pont).
+(6. pont).
 
 ## 2. Értékelés panelenként
 
@@ -31,7 +34,7 @@ a változást kell elküldeni. A pályaszavazás nálunk már ilyen. Az új pane
 | Ranglépés | Igen: a legjobb pillanat a szerveren. | Szöveg, rangjelvény nélkül. | A párbaj kártyájával kellett összevonni, mert egyszerre csak egy fér ki. | A rang színe csak a betűn. | A rang nevéből nem derül ki, milyen jelvény jár vele. | **Újraépítve**: külön sáv a rang jelvényével (2026-12-23 óta a sajátunk, ugyanaz, mint a TAB-on: `docs/tab-jatekoslista.md`), a párbaj kártyája mellett |
 | `!guns` menü | Igen. | Rendben. | Három szint mélyen, billentyűkkel; közben állsz. | Szöveges lista. | Meg kell tanulni kezelni. | **Átalakítva** a kattintható menü Fegyverek oldalává |
 | `!ws` menü | Igen. | Csak a kézben lévő fegyver. | Hosszú lista, soronként léptetve. | Szöveges lista. | Ugyanaz. | **Átalakítva** a menü Skinek oldalává: bármelyik fegyver, lapozva |
-| Pályaszavazás | Igen. | Rendben. | Kattintható és számmal is megy. | Más színvilág, mint a weboldalé. | Érthető. | **Marad**, az új arculat színeivel |
+| Pályaszavazás | Igen. | Rendben. | Kattintható és számmal is megy. | Más színvilág, mint a weboldalé. | Érthető. | **Újraépítve**: élő szavazatsávok, fogyó óra, a nyertes aranyban |
 | Üdvözlés | Hiányzik, a helyén három chat-sor van. | A chatben elúszik. | – | – | Pont az nem látja, akinek szól. | **Új panel**, egyszer |
 | Pálya végi mérleg | Hiányzik, a helyén egy chat-sor van. | Győzelem, vereség, ELO. | A szavazás alatt elúszik. | – | – | **Új panel** a szavazás mellett |
 | Párbajkihívás | Hiányzik, csak chat-sor. | Ki hívott ki. | Aki lő, nem olvas chatet: a kihívás lejár. | – | – | **Új panel** (rövid üzenet) |
@@ -43,43 +46,83 @@ a változást kell elküldeni. A pályaszavazás nálunk már ilyen. Az új pane
 
 - **Egy hely, egy forma.** A párbaj, az eredmény, a keresés és a szünet ugyanabban a sávban jelenik meg, fent középen. Mindig
   ugyanakkora, ezért fél pillantás elég hozzá.
-- **A csempe színe elmondja, miről van szó.** Zöld: párbaj vagy győzelem. Piros: különleges szabály vagy vereség. Fehér:
-  várakozás vagy szünet. A zászló három színe, mint a weboldalon.
-- **Semmi nem takarja a célkeresztet.** A képernyő közepe párbaj közben üres.
+- **A bal fél színe elmondja, miről van szó.** Zöld: győzelem. Piros: különleges szabály vagy vereség. Arany: ranglépés.
+  Sötét: a rendes párbaj, a várakozás és a szünet.
+- **Semmi nem lóg a játék saját kijelzőire**: a csapatok és az idő sávjára, az ölések listájára, a chatre, az életre és a
+  lőszerre, a fegyverek listájára, a célkereszt környékére. A próba ezt minden képarányon méri (5. pont).
 - **A TAB elsőbbséget kap**: amíg a játékos nyomja, minden középső panel eltűnik.
 - **Mindegyik magától tűnik el**: párbaj 2 mp (különleges kör 3), eredmény legfeljebb 2,5 mp, ranglépés 4 mp. A körök
   üteme nem változik, a panel sosem tart fel senkit.
 - **Ugyanaz egyszer.** Ami panelen kint van, az nem jön chatben is.
-- **Nincs rajtuk**: aréna száma, az ellenfél rangja, fejléc a nyilvánvalóhoz, fényhatás, keret.
+- **Az ellenfél rangja a jelvénye**, név nélkül: a hatszögben elfér, és nem kell külön olvasni.
+- **Nincs rajtuk**: aréna száma, fejléc a nyilvánvalóhoz, a győzelmek és vereségek teljes száma.
 
 ## 4. Az új panelek
 
 | Panel | Mikor | Mi van rajta |
 |---|---|---|
-| Sáv: párbaj | minden párbaj elején | fegyver ikonja és neve · ellenfél · ELO vagy „új játékos” · „6 győzelem sorban”, ha van · egymás elleni mérleg |
-| Sáv: győzelem, vereség, döntetlen | a párbaj végétől a következő kártyáig | ki ellen · friss mérleg · „3 sorban” |
-| ELO-csík a sáv alatt | amikor a pont megjön | +12,4 · 880 ELO · bónusz |
-| Sáv: ellenfélkeresés | amíg vár | saját rang, ELO, helyezés; 10 mp után az ok |
-| Sáv: szünet | amíg tart | hogyan folytassa |
-| Ranglépés-sáv | 4 mp | jelvény, a rang neve |
-| Rövid üzenet lent | kihívás érkezésekor | ki hívott ki, hogyan válaszolhat |
+| Kártya: párbaj | minden párbaj elején | fegyver ikonja és neve · az ellenfél rangjelvénye · neve · ELO vagy „új játékos” · „6 győzelem sorban”, ha van · egymás elleni mérleg |
+| Kártya: győzelem, vereség, döntetlen | a párbaj végétől a következő kártyáig | ki ellen · friss mérleg · „3 sorban” |
+| ELO-csík a kártya alatt | amikor a pont megjön | +12,4 · 880 ELO · bónusz · mennyi van a következő rangig |
+| Kártya: ellenfélkeresés | amíg vár | saját rang, ELO, helyezés; 10 mp után az ok |
+| Kártya: szünet | amíg tart | hogyan folytassa |
+| Ranglépés | 4 mp | az új jelvény, a rang neve, ELO |
+| Rövid üzenet a jobb szélen | kihívás érkezésekor | ki hívott ki, hogyan válaszolhat |
 | Üdvözlő bal oldalt | egyszer, az első belépéskor | három mondat a szerverről |
 | Pálya végi mérleg | a szavazás alatt (legalább 3 párbaj után) | győzelem, vereség, ELO, legjobb sorozat |
+| Pályaszavazás a jobb szélen | a pálya végén és `!rtv` után | sorok számmal, szavazatsáv és szavazatszám, hátralévő idő, a végén a nyertes |
 | Menü | `!menu` (és `!guns`, `!ws`) | Fegyverek · Skinek · Párbaj · Statisztika · Segítség · Szünet |
 
 **A menü és a párbaj.** Aki a menüt nézi, az nem tud mozogni, ezért nem kap közben ellenfelet, és ez nem számít tétlenségnek.
 Párbaj közben kérve a menü a párbaj végén nyílik ki. 90 másodperc kattintás nélkül bezárul.
 
-## 5. Működés
+## 5. A kinézet
+
+**Az alapforma a vágás.** Minden felület ugyanabból épül: egyetlen dőlésszögű ferde él, és ahol két fél találkozik, a vágáson
+egy hatszög (a szerver jele). Benne az, ami a legfontosabb: az ellenfél rangja, az eredmény jele, a hátralévő másodperc.
+Lekerekített sarok, árnyék, fénykör nincs.
+
+| Szín | Jelentése | Kód |
+|---|---|---|
+| zöld | győzelem, bekapcsolva, szavazat | `#1f8a50`, `#58d493` |
+| piros | vereség, különleges szabály, az utolsó másodpercek | `#d32a3c`, `#ff6473` |
+| arany | rang, nyertes, tulajdonos | `#f0c75e` |
+| fehér | a tiéd, a kijelölt | `#eff4f0` |
+| kék | VIP | `#6cc3ff` |
+| lapok | – | `#0b110e`, `#141c18`, `#1e2924` |
+
+Szín csak ezzel a jelentéssel van. A betű a játéké (Stratum2), 18 képpont alatt csak keskeny képernyőn és az érmek számában.
+
+**Mozgás** csak ott van, ahol valami történt: a kártya két fele a hatszög felől nyílik szét, a győzelemnél és a ranglépésnél egy
+fénycsík fut végig a lapon, az ELO és a szavazatok sávja kicsúszik. A TAB-on nincs mozgás: amikor lenyomod, már kész.
+
+**A rajzok** mind sajátok, kóddal készülnek (`scripts/hud/draw.js` a közös ecset; `build-ranks.js` a 18 rang,
+`build-shapes.js` a lapok, jelek, ikonok, érmek). A `node scripts/hud/build-images.js` írja ki őket. Csak a fegyverek ikonja a
+játéké.
+
+**A játék kijelzői** (1080 képpont magas képernyőn, a CS2 felületének fájljaiból mérve) a `scripts/hud/preview.js` `ZONES`
+listájában vannak. A `--zones` kapcsoló minden panelt minden képarányon (4:3, 16:10, 16:9, 21:9) hozzájuk mér, és hibát ad, ha
+bármelyik rálóg. Ahol 4:3-on nem férne el, a panel kisebb (`.AspectRatio4x3`: ezt az osztályt a játék teszi fel).
+
+**A pályaszavazás.** A panelt a RockTheVote nyitja, ő írja ki a szavazatszámokat, és ő jelöli a saját szavazatot és a nyertest. A
+plugin ehhez teszi hozzá a sávokat (hányan szavaztak rá a szavazók közül), a fogyó időt, a vezető sort és a végeredményt
+(`Hud/HudVote.cs`, `PanoramaVote.cs`). Aki szavazott, az is látja tovább az állást, de az egere felszabadul
+(`HideHudAfterVote: false` a RockTheVote beállításában). A plugin része nélkül is használható: olyankor a sorok „1. pálya”
+felirattal, sávok nélkül látszanak.
+
+## 6. Működés
 
 **Részei.** Az elrendezés és a stílus a szerver Workshop-csomagjában van (`game-server/workshop/cs2hun_vote`, ugyanabban, mint
-a pályaszavazás panelje), a tartalmat a plugin küldi:
+a pályaszavazás panelje és a TAB), a tartalmat a plugin küldi:
 
 | Fájl | Mire való |
 |---|---|
 | `scripts/hud/build-layout.js` → `…/layout/custom_game/cs2hun_hud.xml` | az elrendezés (készített fájl, kézzel nem írjuk) |
 | `…/styles/custom_game/cs2hun_hud.css` | a kinézet |
-| `game-server/plugin/CS2HUN/Hud/HudIds.cs` | az elemek nevei, ikonok |
+| `scripts/hud/build-images.js` → `…/images/custom_game/cs2hun/*.svg` | a rajzok (készített fájlok) |
+| `scripts/hud/build-vote.js` → `…/cs2hun_vote.xml`, `cs2hun_vote.css` | a pályaszavazás |
+| `game-server/plugin/CS2HUN/Hud/HudIds.cs` | az elemek nevei, ikonok, és mely fájloknak kell a csomagban lenniük |
+| `HudVote.cs` | a pályaszavazás élő része |
 | `HudViews.cs`, `HudMenu.cs` | a panelek és a menü oldalainak tartalma |
 | `HudState.cs` | mi van kint kinél: csak a változás megy ki |
 | `HudGame.cs` | melyik esemény mit mutat, és meddig |
@@ -98,7 +141,8 @@ A mód a `plugins/CS2HUN/hud-mode.json`-ba kerül, újraindítás és telepíté
 egymás után (kb. 40 mp).
 
 **Tartalék.** A régi középső doboz és a WASD-menük kódja megmaradt, és magától az megy, ha
-- a szerver letöltött Workshop-csomagjában nincs benne az új panel (pályánként egyszer nézi meg, és a naplóba írja);
+- a szerver letöltött Workshop-csomagjában nincs benne az új panel vagy valamelyik rajza (pályánként egyszer nézi meg, és a
+  naplóba írja);
 - a mód szerint a játékos nem kapja;
 - a panel létrehozása vagy küldése hibázik (pl. egy CS2-frissítés után): a pálya végéig mindenkinél a régi, a következő pályán
   újra próbálja.
@@ -123,7 +167,8 @@ Ezeket a `scripts/hud/check.js` nézi, a CI-ban is.
 
 ### Módosítás
 
-1. Elrendezés: `scripts/hud/build-layout.js`, utána `node scripts/hud/build-layout.js`. Kinézet: `cs2hun_hud.css`.
+1. Elrendezés: `scripts/hud/build-layout.js` (a szavazásé `build-vote.js`, a rajzoké `build-images.js`), és utána futtatni kell.
+   Kinézet: `cs2hun_hud.css`, `cs2hun_vote.css`.
 2. Próba:
 
    ```bash
@@ -138,10 +183,15 @@ Ezeket a `scripts/hud/check.js` nézi, a CI-ban is.
    node scripts/hud/preview.js /tmp/jelenetek.json /tmp/kepek
    ```
 
+   ```bash
+   node scripts/hud/preview.js /tmp/jelenetek.json --zones
+   ```
+
    Az első a panelek szövegét, a menü gombjait és a küldés sorrendjét próbálja (`HudScenarios.cs`), és kiírja a jeleneteket; a
-   második a csomag szabályait; a harmadik képet készít minden panelről. A játék ikonjai és betűje nincsenek a repóban (a
+   második a csomag szabályait; a harmadik képet készít minden panelről; a negyedik azt nézi, hogy egyik panel sem lóg-e a játék
+   kijelzőire. A szavazás jelenetei: `--vote-scenes`, a képei `--panel cs2hun_vote`. A játék ikonjai és betűje nincsenek a repóban (a
    Valve-é), ezért a képen helyettük helyőrző van.
 3. Szöveg vagy viselkedés: elég az `install-addons`. Elrendezés vagy kinézet: a Workshop-csomag frissítése is kell
    (`game-server/workshop/cs2hun_vote/README.md`, „Frissítés”).
-4. **Sorrend, ha új elem kell:** előbb a csomag, utána a plugin. A plugin csak azt nézi, hogy a fájlok megvannak-e, azt nem, hogy
-   a régi változat van-e fent.
+4. **Sorrend, ha új elem kell:** előbb a csomag, utána a plugin. A plugin azt nézi, hogy a fájlok megvannak-e, azt nem, hogy
+   egy meglévő fájl régi-e.

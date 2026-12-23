@@ -47,19 +47,26 @@ internal sealed record HudTile(string Icon, string Text, bool? On, HudAction Act
 
 internal sealed record HudGroup(string Title, IReadOnlyList<HudTile> Tiles);
 
-internal sealed record HudRow(string Text, string Side, bool On, HudAction Action);
+// Badge: a név előtti rangjelvény osztálya (a skinek listáján nincs).
+internal sealed record HudRow(string Text, string Side, bool On, HudAction Action, string? Badge = null);
 
 internal sealed record HudButton(string Text, HudAction Action);
 
 // Egy oldal tartalma. Csak az jelenik meg, ami nem null.
+// Title: csak ha mást mond, mint a kijelölt fül (egy fegyver neve, a jelentés); különben üres.
 internal sealed record HudScreen(HudPage Page, string Title, string Sub)
 {
+    // Az alcím most válasz vagy kérdés (kihívták, egy művelet eredménye): kiemelve.
+    public bool Ask { get; init; }
+    // Honnan jött ide: a „vissza” nyíl.
+    public HudPage? Back { get; init; }
     public IReadOnlyList<HudGroup>? Groups { get; init; }
     public IReadOnlyList<HudRow>? Rows { get; init; }
     // Mit írjon a lista helyére, ha üres.
     public string Empty { get; init; } = "";
     public HudMe? Me { get; init; }
     public string MeNext { get; init; } = "";
+    public HudRoad? MeRoad { get; init; }
     public string MeFoot { get; init; } = "";
     public IReadOnlyList<(string Command, string Text)>? Help { get; init; }
     public HudButton? Main { get; init; }
@@ -70,7 +77,7 @@ internal sealed record HudScreen(HudPage Page, string Title, string Sub)
 internal sealed record HudMenuView(HudPart Part, IReadOnlyDictionary<string, HudAction> Clicks, int PageIndex, int Pages);
 
 // Egy ellenfél a Párbaj oldalon.
-internal sealed record HudRival(ulong Id, string Name, int? Elo, bool Playing);
+internal sealed record HudRival(ulong Id, string Name, int? Elo, bool Playing, int? Tier = null);
 
 internal static class HudMenu
 {
@@ -91,19 +98,25 @@ internal static class HudMenu
             if (show) part.With(id, HudIds.Shown);
         }
 
-        part.Say("nav_brand", "CS2 HUN");
-        var active = screen.Page == HudPage.SkinList ? HudPage.Skins : screen.Page;
+        // Az aloldalak a saját fülük alatt vannak.
+        var active = screen.Page switch
+        {
+            HudPage.SkinList => HudPage.Skins,
+            HudPage.Report or HudPage.ReportReason => HudPage.Help,
+            _ => screen.Page,
+        };
         foreach (var (page, key) in Nav)
         {
             part.Say($"nav_{key}_t", text($"cs2hun.hud_nav_{key}"));
             part.With($"nav_{key}", "active", page == active);
             Button($"nav_{key}", new HudAction.Open(page), show: false);
         }
-        part.Say("nav_pause_t", text(screen.Paused ? "cs2hun.hud_nav_resume" : "cs2hun.hud_nav_pause")).With("nav_pause_i", screen.Paused ? "i-play" : "i-pause");
+        part.Say("nav_pause_t", text(screen.Paused ? "cs2hun.hud_nav_resume" : "cs2hun.hud_nav_pause")).With("nav_pause_i", screen.Paused ? "icon-play" : "icon-pause");
         part.Say("nav_close_t", text("cs2hun.hud_nav_close"));
         Button("nav_pause", new HudAction.Pause(), show: false);
         Button("nav_close", new HudAction.Close(), show: false);
-        part.Say("page_title", screen.Title).Say("page_sub", screen.Sub);
+        part.Say("page_title", screen.Title).With("page_title", HudIds.Shown, screen.Title.Length > 0).Say("page_sub", screen.Sub).With("page_sub", "ask", screen.Ask);
+        if (screen.Back is { } back) Button("page_back", new HudAction.Open(back));
 
         if (screen.Groups is { } groups)
         {
@@ -132,6 +145,7 @@ internal static class HudMenu
                 var id = $"row_{i + 1}";
                 Button(id, row.Action);
                 part.With(id, "on", row.On).Say($"{id}_t", row.Text).Say($"{id}_s", row.Side);
+                if (row.Badge != null) part.With($"{id}_i", HudIds.Shown).With($"{id}_i", row.Badge);
             }
             if (pages > 1)
             {
@@ -143,14 +157,12 @@ internal static class HudMenu
 
         if (screen.Me is { } me)
         {
-            var duels = me.Wins + me.Losses;
-            part.With("me", HudIds.Shown).With("me_badge", HudIds.RankIcon(me.Tier ?? 0))
-                .Say("me_rank", RankUpBanner.NameOf(me.Tier ?? 0)).Say("me_next", screen.MeNext).Say("me_foot", screen.MeFoot)
+            part.With("me", HudIds.Shown).With("me_badge", HudIds.RankIcon(me.Tier))
+                .Say("me_rank", me.Tier is int tier ? RankUpBanner.NameOf(tier) : text("cs2hun.hud_me_unranked")).Say("me_next", screen.MeNext).Say("me_foot", screen.MeFoot)
                 .Say("me_elo", me.Elo is int elo ? Number(elo) : "–").Say("me_elo_l", "ELO")
-                .Say("me_place", me.Place is int place ? $"{Number(place)}." : "–").Say("me_place_l", text("cs2hun.hud_me_place"))
-                .Say("me_wins", $"{Number(me.Wins)}–{Number(me.Losses)}").Say("me_wins_l", text("cs2hun.hud_me_record"))
-                .Say("me_rate", duels > 0 ? $"{Number((int)Math.Round(100.0 * me.Wins / duels, MidpointRounding.AwayFromZero))}%" : "–")
-                .Say("me_rate_l", text("cs2hun.hud_me_rate"));
+                .Say("me_place", me.Place is int place ? $"{Number(place)}." : "–").Say("me_place_l", text("cs2hun.hud_me_place"));
+            if (screen.MeRoad is { } road) part.With("me_fill", $"p-{road.Step}", road.Step > 0).With("me_goal", HudIds.RankIcon(road.Next));
+            else part.With("me", "no-road");
         }
 
         if (screen.Help is { } help)
@@ -181,8 +193,9 @@ internal static class HudMenu
     // Fegyverek (!guns): mely körökkel játszik. A kikapcsolt csempe sötét, a bekapcsolt zöld.
     public static HudScreen Guns(HudText text, IReadOnlyList<WeaponCategory> categories, Func<string, string> categoryName,
         Func<string, string> itemName, Func<string, string> icon, Func<string, bool> enabled, bool paused, bool refused = false) =>
-        new(HudPage.Guns, text("cs2hun.hud_guns"), text(refused ? "cs2hun.hud_guns_keep_one" : "cs2hun.hud_guns_sub"))
+        new(HudPage.Guns, "", text(refused ? "cs2hun.hud_guns_keep_one" : "cs2hun.hud_guns_sub"))
         {
+            Ask = refused,
             Groups = categories.Select(c => new HudGroup(categoryName(c.Id),
                 c.Weapons.Select(w => new HudTile(icon(w), itemName(w), enabled(w), new HudAction.Toggle(w))).ToList())).ToList(),
             Main = categories.SelectMany(c => c.Weapons).All(enabled) ? null : new HudButton(text("cs2hun.hud_guns_all"), new HudAction.AllRounds()),
@@ -191,7 +204,7 @@ internal static class HudMenu
 
     // Skinek: előbb a fegyver, utána a listája; a többi (kés, kesztyű, ügynök) a WeaponPaints menüje.
     public static HudScreen Skins(HudText text, IReadOnlyList<(int Defindex, string Icon, string Name)> weapons, bool paused) =>
-        new(HudPage.Skins, text("cs2hun.hud_skins"), text("cs2hun.hud_skins_sub"))
+        new(HudPage.Skins, "", text("cs2hun.hud_skins_sub"))
         {
             Groups = weapons.Chunk(HudIds.TilesPerGroup).Take(HudIds.Groups - 1).Select((chunk, i) => new HudGroup(i == 0 ? text("cs2hun.hud_skins_weapons") : "",
                     chunk.Select(w => new HudTile(w.Icon, w.Name, null, new HudAction.WeaponSkins(w.Defindex))).ToList()))
@@ -211,19 +224,20 @@ internal static class HudMenu
                     new HudRow(label, s.Paint == chosen ? text("cs2hun.hud_skin_chosen") : "", s.Paint == chosen, new HudAction.PickSkin(defindex, s.Paint, label)))
                 .ToList(),
             Empty = text("cs2hun.hud_skinlist_empty"),
-            Main = new HudButton(text("cs2hun.hud_back"), new HudAction.Open(HudPage.Skins)),
+            Back = HudPage.Skins,
             Second = skins.Count == 0 ? null : new HudButton(text("cs2hun.hud_skin_default"), new HudAction.PickSkin(defindex, 0, text("cs2hun.hud_skin_default"))),
             Paused = paused,
         };
 
     // Párbaj: kihívás név beírása nélkül. inviter: aki épp kihívta (akkor a két gomb a válasz).
     public static HudScreen Duel(HudText text, IReadOnlyList<HudRival> rivals, ulong? partner, string? inviter, bool paused) =>
-        new(HudPage.Duel, text("cs2hun.hud_duel"), inviter != null ? text("cs2hun.hud_duel_invited", inviter) : text("cs2hun.hud_duel_sub"))
+        new(HudPage.Duel, "", inviter != null ? text("cs2hun.hud_duel_invited", inviter) : text("cs2hun.hud_duel_sub"))
         {
+            Ask = inviter != null,
             Rows = rivals.OrderByDescending(r => r.Playing).ThenByDescending(r => r.Elo ?? -1).ThenBy(r => r.Name, StringComparer.OrdinalIgnoreCase)
                 .Select(r => new HudRow(r.Name,
                     r.Id == partner ? text("cs2hun.hud_duel_next") : !r.Playing ? text("cs2hun.hud_duel_away") : r.Elo is int elo ? text("cs2hun.hud_elo", elo) : "",
-                    r.Id == partner, new HudAction.Challenge(r.Id))).ToList(),
+                    r.Id == partner, new HudAction.Challenge(r.Id), HudIds.RankIcon(r.Tier))).ToList(),
             Empty = text("cs2hun.hud_duel_empty"),
             Main = inviter != null ? new HudButton(text("cs2hun.hud_duel_yes"), new HudAction.Answer(true)) : null,
             Second = inviter != null ? new HudButton(text("cs2hun.hud_duel_no"), new HudAction.Answer(false)) : null,
@@ -233,20 +247,20 @@ internal static class HudMenu
     // thresholds: a rangok ELO-határai (SkillGroupElo).
     public static HudScreen Me(HudText text, HudMe me, IReadOnlyList<int> thresholds, bool paused)
     {
-        var tier = me.Tier ?? 0;
-        var next = tier < thresholds.Count && tier < RankUpBanner.Names.Length - 1 ? Math.Max(1, thresholds[tier] - (me.Elo ?? 0)) : (int?)null;
-        return new HudScreen(HudPage.Me, text("cs2hun.hud_me"), text("cs2hun.hud_me_sub"))
+        var road = me.Elo is int elo ? HudRoad.Of(elo, me.Tier, thresholds) : null;
+        return new HudScreen(HudPage.Me, "", text("cs2hun.hud_me_sub"))
         {
             Me = me,
-            MeNext = me.Elo == null ? text("cs2hun.hud_me_none")
-                : next is int points ? text("cs2hun.hud_me_next", RankUpBanner.NameOf(tier + 1), points) : text("cs2hun.hud_me_top"),
+            MeRoad = road,
+            MeNext = me.Elo is not int now ? text("cs2hun.hud_me_none")
+                : road is { } next ? text("cs2hun.hud_me_next", RankUpBanner.NameOf(next.Next), Math.Max(1, thresholds[next.Next - 1] - now)) : text("cs2hun.hud_me_top"),
             MeFoot = text("cs2hun.hud_me_foot"),
             Paused = paused,
         };
     }
 
     public static HudScreen Help(HudText text, bool paused) =>
-        new(HudPage.Help, text("cs2hun.hud_help"), text("cs2hun.hud_help_sub"))
+        new(HudPage.Help, "", text("cs2hun.hud_help_sub"))
         {
             Help = Enumerable.Range(1, HudIds.HelpRows)
                 .Select(i => (Command: text($"cs2hun.hud_help_{i}_c"), Text: text($"cs2hun.hud_help_{i}_t"))).ToList(),
@@ -255,12 +269,13 @@ internal static class HudMenu
         };
 
     // /report: kit jelent. last: a legutóbbi ellenfele.
-    public static HudScreen Report(HudText text, IReadOnlyList<ReportTarget> players, ulong? last, bool paused) =>
+    public static HudScreen Report(HudText text, IReadOnlyList<ReportTarget> players, ulong? last, bool paused, Func<ulong, int?> tierOf) =>
         new(HudPage.Report, text("cs2hun.hud_report"), text("cs2hun.hud_report_sub"))
         {
             Rows = players.Select(p => new HudRow(p.Name,
-                p.Left ? text("cs2hun.hud_report_left") : p.Id == last ? text("cs2hun.hud_report_last") : "", false, new HudAction.Reported(p.Id))).ToList(),
+                p.Left ? text("cs2hun.hud_report_left") : p.Id == last ? text("cs2hun.hud_report_last") : "", false, new HudAction.Reported(p.Id), HudIds.RankIcon(tierOf(p.Id)))).ToList(),
             Empty = text("cs2hun.hud_duel_empty"),
+            Back = HudPage.Help,
             Paused = paused,
         };
 
@@ -268,7 +283,7 @@ internal static class HudMenu
         new(HudPage.ReportReason, text("cs2hun.hud_report_reason", name), text("cs2hun.hud_report_reason_sub"))
         {
             Rows = ReportRules.Reasons.Select(id => new HudRow(text($"cs2hun.report_reason_{id}"), "", false, new HudAction.Reason(id))).ToList(),
-            Main = new HudButton(text("cs2hun.hud_back"), new HudAction.Open(HudPage.Report)),
+            Back = HudPage.Report,
             Paused = paused,
         };
 }

@@ -107,8 +107,7 @@ public sealed partial class CS2HUNPlugin
         if (!MapReady) return false;
         if (_tabCheckedMap == Server.MapName) return _tabInAddon;
         _tabCheckedMap = Server.MapName;
-        var searched = "";
-        var missing = TabIds.Compiled.Where(file => FindAddonWith(file, out searched) == null).ToList();
+        var missing = MissingFromAddon(TabIds.Compiled, out var searched);
         _tabInAddon = missing.Count == 0;
         if (_tabInAddon) Logger.LogInformation("CS2HUN: játékoslista: a Workshop-csomagban megvan (mód: {Mode}).", HudRules.NameOf(_tabMode));
         else Logger.LogInformation("CS2HUN: játékoslista: a szerver Workshop-csomagjaiban ({Searched}) még nincs benne ({Count} fájl hiányzik, pl. {Missing}). Addig a gyári TAB megy.",

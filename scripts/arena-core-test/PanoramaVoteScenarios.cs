@@ -34,7 +34,11 @@ namespace FakeRtv
     {
         private readonly List<string> _options = new();
         private bool _clickVoting;
+        private object? _hud;
+        private string _timerText = "";
         public bool Spawned { get; set; }
+        public bool IsActive => Spawned;
+        public object? Entity => _hud;
         public bool FailApply { get; set; }
         public string? Title { get; private set; }
         public List<string> Rows { get; private set; } = new();
@@ -48,8 +52,14 @@ namespace FakeRtv
             _options.AddRange(options.Take(10));
             _clickVoting = clickVoting;
             Spawned = true;
+            _hud = new object();
             ApplyGlobalContent(title);
         }
+
+        public void UpdateTimer(int secondsLeft) => _timerText = secondsLeft > 0 ? secondsLeft.ToString() : "";
+
+        // A nyertes sor kiemelése: a kattintás már nem számít, a panel még kint van.
+        public void ShowWinner() => (_clickVoting, _timerText) = (false, "");
 
         private void ApplyGlobalContent(string title)
         {
@@ -205,6 +215,15 @@ internal static class PanoramaVoteScenarios
         check("kattintható szavazás: ha a RockTheVote engedi az újraszavazást, a szavazat átkerül",
             r8 == PanoramaVoteResult.Voted && o8 == "redline" && manager.Votes["redline"] == 1 && manager.Votes["AIM_MAP"] == 0, $"{r8} {o8}");
 
+        // Az élő panel adatai: az entitás, a hátralévő idő, a sorok szavazatai, és ki szavazott már.
+        manager.Hud.UpdateTimer(17);
+        check("kattintható szavazás: az élő panel adatai (entitás, idő, szavazatok soronként, ki szavazott)",
+            vote.Panel != null && ReferenceEquals(vote.Panel, manager.Hud.Entity) && vote.SecondsLeft == 17
+            && vote.CountsOf(vote.Options).SequenceEqual(new[] { 1, 0, 0, 0, 0, 1 }) && vote.VotedSlots.Order().SequenceEqual(new[] { 1, 2 }),
+            $"{vote.SecondsLeft} {string.Join(",", vote.CountsOf(vote.Options))} {string.Join(",", vote.VotedSlots)}");
+        manager.Hud.ShowWinner();
+        check("kattintható szavazás: az eredmény idején a panel még elérhető, de már nem aktív", !vote.Active && vote.Panel != null && vote.SecondsLeft == null, "");
+
         // Szavazat után már nem rendez (a játékos a kiírt sorra szavazott).
         manager.EnableRevote = false;
         manager.StartVote(new[] { "am_water", "redline" }, isRtv: true);
@@ -227,7 +246,7 @@ internal static class PanoramaVoteScenarios
             !vote.SortBy(order) && manager.CurrentOptions.SequenceEqual(new[] { "am_water", "redline", Stay }), "");
 
         manager.EndVote();
-        check("kattintható szavazás: a szavazás vége után nem aktív, és nem szavaz", !vote.Active, "");
+        check("kattintható szavazás: a szavazás vége után nem aktív, nem szavaz, és panel sincs", !vote.Active && vote.Panel == null, "");
 
         // WASD-menüs szavazás (a panel nem jött létre): a híd nem aktív, a számos szavazás a WASD-menüé.
         manager.StartVote(new[] { "am_water", "redline" }, isRtv: false, panorama: false);

@@ -109,17 +109,57 @@ public sealed partial class CS2HUNPlugin
         return false;
     }
 
-    // A szerver Workshop-letöltései (game/bin/linuxsteamrt64/steamapps/workshop/content/730/<azonosító>/*.vpk): melyikben
-    // van meg a fájl. Csak a fejlécet és a tartalomjegyzéket olvassa (a pályák nagy VPK-it sem egészben).
-    private string? FindAddonWith(string compiledFile, out string searched)
+    // Egy panel fájljai közül mi hiányzik (üres: minden megvan). Mind egy csomagban van: az elsőt (az elrendezést) megkeresi, a
+    // többit ugyanannak a tartalomjegyzékében nézi, így egy pályakezdéskor nem kell minden pályacsomagot rajzonként átolvasni.
+    private List<string> MissingFromAddon(IReadOnlyList<string> files, out string searched)
+    {
+        if (FindAddonWith(files[0], out searched) is not { } found) return files.ToList();
+        foreach (var root in WorkshopRoots())
+        {
+            var file = Path.Combine(root, found);
+            if (!File.Exists(file)) continue;
+            try
+            {
+                if (ReadVpkTree(file) is { } tree) return files.Where(f => !AddonVpk.Contains(tree, f)).ToList();
+            }
+            catch (IOException)
+            {
+                // Épp frissül: a következő pályán újra megnézzük.
+            }
+        }
+        return files.ToList();
+    }
+
+    private List<string> WorkshopRoots()
     {
         var csgo = Path.GetFullPath(Path.Combine(ModuleDirectory, "..", "..", "..", ".."));
-        var roots = new[]
+        return new[]
         {
             Path.Combine(csgo, "..", "bin", "linuxsteamrt64", "steamapps", "workshop", "content", "730"),
             Path.Combine(Server.GameDirectory, "bin", "linuxsteamrt64", "steamapps", "workshop", "content", "730"),
             Path.Combine(Server.GameDirectory, "..", "bin", "linuxsteamrt64", "steamapps", "workshop", "content", "730"),
         }.Select(Path.GetFullPath).Distinct().Where(Directory.Exists).ToList();
+    }
+
+    // Egy VPK fejléce és tartalomjegyzéke; null: nem VPK.
+    private static byte[]? ReadVpkTree(string file)
+    {
+        using var stream = File.OpenRead(file);
+        var header = new byte[28];
+        if (stream.Read(header, 0, header.Length) < 12) return null;
+        var size = AddonVpk.HeaderAndTreeSize(header);
+        if (size == 0 || size > stream.Length) return null;
+        var data = new byte[size];
+        stream.Position = 0;
+        stream.ReadExactly(data, 0, size);
+        return data;
+    }
+
+    // A szerver Workshop-letöltései (game/bin/linuxsteamrt64/steamapps/workshop/content/730/<azonosító>/*.vpk): melyikben
+    // van meg a fájl. Csak a fejlécet és a tartalomjegyzéket olvassa (a pályák nagy VPK-it sem egészben).
+    private string? FindAddonWith(string compiledFile, out string searched)
+    {
+        var roots = WorkshopRoots();
         var count = 0;
         foreach (var root in roots)
         {
@@ -140,15 +180,7 @@ public sealed partial class CS2HUNPlugin
                         return Path.GetRelativePath(root, file);
                     }
                     _brandAddonCache[cacheKey] = (info.Length, info.LastWriteTimeUtc, false);
-                    using var stream = File.OpenRead(file);
-                    var header = new byte[28];
-                    if (stream.Read(header, 0, header.Length) < 12) continue;
-                    var size = AddonVpk.HeaderAndTreeSize(header);
-                    if (size == 0 || size > stream.Length) continue;
-                    var data = new byte[size];
-                    stream.Position = 0;
-                    stream.ReadExactly(data, 0, size);
-                    if (AddonVpk.Contains(data, compiledFile))
+                    if (ReadVpkTree(file) is { } tree && AddonVpk.Contains(tree, compiledFile))
                     {
                         _brandAddonCache[cacheKey] = (info.Length, info.LastWriteTimeUtc, true);
                         searched = $"{count} csomag";

@@ -10,7 +10,7 @@ const path = require('node:path');
 
 const OUT = path.join(__dirname, '../../game-server/workshop/cs2hun_vote/panorama/layout/custom_game/cs2hun_hud.xml');
 // Az elrendezés változata (a csomag kibontásakor látszik): minden módosításnál eggyel több.
-const REVISION = 2;
+const REVISION = 3;
 const GROUPS = 3;
 const TILES_PER_GROUP = 6;
 const ROWS = 12;
@@ -37,183 +37,241 @@ const button = (id, cls, children) => {
 	depth -= 1;
 	line('</Button>');
 };
+// Egy lap képe: külön elem a tartalom alatt, mert az átfestése (wash-color) és az áttűnése csak rá vonatkozhat.
+const plate = (cls) => panel('', `plate ${cls}`);
+// A fénycsík a lap fölött: a lap széle levágja.
+const sweep = () => panel('', 'sweep', () => panel('', 'glint'));
 
-// A sáv: bal oldalt színes csempe (ikon, alatta felirat), középen cím és alcím, jobbra egy szám és a neve.
-const strip = (id, extra = '', side = true) =>
-	panel(id, `strip${extra}`, () => {
-		panel(`${id}_tile`, 'strip-tile', () => {
-			panel(`${id}_icon`, 'strip-icon');
-			label(`${id}_tag`, 'strip-tag');
+// A párbaj és a ranglépés kártyája: két fél, középen a hatszög. A két fél a hatszög mögül csúszik ki.
+const versus = (id, extra, tones, left, right) =>
+	panel(id, `versus${extra}`, () => {
+		panel('', 'half half-l', () => {
+			for (const tone of tones) plate(`half-l-${tone}`);
+			sweep();
+			left();
 		});
-		panel('', 'strip-body', () => {
-			label(`${id}_title`, 'strip-title');
-			label(`${id}_sub`, 'strip-sub');
+		panel('', 'half half-r', () => {
+			plate(id === 'rank' ? 'half-r-gold' : 'half-r-dark');
+			sweep();
+			right();
 		});
-		if (side) {
-			panel(`${id}_side`, 'strip-side', () => {
-				label(`${id}_num`, 'strip-num');
-				label(`${id}_unit`, 'strip-unit');
+		panel(`${id}_hex`, 'versus-hex');
+	});
+
+const track = (fill, size) =>
+	panel('', `track ${size}`, () => {
+		panel('', `track-base ${size}-image`);
+		panel(fill, `track-fill ${size}-image`);
+	});
+
+panel('', 'hud-root', () => {
+	line('<!-- Változat: a csomag kibontásakor látszik, melyik van fent. -->');
+	line(`<Label class="hud-version" text="cs2hun_hud revision ${REVISION}" hittest="false" />`);
+
+	line('<!-- A párbaj kártyája: bal fele a fegyver vagy az állapot, középen az ellenfél rangja (vagy az állapot jele), jobb fele az ellenfél. -->');
+	versus('card', '', ['dark', 'quiet', 'green', 'red'], () => {
+		label('card_tag', 'duel-tag');
+		panel('card_gun', 'duel-gun');
+		label('card_word', 'duel-word');
+		label('card_more', 'duel-more');
+	}, () => {
+		panel('', 'versus-body', () => {
+			label('card_title', 'versus-title');
+			label('card_sub', 'versus-sub');
+		});
+		panel('', 'versus-side', () => {
+			label('card_num', 'versus-num');
+			label('card_unit', 'versus-unit');
+		});
+	});
+
+	line('<!-- Az előző párbaj pontja a kártya alatt, a következő rangig hátralévő úttal: a következő párbaj kártyája mellett is elfér. -->');
+	panel('elo', 'points', () => {
+		panel('', 'thin thin-l', () => {
+			plate('thin-l-green');
+			plate('thin-l-red');
+			label('elo_note', 'points-note');
+			label('elo_delta', 'points-delta');
+		});
+		panel('', 'thin thin-r', () => {
+			plate('thin-r-plate');
+			label('elo_now', 'points-now');
+			track('elo_fill', 'track-small');
+			panel('elo_next', 'points-next');
+		});
+	});
+
+	line('<!-- Ranglépés: ugyanaz a kártya aranyban, nagyobb jelvénnyel, a pont helyén. -->');
+	versus('rank', ' versus-rank', ['gold'], () => {
+		label('rank_word', 'duel-word');
+	}, () => {
+		panel('', 'versus-body', () => {
+			label('rank_title', 'versus-title');
+			label('rank_sub', 'versus-sub');
+		});
+	});
+
+	line('<!-- A pálya végi mérleg. -->');
+	panel('tally', 'tally', () => {
+		panel('', 'tally-head', () => {
+			plate('tally-head-plate');
+			label('tally_title', 'tally-title');
+		});
+		for (const key of ['win', 'loss', 'elo', 'streak']) {
+			panel('', `tally-part${key === 'win' ? '' : ` tally-part-${key}`}`, () => {
+				plate('tally-part-plate');
+				label(`tally_${key}`, 'tally-num');
+				label(`tally_${key}_l`, 'tally-label');
 			});
 		}
 	});
 
-// A jel (a weboldal logója): célkereszt a zászló színeivel, képfájl nélkül.
-const mark = () =>
-	panel('', 'mark', () => {
-		for (const part of ['up', 'left', 'dot', 'right', 'down']) panel('', `mark-${part}`);
-	});
-
-const stat = (id, tone = '') =>
-	panel('', `stat${tone}`, () => {
-		label(id, 'stat-num');
-		label(`${id}_l`, 'stat-label');
-	});
-
-panel('', 'hud-root', () => {
-	line(`<!-- Változat: a csomag kibontásakor látszik, melyik van fent. -->`);
-	line(`<Label class="hud-version" text="cs2hun_hud revision ${REVISION}" hittest="false" />`);
-
-	line('<!-- A párbaj sávja: párbaj, eredmény, ellenfélkeresés, szünet. Mindig ugyanott, ugyanakkora. -->');
-	strip('card');
-	line('<!-- Az előző párbaj pontja: a sáv alatt, hogy a következő párbaj kártyája mellett is elférjen. -->');
-	panel('elo', 'elo', () => {
-		label('elo_delta', 'elo-delta');
-		label('elo_now', 'elo-now');
-		label('elo_note', 'elo-note');
-	});
-	line('<!-- Ranglépés: külön sáv a párbajé alatt. -->');
-	strip('rank', ' strip-rank', false);
-
-	line('<!-- A pálya végi mérleg, a szavazás alatt. -->');
-	panel('tally', 'tally', () => {
-		label('tally_title', 'tally-title');
-		panel('', 'tally-row', () => {
-			stat('tally_win');
-			stat('tally_loss');
-			stat('tally_elo');
-			stat('tally_streak');
-		});
-	});
-
-	line('<!-- Rövid üzenet, amire a játékosnak lépnie kell (kihívás érkezett, a menü a párbaj után nyílik). -->');
+	line('<!-- Amire a játékosnak válaszolnia kell (kihívás érkezett, a menü a párbaj után nyílik): a jobb szélen. -->');
 	panel('note', 'note', () => {
-		panel('', 'note-tile', () => panel('note_icon', 'note-icon'));
+		plate('note-plate');
+		panel('note_icon', 'note-sign');
 		panel('', 'note-body', () => {
 			label('note_title', 'note-title');
 			label('note_sub', 'note-sub');
 		});
 	});
 
-	line('<!-- Üdvözlő: egyszer, aki először jár itt. -->');
+	line('<!-- Üdvözlő a bal szélen: egyszer, aki először jár itt. -->');
 	panel('hello', 'hello', () => {
-		panel('', 'hello-head', () => {
-			mark();
-			label('hello_title', 'hello-title');
-		});
-		for (let i = 1; i <= 3; i += 1) {
-			panel('', 'hello-row', () => {
-				label(`hello_n${i}`, 'hello-num');
-				label(`hello_t${i}`, 'hello-text');
+		plate('hello-plate');
+		panel('', 'hello-body', () => {
+			panel('', 'hello-head', () => {
+				panel('', 'hello-brand');
+				label('hello_title', 'hello-title');
 			});
-		}
+			['duel', 'me', 'guns'].forEach((key, i) => {
+				panel('', 'hello-row', () => {
+					panel('', `hello-icon icon-${key}`);
+					label(`hello_t${i + 1}`, 'hello-text');
+				});
+			});
+		});
 	});
 
-	line('<!-- A menü (!menu): kattintható. -->');
+	line('<!-- A menü (!menu): kattintható. A chat, az élet és a lőszer fölött fér el. -->');
 	line('<Panel id="menu" class="menu" hittest="true">');
 	depth += 1;
-	line('<Panel class="menu-box" hittest="true">');
-	depth += 1;
-	panel('', 'menu-nav', () => {
-		panel('', 'menu-brand', () => {
-			mark();
-			label('nav_brand', 'menu-brand-text');
+	panel('', 'menu-box', () => {
+		panel('', 'menu-tabs', () => {
+			panel('', 'menu-brand');
+			for (const key of ['guns', 'skins', 'duel', 'me', 'help', 'pause', 'close']) {
+				button(`nav_${key}`, key === 'close' ? 'tab tab-close' : 'tab', () => {
+					plate('tab-plate');
+					panel('', 'tab-body', () => {
+						panel(key === 'pause' ? 'nav_pause_i' : '', `tab-icon${key === 'pause' ? '' : ` icon-${key}`}`);
+						label(`nav_${key}_t`, 'tab-text');
+					});
+				});
+			}
 		});
-		for (const key of ['guns', 'skins', 'duel', 'me', 'help']) {
-			button(`nav_${key}`, 'nav-button', () => {
-				panel('', `nav-icon nav-icon-${key}`);
-				label(`nav_${key}_t`, 'nav-text');
+		line('<Panel class="menu-main" hittest="true">');
+		depth += 1;
+		plate('menu-body-plate');
+		panel('', 'page-head', () => {
+			button('page_back', 'button button-small button-back', () => {
+				plate('button-small-plate');
+				panel('', 'button-icon icon-prev');
 			});
-		}
-		panel('', 'menu-nav-foot', () => {
-			button('nav_pause', 'nav-button nav-quiet', () => {
-				panel('nav_pause_i', 'nav-icon');
-				label('nav_pause_t', 'nav-text');
+			label('page_title', 'page-title');
+			label('page_sub', 'page-sub');
+			panel('pager', 'pager', () => {
+				button('page_prev', 'button button-small', () => {
+					plate('button-small-plate');
+					panel('', 'button-icon icon-prev');
+				});
+				label('page_no', 'pager-no');
+				button('page_next', 'button button-small', () => {
+					plate('button-small-plate');
+					panel('', 'button-icon icon-next');
+				});
 			});
-			button('nav_close', 'nav-button nav-close', () => label('nav_close_t', 'nav-close-text'));
+			for (const n of [2, 1]) {
+				button(`act_${n}`, `button button-wide${n === 1 ? ' button-main' : ''}`, () => {
+					plate('button-wide-plate');
+					label(`act_${n}_t`, 'button-text');
+				});
+			}
 		});
-	});
-	panel('', 'menu-main', () => {
-		label('page_title', 'page-title');
-		label('page_sub', 'page-sub');
 		panel('tiles', 'page', () => {
 			for (let g = 1; g <= GROUPS; g += 1) {
 				panel(`group_${g}`, 'group', () => {
 					label(`group_${g}_t`, 'group-title');
-					panel('', 'group-row', () => {
-						for (let t = 1; t <= TILES_PER_GROUP; t += 1) {
-							const n = (g - 1) * TILES_PER_GROUP + t;
-							button(`tile_${n}`, 'tile', () => {
-								panel(`tile_${n}_i`, 'tile-icon');
-								label(`tile_${n}_t`, 'tile-text');
-							});
-						}
-					});
+					for (let t = 1; t <= TILES_PER_GROUP; t += 1) {
+						const n = (g - 1) * TILES_PER_GROUP + t;
+						button(`tile_${n}`, 'tile', () => {
+							plate('tile-off');
+							plate('tile-link');
+							plate('tile-on');
+							plate('tile-hover');
+							panel(`tile_${n}_i`, 'tile-icon');
+							label(`tile_${n}_t`, 'tile-text');
+						});
+					}
 				});
 			}
 		});
 		panel('rows', 'page', () => {
-			panel('', 'rows-cols', () => {
-				for (let c = 0; c < 2; c += 1) {
-					panel('', 'rows-col', () => {
-						for (let r = 1; r <= ROWS / 2; r += 1) {
-							const n = c * (ROWS / 2) + r;
-							button(`row_${n}`, 'row', () => {
+			for (let c = 0; c < 2; c += 1) {
+				panel('', 'rows-col', () => {
+					for (let r = 1; r <= ROWS / 2; r += 1) {
+						const n = c * (ROWS / 2) + r;
+						button(`row_${n}`, 'row', () => {
+							plate('row-plate');
+							plate('row-on');
+							plate('row-hover');
+							panel('', 'row-body', () => {
+								panel(`row_${n}_i`, 'row-badge');
 								label(`row_${n}_t`, 'row-text');
 								label(`row_${n}_s`, 'row-side');
 							});
-						}
-					});
-				}
-			});
+						});
+					}
+				});
+			}
 			label('rows_empty', 'rows-empty');
 		});
 		panel('me', 'page', () => {
-			panel('', 'me-head', () => {
-				panel('me_badge', 'me-badge');
-				panel('', 'me-names', () => {
-					label('me_rank', 'me-rank');
-					label('me_next', 'me-next');
+			panel('me_badge', 'me-badge');
+			panel('', 'me-body', () => {
+				label('me_rank', 'me-rank');
+				panel('', 'me-numbers', () => {
+					label('me_elo', 'me-num');
+					label('me_elo_l', 'me-unit');
+					label('me_place', 'me-num me-num-second');
+					label('me_place_l', 'me-unit');
 				});
-			});
-			panel('', 'me-stats', () => {
-				stat('me_elo');
-				stat('me_place');
-				stat('me_wins');
-				stat('me_rate');
+				panel('', 'me-road', () => {
+					track('me_fill', 'track-large');
+					panel('me_goal', 'me-goal');
+				});
+				label('me_next', 'me-next');
 			});
 			label('me_foot', 'me-foot');
 		});
 		panel('help', 'page', () => {
-			for (let i = 1; i <= HELP; i += 1) {
-				panel(`help_${i}`, 'help-row', () => {
-					label(`help_${i}_c`, 'help-cmd');
-					label(`help_${i}_t`, 'help-text');
+			for (let c = 0; c < 2; c += 1) {
+				panel('', 'rows-col', () => {
+					for (let r = 1; r <= HELP / 2; r += 1) {
+						const n = c * (HELP / 2) + r;
+						panel(`help_${n}`, 'help-row', () => {
+							plate('help-plate');
+							panel('', 'help-body', () => {
+								label(`help_${n}_c`, 'help-cmd');
+								label(`help_${n}_t`, 'help-text');
+							});
+						});
+					}
 				});
 			}
 		});
-		panel('', 'menu-foot', () => {
-			for (const n of [1, 2]) {
-				button(`act_${n}`, `act${n === 1 ? ' act-main' : ''}`, () => label(`act_${n}_t`, 'act-text'));
-			}
-			panel('pager', 'pager', () => {
-				button('page_prev', 'pager-button', () => panel('', 'pager-arrow pager-arrow-prev'));
-				label('page_no', 'pager-no');
-				button('page_next', 'pager-button', () => panel('', 'pager-arrow pager-arrow-next'));
-			});
-		});
+		depth -= 1;
+		line('</Panel>');
 	});
-	depth -= 1;
-	line('</Panel>');
 	depth -= 1;
 	line('</Panel>');
 });

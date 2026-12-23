@@ -2,7 +2,8 @@
 // RockTheVote ehhez nem ad felületet. A nevek a RockTheVote 2.4.0-éi (visszafejtve; a telepítő ezt a változatot teszi fel):
 //   EndMapVoteManager: _activeVoteUsesPanorama, _pluginState.EofVoteHappening, Timer, _currentVoteOptions, _playerVotes,
 //                      _activeVoteIsRtv, _customHud, _localizer, MapVoted(játékos, pálya, isRtv, allowRevote)
-//   CustomHud:         ClickVotingActive, _options, ApplyGlobalContent(cím) (a panel sorainak szövege)
+//   CustomHud:         ClickVotingActive, IsActive, _options, ApplyGlobalContent(cím) (a panel sorainak szövege),
+//                      _hud (a panel entitása), _timerText (a hátralévő másodperc)
 // Ha egy név hiányzik (másik RockTheVote-változat), a híd nem jön létre, és minden a RockTheVote saját útján megy.
 // A CounterStrikeSharp-tól független, hogy kamu szavazóval kipróbálható legyen (scripts/arena-core-test).
 using System.Collections;
@@ -39,6 +40,10 @@ internal sealed class RtvPanoramaVote
     private readonly MethodInfo? _hudApply;
     private readonly FieldInfo? _localizer;
     private readonly MethodInfo? _localize;
+    // Az élő panelhez (szavazatsávok, óra; nélküle a RockTheVote saját kiírása látszik).
+    private readonly FieldInfo? _hudEntity;
+    private readonly FieldInfo? _hudTimer;
+    private readonly PropertyInfo? _hudActive;
 
     private RtvPanoramaVote(object manager, FieldInfo usesPanorama, FieldInfo pluginState, PropertyInfo eofVote, FieldInfo timer,
         FieldInfo options, FieldInfo playerVotes, FieldInfo isRtv, FieldInfo customHud, PropertyInfo clickVoting, MethodInfo mapVoted)
@@ -59,6 +64,9 @@ internal sealed class RtvPanoramaVote
         _hudApply = hudType.GetMethod("ApplyGlobalContent", Members, null, new[] { typeof(string) }, null);
         _localizer = manager.GetType().GetField("_localizer", Members);
         _localize = _localizer?.FieldType.GetMethod("Localize", Members, null, new[] { typeof(string), typeof(object[]) }, null);
+        _hudEntity = hudType.GetField("_hud", Members);
+        _hudTimer = hudType.GetField("_timerText", Members);
+        _hudActive = hudType.GetProperty("IsActive", Members);
     }
 
     public bool CanSort => _hudOptions != null && _hudApply != null && _localize != null;
@@ -104,6 +112,23 @@ internal sealed class RtvPanoramaVote
 
     public string? VoteOf(int slot) =>
         _playerVotes.GetValue(_manager) is IDictionary votes && votes.Contains(slot) ? votes[slot] as string : null;
+
+    // A panel entitása, amíg kint van (a szavazás alatt, és utána az eredménnyel még pár másodpercig); null: nincs, vagy ez a
+    // RockTheVote-változat nem adja.
+    public object? Panel => _customHud.GetValue(_manager) is { } hud && _hudActive?.GetValue(hud) is true ? _hudEntity?.GetValue(hud) : null;
+
+    // A hátralévő másodperc, ahogy a panelen áll; null: nem olvasható.
+    public int? SecondsLeft => _customHud.GetValue(_manager) is { } hud && int.TryParse(_hudTimer?.GetValue(hud) as string, out var left) ? left : null;
+
+    // Hány szavazat van az egyes sorokon.
+    public IReadOnlyList<int> CountsOf(IReadOnlyList<string> options)
+    {
+        var votes = (_playerVotes.GetValue(_manager) as IDictionary)?.Values.OfType<string>().ToList() ?? new List<string>();
+        return options.Select(option => votes.Count(vote => vote == option)).ToList();
+    }
+
+    // Akik már szavaztak (helyek).
+    public IReadOnlyList<int> VotedSlots => (_playerVotes.GetValue(_manager) as IDictionary)?.Keys.OfType<int>().ToList() ?? new List<int>();
 
     // A number. sorra szavaz a játékos (a RockTheVote saját MapVoted-jával, mint egy kattintás). Az option a szavazat
     // pályája; Locked esetén a korábbi szavazaté (a RockTheVote nem engedi az újraszavazást).

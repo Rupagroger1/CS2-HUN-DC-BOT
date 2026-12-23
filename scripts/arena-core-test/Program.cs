@@ -14,6 +14,12 @@ if (args.Length == 2 && args[0] == "--tab-scenes")
     TabScenarios.WriteScenes(args[1], Path.Combine("game-server", "plugin", "CS2HUN", "lang"));
     return 0;
 }
+// A kattintható pályaszavazás jelenetei (preview.js --panel cs2hun_vote).
+if (args.Length == 2 && args[0] == "--vote-scenes")
+{
+    VotePanelScenarios.WriteScenes(args[1], Path.Combine("game-server", "plugin", "CS2HUN", "lang"));
+    return 0;
+}
 
 var fails = 0;
 void Check(string name, bool ok, string detail = "")
@@ -1261,6 +1267,7 @@ ReportScenarios.Run(Check);
     CenterPanelScenarios.Run(Check, langDir!);
     HudScenarios.Run(Check, langDir!);
     TabScenarios.Run(Check, langDir!);
+    VotePanelScenarios.Run(Check, langDir!);
 }
 
 // --- Rangfelfedés-módok kipróbáláshoz (RankRevealGate.SetMode; 2026-12-06, a TAB-os rangvillanás) ---

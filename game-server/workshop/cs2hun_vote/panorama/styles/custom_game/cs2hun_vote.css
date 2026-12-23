@@ -1,365 +1,595 @@
-/* RockTheVote panorama vote panel styles (compiled into the Workshop Addon
-   alongside rockthevote.xml).
+/* CS2 HUN – a kattintható pályaszavazás (cs2hun_vote.xml).
 
-   CS2 HUN: a színek a többi középső panelével egyeznek (cs2hun_hud.css): sötét lap, telt színű sorok, keret és fény nélkül.
-   A saját szavazat zöld, a nyertes pálya arany. Az elemek és osztályok nevét a RockTheVote adja, azok változatlanok. */
+   A közös design (docs/kozepso-panelek.md, „A kinézet”): ferde vágás, hatszög a vágáson, zöld = szavazat, fehér = a tiéd,
+   arany = a nyertes. A lap a jobb szélhez tapad, az ölések listája és a fegyverek közé: a chat és a célkereszt szabad marad.
 
-/* ------------------------------------------------------------------ */
-/* Map Vote Menu                                                      */
-/* ------------------------------------------------------------------ */
+   Az rtv- kezdetű osztályokat a RockTheVote teszi a panelre, a többit a CS2HUN (Hud/HudVote.cs): ours (a CS2HUN tölti),
+   many (8 sornál több), last (utolsó másodpercek), decided (eldőlt), lead (a legtöbb szavazat), s-1…s-20 (a játékosok hányad
+   része szavazott rá), t-1…t-30 (a hátralévő idő). */
 
 .rtv-vote-root
 {
 	width: 100%;
 	height: 100%;
-}
-
-/* Width model */
-#rtv_vote_dialog
-{
-	width: fit-children;
-	flow-children: down;
-	padding: 20px 24px;
-	background-color: #0e1512f5;
-	border-radius: 6px;
-}
-
-/* Default screen position (CenterRight) */
-.rtv-vote-dialog
-{
-	horizontal-align: right;
-	vertical-align: center;
-	margin-right: 40px;
-}
-
-.rtv-vote-kicker
-{
+	font-family: Stratum2, 'Arial Unicode MS';
 	color: #eff4f0ff;
-	font-size: 22px;
-	font-weight: bold;
-	margin-bottom: 14px;
-	white-space: nowrap;
 }
 
-
-.rtv-vote-options
-{
-	flow-children: down;
-	margin-bottom: 14px;
-}
-
-.rtv-vote-row
-{
-	width: 372px;
-	min-height: 32px;
-	padding: 6px 10px;
-	margin-bottom: 4px;
-	background-color: #19231eff;
-	border-radius: 4px;
-	transition-property: background-color;
-	transition-duration: 0.1s;
-}
-
-/* Uniform row width steps */
-.rtv-vote-row.rtv-w-240 { width: 240px; }
-.rtv-vote-row.rtv-w-280 { width: 280px; }
-.rtv-vote-row.rtv-w-320 { width: 320px; }
-.rtv-vote-row.rtv-w-360 { width: 360px; }
-.rtv-vote-row.rtv-w-400 { width: 400px; }
-.rtv-vote-row.rtv-w-440 { width: 440px; }
-.rtv-vote-row.rtv-w-480 { width: 480px; }
-.rtv-vote-row.rtv-w-520 { width: 520px; }
-.rtv-vote-row.rtv-w-560 { width: 560px; }
-.rtv-vote-row.rtv-w-600 { width: 600px; }
-.rtv-vote-row.rtv-w-640 { width: 640px; }
-
-.rtv-vote-row:hover
-{
-	background-color: #2c3b34ff;
-}
-
-.rtv-vote-row-label
-{
-	color: #eff4f0ff;
-	font-size: 18px;
-	white-space: nowrap;
-	max-width: 520px;
-	/* Reserves the right-aligned counter's zone */
-	margin-right: 46px;
-}
-
-.rtv-vote-count
-{
-	horizontal-align: right;
-	vertical-align: center;
-	min-width: 34px;
-	padding: 2px 6px;
-	background-color: #0a100dff;
-	border-radius: 4px;
-	color: #bcc8c1ff;
-	font-size: 16px;
-	text-align: center;
-}
-
-/* Applied per-player by the server to the row that player voted for */
-.rtv-vote-row.rtv-row-voted
-{
-	background-color: #17693fff;
-}
-
-/* Winner reveal */
-@keyframes 'rtv-winner-flash'
-{
-	0% { opacity: 1.0; }
-	50% { opacity: 0.62; }
-	100% { opacity: 1.0; }
-}
-
-.rtv-vote-row.rtv-row-winner
-{
-	background-color: #f0c75eff;
-	animation-name: rtv-winner-flash;
-	animation-duration: 1.0s;
-	animation-timing-function: ease-in-out;
-	animation-iteration-count: 3;
-}
-
-.rtv-vote-row.rtv-row-winner .rtv-vote-row-label
-{
-	color: #0a100dff;
-}
-
-/* Applied by the server to rows beyond the current vote's option count */
-.rtv-row-hidden
+.rtv-version
 {
 	visibility: collapse;
 }
 
-
-/* Countdown timer */
-/* Alignment resolves against the dialog's content box */
-.rtv-vote-timer
+@keyframes 'vote-in'
 {
-	ignore-parent-flow: true;
-	horizontal-align: left;
-	vertical-align: bottom;
-	margin-left: 0px;
-	margin-bottom: 0px;
-	color: #bcc8c1ff;
-	font-size: 22px;
-	font-weight: bold;
+	0% { opacity: 0.0; }
+	100% { opacity: 1.0; }
 }
 
-.rtv-vote-close
+.rtv-vote-dialog
 {
+	width: 550px;
 	horizontal-align: right;
-	padding: 6px 14px;
-	background-color: #212d27ff;
-	border-radius: 4px;
-	transition-property: background-color;
-	transition-duration: 0.1s;
+	vertical-align: top;
+	margin-top: 256px;
+	flow-children: down;
+	animation-name: vote-in;
+	animation-duration: 0.25s;
+	animation-timing-function: ease-out;
 }
 
-.rtv-vote-close:hover
-{
-	background-color: #d32a3cff;
-}
-
-.rtv-vote-close-label
-{
-	color: #eff4f0ff;
-	font-size: 14px;
-}
-
-/* Applied per-player by the server to hide the dialog after that player votes
-   or clicks Close */
+/* Akinél a RockTheVote bezárta (a Bezárás gomb). */
 .rtv-vote-dialog.rtv-dialog-hidden
 {
 	visibility: collapse;
 }
 
-/* Row size variants */
-.rtv-vote-row.rtv-row-compact
-{
-	min-height: 24px;
-	padding: 3px 8px;
-	margin-bottom: 2px;
-}
+/* ------------------------------------------------------------------ */
+/* Fejléc: az idő a lapján fogy, a másodperc a hatszögben              */
+/* ------------------------------------------------------------------ */
 
-.rtv-vote-row-label.rtv-label-compact
+.vote-head
 {
-	font-size: 15px;
-}
-
-.rtv-vote-row.rtv-row-large
-{
-	min-height: 42px;
-	padding: 9px 12px;
-	margin-bottom: 6px;
-}
-
-.rtv-vote-row-label.rtv-label-large
-{
-	font-size: 22px;
-}
-
-.rtv-vote-row.rtv-row-xlarge
-{
-	min-height: 52px;
-	padding: 12px 14px;
+	width: 100%;
+	height: 60px;
 	margin-bottom: 8px;
 }
 
-.rtv-vote-row-label.rtv-label-xlarge
+.vote-head-plate
 {
+	width: 520px;
+	height: 60px;
+	horizontal-align: right;
+	overflow: clip;
+	background-image: url("s2r://panorama/images/custom_game/cs2hun/vote_head.vsvg");
+	background-size: 100% 100%;
+	background-repeat: no-repeat;
+}
+
+.vote-time
+{
+	width: 520px;
+	height: 60px;
+	background-image: url("s2r://panorama/images/custom_game/cs2hun/vote_time.vsvg");
+	background-size: 100% 100%;
+	background-repeat: no-repeat;
+	transform: translateX( 100% );
+	transition-property: transform;
+	transition-duration: 1s;
+	transition-timing-function: linear;
+}
+
+.vote-time.t-1 { transform: translateX( 96.7% ); }
+.vote-time.t-2 { transform: translateX( 93.3% ); }
+.vote-time.t-3 { transform: translateX( 90% ); }
+.vote-time.t-4 { transform: translateX( 86.7% ); }
+.vote-time.t-5 { transform: translateX( 83.3% ); }
+.vote-time.t-6 { transform: translateX( 80% ); }
+.vote-time.t-7 { transform: translateX( 76.7% ); }
+.vote-time.t-8 { transform: translateX( 73.3% ); }
+.vote-time.t-9 { transform: translateX( 70% ); }
+.vote-time.t-10 { transform: translateX( 66.7% ); }
+.vote-time.t-11 { transform: translateX( 63.3% ); }
+.vote-time.t-12 { transform: translateX( 60% ); }
+.vote-time.t-13 { transform: translateX( 56.7% ); }
+.vote-time.t-14 { transform: translateX( 53.3% ); }
+.vote-time.t-15 { transform: translateX( 50% ); }
+.vote-time.t-16 { transform: translateX( 46.7% ); }
+.vote-time.t-17 { transform: translateX( 43.3% ); }
+.vote-time.t-18 { transform: translateX( 40% ); }
+.vote-time.t-19 { transform: translateX( 36.7% ); }
+.vote-time.t-20 { transform: translateX( 33.3% ); }
+.vote-time.t-21 { transform: translateX( 30% ); }
+.vote-time.t-22 { transform: translateX( 26.7% ); }
+.vote-time.t-23 { transform: translateX( 23.3% ); }
+.vote-time.t-24 { transform: translateX( 20% ); }
+.vote-time.t-25 { transform: translateX( 16.7% ); }
+.vote-time.t-26 { transform: translateX( 13.3% ); }
+.vote-time.t-27 { transform: translateX( 10% ); }
+.vote-time.t-28 { transform: translateX( 6.7% ); }
+.vote-time.t-29 { transform: translateX( 3.3% ); }
+.vote-time.t-30 { transform: translateX( 0% ); }
+
+.vote-title
+{
+	margin-left: 98px;
+	vertical-align: center;
+	flow-children: down;
+}
+
+.rtv-vote-kicker
+{
+	width: 370px;
+	height: 33px;
 	font-size: 26px;
+	line-height: 33px;
+	font-weight: bold;
+	color: #eff4f0ff;
+	white-space: nowrap;
+	text-overflow: shrink;
 }
 
-/* Option text color palette */
-.rtv-vote-row-label.rtv-color-white { color: #eff4f0ff; }
-.rtv-vote-row-label.rtv-color-green { color: #58d493ff; }
-.rtv-vote-row-label.rtv-color-cyan { color: #7fd8f2ff; }
-.rtv-vote-row-label.rtv-color-yellow { color: #f0c75eff; }
-.rtv-vote-row-label.rtv-color-orange { color: #f2b06aff; }
-.rtv-vote-row-label.rtv-color-red { color: #ff6473ff; }
-.rtv-vote-row-label.rtv-color-magenta { color: #e39af0ff; }
-.rtv-vote-row-label.rtv-color-blue { color: #8fa8f5ff; }
-
-/* Header text color palette */
-.rtv-vote-kicker.rtv-color-white { color: #eff4f0ff; }
-.rtv-vote-kicker.rtv-color-green { color: #58d493ff; }
-.rtv-vote-kicker.rtv-color-cyan { color: #7fd8f2ff; }
-.rtv-vote-kicker.rtv-color-yellow { color: #f0c75eff; }
-.rtv-vote-kicker.rtv-color-orange { color: #f2b06aff; }
-.rtv-vote-kicker.rtv-color-red { color: #ff6473ff; }
-.rtv-vote-kicker.rtv-color-magenta { color: #e39af0ff; }
-.rtv-vote-kicker.rtv-color-blue { color: #8fa8f5ff; }
-
-/* Header size variants */
-.rtv-vote-kicker.rtv-header-compact
+.vote-sub
 {
-	font-size: 13px;
-	margin-bottom: 8px;
+	height: 22px;
+	font-size: 18px;
+	line-height: 22px;
+	color: #bcc8c1ff;
+	white-space: nowrap;
+	visibility: collapse;
 }
 
-.rtv-vote-kicker.rtv-header-large
+.ours .vote-sub
 {
-	font-size: 22px;
-	margin-bottom: 14px;
+	visibility: visible;
 }
 
-.rtv-vote-kicker.rtv-header-xlarge
+.vote-clock
 {
-	font-size: 28px;
-	margin-bottom: 16px;
+	width: 72px;
+	height: 72px;
+	margin-left: 9px;
+	margin-top: -6px;
+	background-image: url("s2r://panorama/images/custom_game/cs2hun/hex_plain.vsvg");
+	background-size: 100% 100%;
+	background-repeat: no-repeat;
 }
 
-/* Screen-position variants */
-.rtv-vote-dialog.rtv-pos-center-top
+.rtv-vote-timer
 {
-	horizontal-align: center;
-	vertical-align: top;
-	margin-top: 132px;
-	margin-right: 0px;
-	margin-bottom: 0px;
-	margin-left: 0px;
+	width: 100%;
+	margin-top: 3px;
+	vertical-align: center;
+	text-align: center;
+	font-size: 31px;
+	font-weight: bold;
+	color: #eff4f0ff;
+	white-space: nowrap;
 }
 
-.rtv-vote-dialog.rtv-pos-center-middle
+.vote-clock.last .rtv-vote-timer
 {
+	color: #ff6473ff;
+}
+
+.vote-clock-done
+{
+	width: 34px;
+	height: 34px;
 	horizontal-align: center;
 	vertical-align: center;
-	margin-top: 0px;
-	margin-right: 0px;
-	margin-bottom: 0px;
-	margin-left: 0px;
+	background-image: url("s2r://panorama/images/custom_game/cs2hun/icon_check.vsvg");
+	background-size: 100% 100%;
+	background-repeat: no-repeat;
+	wash-color: #f0c75eff;
+	visibility: collapse;
 }
 
-.rtv-vote-dialog.rtv-pos-center-bottom
+.decided .vote-clock-done
 {
+	visibility: visible;
+}
+
+.rtv-vote-close
+{
+	width: 52px;
+	height: 60px;
+	horizontal-align: right;
+}
+
+.vote-close-icon
+{
+	width: 20px;
+	height: 20px;
 	horizontal-align: center;
-	vertical-align: bottom;
-	margin-top: 0px;
-	margin-right: 0px;
-	margin-bottom: 100px;
-	margin-left: 0px;
-}
-
-.rtv-vote-dialog.rtv-pos-top-left
-{
-	horizontal-align: left;
-	vertical-align: top;
-	margin-top: 40px;
-	margin-right: 0px;
-	margin-bottom: 0px;
-	margin-left: 40px;
-}
-
-.rtv-vote-dialog.rtv-pos-top-right
-{
-	horizontal-align: right;
-	vertical-align: top;
-	margin-top: 40px;
-	margin-right: 40px;
-	margin-bottom: 0px;
-	margin-left: 0px;
-}
-
-.rtv-vote-dialog.rtv-pos-bottom-left
-{
-	horizontal-align: left;
-	vertical-align: bottom;
-	margin-top: 0px;
-	margin-right: 0px;
-	margin-bottom: 40px;
-	margin-left: 40px;
-}
-
-.rtv-vote-dialog.rtv-pos-bottom-right
-{
-	horizontal-align: right;
-	vertical-align: bottom;
-	margin-top: 0px;
-	margin-right: 40px;
-	margin-bottom: 40px;
-	margin-left: 0px;
-}
-
-.rtv-vote-dialog.rtv-pos-center-left
-{
-	horizontal-align: left;
 	vertical-align: center;
-	margin-top: 0px;
-	margin-right: 0px;
-	margin-bottom: 0px;
-	margin-left: 40px;
+	background-image: url("s2r://panorama/images/custom_game/cs2hun/icon_close.vsvg");
+	background-size: 100% 100%;
+	background-repeat: no-repeat;
+	wash-color: #98a69eff;
+	transition-property: wash-color;
+	transition-duration: 0.12s;
 }
 
-.rtv-vote-dialog.rtv-pos-center-right
+.rtv-vote-close:hover .vote-close-icon
 {
-	horizontal-align: right;
-	vertical-align: center;
-	margin-top: 0px;
-	margin-right: 40px;
-	margin-bottom: 0px;
-	margin-left: 0px;
+	wash-color: #ff6473ff;
 }
 
 /* ------------------------------------------------------------------ */
-/* RTV in-progress toast                                              */
+/* Egy pálya                                                           */
+/* ------------------------------------------------------------------ */
+
+.rtv-vote-options
+{
+	width: 100%;
+	flow-children: down;
+}
+
+.rtv-vote-row
+{
+	width: 520px;
+	height: 50px;
+	horizontal-align: right;
+	margin-bottom: 4px;
+	background-image: url("s2r://panorama/images/custom_game/cs2hun/vote_row.vsvg");
+	background-size: 100% 100%;
+	background-repeat: no-repeat;
+	transition-property: opacity;
+	transition-duration: 0.35s;
+}
+
+/* A lista végén üres sorok. */
+.rtv-vote-row.rtv-row-hidden
+{
+	visibility: collapse;
+}
+
+.rtv-vote-close.rtv-row-hidden
+{
+	visibility: collapse;
+}
+
+/* 8 sornál több is a fegyverek fölött ér véget. */
+.many .rtv-vote-row
+{
+	height: 40px;
+	margin-bottom: 3px;
+}
+
+/* A szavazatok sávja a szám mögül csúszik ki; a teljes hossz: mindenki erre szavazott. */
+.vote-track
+{
+	width: 480px;
+	height: 100%;
+	horizontal-align: right;
+	overflow: clip;
+}
+
+.vote-share
+{
+	width: 480px;
+	height: 100%;
+	background-image: url("s2r://panorama/images/custom_game/cs2hun/vote_fill.vsvg");
+	background-size: 100% 100%;
+	background-repeat: no-repeat;
+	opacity: 0.62;
+	transform: translateX( -100% );
+	transition-property: transform, opacity;
+	transition-duration: 0.45s;
+	transition-timing-function: ease-out;
+}
+
+.vote-share.s-1 { transform: translateX( -95% ); }
+.vote-share.s-2 { transform: translateX( -90% ); }
+.vote-share.s-3 { transform: translateX( -85% ); }
+.vote-share.s-4 { transform: translateX( -80% ); }
+.vote-share.s-5 { transform: translateX( -75% ); }
+.vote-share.s-6 { transform: translateX( -70% ); }
+.vote-share.s-7 { transform: translateX( -65% ); }
+.vote-share.s-8 { transform: translateX( -60% ); }
+.vote-share.s-9 { transform: translateX( -55% ); }
+.vote-share.s-10 { transform: translateX( -50% ); }
+.vote-share.s-11 { transform: translateX( -45% ); }
+.vote-share.s-12 { transform: translateX( -40% ); }
+.vote-share.s-13 { transform: translateX( -35% ); }
+.vote-share.s-14 { transform: translateX( -30% ); }
+.vote-share.s-15 { transform: translateX( -25% ); }
+.vote-share.s-16 { transform: translateX( -20% ); }
+.vote-share.s-17 { transform: translateX( -15% ); }
+.vote-share.s-18 { transform: translateX( -10% ); }
+.vote-share.s-19 { transform: translateX( -5% ); }
+.vote-share.s-20 { transform: translateX( 0% ); }
+
+.lead .vote-share
+{
+	opacity: 1.0;
+}
+
+.vote-key
+{
+	width: 76px;
+	height: 100%;
+	background-image: url("s2r://panorama/images/custom_game/cs2hun/vote_key.vsvg");
+	background-size: 100% 100%;
+	background-repeat: no-repeat;
+	visibility: collapse;
+}
+
+.ours .vote-key
+{
+	visibility: visible;
+}
+
+.vote-key-num
+{
+	width: 100%;
+	margin-top: 3px;
+	vertical-align: center;
+	text-align: center;
+	font-size: 25px;
+	font-weight: bold;
+	color: #bcc8c1ff;
+}
+
+.vote-name
+{
+	width: 316px;
+	margin-left: 92px;
+	margin-top: 3px;
+	vertical-align: center;
+	font-size: 25px;
+	color: #eff4f0ff;
+	white-space: nowrap;
+	text-overflow: shrink;
+	visibility: collapse;
+}
+
+.ours .vote-name
+{
+	visibility: visible;
+}
+
+.many .vote-name
+{
+	margin-top: 1px;
+	font-size: 23px;
+}
+
+.many .vote-key-num
+{
+	margin-top: 1px;
+	font-size: 22px;
+}
+
+.lead .vote-name
+{
+	font-weight: bold;
+}
+
+/* A RockTheVote felirata („1. pálya”): csak ha a CS2HUN nem tölti a panelt. */
+.rtv-vote-row-label
+{
+	width: 370px;
+	margin-left: 36px;
+	margin-top: 3px;
+	vertical-align: center;
+	font-size: 25px;
+	color: #eff4f0ff;
+	white-space: nowrap;
+	text-overflow: shrink;
+}
+
+.ours .rtv-vote-row-label
+{
+	visibility: collapse;
+}
+
+.rtv-vote-count
+{
+	width: 60px;
+	margin-right: 6px;
+	margin-top: 3px;
+	horizontal-align: right;
+	vertical-align: center;
+	text-align: center;
+	font-size: 31px;
+	font-weight: bold;
+	color: #eff4f0ff;
+	white-space: nowrap;
+}
+
+.none .rtv-vote-count
+{
+	color: #7d8b83ff;
+}
+
+.many .rtv-vote-count
+{
+	margin-top: 1px;
+	font-size: 25px;
+}
+
+/* A saját szavazat: fehér keret és pipa (a RockTheVote osztálya, játékosonként). */
+.vote-mine
+{
+	width: 100%;
+	height: 100%;
+	background-image: url("s2r://panorama/images/custom_game/cs2hun/vote_mine.vsvg");
+	background-size: 100% 100%;
+	background-repeat: no-repeat;
+	opacity: 0.0;
+	transition-property: opacity;
+	transition-duration: 0.15s;
+}
+
+.rtv-row-voted .vote-mine
+{
+	opacity: 1.0;
+}
+
+.vote-check
+{
+	width: 24px;
+	height: 24px;
+	margin-right: 68px;
+	horizontal-align: right;
+	vertical-align: center;
+	background-image: url("s2r://panorama/images/custom_game/cs2hun/icon_check.vsvg");
+	background-size: 100% 100%;
+	background-repeat: no-repeat;
+	wash-color: #eff4f0ff;
+	visibility: collapse;
+}
+
+.rtv-row-voted .vote-check
+{
+	visibility: visible;
+}
+
+.vote-over
+{
+	width: 100%;
+	height: 100%;
+	background-image: url("s2r://panorama/images/custom_game/cs2hun/vote_hover.vsvg");
+	background-size: 100% 100%;
+	background-repeat: no-repeat;
+	opacity: 0.0;
+	transition-property: opacity;
+	transition-duration: 0.12s;
+}
+
+.rtv-vote-row:hover .vote-over
+{
+	opacity: 1.0;
+}
+
+/* ------------------------------------------------------------------ */
+/* Eldőlt: a nyertes arany, a többi elhalványul                        */
+/* ------------------------------------------------------------------ */
+
+.decided .rtv-vote-row
+{
+	opacity: 0.3;
+}
+
+.decided .rtv-vote-row.rtv-row-winner
+{
+	opacity: 1.0;
+}
+
+.decided .vote-over
+{
+	visibility: collapse;
+}
+
+.vote-gold
+{
+	width: 100%;
+	height: 100%;
+	overflow: clip;
+	background-image: url("s2r://panorama/images/custom_game/cs2hun/vote_win.vsvg");
+	background-size: 100% 100%;
+	background-repeat: no-repeat;
+	opacity: 0.0;
+	transition-property: opacity;
+	transition-duration: 0.3s;
+}
+
+.rtv-row-winner .vote-gold
+{
+	opacity: 1.0;
+}
+
+.vote-glint
+{
+	width: 120px;
+	height: 100%;
+	background-image: url("s2r://panorama/images/custom_game/cs2hun/glint.vsvg");
+	background-size: 100% 100%;
+	background-repeat: no-repeat;
+	transform: translateX( -130px );
+	transition-property: transform;
+	transition-duration: 0s;
+	transition-timing-function: ease-in-out;
+}
+
+.rtv-row-winner .vote-glint
+{
+	transform: translateX( 530px );
+	transition-duration: 0.9s;
+	transition-delay: 0.2s;
+}
+
+.rtv-row-winner .vote-key
+{
+	background-image: none;
+}
+
+.rtv-row-winner .vote-key-num
+{
+	color: #3a2c08ff;
+}
+
+.rtv-row-winner .vote-name
+{
+	color: #14100aff;
+	font-weight: bold;
+}
+
+.rtv-row-winner .rtv-vote-row-label
+{
+	color: #14100aff;
+	font-weight: bold;
+}
+
+.rtv-row-winner .rtv-vote-count
+{
+	color: #14100aff;
+}
+
+.rtv-row-winner .vote-check
+{
+	wash-color: #14100aff;
+}
+
+/* ------------------------------------------------------------------ */
+/* Keskenyebb képernyő: a súgósáv mellett is elfér                     */
+/* ------------------------------------------------------------------ */
+
+.AspectRatio4x3 .rtv-vote-dialog
+{
+	transform: scale3d( 0.78, 0.78, 1 );
+	transform-origin: 100% 0%;
+}
+
+.AspectRatio4x3 .rtv-vote-dialog.many
+{
+	transform: scale3d( 0.74, 0.74, 1 );
+}
+
+.AspectRatio16x10 .rtv-vote-dialog
+{
+	transform: scale3d( 0.98, 0.98, 1 );
+	transform-origin: 100% 0%;
+}
+
+/* ------------------------------------------------------------------ */
+/* Az !rtv-szavazás állása                                             */
 /* ------------------------------------------------------------------ */
 
 .rtv-toast
 {
 	visibility: collapse;
-	width: fit-children;
-	flow-children: down;
-	padding: 14px 18px;
-	background-color: #0e1512f5;
-	border-radius: 6px;
-	horizontal-align: left;
+	width: 460px;
+	horizontal-align: right;
 	vertical-align: top;
-	margin-right: 4px;
+	margin-top: 256px;
+	padding: 14px 24px 14px 44px;
+	flow-children: down;
+	background-image: url("s2r://panorama/images/custom_game/cs2hun/note_plate.vsvg");
+	background-size: 100% 100%;
+	background-repeat: no-repeat;
 }
 
 .rtv-toast.rtv-toast-on
@@ -369,178 +599,39 @@
 
 .rtv-toast-header
 {
-	color: #eff4f0ff;
-	font-size: 16px;
+	font-size: 24px;
 	font-weight: bold;
-	margin-bottom: 8px;
+	color: #eff4f0ff;
 	white-space: nowrap;
+}
+
+.rtv-toast-line
+{
+	flow-children: right;
 }
 
 .rtv-toast-text
 {
-	color: #eff4f0ff;
-	font-size: 14px;
+	margin-right: 5px;
+	font-size: 19px;
+	color: #bcc8c1ff;
 	white-space: nowrap;
 }
 
-.rtv-toast-desc-row
-{
-	flow-children: right;
-	margin-bottom: 4px;
-}
-
-.rtv-toast-text.rtv-toast-desc-num
-{
-	color: #58d493ff;
-	margin-left: 5px;
-}
-
-.rtv-toast-instr-row
-{
-	flow-children: right;
-}
-
-/* The "!rtv" command inside the instructions line */
-.rtv-toast-text.rtv-toast-instr-cmd
+.rtv-toast-strong
 {
 	color: #58d493ff;
 }
 
-/* Word gap between the split instruction labels */
-.rtv-toast-text.rtv-gap
-{
-	margin-left: 4px;
-}
-
-/* Header size variants */
-.rtv-toast-header.rtv-header-compact { font-size: 13px; margin-bottom: 6px; }
-.rtv-toast-header.rtv-header-large { font-size: 22px; margin-bottom: 10px; }
-.rtv-toast-header.rtv-header-xlarge { font-size: 28px; margin-bottom: 12px; }
-
-/* Body text size variants */
-.rtv-toast-text.rtv-text-compact { font-size: 12px; }
-.rtv-toast-text.rtv-text-large { font-size: 17px; }
-.rtv-toast-text.rtv-text-xlarge { font-size: 20px; }
-
-/* Header text color palette */
-.rtv-toast-header.rtv-color-white { color: #eff4f0ff; }
-.rtv-toast-header.rtv-color-green { color: #58d493ff; }
-.rtv-toast-header.rtv-color-cyan { color: #7fd8f2ff; }
-.rtv-toast-header.rtv-color-yellow { color: #f0c75eff; }
-.rtv-toast-header.rtv-color-orange { color: #f2b06aff; }
-.rtv-toast-header.rtv-color-red { color: #ff6473ff; }
-.rtv-toast-header.rtv-color-magenta { color: #e39af0ff; }
-.rtv-toast-header.rtv-color-blue { color: #8fa8f5ff; }
-
-/* Body text color palette */
-.rtv-toast-text.rtv-color-white { color: #eff4f0ff; }
-.rtv-toast-text.rtv-color-green { color: #58d493ff; }
-.rtv-toast-text.rtv-color-cyan { color: #7fd8f2ff; }
-.rtv-toast-text.rtv-color-yellow { color: #f0c75eff; }
-.rtv-toast-text.rtv-color-orange { color: #f2b06aff; }
-.rtv-toast-text.rtv-color-red { color: #ff6473ff; }
-.rtv-toast-text.rtv-color-magenta { color: #e39af0ff; }
-.rtv-toast-text.rtv-color-blue { color: #8fa8f5ff; }
-
-/* Screen-position variants */
-.rtv-toast.rtv-pos-center-top
-{
-	horizontal-align: center;
-	vertical-align: top;
-	margin-top: 4px;
-	margin-right: 0px;
-	margin-bottom: 0px;
-	margin-left: 0px;
-}
-
-.rtv-toast.rtv-pos-center-middle
-{
-	horizontal-align: center;
-	vertical-align: center;
-	margin-top: 0px;
-	margin-right: 0px;
-	margin-bottom: 0px;
-	margin-left: 0px;
-}
-
-.rtv-toast.rtv-pos-center-bottom
-{
-	horizontal-align: center;
-	vertical-align: bottom;
-	margin-top: 0px;
-	margin-right: 0px;
-	margin-bottom: 4px;
-	margin-left: 0px;
-}
-
-.rtv-toast.rtv-pos-top-left
-{
-	horizontal-align: left;
-	vertical-align: top;
-	margin-top: 4px;
-	margin-right: 0px;
-	margin-bottom: 0px;
-	margin-left: 4px;
-}
-
-.rtv-toast.rtv-pos-top-right
-{
-	horizontal-align: right;
-	vertical-align: top;
-	margin-top: 4px;
-	margin-right: 4px;
-	margin-bottom: 0px;
-	margin-left: 0px;
-}
-
-.rtv-toast.rtv-pos-bottom-left
-{
-	horizontal-align: left;
-	vertical-align: bottom;
-	margin-top: 0px;
-	margin-right: 0px;
-	margin-bottom: 4px;
-	margin-left: 4px;
-}
-
-.rtv-toast.rtv-pos-bottom-right
-{
-	horizontal-align: right;
-	vertical-align: bottom;
-	margin-top: 0px;
-	margin-right: 4px;
-	margin-bottom: 4px;
-	margin-left: 0px;
-}
-
-.rtv-toast.rtv-pos-center-left
-{
-	horizontal-align: left;
-	vertical-align: center;
-	margin-top: 0px;
-	margin-right: 0px;
-	margin-bottom: 0px;
-	margin-left: 4px;
-}
-
-.rtv-toast.rtv-pos-center-right
-{
-	horizontal-align: right;
-	vertical-align: center;
-	margin-top: 0px;
-	margin-right: 4px;
-	margin-bottom: 0px;
-	margin-left: 0px;
-}
-
-/* Draining time-left bar (shown only when Rtv.AlwaysActive = false) */
+/* A hátralévő idő sávja (csak ha az !rtv időhöz kötött). */
 .rtv-toast-bar-track
 {
 	visibility: collapse;
 	width: 100%;
-	height: 6px;
-	margin-top: 10px;
-	background-color: #212d27ff;
+	height: 5px;
+	margin-top: 8px;
+	overflow: clip;
+	background-color: #24322bff;
 }
 
 .rtv-toast-bar-track.rtv-bar-on
@@ -552,29 +643,25 @@
 {
 	width: 100%;
 	height: 100%;
-	background-color: #17693fff;
-	transition-property: width;
+	background-color: #1f8a50ff;
+	transform: translateX( 0% );
+	transition-property: transform;
 	transition-timing-function: linear;
-	transition-duration: 0.0s;
+	transition-duration: 60s;
 }
 
-.rtv-toast-bar.rtv-run { width: 0%; }
-
-/* Duration steps */
-.rtv-toast-bar.rtv-dur-10 { transition-duration: 10.0s; }
-.rtv-toast-bar.rtv-dur-15 { transition-duration: 15.0s; }
-.rtv-toast-bar.rtv-dur-20 { transition-duration: 20.0s; }
-.rtv-toast-bar.rtv-dur-30 { transition-duration: 30.0s; }
-.rtv-toast-bar.rtv-dur-45 { transition-duration: 45.0s; }
-.rtv-toast-bar.rtv-dur-60 { transition-duration: 60.0s; }
-.rtv-toast-bar.rtv-dur-90 { transition-duration: 90.0s; }
-.rtv-toast-bar.rtv-dur-120 { transition-duration: 120.0s; }
-.rtv-toast-bar.rtv-dur-180 { transition-duration: 180.0s; }
-.rtv-toast-bar.rtv-dur-240 { transition-duration: 240.0s; }
-.rtv-toast-bar.rtv-dur-300 { transition-duration: 300.0s; }
-
-/* Invisible layout-revision marker (see the comment in the xml) */
-.rtv-version
+.rtv-toast-bar.rtv-run
 {
-	visibility: collapse;
+	transform: translateX( -100% );
 }
+
+.rtv-toast-bar.rtv-dur-10 { transition-duration: 10s; }
+.rtv-toast-bar.rtv-dur-15 { transition-duration: 15s; }
+.rtv-toast-bar.rtv-dur-20 { transition-duration: 20s; }
+.rtv-toast-bar.rtv-dur-30 { transition-duration: 30s; }
+.rtv-toast-bar.rtv-dur-45 { transition-duration: 45s; }
+.rtv-toast-bar.rtv-dur-90 { transition-duration: 90s; }
+.rtv-toast-bar.rtv-dur-120 { transition-duration: 120s; }
+.rtv-toast-bar.rtv-dur-180 { transition-duration: 180s; }
+.rtv-toast-bar.rtv-dur-240 { transition-duration: 240s; }
+.rtv-toast-bar.rtv-dur-300 { transition-duration: 300s; }

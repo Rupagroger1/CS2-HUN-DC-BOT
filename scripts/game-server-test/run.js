@@ -1546,7 +1546,7 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
       check('szavazómenü be: a RockTheVote „panorama” menüje (9 pálya + „Maradjon”, kattintással, a repó Layout-ja), a jelölés WASD marad',
         onRtv.EndOfMapVote?.MenuType === 'panorama' && onRtv.EndOfMapVote.MapsToShow === Math.min(maplist.split('\n').filter((l) => l && !l.startsWith('//')).length + 1, 10)
         && onRtv.Rtv.MapsToShow <= 10 && onRtv.PanoramaMenu?.AddonName === repoVote.Layout && onRtv.PanoramaMenu.EnableClickVoting === true
-        && onRtv.PanoramaMenu.MapVoteMenuPosition === repoVote.Position && onRtv.Nominate.MenuType === 'WasdMenu'
+        && onRtv.General?.HideHudAfterVote === false && onRtv.PanoramaMenu.MapVoteMenuPosition === repoVote.Position && onRtv.Nominate.MenuType === 'WasdMenu'
         && /Pályaszavazás: kattintható menü \(Workshop: 3851234567\)/.test(on.out), JSON.stringify(onRtv));
       check('szavazómenü be: az újraindítás konzoljából a MultiAddonManager sorai (betöltődött, letöltötte a csomagot)',
         /--- MultiAddonManager \(a konzolból\)/.test(on.out) && /\| \[MultiAddonManager\] Addon 3851234567 downloaded successfully/.test(on.out)

@@ -248,3 +248,8 @@ Ezeket a bot nem tudja (vagy nem szabad neki) beállítani, a tulajdonos teszi f
    vagy a feliratos változat: `bot-ikon-cs2hun-sotet.gif` (átlátszó: `bot-ikon-cs2hun.webp`), 5 mp, a kijelzőn feltárul a CS2HUN
    (állóképként a `bot-ikon.png`).
    Ugyanott a Banner: `assets/branding/bot/bot-banner.png`.
+
+## Játékon belüli felületek
+
+A játékban látszó panelek (párbaj, eredmény, menü, TAB, pályaszavazás) közös designja, színei és rajzai:
+`docs/kozepso-panelek.md`, „A kinézet”. A rajzok kóddal készülnek: `node scripts/hud/build-images.js`.

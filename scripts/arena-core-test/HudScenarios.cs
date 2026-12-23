@@ -32,7 +32,7 @@ internal static class HudScenarios
     // --- Mi megy ki a kliensnek ---------------------------------------------------------------------------------------
     private static void Sending(Action<string, bool, string> check, HudText text)
     {
-        var human = new HudDuel("i-ak47", "AK-47", null, "Matyi", 913, false, false, false, (3, 1));
+        var human = new HudDuel("i-ak47", "AK-47", null, "Matyi", 913, 14, false, false, false, (3, 1));
         var slot = new HudSlot();
         var first = slot.Show(HudIds.Card, HudViews.Duel(text, human));
         check("panel: a megjelenés az utolsó, a szöveg előtte már kint van", first[^1] == HudOp.ForClass(HudIds.Card, HudIds.Shown, true)
@@ -42,8 +42,8 @@ internal static class HudScenarios
         var changed = slot.Show(HudIds.Card, HudViews.Duel(text, human with { Opponent = "Zoli" }));
         check("panel: csak ami változott (a név)", changed.Count == 1 && changed[0] == HudOp.ForText("card_title", "Zoli"), Show(changed));
         var lost = slot.Show(HudIds.Card, HudViews.Lost(text, "Zoli", (3, 2), false));
-        check("panel: a régi ikon lekerül, az új és a szín fel", lost.Contains(HudOp.ForClass("card_icon", "i-ak47", false))
-            && lost.Contains(HudOp.ForClass("card_icon", "i-loss", true)) && lost.Contains(HudOp.ForClass("card_tile", HudIds.Red, true)), Show(lost));
+        check("panel: a rang jelvénye lekerül, a vereség jele és színe fel; az ellenfél neve nem mozdul", lost.Contains(HudOp.ForClass("card_hex", "r-14", false))
+            && lost.Contains(HudOp.ForClass("card_hex", "i-loss", true)) && lost.Contains(HudOp.ForClass(HudIds.Card, HudIds.Loss, true)) && !lost.Any(o => o.Panel == "card_title"), Show(lost));
         var hidden = slot.Hide(HudIds.Card);
         check("panel: eltűnéskor csak a megjelenés kapcsol ki (a szöveggel együtt halványul)", hidden.Count == 1
             && hidden[0] == HudOp.ForClass(HudIds.Card, HudIds.Shown, false) && !slot.IsShown(HudIds.Card) && slot.Hide(HudIds.Card).Count == 0, Show(hidden));
@@ -59,8 +59,8 @@ internal static class HudScenarios
         check("új játékos a helyen: minden panel rejtve", HudIds.Sections.All(s => all.Contains(HudOp.ForClass(s, HudIds.Shown, false)))
             && !all.Any(o => HudIds.Sections.Contains(o.Panel) && o.Class == HudIds.Shown && o.On), Show(all));
         var next = slot.Show(HudIds.Card, HudViews.Duel(text, human));
-        check("új játékos a helyen: az előző játékos színe és ikonja is lekerül", next.Contains(HudOp.ForClass("card_tile", HudIds.Red, false))
-            && next.Contains(HudOp.ForClass("card_icon", "i-loss", false)), Show(next));
+        check("új játékos a helyen: az előző játékos színe és ikonja is lekerül", next.Contains(HudOp.ForClass(HudIds.Card, HudIds.Loss, false))
+            && next.Contains(HudOp.ForClass("card_hex", "i-loss", false)), Show(next));
         var full = slot.Everything();
         check("újraküldés: előbb a szövegek, utána a kikapcsolt, a végén a bekapcsolt osztályok", full.FindLastIndex(o => o.Text != null) < full.FindIndex(o => o.Class != null)
             && full.FindLastIndex(o => o is { Class: not null, On: false }) < full.FindIndex(o => o is { Class: not null, On: true })
@@ -72,35 +72,56 @@ internal static class HudScenarios
     // --- A panelek szövege --------------------------------------------------------------------------------------------
     private static void Views(Action<string, bool, string> check, HudText text)
     {
-        var human = new HudDuel("i-ak47", "AK-47", null, "Matyi", 913, false, false, false, (3, 1));
+        var human = new HudDuel("i-ak47", "AK-47", null, "Matyi", 913, 14, false, false, false, (3, 1));
         var duel = HudViews.Duel(text, human);
-        check("párbaj: fegyver, ellenfél, ELO, mérleg", duel.Texts["card_tag"] == "AK-47" && duel.Texts["card_title"] == "Matyi" && duel.Texts["card_sub"] == "913 ELO"
-            && duel.Texts["card_num"] == "3–1" && On(duel, "card_side", HudIds.Shown) && !On(duel, "card_tile", HudIds.Red), duel.Texts["card_sub"]);
+        check("párbaj: fegyver, ellenfél, a rangja, ELO, mérleg", duel.Texts["card_tag"] == "AK-47" && On(duel, "card_gun", "i-ak47") && duel.Texts["card_title"] == "Matyi"
+            && On(duel, "card_hex", "r-14") && duel.Texts["card_sub"] == "913 ELO" && duel.Texts["card_num"] == "3–1" && On(duel, HudIds.Card, "record")
+            && !On(duel, HudIds.Card, "special") && !On(duel, HudIds.Card, "state"), duel.Texts["card_sub"]);
         var special = HudViews.Duel(text, human with { Special = "NOSCOPE KÖR", Streak = 5 });
-        check("különleges kör: a kör neve piros csempén; az ellenfél sorozata", special.Texts["card_tag"] == "NOSCOPE KÖR" && On(special, "card_tile", HudIds.Red)
+        check("különleges kör: a kör neve piros lapon; az ellenfél sorozata", special.Texts["card_tag"] == "NOSCOPE KÖR" && On(special, HudIds.Card, "special")
             && special.Texts["card_sub"] == "913 ELO · 5 győzelem sorban", special.Texts["card_sub"]);
         check("párbaj: a rövid sorozat nem kerül ki", !HudViews.Duel(text, human with { Streak = 2 }).Texts["card_sub"].Contains("sorban"), "");
         var first = HudViews.Duel(text, human with { Record = (0, 0) });
-        check("első találkozás: szöveg, 0–0 mérleg nélkül", first.Texts["card_sub"] == "913 ELO · első találkozás" && !On(first, "card_side", HudIds.Shown), first.Texts["card_sub"]);
-        var unknown = HudViews.Duel(text, human with { Elo = null, Record = null });
-        check("nincs még adat az ellenfélről: üres alsor, nem találunk ki semmit", unknown.Texts["card_sub"] == "" && !On(unknown, "card_side", HudIds.Shown), unknown.Texts["card_sub"]);
-        var bot = HudViews.Duel(text, human with { Bot = true, Elo = null, Record = null, Streak = 9 });
-        var shadow = HudViews.Duel(text, human with { Bot = true, Shadow = true, Elo = null, Record = null });
-        check("bot és árnyék: megmondja, hogy nem számít", bot.Texts["card_sub"] == "bot, nem számít az ELO-ba" && shadow.Texts["card_sub"] == "árnyék, nem számít az ELO-ba", bot.Texts["card_sub"]);
+        check("első találkozás: szöveg, 0–0 mérleg nélkül", first.Texts["card_sub"] == "913 ELO · első találkozás" && !On(first, HudIds.Card, "record"), first.Texts["card_sub"]);
+        var unknown = HudViews.Duel(text, human with { Elo = null, Tier = null, Record = null });
+        check("nincs még adat az ellenfélről: csak a neve és az üres jelvény, nem találunk ki semmit", On(unknown, HudIds.Card, "no-sub") && !On(unknown, HudIds.Card, "record")
+            && On(unknown, "card_hex", "r-new"), unknown.Texts["card_sub"]);
+        var bot = HudViews.Duel(text, human with { Bot = true, Elo = null, Tier = null, Record = null, Streak = 9 });
+        var shadow = HudViews.Duel(text, human with { Bot = true, Shadow = true, Elo = null, Tier = null, Record = null });
+        check("bot és árnyék: megmondja, hogy nem számít, és saját jele van", bot.Texts["card_sub"] == "bot, nem számít az ELO-ba" && shadow.Texts["card_sub"] == "árnyék, nem számít az ELO-ba"
+            && On(bot, "card_hex", HudIds.BotRank), bot.Texts["card_sub"]);
         var won = HudViews.Won(text, "Matyi", (4, 1), 3, false);
         var single = HudViews.Won(text, "Matyi", null, 1, true);
-        check("győzelem: sorozat és mérleg; feladásnál megmondja", won.Texts["card_tag"] == "3 sorban" && won.Texts["card_num"] == "4–1" && !On(won, "card_tile", HudIds.Red)
-            && single.Texts["card_sub"] == "Matyi feladta" && On(single, "card_tile", "no-tag") && !On(single, "card_side", HudIds.Shown), single.Texts["card_sub"]);
-        var minus = HudViews.Points(text, false, "8,1", 872, null);
-        check("pont: „−8,1”, megjegyzés nélkül a helye is eltűnik", minus.Texts["elo_delta"] == "−8,1" && On(minus, HudIds.Elo, "minus") && !On(minus, "elo_note", HudIds.Shown), "");
-        var wait = HudViews.Waiting(text, new HudMe(868, 13, 7, 0, 0), false);
-        check("ellenfélkeresés: közben a saját rangja, ELO-ja, helye", wait.Texts["card_sub"] == $"{RankUpBanner.NameOf(13)} · 868 ELO · 7. hely"
-            && HudViews.Waiting(text, null, false).Texts["card_sub"] == "az első párbajod után lesz ELO-d", wait.Texts["card_sub"]);
+        check("győzelem: a szó zöld lapon, sorozat és mérleg; feladásnál megmondja", won.Texts["card_word"] == "Győzelem" && On(won, HudIds.Card, HudIds.Win) && On(won, HudIds.Card, "state")
+            && won.Texts["card_more"] == "3 sorban" && won.Texts["card_num"] == "4–1" && won.Texts["card_title"] == "Matyi"
+            && single.Texts["card_sub"] == "feladta a párbajt" && single.Texts["card_more"] == "" && !On(single, HudIds.Card, "record"), single.Texts["card_sub"]);
+        var minus = HudViews.Points(text, false, "8,1", 872, null, Thresholds);
+        check("pont: „−8,1” pirossal, és az út a következő rangig", minus.Texts["elo_delta"] == "−8,1" && On(minus, HudIds.Elo, "minus") && On(minus, "elo_next", "r-15")
+            && !On(minus, "elo_fill", "p-0") && !On(minus, HudIds.Elo, "top"), "");
+        check("pont: a legfelső rangnál nincs tovább", On(HudViews.Points(text, true, "3", 1200, null, Thresholds), HudIds.Elo, "top"), "");
+        Road(check);
+        var up = HudViews.RankUp(text, 11, "+12,4", 664);
+        check("ranglépés: a rang jelvénye, neve, és a pont, amivel elérte", On(up, "rank_hex", "r-11") && up.Texts["rank_title"] == RankUpBanner.NameOf(11) && up.Texts["rank_sub"] == "664 ELO · +12,4"
+            && !On(up, HudIds.Rank, "no-sub") && On(HudViews.RankUp(text, 11), HudIds.Rank, "no-sub"), up.Texts["rank_sub"]);
+        var wait = HudViews.Waiting(text, new HudMe(868, 13, 7), false);
+        var fresh = HudViews.Waiting(text, null, false);
+        check("ellenfélkeresés: közben a saját rangja, ELO-ja, helye; az új játékosnál egy sor", wait.Texts["card_title"] == RankUpBanner.NameOf(13) && wait.Texts["card_sub"] == "868 ELO · 7. hely"
+            && fresh.Texts["card_sub"] == "Az első párbajod után lesz ELO-d" && On(fresh, HudIds.Card, "solo") && On(fresh, "card_hex", "breathe"), wait.Texts["card_sub"]);
         var tally = HudViews.Tally(text, 4, 9, -31.25, 2);
         check("mérleg: mínusz pont", tally.Texts["tally_elo"].StartsWith('−') && On(tally, "tally_elo", "minus") && tally.Texts["tally_streak"] == "2", tally.Texts["tally_elo"]);
         var map = new MapTally();
         foreach (var win in new[] { true, true, true, false, true }) map.Add(5, win, 5);
         check("mérleg: a pálya leghosszabb sorozata", map.Take(5) is { Wins: 4, Losses: 1, BestStreak: 3 }, "");
+    }
+
+    // Az út a következő rangig: a sáv mindig a saját rang két határa között van.
+    private static void Road(Action<string, bool, string> check)
+    {
+        check("út a következő rangig: a rang alján üres, a közepén fél", HudRoad.Of(870, 14, Thresholds) == new HudRoad(0, 15) && HudRoad.Of(895, 14, Thresholds) == new HudRoad(10, 15)
+            && HudRoad.Of(20, 0, Thresholds) == new HudRoad(10, 1), $"{HudRoad.Of(895, 14, Thresholds)}");
+        // A rangvédelem miatt az ELO a rang alsó határa alá is mehet; ilyenkor a sáv üres, nem mínusz.
+        check("út a következő rangig: rangvédelem alatt üres, a legfelsőnél nincs", HudRoad.Of(860, 14, Thresholds) == new HudRoad(0, 15) && HudRoad.Of(1500, 17, Thresholds) == null
+            && Enumerable.Range(0, 1300).All(elo => HudRoad.Of(elo, null, Thresholds) is not { } road || (road.Step is >= 0 and <= HudIds.RoadSteps && road.Next is >= 1 and <= 17)), "");
     }
 
     // --- A menü: melyik gomb mit jelent -------------------------------------------------------------------------------
@@ -128,36 +149,41 @@ internal static class HudScenarios
             && last.Clicks["row_7"].Equals(new HudAction.PickSkin(7, 31, SkinCatalog.ShortName(skins[30].PaintName))) && last.Part.Texts["page_no"] == "3 / 3", last.Part.Texts["page_no"]);
         check("skinlista: a kiválasztott meg van jelölve", On(one.Part, "row_4", "on") && one.Part.Texts["row_4_s"] == "kiválasztva" && !On(one.Part, "row_5", "on"), "");
         check("skinlista: a lapozás a széleken megáll", Skin(-1).PageIndex == 0 && Skin(9).PageIndex == 2, "");
-        check("skinlista: vissza a fegyverekhez, és „Skin nélkül”", one.Clicks["act_1"].Equals(new HudAction.Open(HudPage.Skins))
-            && one.Clicks["act_2"] is HudAction.PickSkin { Paint: 0, Defindex: 7 } && On(one.Part, "nav_skins", "active"), "");
+        check("skinlista: vissza a fegyverekhez, és „Skin nélkül”; a címe a fegyver neve", one.Clicks["page_back"].Equals(new HudAction.Open(HudPage.Skins))
+            && On(one.Part, "page_title", HudIds.Shown) && !On(guns.Part, "page_title", HudIds.Shown) && one.Clicks["act_2"] is HudAction.PickSkin { Paint: 0, Defindex: 7 } && On(one.Part, "nav_skins", "active"), "");
         var none = HudMenu.Render(text, HudMenu.SkinList(text, 7, new List<SkinChoice>(), null, false));
         check("skinlista: ha nincs skin, üzenet, és nincs mire kattintani", On(none.Part, "rows_empty", HudIds.Shown) && !none.Clicks.Keys.Any(k => k.StartsWith("row_") || k == "act_2"), "");
 
-        var rivals = new[] { new HudRival(1, "Zoli", null, true), new HudRival(2, "Matyi", 913, true), new HudRival(3, "Gergő", 1200, false) };
+        var rivals = new[] { new HudRival(1, "Zoli", null, true), new HudRival(2, "Matyi", 913, true, 14), new HudRival(3, "Gergő", 1200, false, 17) };
         var duel = HudMenu.Render(text, HudMenu.Duel(text, rivals, 2, null, false));
         check("párbaj oldal: elöl, aki játszik (ELO szerint), és mindenki a saját kihívását kapja", duel.Clicks["row_1"].Equals(new HudAction.Challenge(2))
             && duel.Clicks["row_2"].Equals(new HudAction.Challenge(1)) && duel.Clicks["row_3"].Equals(new HudAction.Challenge(3))
+            && On(duel.Part, "row_1_i", "r-14") && On(duel.Part, "row_2_i", "r-new") && !On(one.Part, "row_1_i", HudIds.Shown)
             && duel.Part.Texts["row_1_s"] == "következő ellenfeled" && duel.Part.Texts["row_3_s"] == "szünetel", string.Join(" | ", duel.Part.Texts.Where(t => t.Key.StartsWith("row_")).Select(t => t.Value)));
         check("párbaj oldal: válaszgombok csak ha kihívták", !duel.Clicks.ContainsKey("act_1")
             && HudMenu.Render(text, HudMenu.Duel(text, rivals, null, "Matyi", false)) is { } asked && asked.Clicks["act_1"].Equals(new HudAction.Answer(true)) && asked.Clicks["act_2"].Equals(new HudAction.Answer(false)), "");
 
-        var me = HudMenu.Render(text, HudMenu.Me(text, new HudMe(868, 13, 7, 2, 1), Thresholds, false)).Part;
-        check("statisztika: mennyi kell a következő rangig, győzelmi arány", me.Texts["me_next"] == $"{RankUpBanner.NameOf(14)}: még 2 ELO" && me.Texts["me_rate"] == "67%", me.Texts["me_next"]);
-        var fresh = HudMenu.Render(text, HudMenu.Me(text, new HudMe(null, null, null, 0, 0), Thresholds, false)).Part;
-        var top = HudMenu.Render(text, HudMenu.Me(text, new HudMe(1300, 17, 1, 9, 0), Thresholds, false)).Part;
-        check("statisztika: új játékos és a legfelső rang", fresh.Texts["me_next"].StartsWith("Az első") && fresh.Texts["me_rate"] == "–" && top.Texts["me_next"] == "Ennél nincs feljebb.", top.Texts["me_next"]);
+        var me = HudMenu.Render(text, HudMenu.Me(text, new HudMe(868, 13, 7), Thresholds, false)).Part;
+        check("statisztika: rang, ELO, helyezés, és az út a következő rangig", me.Texts["me_next"] == $"Még 2 ELO a következő rangig: {RankUpBanner.NameOf(14)}" && me.Texts["me_place"] == "7."
+            && On(me, "me_fill", "p-19") && On(me, "me_goal", "r-14"), me.Texts["me_next"]);
+        // A tulajdonos döntése (2026-11-01): a győzelmek és vereségek száma a játékban nem látszik, csak a weboldalon.
+        check("statisztika: győzelem–vereség és arány nincs", !me.Texts.Keys.Any(k => k.StartsWith("me_win") || k.StartsWith("me_rate")), "");
+        var fresh = HudMenu.Render(text, HudMenu.Me(text, new HudMe(null, null, null), Thresholds, false)).Part;
+        var top = HudMenu.Render(text, HudMenu.Me(text, new HudMe(1300, 17, 1), Thresholds, false)).Part;
+        check("statisztika: új játékos és a legfelső rang", fresh.Texts["me_next"].StartsWith("Az első") && fresh.Texts["me_rank"] == "Még nincs rangod" && On(fresh, "me_badge", "r-new")
+            && On(fresh, "me", "no-road") && top.Texts["me_next"] == "Ennél nincs feljebb." && On(top, "me", "no-road"), top.Texts["me_next"]);
         check("menü: szünet közben a gomb „Folytatás”", HudMenu.Render(text, HudMenu.Help(text, true)).Part.Texts["nav_pause_t"] == "Folytatás", "");
 
-        var report = HudMenu.Render(text, HudMenu.Report(text, new ReportTarget[] { new(2, "Matyi"), new(3, "Zoli", Left: true) }, 2, false));
+        var report = HudMenu.Render(text, HudMenu.Report(text, new ReportTarget[] { new(2, "Matyi"), new(3, "Zoli", Left: true) }, 2, false, id => id == 2 ? 14 : null));
         check("jelentés: a listában a legutóbbi ellenfél és a kilépett is jelölve", report.Clicks["row_1"].Equals(new HudAction.Reported(2)) && report.Clicks["row_2"].Equals(new HudAction.Reported(3))
             && report.Part.Texts["row_1_s"] == text("cs2hun.hud_report_last") && report.Part.Texts["row_2_s"] == text("cs2hun.hud_report_left"), "");
         var why = HudMenu.Render(text, HudMenu.ReportReason(text, "Matyi", false));
         check("jelentés: minden oknak saját gombja van, és vissza lehet lépni", ReportRules.Reasons.Select((id, i) => why.Clicks[$"row_{i + 1}"].Equals(new HudAction.Reason(id))).All(ok => ok)
-            && why.Clicks["act_1"].Equals(new HudAction.Open(HudPage.Report)) && why.Part.Texts["page_title"].Contains("Matyi"), why.Part.Texts["page_title"]);
+            && why.Clicks["page_back"].Equals(new HudAction.Open(HudPage.Report)) && report.Clicks["page_back"].Equals(new HudAction.Open(HudPage.Help)) && On(why.Part, "nav_help", "active") && why.Part.Texts["page_title"].Contains("Matyi"), why.Part.Texts["page_title"]);
         check("jelentés: a Segítség oldalról is nyílik", HudMenu.Render(text, HudMenu.Help(text, false)).Clicks["act_1"].Equals(new HudAction.Open(HudPage.Report)), "");
 
         // Amelyik gomb nincs kint, annak nincs jelentése (a késve érkező kattintás semmit nem csinál).
-        var always = new[] { "nav_", "page_" };
+        var always = new[] { "nav_", "page_prev", "page_next" };
         foreach (var (name, view) in new[] { ("fegyverek", guns), ("skinlista", last), ("párbaj", duel), ("jelentés", report), ("jelentés oka", why) })
         {
             var ghost = view.Clicks.Keys.Where(k => !always.Any(k.StartsWith) && !On(view.Part, k, HudIds.Shown)).ToList();
@@ -207,8 +233,8 @@ internal static class HudScenarios
     // Minden panel, ahogy a játékos látja (név → panelek).
     public static List<(string Name, HudSlot Slot)> Scenes(HudText text)
     {
-        var me = new HudMe(868, 13, 7, 212, 131);
-        var human = new HudDuel("i-ak47", "AK-47", null, "Kovács Bence", 1042, false, false, false, (3, 1));
+        var me = new HudMe(868, 13, 7);
+        var human = new HudDuel("i-ak47", "AK-47", null, "Kovács Bence", 1042, 17, false, false, false, (3, 1));
         var list = new List<(string, HudSlot)>();
         void Add(string name, params (string Section, HudPart Part)[] parts)
         {
@@ -219,20 +245,20 @@ internal static class HudScenarios
         void Menu(string name, HudScreen screen, int page = 0) => Add(name, (HudIds.Menu, HudMenu.Render(text, screen, page).Part));
 
         Add("parbaj", (HudIds.Card, HudViews.Duel(text, human)));
-        Add("parbaj-elozo-pont", (HudIds.Card, HudViews.Duel(text, human with { Opponent = "Matyi", Icon = "i-awp", Weapon = "AWP", Elo = 913, Record = (0, 0) })),
-            (HudIds.Elo, HudViews.Points(text, true, "12,4", 880, "fejlövés +1")));
+        Add("parbaj-elozo-pont", (HudIds.Card, HudViews.Duel(text, human with { Opponent = "Matyi", Icon = "i-awp", Weapon = "AWP", Elo = 913, Tier = 14, Record = (0, 0) })),
+            (HudIds.Elo, HudViews.Points(text, true, "12,4", 893, "fejlövés +1", Thresholds)));
         Add("parbaj-noscope", (HudIds.Card, HudViews.Duel(text, human with { Icon = "i-ssg08", Weapon = "SSG 08", Special = "NOSCOPE KÖR", Streak = 6 })));
-        Add("parbaj-fejloves", (HudIds.Card, HudViews.Duel(text, human with { Icon = "i-m4a1_silencer", Special = "CSAK FEJLÖVÉS", Opponent = "xX_HosszúNevűJátékos_1998_Xx" })));
-        Add("parbaj-kes", (HudIds.Card, HudViews.Duel(text, human with { Icon = "i-knife", Special = "KÉSKÖR", Elo = null, NewPlayer = true, Record = (0, 0) })));
-        Add("parbaj-bot", (HudIds.Card, HudViews.Duel(text, human with { Icon = "i-deagle", Weapon = "Desert Eagle", Opponent = "Akani", Bot = true, Elo = null, Record = null })));
-        Add("gyozelem", (HudIds.Card, HudViews.Won(text, "Kovács Bence", (4, 1), 3, false)), (HudIds.Elo, HudViews.Points(text, true, "9,8", 878, null)));
-        Add("vereseg", (HudIds.Card, HudViews.Lost(text, "Kovács Bence", (3, 2), false)), (HudIds.Elo, HudViews.Points(text, false, "7,6", 860, null)));
+        Add("parbaj-fejloves", (HudIds.Card, HudViews.Duel(text, human with { Icon = "i-m4a1_silencer", Special = "CSAK FEJLÖVÉS", Opponent = "xX_HosszúNevűJátékos_1998_Xx", Tier = 8, Elo = 512 })));
+        Add("parbaj-kes", (HudIds.Card, HudViews.Duel(text, human with { Icon = "i-knife", Special = "KÉSKÖR", Elo = null, Tier = null, NewPlayer = true, Record = (0, 0) })));
+        Add("parbaj-bot", (HudIds.Card, HudViews.Duel(text, human with { Icon = "i-deagle", Weapon = "Desert Eagle", Opponent = "Akani", Bot = true, Elo = null, Tier = null, Record = null })));
+        Add("gyozelem", (HudIds.Card, HudViews.Won(text, "Kovács Bence", (4, 1), 3, false)), (HudIds.Elo, HudViews.Points(text, true, "9,8", 903, null, Thresholds)));
+        Add("vereseg", (HudIds.Card, HudViews.Lost(text, "Kovács Bence", (3, 2), false)), (HudIds.Elo, HudViews.Points(text, false, "7,6", 688, null, Thresholds)));
         Add("dontetlen", (HudIds.Card, HudViews.Draw(text, 60)));
         Add("kereses", (HudIds.Card, HudViews.Waiting(text, me, false)));
         Add("kereses-regota", (HudIds.Card, HudViews.Waiting(text, me, true)));
         Add("szunet", (HudIds.Card, HudViews.Paused(text, true)));
         Add("szunet-afk", (HudIds.Card, HudViews.Paused(text, false)));
-        Add("ranglepes", (HudIds.Card, HudViews.Duel(text, human)), (HudIds.Elo, HudViews.Points(text, true, "12,4", 664, null)), (HudIds.Rank, HudViews.RankUp(text, 11)));
+        Add("ranglepes", (HudIds.Card, HudViews.Duel(text, human)), (HudIds.Rank, HudViews.RankUp(text, 11, "+12,4", 664)));
         Add("palyavege", (HudIds.Tally, HudViews.Tally(text, 12, 5, 84.3, 6)));
         Add("kihivas", (HudIds.Card, HudViews.Duel(text, human)), (HudIds.Note, HudViews.Note("i-duel", text("cs2hun.hud_invite", "Matyi"), text("cs2hun.hud_invite_sub"))));
         Add("udvozlo", (HudIds.Hello, HudViews.Hello(text, "Matyi")), (HudIds.Card, HudViews.Waiting(text, null, false)));
@@ -242,14 +268,15 @@ internal static class HudScenarios
         Menu("menu-skinlista", HudMenu.SkinList(text, 7, Skins(31), 4, false), 0);
         Menu("menu-parbaj", HudMenu.Duel(text, new[]
         {
-            new HudRival(1, "Kovács Bence", 1042, true), new HudRival(2, "Matyi", 913, true), new HudRival(3, "Zoli", 655, true), new HudRival(4, "Petra", null, true), new HudRival(5, "Gergő", 720, false),
+            new HudRival(1, "Kovács Bence", 1042, true, 17), new HudRival(2, "Matyi", 913, true, 14), new HudRival(3, "Zoli", 655, true, 10), new HudRival(4, "Petra", null, true), new HudRival(5, "Gergő", 720, false, 11),
         }, null, "Matyi", false));
-        Menu("menu-statisztika", HudMenu.Me(text, me, Thresholds, false));
+        Menu("menu-statisztika", HudMenu.Me(text, me with { Elo = 903, Tier = 14 }, Thresholds, false));
+        Menu("menu-statisztika-uj", HudMenu.Me(text, new HudMe(null, null, null), Thresholds, false));
         Menu("menu-segitseg", HudMenu.Help(text, true));
         Menu("menu-jelentes", HudMenu.Report(text, new ReportTarget[]
         {
             new(1, "Kovács Bence"), new(2, "Gergő"), new(3, "Matyi"), new(4, "xX_HosszúNevűJátékos_1998_Xx"), new(5, "Zoli"), new(6, "Petra", Left: true),
-        }, 1, false));
+        }, 1, false, id => id switch { 1 => 17, 2 => 11, 3 => 14, 4 => 8, 5 => 10, _ => null }));
         Menu("menu-jelentes-ok", HudMenu.ReportReason(text, "Kovács Bence", false));
         return list;
     }

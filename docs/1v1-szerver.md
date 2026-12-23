@@ -1249,7 +1249,7 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
         `WorkshopId` be van írva, a pálya végi és az `!rtv`-szavazás egy egérrel kattintható panel (a RockTheVote 2.4.0
         „panorama” menüje, `EndOfMapVote.MenuType: panorama`, `PanoramaMenu`) a WASD-menü helyett; a `!nominate` marad
         WASD-menü. A panel kinézete egy saját Workshop-csomag (`game-server/workshop/cs2hun_vote`: a RockTheVote
-        panorámás forrása saját névvel és magyar „Bezárás” gombbal; fordítás és feltöltés a mappa `README.md`-je szerint,
+        neveivel, a CS2 HUN saját designjával, élő szavazatsávokkal, `docs/kozepso-panelek.md`; fordítás és feltöltés a mappa `README.md`-je szerint,
         Windowson, a CS2 Workshop Toolsszal). A játékosok gépére a **MultiAddonManager** (Source2ZE, v1.7.5,
         Metamod-bővítmény) tölti le: az `install-addons` ilyenkor a többi mellé csomagolja, és megírja a beállítását
         (`cfg/multiaddonmanager/multiaddonmanager.cfg`: `mm_extra_addons "<WorkshopId>"`, `mm_block_disconnect_messages 1`).

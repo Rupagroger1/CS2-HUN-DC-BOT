@@ -46,7 +46,7 @@ $Outputs = @(
     "materials\cs2hun\neon_sign.vmat_c",
     "models\cs2hun\neon_sign.vmdl_c"
 )
-# A rangok jelvényei és a játékoslista rajzai: a mappa minden SVG-je (46 darab, scripts/hud/build-ranks.js készíti).
+# A felületek rajzai (jelvények, lapok, jelek, ikonok): a mappa minden SVG-je (101 darab, scripts/hud/build-images.js készíti).
 $ImageDir = "panorama\images\custom_game\cs2hun"
 $Images = @(Get-ChildItem -LiteralPath (Join-Path $Here $ImageDir) -File -Filter "*.svg" -ErrorAction SilentlyContinue | Sort-Object Name)
 foreach ($image in $Images) {
