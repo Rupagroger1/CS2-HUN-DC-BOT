@@ -324,7 +324,7 @@ def icon():
     print(f'{out}  {os.path.getsize(out) / 1e6:.2f} MB')
 
 
-def animation(name='bot-ikon', count=FRAMES, step=move, text=False, make=scene):
+def animation(name='bot-ikon', count=FRAMES, step=move, text=False, make=scene, after=None):
     size, up, samples = (256, 1, 12) if DRAFT else (512, 2, 16)
     only = [int(f) for f in option('csak', '').split(',') if f]
     stage = make(size * up, samples)
@@ -337,7 +337,8 @@ def animation(name='bot-ikon', count=FRAMES, step=move, text=False, make=scene):
             path = os.path.join(frames, f'{frame:03}.png')
             if not os.path.exists(path):
                 step(stage, frame)
-                picture(up, size).save(path)
+                image = picture(up, size)
+                (after(image, stage) if after else image).save(path)
         if only:
             return
         os.makedirs(OUT, exist_ok=True)
