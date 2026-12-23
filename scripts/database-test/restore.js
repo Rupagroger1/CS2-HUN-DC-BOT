@@ -35,7 +35,8 @@ async function prepareMysql() {
     user: process.env.PROBA_MYSQL_USER ?? 'proba',
     password: process.env.PROBA_MYSQL_PASSWORD ?? 'proba',
   };
-  const connection = await mysql.createConnection(settings);
+  // Titkosított kapcsolat: a MySQL 8 a jelszót titkosítás nélkül nem fogadja el. (A próbaszerver tanúsítványa önaláírt.)
+  const connection = await mysql.createConnection({ ...settings, ssl: { rejectUnauthorized: false } });
   await connection.query('DROP DATABASE IF EXISTS cs2hun_proba');
   await connection.query('CREATE DATABASE cs2hun_proba CHARACTER SET utf8mb4');
   await connection.end();
@@ -46,7 +47,7 @@ async function prepareMysql() {
     MYSQL_USER: settings.user,
     MYSQL_PASSWORD: settings.password,
     MYSQL_DATABASE: 'cs2hun_proba',
-    MYSQL_SSL_MODE: 'off',
+    MYSQL_SSL_MODE: 'require',
   });
 }
 
