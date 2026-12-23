@@ -197,9 +197,11 @@ public sealed partial class CS2HUNPlugin
     // tartozik (Season.cs): az első helyen, játékosonként egyszer.
     private void OfferTip(ulong id)
     {
-        if (!Config.Tips || !IsHumanId(id) || _tipsOff.Contains(id) || _mapVoteSince > 0) return;
-        if (ArenaPlayer(id) is not { IsValid: true, IsBot: false } player) return;
+        if (!IsHumanId(id) || _mapVoteSince > 0 || ArenaPlayer(id) is not { IsValid: true, IsBot: false } player) return;
+        // A /report emlékeztetője nem tipp: a !tippek nem kapcsolja ki (Reports.cs).
+        if (OfferReportReminder(player) || !Config.Tips || _tipsOff.Contains(id)) return;
         if (_tips.Next(id, TipsFor(player), NowMs) is not { } tip) return;
+        _reportReminder.Delay(id, NowMs);
         var first = _chatOnce.Try($"tips:{id}", NowMs);
         player.PrintToChat(MsgFit(Text(tip.StartsWith("season", StringComparison.Ordinal) ? $"cs2hun.{tip}" : $"cs2hun.tip_{tip}"),
             first ? Text("cs2hun.tip_off_hint") : null));

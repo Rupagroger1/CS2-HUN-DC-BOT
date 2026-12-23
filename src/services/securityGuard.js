@@ -21,7 +21,7 @@ const {
   escapeMarkdown,
 } = require('discord.js');
 const { getProfileLevel } = require('../leveling');
-const { FOADMIN_ROLE_IDS, STAFF_LEVELS, ensureMinimumStaffLevel } = require('./commandAccess');
+const { FOADMIN_ROLE_IDS, STAFF_LEVELS, ensureMinimumStaffLevel, hierarchyDenial } = require('./commandAccess');
 const {
   collectMessageText,
   extractHostCandidates,
@@ -1028,6 +1028,13 @@ class SecurityGuard {
     }
 
     // Kirúgás és kitiltás előtt megerősítés (csak a kattintó látja).
+    // A rangsorhoz a tag kell a gyorsítótárban; aki már nincs a szerveren, annál nincs rangsor.
+    if (action !== 'unmute') await interaction.guild.members.fetch(userId).catch(() => null);
+    const denial = action === 'unmute' ? null : hierarchyDenial(interaction, userId);
+    if (denial) {
+      await interaction.reply({ content: denial, flags: MessageFlags.Ephemeral }).catch(() => {});
+      return;
+    }
     if (action === 'kick' || action === 'ban') {
       const verb = action === 'kick' ? 'kirúgod' : 'kitiltod';
       await interaction.reply({

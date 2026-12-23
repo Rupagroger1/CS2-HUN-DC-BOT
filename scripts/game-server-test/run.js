@@ -138,6 +138,10 @@ ADDON_ZIPS['/ghdl/Source2ZE/MultiAddonManager/releases/download/v1.7.5/MultiAddo
   'addons/multiaddonmanager/bin/multiaddonmanager.so': 'kamu-so',
   'cfg/multiaddonmanager/multiaddonmanager.cfg': 'mm_extra_addons ""\n',
 });
+// A kamu kiadások lenyomatai (élesben: .github/scripts/addons.sha256).
+const ADDON_HASHES = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'addon-hash-')), 'addons.sha256');
+fs.writeFileSync(ADDON_HASHES, Object.entries(ADDON_ZIPS)
+  .map(([url, content]) => `${crypto.createHash('sha256').update(content).digest('hex')}  ${path.basename(url)}\n`).join(''));
 // A tulajdonos gyűjteménye a kamu Steamen (a pályák címével).
 const COLLECTION_ID = '3828356540';
 const COLLECTION_ITEMS = { 3139172262: 'Redline (1v1 Multi Arena)', 3172439876: 'am_blackline', 3356301765: '[Multi 1v1] Am Forgotten Yard' };
@@ -762,6 +766,7 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
       MMS_DROP: `http://127.0.0.1:${panel.port}/mms`,
       GITHUB_API: `http://127.0.0.1:${panel.port}/gh`,
       GITHUB_DOWNLOAD: `http://127.0.0.1:${panel.port}/ghdl`,
+      ADDON_HASHES,
       STEAM_API: `http://127.0.0.1:${panel.port}/steam`,
       POLL_SECONDS: '1',
       VERIFY_TIMEOUT_SECONDS: '6',
@@ -812,6 +817,8 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     check('beállítások: a fájlok tartalma látszik', /\| bot_quota 2/.test(out) && /"ServerLanguage": "en"/.test(out) && /round-settings/.test(out), out.slice(0, 3000));
     check('beállítások: a Workshop-pályák neve és mérete', /- 3172439876: am_blackline {2}\(3 MB\)/.test(out) && /- 3139172262: redline/.test(out), out.slice(-1500));
     check('beállítások: a titkok rejtve', !out.includes(LOG_KEY) && !out.includes('rcon-titok-55') && !out.includes(DB_PASSWORD) && /cs2-log\/••••/.test(out), out);
+    check('beállítások: a bot címe és az adatbázis címe, neve, felhasználója sem látszik', !out.includes('1.2.3.4')
+      && !['db.kamu.hu', 's7_arena', 'u7_kamu'].some((value) => out.includes(value)), out);
     panel.server.close();
   });
 
@@ -1128,6 +1135,13 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     const dry = await runScript(panel, { action: 'install-addons', dryRun: true });
     check('kiegészítők, próbafutás: nem tölt fel, nem ír, nem indít újra', dry.code === 0 && panel.uploads.length === before.uploads && !panel.files.has(ADV_CONFIG) && panel.power.length === before.power
       && /redline:3139172262/.test(dry.out), dry.out.slice(-800));
+
+    const swapped = path.join(os.tmpdir(), `csere-${process.pid}.sha256`);
+    fs.writeFileSync(swapped, fs.readFileSync(ADDON_HASHES, 'utf8').replace(/^\w{8}(?=\w+ {2}WeaponPaints)/m, '00000000'));
+    const refused = await runScript(panel, { action: 'install-addons', env: { ADDON_HASHES: swapped } });
+    fs.rmSync(swapped);
+    check('kiegészítők: ha egy letöltött csomag nem a kipróbált fájl, semmi nem települ, és a szerver fut tovább', refused.code !== 0
+      && /WeaponPaints\.zip .* nem a kipróbált fájl/.test(refused.out) && panel.uploads.length === before.uploads && panel.power.length === before.power, refused.out.slice(-600));
 
     panel.power.length = 0;
     // Az újraindítás konzolja (élőben, a websocketen): a panel „Error” fülére kerülő sorok fajtánként, egy példával.

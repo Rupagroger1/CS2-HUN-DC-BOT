@@ -306,6 +306,28 @@ async function getPlayerSummary(steamId64) {
   return summary;
 }
 
+// Amit egy Steam-fiók elárul magáról (az admin-jelentések kártyájához, arenaReports.js): mikor készült, mennyit játszott a
+// CS2-vel (csak nyilvános profilnál), és van-e kitiltása. Ami nem kérdezhető le, az null; kulcs nélkül minden null.
+async function getAccountFacts(steamId64) {
+  const empty = { avatarUrl: null, createdAt: null, cs2Hours: null, vacBans: null, gameBans: null, daysSinceLastBan: null };
+  if (!isSteamConfigured() || !/^7656119\d{10}$/.test(String(steamId64 ?? ''))) return empty;
+  const id = String(steamId64);
+  const quietly = (task) => task.catch(() => null);
+  const [player, bans, games] = await Promise.all([
+    quietly(fetchPlayerSummary(id)), quietly(fetchPlayerBans(id)), quietly(fetchOwnedGames(id)),
+  ]);
+  const minutes = Number(games?.find((game) => game?.appid === CS2_APP_ID)?.playtime_forever);
+  const count = (value) => (bans && Number.isFinite(Number(value)) ? Math.max(0, Math.trunc(Number(value))) : null);
+  return {
+    avatarUrl: player?.avatarfull ?? player?.avatarmedium ?? null,
+    createdAt: Number(player?.timecreated) > 0 ? Number(player.timecreated) * 1000 : null,
+    cs2Hours: minutes > 0 ? Math.floor(minutes / 60) : null,
+    vacBans: count(bans?.NumberOfVACBans),
+    gameBans: count(bans?.NumberOfGameBans),
+    daysSinceLastBan: count(bans?.DaysSinceLastBan),
+  };
+}
+
 async function fetchCs2Stats(steamId) {
   return steamFetch('/ISteamUserStats/GetUserStatsForGame/v2/', {
     steamid: steamId,
@@ -521,6 +543,7 @@ function isSteamConfigured() {
 }
 
 module.exports = {
+  getAccountFacts,
   getCs2StatsBySteamId,
   getPlayerSummary,
   isSteamConfigured,

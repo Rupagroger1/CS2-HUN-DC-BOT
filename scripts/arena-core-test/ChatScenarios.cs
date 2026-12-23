@@ -186,6 +186,8 @@ internal static class ChatScenarios
         ["arena_vote_frozen"] = [Map], ["arena_map_vote_fallback"] = [Map], ["arena_idle_opponent"] = [LongName], ["arena_forfeit_win"] = [LongName],
         ["arena_no_bot_switch"] = [Map, 12], ["guns_saved"] = [18, 19], ["guns_no_common"] = [LongName], ["skin_selected"] = ["AK-47 | Head Shot (Souvenir)"],
         ["vote_panorama_voted"] = ["Maradjon ez a pálya (+15 perc)"], ["vote_panorama_same"] = ["Maradjon ez a pálya (+15 perc)"], ["vote_panorama_locked"] = [Map],
+        ["report_sent"] = [LongName], ["report_wait"] = [3], ["report_duplicate"] = [LongName], ["report_admin"] = [LongName, "Más szabályszegés"],
+        ["report_admin_by"] = [LongName],
     };
 
     // Ezek nem chatsorok (menük, a képernyő közepe, TAB, konzol, belépéskor elutasító ablak), vagy csak szavak egy sorhoz.
@@ -193,7 +195,7 @@ internal static class ChatScenarios
     private static bool NotChat(string key) => (key.StartsWith("hud_") && !key.StartsWith("hud_state_"))
         || key is "tab_title" or "tab_kd" or "tab_elo" or "tab_players" or "tab_minutes" or "tab_ping" or "tab_new" or "tab_bot" or "tab_shadow" || key is "prefix" or "vote_numbers_console" or "reserved_full" or "skin_menu_title" or "skin_default"
         || new[] { "duel_card_", "guns_title", "guns_cat", "guns_all", "guns_weapon", "guns_back", "guns_reset", "guns_item", "role_", "arena_special",
-            "arena_waiting", "arena_tag", "arena_idle_eyebrow", "arena_idle_title", "arena_idle_hint", "rankup_header", "bonus_" }.Any(key.StartsWith);
+            "arena_waiting", "arena_tag", "arena_idle_eyebrow", "arena_idle_title", "arena_idle_hint", "rankup_header", "bonus_", "report_reason_" }.Any(key.StartsWith);
 
     private static readonly string[] Colors = { "default", "white", "darkred", "green", "lightyellow", "lightblue", "olive", "lime", "red", "lightpurple",
         "purple", "grey", "yellow", "gold", "silver", "blue", "darkblue", "bluegrey", "magenta", "lightred", "orange" };
@@ -242,7 +244,7 @@ internal static class ChatScenarios
         foreach (Match m in Regex.Matches(code, "ChatTip\\(\"([a-z]+)\"")) used.Add($"tip_{m.Groups[1].Value}");
         foreach (Match m in Regex.Matches(code, "\"(season_[a-z]+)\"")) used.Add(m.Groups[1].Value);
         // Az új panelek összerakott kulcsai ($"cs2hun.hud_nav_{…}"): az elejük szerint.
-        var hudPrefixes = Regex.Matches(code, "\\$\"cs2hun\\.((?:hud|tab)_[a-z_]+)\\{").Select(m => m.Groups[1].Value).Distinct().ToList();
+        var hudPrefixes = Regex.Matches(code, "\\$\"cs2hun\\.((?:hud|tab|report)_[a-z_]+)\\{").Select(m => m.Groups[1].Value).Distinct().ToList();
         check("szövegek: a kódban használt minden kulcs megvan", used.All(hu.ContainsKey), string.Join(", ", used.Where(key => !hu.ContainsKey(key))));
         var unused = hu.Keys.Where(key => !used.Contains(key) && !key.StartsWith("guns_cat_") && !key.StartsWith("guns_item_") && !key.StartsWith("arena_special_")
             && !hudPrefixes.Any(key.StartsWith)).ToList();

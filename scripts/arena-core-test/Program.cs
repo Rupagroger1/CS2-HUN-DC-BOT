@@ -1248,6 +1248,7 @@ ShadowScenarios.Run(Check);
 // --- A párbaj utáni chatsor számai (DuelPointsText.cs, ELO 4: tizedes pont, esély; DuelPointsTextScenarios.cs) ---------
 DuelPointsTextScenarios.Run(Check);
 ChatScenarios.Run(Check);
+ReportScenarios.Run(Check);
 
 // --- A középső panelek: párbaj, különleges körök, ranglépés (egyedül és a párbaj kártyájával egy panelben), keresés,
 // szünet, és az egymás elleni mérleg (CenterPanelScenarios.cs) ---------------------------------------------------------------

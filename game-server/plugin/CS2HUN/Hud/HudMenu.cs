@@ -18,6 +18,9 @@ internal enum HudPage
     Duel,
     Me,
     Help,
+    // /report (Reports.cs): kit, és miért.
+    Report,
+    ReportReason,
 }
 
 internal abstract record HudAction
@@ -32,6 +35,8 @@ internal abstract record HudAction
     public sealed record Run(string Command) : HudAction;
     public sealed record Challenge(ulong Player) : HudAction;
     public sealed record Answer(bool Accept) : HudAction;
+    public sealed record Reported(ulong Player) : HudAction;
+    public sealed record Reason(string Id) : HudAction;
     public sealed record Turn(int By) : HudAction;
     public sealed record Pause : HudAction;
     public sealed record Close : HudAction;
@@ -245,6 +250,25 @@ internal static class HudMenu
         {
             Help = Enumerable.Range(1, HudIds.HelpRows)
                 .Select(i => (Command: text($"cs2hun.hud_help_{i}_c"), Text: text($"cs2hun.hud_help_{i}_t"))).ToList(),
+            Main = new HudButton(text("cs2hun.hud_report"), new HudAction.Open(HudPage.Report)),
+            Paused = paused,
+        };
+
+    // /report: kit jelent. last: a legutóbbi ellenfele.
+    public static HudScreen Report(HudText text, IReadOnlyList<ReportTarget> players, ulong? last, bool paused) =>
+        new(HudPage.Report, text("cs2hun.hud_report"), text("cs2hun.hud_report_sub"))
+        {
+            Rows = players.Select(p => new HudRow(p.Name,
+                p.Left ? text("cs2hun.hud_report_left") : p.Id == last ? text("cs2hun.hud_report_last") : "", false, new HudAction.Reported(p.Id))).ToList(),
+            Empty = text("cs2hun.hud_duel_empty"),
+            Paused = paused,
+        };
+
+    public static HudScreen ReportReason(HudText text, string name, bool paused) =>
+        new(HudPage.ReportReason, text("cs2hun.hud_report_reason", name), text("cs2hun.hud_report_reason_sub"))
+        {
+            Rows = ReportRules.Reasons.Select(id => new HudRow(text($"cs2hun.report_reason_{id}"), "", false, new HudAction.Reason(id))).ToList(),
+            Main = new HudButton(text("cs2hun.hud_back"), new HudAction.Open(HudPage.Report)),
             Paused = paused,
         };
 }

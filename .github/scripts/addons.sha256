@@ -1,0 +1,11 @@
+# A játékszerver külső pluginjainak kipróbált kiadásai (sha256sum-formátum; game-server-cybrancee.sh: fetch_addon).
+# Új kiadásnál: a fájl letöltése, átnézése, majd sha256sum <fájl>, és az itteni sor cseréje.
+ab3190f43d7afc95d609bbb755279552fba0283ce0a2681c371601a4bd7867ff  AnyBaseLib.zip
+6d6645f728dbe07ca37264ab55f228ab4dcb3740cba02c52fbb27ef15faed0ac  PlayerSettings.zip
+2ae011c6cebe3ca279d3cb5d15a568f13ae63398be82a98bd65e204a043a13b3  MenuManager.zip
+f4d4e2304396a2529b5d472f0bf7c42066237b4eaa1fc031bc93eeb11821b0bb  CS2-SimpleAdmin-1.9.1.zip
+4298588c37955704a206fe185cfddf1d422075e33be3aca7627cce92391ad013  CS2MenuManager-v43.zip
+3cc4c2272846b710d969e457f94af607a767a437c6cf6df6e36fbf276c9c9a6f  RockTheVote-v2.4.0.zip
+68fde34658f8736b094891a7e9906425cbdc2846af31d50ebea7f3fb02f7d61a  Advertisement.zip
+9c1d15f361d1041e1f1baada983f9f36d9c03da3a6fac95a948ddd54df7b2f6d  WeaponPaints.zip
+e6e6ff6470153b4579f7d668871c3562184ef325d9934bdfb6566c34cae274b3  MultiAddonManager-v1.7.5-steamrt3.tar.gz

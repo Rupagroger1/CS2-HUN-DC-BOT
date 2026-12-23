@@ -1623,6 +1623,8 @@ tárgyak maradnak); a közös párbajok névtelenítve maradnak; a Steam-összek
   napló)” része táblánként mutatja, mi törlődött. 2026-12-16 (`2026-12-16-1`): az admins.json 1 bejegyzése, 16 oszlop
   átnézve, 59 sor törölve (WeaponPaints: 42 fegyverskin, 2 kesztyű, 2 kés, 2 zene, 2 kitűző, 1 ügynök; K4-Arenas: 1;
   SimpleAdmin: 5 IP-sor, 2 kapott figyelmeztetés), 4 sor névtelenítve (az általa kiadott figyelmeztetések, másoknál).
+- A játékosjelentések (`arenaReports.js`, 2026-12-23): a róla szóló ügyek a kártyájukkal együtt törlődnek, a saját
+  jelentéseiből a neve, a SteamID-je és a leírása kikerül.
 - A régi adatbázis-mentésekhez (`data/backups`) és a naplókhoz egyik sem nyúl; a Discordon már kiküldött üzenetek
   (párbajfolyam, heti királyok) is maradnak.
 - Utána a játékos új játékosként kezd: az első párbajától új ELO-sor, előzmények nélkül; egy újraindulás ezt már nem
@@ -1737,3 +1739,7 @@ Két tag egy párbaj-sorozatot játszik egymás ellen a szerveren, kreditre (a t
 - `src/services/arenaRatings.js` – ELO, párlimit, toplista, profil.
 - `src/services/arenaLogReceiver.js` – a napló fogadása a bot portján.
 - Próba: `node scripts/arena-test/elo.js` (kamu naplósorok, valódi HTTP-kérések a gépen, toplista, profil, weboldal-adat).
+
+## 5. Játékosjelentés (`/report`)
+
+Csaló vagy szabályszegő jelentése a játékból a 🗒️┃ticket csatornába: [jatekosjelentes.md](jatekosjelentes.md).

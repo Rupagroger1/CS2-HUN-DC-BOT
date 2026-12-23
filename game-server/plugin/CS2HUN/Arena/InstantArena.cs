@@ -1411,6 +1411,7 @@ public sealed partial class CS2HUNPlugin
         {
             // Két párbaj között, ha épp ideje van: egy tipp (Chat.cs).
             foreach (var id in ids) OfferTip(id);
+            foreach (var id in ids) OpenLaterReport(id);
             foreach (var id in ids) _returning.Remove(id);
             foreach (var id in ids)
             {

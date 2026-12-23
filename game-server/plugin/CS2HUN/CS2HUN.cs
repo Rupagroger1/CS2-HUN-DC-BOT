@@ -63,6 +63,8 @@ public sealed class CS2HUNConfig : BasePluginConfig
 
     // Személyes tippek a párbajok között (Chat.cs): ritkán, csak akinek érdekes, ugyanaz soha kétszer; !tippek kapcsolja.
     [JsonPropertyName("Tips")] public bool Tips { get; set; } = true;
+    // Az emlékeztető sor a /report parancsról (Reports.cs).
+    [JsonPropertyName("ReportReminder")] public bool ReportReminder { get; set; } = true;
 
     // Nincs bemelegítés: a pálya indulásakor és belépéskor lezárja, ha a CS2 mégis elkezdte (Warmup.cs).
     [JsonPropertyName("SkipWarmup")] public bool SkipWarmup { get; set; } = true;
@@ -243,6 +245,7 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
         LoadRankReveal();
         LoadChatFilter();
         LoadChat();
+        LoadReports();
         LoadWarmupSkip();
         LoadServerWebsite();
         LoadInstantArena();
@@ -322,7 +325,7 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
                     Logger.LogInformation("CS2HUN: a bot ELO-végpontja újra elérhető.");
                 }
             }
-            catch (Exception error) when (error is HttpRequestException or TaskCanceledException or JsonException)
+            catch (Exception error)
             {
                 if (!_apiWarned)
                 {
@@ -346,9 +349,11 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
     {
         if (response?.Players != null)
         {
+            // Csak aki még fent van: aki a kérés közben kilépett, annak az adata már törlődött (OnPlayerDisconnect).
+            var online = HumanPlayers().Select(p => p.SteamID).ToHashSet();
             foreach (var (id, stats) in response.Players)
             {
-                if (ulong.TryParse(id, out var steamId)) _stats[steamId] = stats;
+                if (stats != null && ulong.TryParse(id, out var steamId) && online.Contains(steamId)) _stats[steamId] = stats;
             }
         }
         if (response?.HeadToHead is { } h2h)
@@ -708,7 +713,7 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
             return;
         }
         UsedFeature(caller, "top");
-        var slot = caller.Slot;
+        var (slot, steamId) = (caller.Slot, caller.SteamID);
         var url = $"{Config.ApiBase}/top?limit={Config.TopCount}";
         Task.Run(async () =>
         {
@@ -718,14 +723,15 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
             {
                 top = JsonSerializer.Deserialize<TopResponse>(await Http.GetStringAsync(url))?.Players;
             }
-            catch (Exception error) when (error is HttpRequestException or TaskCanceledException or JsonException)
+            catch (Exception)
             {
                 failed = true;
             }
             Server.NextFrame(() =>
             {
                 var player = Utilities.GetPlayerFromSlot(slot);
-                if (player is not { IsValid: true }) return;
+                // Ha közben kilépett, és más ült a helyére, annak nem írunk.
+                if (player is not { IsValid: true } || player.SteamID != steamId) return;
                 if (failed)
                 {
                     player.PrintToChat(Msg("cs2hun.offline"));
@@ -765,12 +771,12 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
     // üzemmódban a K4-Arenas parancsai (!guns, !rounds) mások, a !párbaj és a !vissza pedig nincs.
     private static readonly string[] CommandHelpKeys =
     {
-        "cs2hun.help.play_k4", "cs2hun.help.elo", "cs2hun.help.skins", "cs2hun.help.map", "cs2hun.help.other",
+        "cs2hun.help.play_k4", "cs2hun.help.elo", "cs2hun.help.skins", "cs2hun.help.map", "cs2hun.help.report", "cs2hun.help.other",
     };
 
     private static readonly string[] InstantCommandHelpKeys =
     {
-        "cs2hun.help.play", "cs2hun.help.duel", "cs2hun.help.elo", "cs2hun.help.skins", "cs2hun.help.map", "cs2hun.help.other",
+        "cs2hun.help.play", "cs2hun.help.duel", "cs2hun.help.elo", "cs2hun.help.skins", "cs2hun.help.map", "cs2hun.help.report", "cs2hun.help.other",
     };
 
     [ConsoleCommand("css_parancsok", "A szerver parancsai")]

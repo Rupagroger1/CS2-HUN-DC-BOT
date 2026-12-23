@@ -76,6 +76,10 @@ Mostantól, ha a figyelmeztetést **Próbaidős Admin** (vagy alacsonyabb szint)
 
 Admin vagy magasabb szint esetén minden marad a régi (automatikus kitiltás).
 
+## Riasztások gombjai
+
+A biztonsági riasztások gombjaihoz nemcsak a megfelelő admin szint kell: kirúgni és kitiltani mindenki csak a saját rangjánál alacsonyabb rangú tagot tud, a szerver tulajdonosát és a botot senki.
+
 ## Üzenetszűrők (adathalász-, spam- és meghívó-védelem)
 
 A biztonsági őr (`src/services/securityGuard.js`) és a régi spamszűrő a közös `src/services/messageContent.js` segítségével nézi át az üzeneteket.
@@ -118,8 +122,10 @@ A Discordban látható napló (naplócsatornák) kitörölhető: egy támadó el
 
 ## Adatbázis-mentés
 
-- A mentés **alapból be van kapcsolva** (6 óránként, 12 mentés megőrzése, `data/backups/database`). Kikapcsolni csak a kifejezett `DATABASE_BACKUP_DISABLED=true` (vagy `1` / `yes` / `on` / `igen`) tudja. A régi `DATABASE_BACKUP_ENABLED` beállítást a bot már **nem olvassa** (a régi mintafájl `false` értéke sok szerveren ottmaradt, és csendben mentés nélkül hagyta az adatbázist); ha a `.env`-ben még ott van, egyszerűen nincs hatása (a konzolra sem ír miatta).
+- A mentés **alapból be van kapcsolva** (6 óránként és minden induláskor, `data/backups/database`; a legutóbbi 12 mentés, 14 napig naponta egy és 8 hétig hetente egy marad meg). Kikapcsolni csak a kifejezett `DATABASE_BACKUP_DISABLED=true` (vagy `1` / `yes` / `on` / `igen`) tudja. A régi `DATABASE_BACKUP_ENABLED` beállítást a bot már **nem olvassa** (a régi mintafájl `false` értéke sok szerveren ottmaradt, és csendben mentés nélkül hagyta az adatbázist); ha a `.env`-ben még ott van, egyszerűen nincs hatása (a konzolra sem ír miatta).
 - A mentési listára felkerültek a korábban kimaradt táblák: **moderációs ügyek** (figyelmeztetések, timeoutok, kitiltások), tagok be-/kilépési adatai, Steam-összekötések, csapatkereső hirdetések, aktív hatások és a napi átutalási összegek.
 - Ha egy tábla nem olvasható, a mentés a többi táblával elkészül (a kihagyott tábla látszik az állapotban), nem hibázik el egészében.
+- Minden mentés egyetlen pillanat állapota, és a bot elkészülte után vissza is olvassa: ha a fájl nem pontosan azt tartalmazza, ami az adatbázisban volt, a mentés hibásnak számít.
+- **Visszaállítás:** `docs/visszaallitas.md` (előnézettel, megerősítéssel, és előtte a mostani állapot mentésével).
 - **Mentés-ellenőrzés:** ha a mentés ki van kapcsolva, hibázik, 24 órája (vagy a mentési időköz kétszerese) nem készült friss mentés, vagy tábla maradt ki, riasztás megy a biztonsági csatornába (ugyanarról 12 óránként legfeljebb egy; a súlyosaknál FőAdmin-ping).
 - **Fontos:** a mentés ugyanazon a tárhelyen készül, mint a bot; szerver-szintű meghibásodás ellen időnként érdemes a `data/backups/database` mappát másik helyre letölteni.
