@@ -150,17 +150,16 @@
         c.fill();
       }
     },
-    slash(c, w, h) {
-      fit(c, w, h, 300, 260);
+    // A „/” jel, mellette üres hely a bot robotjának (.botslash: a robot kép, a pontok helyére a styles.css teszi).
+    bot(c, w, h) {
+      fit(c, w, h, 380, 260);
       c.fillStyle = INK.lit;
       c.beginPath();
-      c.moveTo(112, 0);
-      c.lineTo(166, 0);
-      c.lineTo(66, 260);
-      c.lineTo(12, 260);
+      c.moveTo(104, 0);
+      c.lineTo(158, 0);
+      c.lineTo(58, 260);
+      c.lineTo(4, 260);
       c.fill();
-      c.fillStyle = INK.hot;
-      box(c, 176, 228, 118, 32);
     },
     // A logó célkeresztje a zászló három színével.
     logo(c, w, h) {

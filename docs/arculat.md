@@ -78,6 +78,12 @@ a CS2-höz), AK-47 és karambit (nincs köze a bothoz).
 - **A profilkártya bannere** ugyanebből az anyagból: a fejhallgató három színe csőként fut a robot mögül jobbra, alatta a
   CS2HUN.HU felirat. A felirat jobbra ül, mert balra lent a profilkép, jobbra fent a menügomb takar.
 
+- **A weboldalon** (2026-12-23, a tulajdonos kérésére) mindenhol ez jelöli a botot: a főoldal bot részén és a `/parancsok`
+  fejlécében a pontokból álló „/” mellett (`.botslash`; a főoldalon mozog is), a `/kozosseg#bot` címe előtt, a `/bot` rövid
+  linken, és a `/bot` és a `/parancsok` megosztási képén. A fájlok (`website/public/img/bot/robot*.webp`) a `bot-ikon.png` és a
+  feliratos animáció kicsinyített másai. A weboldal és a közösség logója továbbra is a célkereszt: az a CS2 HUN jele, a robot a boté.
+- **A Discordon** a bot kártyái (`/help`, `/támogatás`) a bot élő profilképét mutatják, tehát maguktól követik a cserét.
+
 A jelenetek és az időzítés: `scripts/render-bot-robot.py`.
 
 ## A korábbi jel: trikolór célkereszt (2026-12-21)
@@ -133,7 +139,7 @@ középen a meghívókártyával) külön kép készült: felirat nélkül, mert
 szétnyílt állásban, úgy, hogy a kártya a középső résébe essen, és a négy szár keretezze; telefonon a piros és a zöld
 szár marad a kártya fölött és alatt. Ez állókép, a meghívó háttere nem animálható.
 
-2026-12-21 óta, a tulajdonos kérésére („frissítsd mindenhol a logónkat”), mindenhol a célkereszt van: a bot profilképén
+2026-12-21 óta, a tulajdonos kérésére („frissítsd mindenhol a logónkat”), mindenhol a célkereszt van: a bot akkori profilképén
 (piros alapon, a függőleges szárak sötéten, a vízszintesek és a pont fehéren, hogy a bot a szerver ikonjától
 megkülönböztethető legyen), a weboldal ikonjain (favicon,
 fejléc-logó, Apple-ikon) és a weboldal megosztási képein (a márkasorban és a Rólunk képén; a főoldal képén nincs logó,
@@ -213,7 +219,6 @@ Minden kép a fejlesztői gépen (vagy itt, a felhőben) készül, nem a szerver
 | Téli szerverbanner (hóesés, hósapkás CS2HUN.HU felirat; 2026-12-21 óta a „Boldog karácsonyt” és a „Magyarország CS2-közössége” sor nélkül, mert a Discordban úgysem látszott): álló és animált | `assets/branding/winter/banner-tel.png`, `banner-tel.gif` | `node scripts/render-winter.js` |
 | A régi, zászlós szerverikon animálva (a fekete C✕S felirat a katonával; hóesés, hármas sorozat): lobogó zászlón, illetve sötét alapon a téli banner ferde, izzó sávjai előtt | `assets/branding/zaszlos/ikon-lobogo.gif`, `ikon-sotet.gif` (+ az első kocka PNG-ben; a forrás a régi ikon: `regi-ikon-512.png`) | `node scripts/render-flag-icon.js` |
 | Discord-szerverbanner (1920×1080; „Penge” CS2HUN.HU felirattal, 2026-12-21) | `assets/branding/server-banner.png` | `node scripts/render-brand.js server-banner` |
-| A bot korábbi profilképe (piros alapon a célkereszt: a függőleges szárak sötéten, a vízszintesek és a pont fehéren) | `assets/branding/bot-avatar.png` | `node scripts/render-brand.js avatar` |
 | Ticket-, rangválasztó- és szabályzatpanel fejléce (1920×425, alacsony csík; balra a cím, jobbra a panel ikonja a zászló színeiben: jegy, rangjelzés, nyitott könyv) | `src/assets/panels/*.png` | `node scripts/render-brand.js panels` |
 | A weboldal ikonjai (favicon, fejléc-logó, Apple-ikon; a célkereszt sötét alapon) | `website/public/img/favicon-64.png`, `logo-96.png`, `apple-touch-icon.png` | `node scripts/render-brand.js web` |
 | A weboldal megosztási képei (a márkasorban a weboldal Apple-ikonja, azaz a célkereszt) | `website/public/img/og-*.jpg` | `node website/scripts/render-og.mjs` (lásd `website/README.md`) |
@@ -241,5 +246,5 @@ Ezeket a bot nem tudja (vagy nem szabad neki) beállítani, a tulajdonos teszi f
 6. **A bot profilképe:** Discord Developer Portal → az alkalmazás → Bot → ikon: `assets/branding/bot/bot-ikon-sotet.gif`
    (a Discord az átlátszó GIF hátterét feketével tölti ki, ezért ennek a háttere a felület sötét színe; átlátszó: `bot-ikon.webp`, `.gif`)
    vagy a feliratos változat: `bot-ikon-cs2hun-sotet.gif` (átlátszó: `bot-ikon-cs2hun.webp`), 5 mp, a kijelzőn feltárul a CS2HUN
-   (állóképként a `bot-ikon.png`). A korábbi: `assets/branding/bot-avatar.png`.
+   (állóképként a `bot-ikon.png`).
    Ugyanott a Banner: `assets/branding/bot/bot-banner.png`.

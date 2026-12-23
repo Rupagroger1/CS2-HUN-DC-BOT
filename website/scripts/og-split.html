@@ -121,7 +121,7 @@
       kozosseg: { band: 'red', title: 'Közösség', sub: 'Counter-Strike 2 Hungary Discord-szerver', dots: 'chat' },
       '1v1': { band: 'green', title: '1v1 Aréna', sub: 'Saját CS2-szerver, ELO-toplistával', dots: 'duel' },
       biztonsag: { band: 'paper', title: 'Biztonság', sub: 'Hogyan védjük a szervert és az adataidat', dots: 'shield' },
-      parancsok: { band: 'paper', title: 'Parancsok', sub: 'A CS2 HUN bot összes parancsa', dots: 'slash' },
+      parancsok: { band: 'paper', title: 'Parancsok', sub: 'A CS2 HUN bot összes parancsa', dots: 'bot' },
       csapattars: { band: 'red', title: 'Csapattárs-\nkeresés', sub: 'Premier, Versengő, Szárnysegéd, Roham, Faceit', dots: 'squad' },
       toplista: { band: 'dark', title: 'Toplisták', sub: 'Discord-aktivitás és 1v1 Aréna ELO', dots: 'podium' },
       tamogatas: { band: 'red', title: 'Támogatás', sub: 'Patreon, egyszeri összeg vagy skin', dots: 'heart' },
@@ -130,7 +130,7 @@
       rolunk: { band: 'dark', title: 'Rólunk', sub: 'Magyar CS2-közösség 2023 óta', dots: 'logo' },
       miert: { band: 'red', title: 'Miért itt?', sub: 'Csapattársak, hírek, rangok, saját hangszobák', dots: 'chat' },
       modok: { band: 'red', title: 'Játékmódok', sub: 'Premier, Versengő, Szárnysegéd, Roham, Faceit', dots: 'text', text: '5v5' },
-      bot: { band: 'paper', title: 'CS2 HUN bot', sub: 'Csapatkeresés, szintek, kredit, CS2-hírek', dots: 'card' },
+      bot: { band: 'paper', title: 'CS2 HUN bot', sub: 'Csapatkeresés, szintek, kredit, CS2-hírek', dots: 'bot' },
       'heti-toplista': { band: 'red', title: 'Heti toplista', sub: 'A hét legaktívabb tagjai. Hétfőnként újraindul.', dots: 'podium' },
       szabalyzat: { band: 'paper', title: 'Szabályzat', sub: 'A Discord-szerver szabályai', dots: 'text', text: '§' },
       gyik: { band: 'red', title: 'Gyakori\nkérdések', sub: 'A közösségről, a botról és az 1v1 Arénáról', dots: 'text', text: '?' },
@@ -145,6 +145,7 @@
     at('title').textContent = page.title;
     at('sub').textContent = page.sub;
     at('slot').dataset.dots = page.dots;
+    if (page.dots === 'bot') at('slot').innerHTML = '<div class="botslash"><img class="botslash__robot" src="/img/bot/robot.webp" alt=""></div>';
     if (page.text) at('slot').dataset.text = page.text;
     // A főoldal térképén kb. annyi pont van, ahány tag; a képen szám nem szerepel, ezért a napi eltérés nem számít.
     if (id === 'home') {

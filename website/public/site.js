@@ -246,6 +246,21 @@
     nodes.forEach((node) => revealObserver.observe(node));
   }
 
+  // A bot mozgó képe (kb. 1,4 MB): csak akkor töltődik le, ha a képernyő közelébe ér, a mozgás be van kapcsolva, és a látogató
+  // nem kért adattakarékos módot. Addig, és minden más esetben, az állókép látszik (ugyanaz, mint az első kocka).
+  function setupBotAnimation() {
+    const image = $('[data-bot-anim]');
+    if (!image || reduced || root.dataset.calm === 'on' || navigator.connection?.saveData || !('IntersectionObserver' in window)) return;
+    const observer = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      observer.disconnect();
+      const moving = new Image();
+      moving.src = image.dataset.botAnim;
+      moving.decode().then(() => { image.src = moving.src; }).catch(() => {});
+    }, { rootMargin: '200px 0px' });
+    observer.observe(image);
+  }
+
   // Ugrósáv (1v1): az aktív rész linkje aria-current-et kap. IntersectionObserver jelzi, melyik rész van a képernyő
   // felső részén – görgetéshez kötött számolás nincs. Telefonon az aktív link a sáv látható részébe kerül (azonnal).
   function setupJumpNav() {
@@ -1549,7 +1564,7 @@
   function init() {
     const steps = [
       setupHashGuard, setupReveal, setupTopbar, setupAccount, setupBrandLinks, setupShowcase, setupBoardTabs, setupCopy, setupCopyText,
-      setupMotionToggle, setupJumpNav, setupConsent,
+      setupMotionToggle, setupJumpNav, setupBotAnimation, setupConsent,
     ];
     for (const step of steps) {
       // Egy hibás lépés ne vigye magával a többit (és a tartalom se maradjon láthatatlan).

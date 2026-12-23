@@ -5,9 +5,9 @@
 //                    rangvalaszto-banner.png, szabalyzat-banner.png (ezeket küldi a bot a ticket-, a rangválasztó- és
 //                    a szabályzatpanel tetején; a src/ alatt vannak, mert a telepítés csak azt viszi fel)
 //   server-banner  – a Discord-szerver bannere (1920×1080, 16:9): assets/branding/server-banner.png
-//   avatar         – a bot profilképe (1024×1024): assets/branding/bot-avatar.png
 //   web            – a weboldal ikonjai: website/public/img/favicon-64.png, logo-96.png és apple-touch-icon.png
-// A szerverikont, a bannereket és a logófájlokat (a célkereszt, 2026-12-21) a scripts/render-crosshair.js rajzolja.
+// A szerverikont, a bannereket és a logófájlokat (a célkereszt, 2026-12-21) a scripts/render-crosshair.js rajzolja,
+// a bot profilképét (robotfej, 2026-12-22) a scripts/render-bot-robot.py.
 //
 // Fejlesztői gépen futtatandó, nem a szerveren. A kimenet determinisztikus.
 //
@@ -392,22 +392,6 @@ function renderServerBanner() {
   return canvas;
 }
 
-function renderAvatar() {
-  // A bot profilképe: piros alapon a célkereszt, a függőleges szárak sötéten, a vízszintesek és a pont fehéren, hogy a
-  // tagok a szerver ikonjától (sötét alapon a trikolór célkereszt) megkülönböztessék.
-  const S = 1024;
-  const canvas = createCanvas(S, S);
-  const ctx = canvas.getContext('2d');
-  const g = ctx.createRadialGradient(S / 2, S * 0.4, 0, S / 2, S / 2, S * 0.7);
-  g.addColorStop(0, '#ef4a5a');
-  g.addColorStop(1, '#c42a3a');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, S, S);
-  const dark = '#0e0e12';
-  markAt(ctx, S / 2, S / 2, S * 0.4, { colors: { top: dark, bottom: dark, side: '#ffffff', dot: '#ffffff' }, outline: null });
-  return canvas;
-}
-
 // Kis ikon a weboldalnak: lekerekített sötét négyzet, benne a célkereszt (szinte kitölti, hogy kicsiben is olvasható legyen).
 function renderWebIcon(size, { rounded = true } = {}) {
   const canvas = createCanvas(size, size);
@@ -436,7 +420,6 @@ const TARGETS = {
     for (const preset of Object.values(PANELS)) write(path.join(PANEL_DIR, preset.output), renderPanel(preset));
   },
   'server-banner': () => write(path.join(ASSET_DIR, 'branding', 'server-banner.png'), renderServerBanner()),
-  avatar: () => write(path.join(ASSET_DIR, 'branding', 'bot-avatar.png'), renderAvatar()),
   web: () => {
     write(path.join(WEB_IMG, 'favicon-64.png'), renderWebIcon(64));
     write(path.join(WEB_IMG, 'logo-96.png'), renderWebIcon(96));

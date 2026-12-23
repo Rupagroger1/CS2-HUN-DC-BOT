@@ -42,7 +42,8 @@ const LINKS = [
     name: 'bot', hash: 'bot', heading: 'A CS2 HUN bot', button: 'Tovább a bothoz',
     title: 'Counter-Strike 2 Hungary bot',
     description: 'A szerver saját Discord-botja: csapatkeresés, szintek és rangok, kredit, CS2-hírek magyarul, moderáció.',
-    image: 'og-bot-7.jpg', alt: 'CS2 HUN – A bot, profilkártyával',
+    icon: '/img/bot/robot-224.webp', iconSize: 112,
+    image: 'og-bot-8.jpg', alt: 'CS2 HUN – A bot, a célkereszt szemű robottal',
   },
   // A /toplista 2026 novembere óta önálló oldal (public/toplista.html: a Discord és az 1v1 Aréna toplistája); a heti nézete
   // innen nyílik.
@@ -109,7 +110,7 @@ function page(link) {
 </head>
 <body>
   <main class="notfound">
-    <img src="/img/logo-96.png" alt="" width="56" height="56">
+    <img src="${link.icon ?? '/img/logo-96.png'}" alt="" width="${link.iconSize ?? 56}" height="${link.iconSize ?? 56}">
     <h1 class="notfound__title">${esc(link.heading)}</h1>
     <p class="section__sub">Ha nem visz tovább magától, kattints a gombra.</p>
     <a class="btn btn--primary btn--lg" href="${esc(target)}">${esc(link.button)}</a>
