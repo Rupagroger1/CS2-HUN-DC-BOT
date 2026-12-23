@@ -1249,6 +1249,17 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
     ingest.noteDuelStart({ a: ID.anna, b: ID.bela, serverTime: at(80) });
     await send(timedKill(84, players.anna(), players.bela()));
     check('az első jelzett párbajtól a szabály újra él', (await send(timedKill(86, players.cili(), players.dani())))[0] === 'unconfirmed');
+    // Telt ház: egyszerre sok aréna ölése, és az ölés módjának jelzése egyiknél sem jön meg. A várakozások nem adódhatnak össze.
+    const crowd = Array.from({ length: 12 }, (_, i) => [76561198300000000n + BigInt(i * 2), 76561198300000001n + BigInt(i * 2)].map(String));
+    const steam3 = (id, team) => `"J<1><[U:1:${BigInt(id) - 76561197960265728n}]><${team}>"`;
+    for (const [a, b] of crowd) ingest.noteDuelStart({ a, b, styleSignal: true, serverTime: at(100) });
+    let written = 0;
+    const together = crowd.map(([a, b]) => ingest.ingestText(timedKill(104, steam3(a, 'CT'), steam3(b, 'TERRORIST'))).then(([result]) => {
+      if (outcome(result) === 'recorded') written += 1;
+    }));
+    await env.advance(400);
+    check('12 aréna egyszerre, elmaradt jelzésekkel: egy várakozás alatt mind bekerül', written === 12, `${written}`);
+    await Promise.all(together);
     check('jelenlét-jelzés nélkül nem tudható, ki van fent', presence.bothSeen([ID.anna, ID.bela]) === null);
     for (let i = 0; i <= 40; i += 1) {
       clock += 3000;

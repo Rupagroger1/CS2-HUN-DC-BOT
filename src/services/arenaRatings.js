@@ -169,6 +169,8 @@ const DEFAULT_SEASON = 1;
 const DEFAULT_SEASON_START = '2026-12-01T00:00:00+01:00';
 const TEST_SEASON = Object.freeze({ key: 'teszt', label: 'Tesztszezon' });
 const SEASON_CHECK_MS = 60_000;
+// Ennyi játékos adatát kéri le egyszerre (getPlayers).
+const PLAYERS_AT_ONCE = 4;
 
 function seasonOf(number) {
   return { key: String(number), label: `${number}. szezon` };
@@ -1184,11 +1186,17 @@ class ArenaRatings {
 
   // Több játékos egyszerre (a játékszerver pluginjának): Map(steamId64 -> játékos a helyezéssel | null).
   async getPlayers(steamIds) {
-    const result = new Map();
-    for (const id of steamIds) {
-      result.set(String(id), await this.getPlayer(id));
+    // Négyesével párhuzamosan: egymás után telt háznál (32 játékos) 64 egymásra váró kérés lenne. Több egyszerre a bot többi
+    // részétől venné el az adatbázis-kapcsolatokat.
+    const ids = [...new Set([...steamIds].map(String))];
+    const players = new Map();
+    for (let i = 0; i < ids.length; i += PLAYERS_AT_ONCE) {
+      const part = ids.slice(i, i + PLAYERS_AT_ONCE);
+      // eslint-disable-next-line no-await-in-loop
+      const found = await Promise.all(part.map((id) => this.getPlayer(id)));
+      part.forEach((id, index) => players.set(id, found[index]));
     }
-    return result;
+    return players;
   }
 
   // Az egymás elleni mérleg a játékszerver pluginjának (a párbaj kártyáján: „MÉRLEG 3–1”; a tulajdonos kérése, 2026-12-20):

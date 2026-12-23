@@ -134,20 +134,23 @@ class ArenaLogIngest {
 
   // Egy HTTP-kérés teljes szövege (több sor). A visszaadott ígéret a feldolgozás végén teljesül.
   ingestText(text, { receivedAt = this.now() } = {}) {
-    const lines = String(text ?? '').split('\n');
-    const run = this.queue.then(() => this.processLines(lines, receivedAt));
+    const entries = String(text ?? '').split('\n').filter((line) => line.trim()).map((line) => ({ line, event: parseLogLine(line) }));
+    // A plugin jelzésére minden ölés a megérkezésétől vár, egymással párhuzamosan. A sorban egymás után várva telt háznál,
+    // akadozó jelzésekkel a várakozások összeadódnának, és a párbajok egyre később (vagy meg sem) kerülnének be.
+    for (const entry of entries) {
+      if (entry.event && entry.event.type !== 'world') entry.waited = this.waitForSignals(entry.event, parseLogTime(entry.line));
+    }
+    const run = this.queue.then(() => this.processEntries(entries, receivedAt));
     this.queue = run.catch(() => {});
     return run;
   }
 
-  async processLines(lines, receivedAt) {
+  async processEntries(entries, receivedAt) {
     this.stats.batches += 1;
     this.lastDataAt = receivedAt;
     const results = [];
-    for (const line of lines) {
-      if (!line.trim()) continue;
+    for (const { line, event, waited } of entries) {
       this.stats.lines += 1;
-      const event = parseLogLine(line);
       if (!event) continue;
       if (event.type === 'world') {
         this.handleWorld(event);
@@ -155,6 +158,8 @@ class ArenaLogIngest {
       }
       this.stats.kills += 1;
       try {
+        // eslint-disable-next-line no-await-in-loop
+        await waited;
         // eslint-disable-next-line no-await-in-loop
         results.push(await this.handleKill(event, line, receivedAt));
       } catch (error) {
@@ -259,16 +264,23 @@ class ArenaLogIngest {
     entry.styleWaiter = null;
   }
 
+  // Az öléshez tartozó jelzések bevárása (legfeljebb styleWaitMs ideig fajtánként): a párbajé, ha a kezdéséé elveszett (a
+  // végéé, a type: kill, még jöhet), és az ölés módjáé.
+  async waitForSignals(event, killTime) {
+    if (killTime == null || duelRejectionReason(event)) return;
+    const { attacker: { steamId64: a }, victim: { steamId64: b } } = event;
+    if (!this.peekDuel(a, b, killTime) && this.confirmed >= CONFIRM_AFTER && this.unconfirmedInRow < CONFIRM_GIVE_UP) {
+      await this.waitForEntry(a, b, killTime);
+    }
+    await this.waitForStyle(this.peekDuel(a, b, killTime));
+  }
+
   // Megerősíti-e a plugin, hogy ez a két játékos most párbajozott (lásd CONFIRM_AFTER)? null, ha igen vagy nem tudható;
   // különben az ok, amiért az ölés nem számít.
-  async unconfirmedReason(a, b, killTime) {
+  unconfirmedReason(a, b, killTime) {
     const present = this.presence?.bothSeen?.([a, b]);
     if (present === false) return 'not_present';
     if (killTime == null) return null;
-    if (!this.peekDuel(a, b, killTime) && this.confirmed >= CONFIRM_AFTER && this.unconfirmedInRow < CONFIRM_GIVE_UP) {
-      // A kezdés jelzése elveszhetett; a párbaj végéé (type: kill) még jöhet.
-      await this.waitForEntry(a, b, killTime);
-    }
     if (this.peekDuel(a, b, killTime)) {
       this.confirmed += 1;
       this.unconfirmedInRow = 0;
@@ -396,9 +408,8 @@ class ArenaLogIngest {
     const reason = duelRejectionReason(event);
     if (reason) return this.ignore(reason);
     const killTime = parseLogTime(line);
-    const unconfirmed = await this.unconfirmedReason(event.attacker.steamId64, event.victim.steamId64, killTime);
+    const unconfirmed = this.unconfirmedReason(event.attacker.steamId64, event.victim.steamId64, killTime);
     if (unconfirmed) return this.noteUnconfirmed(unconfirmed, receivedAt);
-    await this.waitForStyle(this.peekDuel(event.attacker.steamId64, event.victim.steamId64, killTime));
     const duel = this.takeDuel(event.attacker.steamId64, event.victim.steamId64, receivedAt, killTime);
     // A stílusbónusz csak a jelzett győztesnek (ha a napló szerint más nyert, a jelzés nem erről az ölésről szól).
     const style = duel.style?.winner === String(event.attacker.steamId64) ? duel.style : null;
