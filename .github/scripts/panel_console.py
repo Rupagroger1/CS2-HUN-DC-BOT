@@ -480,6 +480,9 @@ START_LINE = re.compile(r"CS2HUN: aréna: (?P<what>párbajkezdés javítva: .*|a
 # A tétlenség miatti szünet kezdete és vége (Arena/DuelWatch.cs). A visszatérés oka csak az újabb naplókban van benne.
 IDLE_LINE = re.compile(r"CS2HUN: aréna: (?P<name>.*) \d+ mp-ig tétlen volt, szünetre került")
 BACK_LINE = re.compile(r"CS2HUN: aréna: (?P<name>.*?) megmozdult(?: \((?P<how>[^)]*)\))?, visszajött a szünetről")
+# A pályaváltás után is szünetelő játékos, és maga az új pálya (2026-12-23: a szünet nem ment át a pályaváltáson).
+KEPT_LINE = re.compile(r"CS2HUN: aréna: (?P<name>.*) a pályaváltás után is szüneten marad")
+MAP_LINE = re.compile(r"CS2HUN: (?P<map>[\w./-]+): \d+ aréna \(\d+ kezdőpontból\)")
 # Ha valaki a visszatérése után ennyi másodpercen belül megint szünetre kerül, a visszatérése gyanús: nem volt ott.
 AGAIN_SECONDS = 180
 
@@ -513,19 +516,28 @@ def ping_total(rows):
 
 
 def idle_report(breaks):
-    """A tétlenség miatti szünetek (idő mp-ben, szünet-e, név, a visszatérés oka), nevek nélkül: ki mennyi idő után jött
-    vissza, és utána megint szünetre került-e (a váltakozás a hiba, amit 2026-12-23-án a tulajdonos jelzett)."""
+    """A tétlenség miatti szünetek (idő mp-ben, mi történt, név, részlet), nevek nélkül: ki mennyi idő után jött vissza,
+    utána megint szünetre került-e (a váltakozás a hiba, amit 2026-12-23-án a tulajdonos jelzett), és a pályaváltáson
+    átment-e a szünete. Ami történhet: „away” (szünetre került), „back” (visszajött), „kept” (új pályán is szünetel), „map”."""
     print("=== Szünetek tétlenség miatt (nevek nélkül) ===")
-    if not breaks:
+    if not any(what == "away" for _at, what, _name, _how in breaks):
         print("  (nem volt ilyen szünet ebben a naplóban)")
         return
-    order, since, back_at, again, waits, rows = {}, {}, {}, 0, [], []
-    for at, away, name, how in breaks:
-        if not away and name not in since:
+    order, since, back_at, again, lost, waits, rows = {}, {}, {}, 0, 0, [], []
+    for at, what, name, how in breaks:
+        clock = f"{at // 3600:02d}:{at // 60 % 60:02d}:{at % 60:02d}"
+        if what == "map":
+            if since:
+                rows.append(f"  {clock}  új pálya ({how}), szünetel: {', '.join(f'{order[n]}.' for n in since)} játékos")
+            continue
+        if what != "away" and name not in since:
             continue
         who = order.setdefault(name, len(order) + 1)
-        clock = f"{at // 3600:02d}:{at // 60 % 60:02d}:{at % 60:02d}"
-        if away:
+        if what == "kept":
+            rows.append(f"  {clock}  {who}. játékos az új pályán is szünetel")
+        elif what == "away":
+            # Az előző szünetéből nincs visszatérés a naplóban: !afk, csapatválasztás, újracsatlakozás, vagy elveszett szünet.
+            lost += name in since
             since[name] = at
             soon = name in back_at and at - back_at[name] <= AGAIN_SECONDS
             again += soon
@@ -536,9 +548,10 @@ def idle_report(breaks):
             back_at[name] = at
             rows.append(f"  {clock}  {who}. játékos visszajött {waits[-1]} mp után" + (f" ({how})" if how else ""))
     groups = [("legfeljebb 3 mp", 0, 3), ("4–10 mp", 4, 10), ("11–60 mp", 11, 60), ("60 mp fölött", 61, 10**9)]
-    print(f"{sum(1 for b in breaks if b[1])} szünet, {len(order)} játékos; {len(waits)} visszatérés: "
+    print(f"{sum(1 for b in breaks if b[1] == 'away')} szünet, {len(order)} játékos; {len(waits)} visszatérés: "
           + ", ".join(f"{label} {sum(low <= w <= high for w in waits)}" for label, low, high in groups)
-          + f"; {again} alkalommal {AGAIN_SECONDS} mp-en belül megint szünet (váltakozás)")
+          + f"; {again} alkalommal {AGAIN_SECONDS} mp-en belül megint szünet (váltakozás)"
+          + f"; {lost} alkalommal új szünet visszatérési sor nélkül")
     for row in rows[-40:]:
         print(row)
 
@@ -568,11 +581,13 @@ def perf_report(text, limit=150):
         if match:
             fixes.append((stamp, match.group("what")))
             continue
-        away, back = IDLE_LINE.search(message), BACK_LINE.search(message)
-        if away or back:
+        found = [(what, match) for what, pattern in (("away", IDLE_LINE), ("back", BACK_LINE), ("kept", KEPT_LINE), ("map", MAP_LINE))
+                 if (match := pattern.search(message))]
+        if found:
+            what, match = found[0]
             hours, minutes, seconds = (int(part) for part in clock.split(":"))
-            found = away or back
-            breaks.append((hours * 3600 + minutes * 60 + seconds, bool(away), found.group("name"), "" if away else back.group("how") or ""))
+            fields = match.groupdict()
+            breaks.append((hours * 3600 + minutes * 60 + seconds, what, fields.get("name", ""), fields.get("how") or fields.get("map") or ""))
             continue
         match = ARENA_LINE.search(message)
         if match:
