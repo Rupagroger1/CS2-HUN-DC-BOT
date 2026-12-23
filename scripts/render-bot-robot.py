@@ -5,6 +5,7 @@ Futtatás (telepítés: a scripts/render-tulipan.py elején):
 
     ~/blender-venv/bin/python scripts/render-bot-robot.py ikon        állókép (1024x1024)
     ~/blender-venv/bin/python scripts/render-bot-robot.py animacio    animált kép (512x512, 4 mp)
+    ~/blender-venv/bin/python scripts/render-bot-robot.py felirat     animált kép a CS2HUN felirattal a kijelzőn (512x512, 5 mp)
     ~/blender-venv/bin/python scripts/render-bot-robot.py banner      a profilkártya bannere (2040x720)
 
     --proba  gyors próba    --ki=mappa    --kockak=mappa  a kész kockák megmaradnak    --csak=0,30  csak ezek a kockák
@@ -38,6 +39,7 @@ FPS, FRAMES = 20, 80
 DISCORD_DARK = (31, 31, 35)         # a profilkártya (36, 36, 41) és a taglista (26, 26, 30) színe között
 WIDE, TALL = 680, 240               # a Discord által kért bannerméret; a kép ennek a többszöröse
 BLINK, SHOTS, WINK = 14, (28, 32, 36), 58
+TEXT_FRAMES, OPEN, CLOSE = 100, 24, 80      # a feliratos változat hossza, a felirat megjelenésének és eltűnésének kezdete
 
 
 def paint(name, color, rough=.24, metallic=.3, coat=.7):
@@ -169,6 +171,72 @@ def move(stage, frame):
     stage['light'].inputs['Emission Strength'].default_value = 1
 
 
+def display_text(head, rows=('CS2', 'HUN'), width=184, gap=16):
+    """A kijelző felirata a fejhez rögzítve; csak a középvonaltól mért 'nyilas' távolságig látszik, 'feny' a csillanás helye."""
+    glow = material('felirat', (0, 0, 0), 0, .4)
+    n = Nodes(glow)
+    xyz = n.new('SeparateXYZ', Vector=n.coords()).outputs
+    reach, shine = n.new('Value').outputs[0], n.new('Value').outputs[0]
+    n.put(shader(glow).inputs['Alpha'], n.math('LESS_THAN', n.math('ABSOLUTE', xyz[1]), reach))
+    # a csillanás ferde sávja balról jobbra fut: elöl zöld, középen fehér, hátul piros, így megállítva a zászló színei
+    at = n.math('SUBTRACT', n.math('SUBTRACT', xyz[0], n.math('MULTIPLY', xyz[1], .25)), shine)
+    ramp = n.new('ValToRGB', Fac=n.remap(at, -.36, .36, 0, 1))
+    stops = ramp.color_ramp.elements
+    white, red, green = (1, 1, 1, 1), (1, .03, .06, 1), (.01, .62, .16, 1)
+    stops[0].position, stops[0].color, stops[1].position, stops[1].color = 0, white, 1, white
+    for where, color in ((.10, red), (.36, red), (.46, white), (.54, white), (.64, green), (.90, green)):
+        stops.new(where).color = color
+    n.put(shader(glow).inputs['Emission Color'], ramp.outputs[0])
+    shader(glow).inputs['Emission Strength'].default_value = 1
+
+    made = [word(row, glow, glow, depth=.02, bevel=.004) for row in rows]
+    sizes = [width * UNIT / np.ptp(at[:, 0]) for _, at in made]
+    heights = [np.ptp(at[:, 1]) * size for (_, at), size in zip(made, sizes)]
+    total = sum(heights) + gap * UNIT * (len(rows) - 1)
+    top = total / 2
+    for (obj, at), size, height in zip(made, sizes, heights):
+        low, high = at.min(0), at.max(0)
+        shift = (-(low[0] + high[0]) / 2 * size, top - high[1] * size)
+        points = np.empty(len(obj.data.vertices) * 3)
+        obj.data.vertices.foreach_get('co', points)
+        points = points.reshape(-1, 3) * size + (*shift, 0)
+        obj.data.vertices.foreach_set('co', points.ravel())
+        obj.data.update()
+        obj.location = (0, (256 - CY - 4) * UNIT, .432)
+        obj.parent = head
+        top -= height + gap * UNIT
+    return dict(reach=reach, shine=shine, half=total / 2)
+
+
+def move_text(stage, frame):
+    """A szemek becsukódnak, egy vonallá nyúlnak, a vonal kettéválik, és a két fele között tárul fel a CS2HUN; aztán vissza."""
+    text = stage['text']
+    ease = lambda start, end: smoothstep(start, end, frame)
+    shut = ease(OPEN, OPEN + 3) * (1 - ease(CLOSE + 12, CLOSE + 15))       # csukott szem
+    line = ease(OPEN + 2, OPEN + 7) * (1 - ease(CLOSE + 8, CLOSE + 13))    # a két szem egyetlen vonal
+    part = ease(OPEN + 6, OPEN + 14) * (1 - ease(CLOSE, CLOSE + 9))        # a vonal két fele szétnyílt
+    blink = max(0, 1 - max(0, abs(frame - 10) - .5) / 2)
+    t = 2 * math.pi * frame / TEXT_FRAMES
+    head = stage['head']                    # felirat közben szembefordul, hogy jól olvasható legyen
+    head.rotation_euler = (math.radians(2.5 * math.sin(2 * t) * (1 - .6 * line)), math.radians(10 * math.sin(t) * (1 - .65 * line)), 0)
+    head.location.z = 0
+    far = text['half'] + 11 * UNIT
+    for (root, arms), side in zip(stage['eyes'], (-1, 1)):
+        closed = max(shut, blink)
+        for arm, c, s in arms:
+            arm.location = (-17 * UNIT * closed * c, 0, 0)
+            arm.scale = (1, 1 - .82 * closed if s else 1, 1)
+        root.location = (67 * UNIT * side * (1 - line), (256 - CY - 4) * UNIT - side * far * part, 0)
+        # a szétnyílt vonal a szélén elvékonyodik, és eltűnik
+        root.scale = (1 + 1.4 * line, max(.001, (1 - .72 * line) * (1 - smoothstep(.8, 1, part))), 1)
+        for arm, _, _ in arms:
+            arm.hide_render = bool(part > .995)
+    text['reach'].default_value = far * part if part else -1
+    text['shine'].default_value = -1.1 + 2.2 * smoothstep(OPEN + 14, OPEN + 36, frame)
+    stage['light'].inputs['Emission Color'].default_value = (1, 1, 1, 1)
+    stage['light'].inputs['Emission Strength'].default_value = 1
+
+
 def banner_scene(width, samples):
     """A profilkártya bannere: a fejhallgató anyagából három cső és a felirat, a robot kijelzőjének fekete üvegén.
 
@@ -214,6 +282,10 @@ def banner_scene(width, samples):
     area((0, 4.5, 1), (0, 0, 0), 5, (1, 1, 1), 150, .5)
 
 
+def lettered():
+    animation('bot-ikon-cs2hun', TEXT_FRAMES, move_text, True)
+
+
 def banner():
     times, up, samples = (1, 1, 20) if DRAFT else (3, 2, 48)
     banner_scene(WIDE * times * up, samples)
@@ -252,23 +324,25 @@ def icon():
     print(f'{out}  {os.path.getsize(out) / 1e6:.2f} MB')
 
 
-def animation():
+def animation(name='bot-ikon', count=FRAMES, step=move, text=False):
     size, up, samples = (256, 1, 12) if DRAFT else (512, 2, 16)
     only = [int(f) for f in option('csak', '').split(',') if f]
     stage = scene(size * up, samples)
+    if text:
+        stage['text'] = display_text(stage['head'])
     with tempfile.TemporaryDirectory() as tmp:
         frames = option('kockak', tmp)
         os.makedirs(frames, exist_ok=True)
-        for frame in only or range(FRAMES):
+        for frame in only or range(count):
             path = os.path.join(frames, f'{frame:03}.png')
             if not os.path.exists(path):
-                move(stage, frame)
+                step(stage, frame)
                 picture(up, size).save(path)
         if only:
             return
         os.makedirs(OUT, exist_ok=True)
-        images = [Image.open(os.path.join(frames, f'{i:03}.png')) for i in range(FRAMES)]
-        out = os.path.join(OUT, 'bot-ikon.webp')
+        images = [Image.open(os.path.join(frames, f'{i:03}.png')) for i in range(count)]
+        out = os.path.join(OUT, f'{name}.webp')
         images[0].save(out, save_all=True, append_images=images[1:], duration=1000 // FPS, loop=0, quality=88, alpha_quality=100, method=3)
         print(f'{out}  {os.path.getsize(out) / 1e6:.2f} MB')
         # a Discord az animált GIF átlátszóságát feketével tölti ki: a sötét változat háttere a felületének a színe
@@ -276,8 +350,8 @@ def animation():
             full = Image.new('RGB', img.size, DISCORD_DARK)
             full.paste(img, (0, 0), img)
             full.save(os.path.join(tmp, f'sotet-{i:03}.png'))
-        for name, source, clear in (('bot-ikon.gif', os.path.join(frames, '%03d.png'), 1), ('bot-ikon-sotet.gif', os.path.join(tmp, 'sotet-%03d.png'), 0)):
-            out = os.path.join(OUT, name)
+        for file, source, clear in ((f'{name}.gif', os.path.join(frames, '%03d.png'), 1), (f'{name}-sotet.gif', os.path.join(tmp, 'sotet-%03d.png'), 0)):
+            out = os.path.join(OUT, file)
             graph = (f'split[a][b];[a]palettegen=max_colors=256:reserve_transparent={clear}:stats_mode=single[p];'
                      '[b][p]paletteuse=dither=none:new=1:alpha_threshold=128')
             subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-framerate', str(FPS), '-i', source,
@@ -286,7 +360,7 @@ def animation():
 
 
 if __name__ == '__main__':
-    commands = {'ikon': icon, 'animacio': animation, 'banner': banner}
+    commands = {'ikon': icon, 'animacio': animation, 'felirat': lettered, 'banner': banner}
     chosen = [a for a in ARGS if not a.startswith('--')]
     if len(chosen) != 1 or chosen[0] not in commands:
         sys.exit(f'Használat: render-bot-robot.py {"|".join(commands)} [--proba] [--ki=mappa] [--kockak=mappa]')
