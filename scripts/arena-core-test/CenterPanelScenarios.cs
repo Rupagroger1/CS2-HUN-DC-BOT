@@ -176,9 +176,9 @@ internal static class CenterPanelScenarios
             waiting[0].Html.Contains("#FFFFFF'><b>") && waiting[1].Html.Contains("#FFD24A'><b>") && waiting[2].Html.Contains("#FFB000'><b>")
             && waiting[3].Html.Contains("#FFD24A'><b>") && waiting.Select(f => Sizes(f.Html)).Distinct().Count() == 1);
         check("az idő: 0:07, 1:15, 2:00", ArenaBanner.Clock(7) == "0:07" && ArenaBanner.Clock(75) == "1:15" && ArenaBanner.Clock(120) == "2:00");
-        var idle = ArenaBanner.Idle("SZÜNET", "NEM MOZDULTÁL", "Mozdulj a folytatáshoz");
-        check("szünet: „S Z Ü N E T”, nagyban „NEM MOZDULTÁL”, alatta „Mozdulj a folytatáshoz”", Lines(idle).Length == 3
-            && Plain(Lines(idle)[0]) == "S Z Ü N E T" && Plain(Lines(idle)[1]) == "NEM MOZDULTÁL" && Plain(Lines(idle)[2]) == "Mozdulj a folytatáshoz", idle);
+        var idle = ArenaBanner.Idle("SZÜNET", "NEM MOZDULTÁL", "Nyomj meg egy gombot");
+        check("szünet: „S Z Ü N E T”, nagyban „NEM MOZDULTÁL”, alatta „Nyomj meg egy gombot”", Lines(idle).Length == 3
+            && Plain(Lines(idle)[0]) == "S Z Ü N E T" && Plain(Lines(idle)[1]) == "NEM MOZDULTÁL" && Plain(Lines(idle)[2]) == "Nyomj meg egy gombot", idle);
 
         // --- Közös szabályok --------------------------------------------------------------------------------------------
         // 2026-11-10/11 és 2026-12-05 (a tulajdonos képei): ha a középső kártya első sora nagy betűs, a CS2 a többi sort levágja.

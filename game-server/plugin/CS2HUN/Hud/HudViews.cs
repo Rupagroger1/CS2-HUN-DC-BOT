@@ -81,7 +81,7 @@ internal static class HudViews
             .With("card_icon", "breathe");
     }
 
-    // idle: a rendszer tette szünetre (bármilyen mozdulatra visszajön); különben maga kérte (!afk).
+    // idle: a rendszer tette szünetre (bármelyik gombra visszajön); különben maga kérte (!afk).
     public static HudPart Paused(HudText text, bool idle) =>
         Strip(HudIds.Card, "i-pause", "", text("cs2hun.hud_paused"), text(idle ? "cs2hun.hud_paused_idle" : "cs2hun.hud_paused_afk"), HudIds.White);
 
