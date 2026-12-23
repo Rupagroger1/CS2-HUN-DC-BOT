@@ -1,78 +1,79 @@
-// A Workshop-csomag (game-server/workshop/cs2hun_vote) előnézeti képe, 512 × 512 (a Steam 1 MB alatti képet fogad el): a
-// szerver saját felülete, ahogy a játékban kinéz. A lapok és a jelvények a csomag saját rajzai (scripts/hud/build-images.js),
-// a színek a cs2hun_vote.css színei. Futtatás: node scripts/render-vote-preview.js
+// A Workshop-csomag (game-server/workshop/cs2hun_vote) előnézeti képe, 1024 × 1024 (a Steam 1 MB alatti képet fogad el): az 1v1
+// Aréna 3D-s logója (docs/arculat.md), alatta a név és pár rangjelvény a csomagból.
+// Kicsiben is olvasható: a Steam listáiban kb. 200 képpontos. Futtatás: node scripts/render-vote-preview.js
+'use strict';
 const path = require('node:path');
 const fs = require('node:fs');
 const { createCanvas, GlobalFonts, loadImage } = require('@napi-rs/canvas');
 const { FILES } = require('./hud/build-images.js');
 
 const ROOT = path.join(__dirname, '..');
-const FONT_DIR = path.join(ROOT, 'assets', 'fonts');
+const LOGO = path.join(ROOT, 'assets', 'branding', '1v1', '1v1-logo-szeles.png');
 const OUT = path.join(ROOT, 'game-server', 'workshop', 'cs2hun_vote', 'preview.png');
+const LIMIT = 1024 * 1024;
 
-GlobalFonts.registerFromPath(path.join(FONT_DIR, 'SairaCondensed-Black.ttf'), 'Saira Condensed');
-GlobalFonts.registerFromPath(path.join(FONT_DIR, 'Inter-Bold.ttf'), 'Inter Bold');
-GlobalFonts.registerFromPath(path.join(FONT_DIR, 'Inter-SemiBold.ttf'), 'Inter SemiBold');
+GlobalFonts.registerFromPath(path.join(ROOT, 'assets', 'fonts', 'SairaCondensed-Black.ttf'), 'Saira Condensed');
 
-const SIZE = 512;
-// Nagyobb felbontásban rajzol, és a végén kicsinyít: a ferde élek így simák.
-const SCALE = 2;
-const MARGIN = 32;
+const SIZE = 1024;
+const MIDDLE = SIZE / 2;
+
+// A háttér: balra a piros, jobbra a zöld ellenfél sötét színe, vonal nélkül egymásba futva (a tulajdonos kérése), lent egyszínű,
+// hogy a név és a jelvények nyugodt alapon álljanak. Képpontonként számolva, a kerekítés előtt egy fokozatnál kisebb zajjal:
+// nélküle a sötét átmenet lépcsőkre esne szét. A zaj minden futásnál ugyanaz.
+function background(ctx) {
+	const [RED, CENTER, GREEN, BASE] = [[34, 12, 17], [15, 18, 15], [10, 37, 24], [11, 17, 14]];
+	const smooth = (t) => t * t * (3 - 2 * t);
+	const clamp = (t) => Math.min(1, Math.max(0, t));
+	const image = ctx.createImageData(SIZE, SIZE);
+	let seed = 20261223;
+	for (let y = 0; y < SIZE; y += 1) {
+		const down = smooth(clamp((y - 340) / 270));
+		for (let x = 0; x < SIZE; x += 1) {
+			const across = (x - MIDDLE) / MIDDLE;
+			const side = across < 0 ? RED : GREEN;
+			const strength = smooth(Math.abs(across)) * (1 - down);
+			seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+			const noise = down < 1 ? seed / 2 ** 32 : 0.5;
+			const at = (y * SIZE + x) * 4;
+			for (let c = 0; c < 3; c += 1) {
+				const center = CENTER[c] + (BASE[c] - CENTER[c]) * down;
+				image.data[at + c] = Math.floor(center + (side[c] - CENTER[c]) * strength + noise);
+			}
+			image.data[at + 3] = 255;
+		}
+	}
+	ctx.putImageData(image, 0, 0);
+}
 
 async function main() {
-	const canvas = createCanvas(SIZE * SCALE, SIZE * SCALE);
+	const canvas = createCanvas(SIZE, SIZE);
 	const ctx = canvas.getContext('2d');
-	ctx.scale(SCALE, SCALE);
+	ctx.imageSmoothingQuality = 'high';
 	const art = async (name, x, y, w, h) => {
-		const sized = FILES[name].replace(/ width="[^"]*" height="[^"]*"/, ` width="${Math.round(w * SCALE)}" height="${Math.round(h * SCALE)}"`);
+		const sized = FILES[name].replace(/ width="[^"]*" height="[^"]*"/, ` width="${Math.round(w)}" height="${Math.round(h)}"`);
 		ctx.drawImage(await loadImage(Buffer.from(sized)), x, y, w, h);
 	};
-	const text = (value, x, y, font, color, align = 'left') => {
-		Object.assign(ctx, { font, fillStyle: color, textAlign: align, textBaseline: 'middle' });
-		ctx.fillText(value, x, y);
-	};
+	background(ctx);
 
-	ctx.fillStyle = '#0b110e';
-	ctx.fillRect(0, 0, SIZE, SIZE);
+	const logo = await loadImage(LOGO);
+	const logoWidth = 850;
+	ctx.save();
+	Object.assign(ctx, { shadowColor: 'rgba(0, 0, 0, 0.65)', shadowBlur: 40, shadowOffsetY: 18 });
+	ctx.drawImage(logo, MIDDLE - logoWidth / 2, 92, logoWidth, (logoWidth * logo.height) / logo.width);
+	ctx.restore();
 
-	await art('brand', MARGIN - 4, 30, 126, 75);
-	text('CS2 HUN', MARGIN + 140, 60, '62px "Saira Condensed"', '#eff4f0');
-	text('A szerver saját felülete', MARGIN + 142, 98, '18px "Inter SemiBold"', '#a9b7af');
-
-	// A pályaszavazás négy sora: a vezető zölddel, a saját szavazat fehér kerettel, a nyertes aranyban.
-	const [left, width, height] = [MARGIN, SIZE - MARGIN * 2, 48];
-	const rows = [['redline', 5, 'win'], ['am_mirage', 3, 'mine'], ['am_banana_kat', 1], ['am_winterbound', 0]];
-	for (const [i, [name, votes, state]] of rows.entries()) {
-		const y = 138 + i * (height + 5);
-		await art('vote_row', left, y, width, height);
-		if (votes > 0 && state !== 'win') {
-			ctx.save();
-			ctx.beginPath();
-			ctx.rect(left + 40, y, width, height);
-			ctx.clip();
-			await art('vote_fill', left + 40 - (width - 40) * (1 - votes / 9), y, width - 40, height);
-			ctx.restore();
-		}
-		if (state === 'win') await art('vote_win', left, y, width, height);
-		else await art('vote_key', left, y, 70, height);
-		if (state === 'mine') await art('vote_mine', left, y, width, height);
-		const color = state === 'win' ? '#14100a' : '#eff4f0';
-		text(String(i + 1), left + 35, y + height / 2, '19px "Inter Bold"', state === 'win' ? '#3a2c08' : '#bcc8c1', 'center');
-		text(name, left + 88, y + height / 2, '20px "Inter SemiBold"', color);
-		text(String(votes), left + width - 32, y + height / 2, '24px "Inter Bold"', votes === 0 ? '#7d8b83' : color, 'center');
-	}
+	Object.assign(ctx, { font: '150px "Saira Condensed"', fillStyle: '#eff4f0', textAlign: 'center', textBaseline: 'alphabetic' });
+	ctx.fillText('CS2 HUN ARÉNA', MIDDLE, 768);
 
 	// Pár a 18 rangjelvényből, a sávostól a zászlósig.
 	const ranks = ['rank_03', 'rank_09', 'rank_12', 'rank_15', 'rank_17'];
-	const step = (SIZE - MARGIN * 2) / ranks.length;
-	for (const [i, rank] of ranks.entries()) await art(rank, MARGIN + step * i + (step - 95) / 2, 382, 95, 76);
+	const [step, width] = [178, 170];
+	for (const [i, rank] of ranks.entries()) await art(rank, MIDDLE + (i - (ranks.length - 1) / 2) * step - width / 2, 822, width, width * 0.8);
 
-	const out = createCanvas(SIZE, SIZE);
-	const small = out.getContext('2d');
-	small.imageSmoothingQuality = 'high';
-	small.drawImage(canvas, 0, 0, SIZE, SIZE);
-	fs.writeFileSync(OUT, out.toBuffer('image/png'));
-	console.log(`Kész: ${path.relative(process.cwd(), OUT)} (${fs.statSync(OUT).size} bájt)`);
+	const image = canvas.toBuffer('image/png');
+	if (image.length >= LIMIT) throw new Error(`A kép ${image.length} bájt, a Steam 1 MB alattit fogad el.`);
+	fs.writeFileSync(OUT, image);
+	console.log(`Kész: ${path.relative(process.cwd(), OUT)} (${image.length} bájt)`);
 }
 
 main();

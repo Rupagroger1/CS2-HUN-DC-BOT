@@ -35,7 +35,7 @@ cs2hun_vote/
   models/cs2hun/neon_sign.vmdl                  a neon tábla modellje (ModelDoc)
   models/cs2hun/neon_sign.smd                   a modell lapja (egy téglalap, 160 × 40 egység)
   build.bat, build.ps1                          fordítás (Windows)
-  preview.png                                   előnézeti kép a Workshopra (512×512)
+  preview.png                                   előnézeti kép a Workshopra (1024×1024, scripts/render-vote-preview.js)
 ```
 
 ## 1. Előkészület (egyszer)
@@ -73,9 +73,27 @@ cs2hun_vote/
 3. Az **Asset Browser** ablakban: felül **Tools** menü → **Workshop Manager** (vagy a felső eszköztár Workshop Manager
    gombja).
 4. **New** (új tétel), és töltsd ki:
-   - **Title:** `CS2 HUN – pályaszavazó menü`
-   - **Description:** `A CS2 HUN 1v1 szerver (cs2hun.hu) kattintható pályaszavazó menüje. A szerver automatikusan
-     letölti, külön feliratkozni nem kell. A RockTheVote (M-archand) panorámás menüjén alapul.`
+   - **Title:** `CS2 HUN 1v1 Aréna – játékfelület` (2026-12-23-ig „CS2 HUN – pályaszavazó menü”; a csomag mappájának és
+     belső nevének, a `cs2hun_vote`-nak nem kell változnia)
+   - **Description:**
+
+     ```
+     A CS2 HUN 1v1 Aréna szerver saját játékfelülete. Feliratkozni nem kell: amikor felcsatlakozol, magától letöltődik.
+
+     Mi van benne?
+     • Párbaj közben: ki az ellenfeled, az eredmény, az ELO-változás és a ranglépés
+     • Kattintható menü (!menu): fegyverek, skinek, párbajkihívás, statisztika, segítség
+     • Saját játékoslista (TAB), 18 egyedi rangjelvénnyel
+     • Pályaszavazás egy kattintással
+     • A CS2 HUN csapatlogója és neon táblája a pályákon
+
+     Élő állapot, toplista és játékosprofilok: cs2hun.hu/1v1
+     Discord: discord.gg/cs2hun
+
+     English: This is the custom in-game interface of the Hungarian CS2 HUN 1v1 Arena server. It downloads automatically when you join, no subscription needed.
+
+     A pályaszavazás a RockTheVote (M-archand) menüjén alapul.
+     ```
    - **Preview image:** a mappában lévő `preview.png`
    - **Visibility:** **Public** (nyilvános). *Private* vagy *Friends only* esetén a szerver nem tudja letölteni.
 5. **Publish / Submit**. Ha a Steam a Workshop-feltételek elfogadását kéri, fogadd el (a böngészőben megnyíló oldalon),
@@ -105,7 +123,7 @@ ugyanaz a számozott WASD-menü, mint előtte (`!3`, `3`, `css_3` is megy).
 1. A módosított fájlok a repóba kerülnek (PR).
 2. Újra `build.bat`.
 3. Workshop Tools → cs2hun_vote → Asset Browser → Tools → Workshop Manager → a meglévő tétel kijelölése →
-   **Update** (az azonosító marad, a szerveren nem kell semmit átírni). Feltöltés előtt a **Contents** gomb: 111 fájl
+   **Update** (az azonosító marad, a szerveren nem kell semmit átírni; a név, a leírás és a kép is itt módosítható). Feltöltés előtt a **Contents** gomb: 111 fájl
    kell (3 vxml_c, 3 vcss_c, 102 vsvg_c, vmat_c, vmdl_c, vtex_c). Ha csak a `tournaments/teams/cs2hun.vsvg_c` hiányzik, lásd
    az Előkészület 3. pontját; a jelvények (`custom_game/cs2hun`) maguktól is bekerülnek, ahhoz a `gameinfo.gi`-t nem kell átírni.
    A feltöltés után a Workshop Tools bezárása, és az eredeti `gameinfo.gi` vissza a helyére (Előkészület 3.), különben
