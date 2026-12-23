@@ -477,6 +477,12 @@ START_PART = re.compile(r"(?P<repaired>\d+) javított párbajkezdés, (?P<late>\
 HANDS_PART = re.compile(r"(?P<rested>\d+) győztes keze pihent az új fegyver előtt \(legrövidebb (?P<min>\d+) ms\), (?P<missed>\d+) nem")
 START_LINE = re.compile(r"CS2HUN: aréna: (?P<what>párbajkezdés javítva: .*|a képkocka eleje nem jött meg.*)")
 
+# A tétlenség miatti szünet kezdete és vége (Arena/DuelWatch.cs). A visszatérés oka csak az újabb naplókban van benne.
+IDLE_LINE = re.compile(r"CS2HUN: aréna: (?P<name>.*) \d+ mp-ig tétlen volt, szünetre került")
+BACK_LINE = re.compile(r"CS2HUN: aréna: (?P<name>.*?) megmozdult(?: \((?P<how>[^)]*)\))?, visszajött a szünetről")
+# Ha valaki a visszatérése után ennyi másodpercen belül megint szünetre kerül, a visszatérése gyanús: nem volt ott.
+AGAIN_SECONDS = 180
+
 
 # A percsor állapota a perc végén: „most 1 párbaj, 0 várakozó, 2 játékos (1 bot, bot_quota 1)”.
 ARENA_NOW = re.compile(r"most \d+ párbaj, \d+ várakozó, \d+ játékos \([^)]*\)")
@@ -506,9 +512,40 @@ def ping_total(rows):
     return f"Ping (a játékosok, 5 perces sorokból): {part('')}; magyar IP-ről: {part('hu')}"
 
 
+def idle_report(breaks):
+    """A tétlenség miatti szünetek (idő mp-ben, szünet-e, név, a visszatérés oka), nevek nélkül: ki mennyi idő után jött
+    vissza, és utána megint szünetre került-e (a váltakozás a hiba, amit 2026-12-23-án a tulajdonos jelzett)."""
+    print("=== Szünetek tétlenség miatt (nevek nélkül) ===")
+    if not breaks:
+        print("  (nem volt ilyen szünet ebben a naplóban)")
+        return
+    order, since, back_at, again, waits, rows = {}, {}, {}, 0, [], []
+    for at, away, name, how in breaks:
+        if not away and name not in since:
+            continue
+        who = order.setdefault(name, len(order) + 1)
+        clock = f"{at // 3600:02d}:{at // 60 % 60:02d}:{at % 60:02d}"
+        if away:
+            since[name] = at
+            soon = name in back_at and at - back_at[name] <= AGAIN_SECONDS
+            again += soon
+            rows.append(f"  {clock}  {who}. játékos szünetre került"
+                        + (f" ({at - back_at[name]} mp-cel a visszatérése után megint)" if soon else ""))
+        else:
+            waits.append(at - since.pop(name))
+            back_at[name] = at
+            rows.append(f"  {clock}  {who}. játékos visszajött {waits[-1]} mp után" + (f" ({how})" if how else ""))
+    groups = [("legfeljebb 3 mp", 0, 3), ("4–10 mp", 4, 10), ("11–60 mp", 11, 60), ("60 mp fölött", 61, 10**9)]
+    print(f"{sum(1 for b in breaks if b[1])} szünet, {len(order)} játékos; {len(waits)} visszatérés: "
+          + ", ".join(f"{label} {sum(low <= w <= high for w in waits)}" for label, low, high in groups)
+          + f"; {again} alkalommal {AGAIN_SECONDS} mp-en belül megint szünet (váltakozás)")
+    for row in rows[-40:]:
+        print(row)
+
+
 def perf_report(text, limit=150):
     """A CS2HUN plugin teljesítmény-, akadás- és párosítási sorai egy CounterStrikeSharp-naplóból, összesítve."""
-    rows, hitches, arena, starts, fixes, hands = [], [], [], [], [], []
+    rows, hitches, arena, starts, fixes, hands, breaks = [], [], [], [], [], [], []
     for line in text.splitlines():
         entry = CSS_ENTRY.match(line)
         if not entry:
@@ -530,6 +567,12 @@ def perf_report(text, limit=150):
         match = START_LINE.search(message)
         if match:
             fixes.append((stamp, match.group("what")))
+            continue
+        away, back = IDLE_LINE.search(message), BACK_LINE.search(message)
+        if away or back:
+            hours, minutes, seconds = (int(part) for part in clock.split(":"))
+            found = away or back
+            breaks.append((hours * 3600 + minutes * 60 + seconds, bool(away), found.group("name"), "" if away else back.group("how") or ""))
             continue
         match = ARENA_LINE.search(message)
         if match:
@@ -585,6 +628,8 @@ def perf_report(text, limit=150):
         print("  (nincs ilyen sor ebben a naplóban)")
     for stamp, what in fixes[-20:]:
         print(f"  {stamp}  {what}")
+
+    idle_report(breaks)
 
     print("=== Párosítás (a percenkénti aréna-sorok, emberek; a halál utáni 1 mp nélkül) ===")
     busy = [(stamp, a) for stamp, a in arena if a["pairs"] > 0]
