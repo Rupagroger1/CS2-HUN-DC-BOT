@@ -22,6 +22,7 @@ using CounterStrikeSharp.API.Core;
 using CounterStrikeSharp.API.Modules.Commands;
 using CounterStrikeSharp.API.Modules.Menu;
 using CS2HUN.Arena;
+using CS2HUN.Hud;
 using Microsoft.Extensions.Logging;
 
 namespace CS2HUN;
@@ -49,7 +50,10 @@ public sealed partial class CS2HUNPlugin
                 if (player is not { IsValid: true, IsBot: false }) return;
                 // A középső kártya ne írja felül a menüt (ugyanabban a dobozban jelenik meg).
                 StopDuelCard(player);
-                ArenaSafely(() => OpenGunsMenu(player, saved: false));
+                ArenaSafely(() =>
+                {
+                    if (!TryOpenHudMenu(player, HudPage.Guns)) OpenGunsMenu(player, saved: false);
+                });
             });
         }
         // Bármilyen chat-parancs (!knife, !gloves, !skins …) menüt nyithat: a középső kártya ne írja felül.
@@ -160,21 +164,25 @@ public sealed partial class CS2HUNPlugin
         ArenaSafely(() =>
         {
             if (!player.IsValid) return;
-            var id = player.SteamID;
-            var list = weapons.ToList();
-            var wereOn = list.Where(w => _weaponPrefs.Enabled(id, w)).ToList();
-            var changed = _weaponPrefs.SetAll(id, list, on);
-            // Legalább egy kör maradjon bekapcsolva (2026-12-09): ha minden ki lenne, a választás nem érvényes, visszaáll.
-            if (!on && changed && !ArenaWeapons.ActiveRounds(ArenaRounds).Any(r => string.IsNullOrWhiteSpace(r.Category) || AllowsRound(id, r)))
-            {
-                _weaponPrefs.SetAll(id, wereOn, true);
-                player.PrintToChat(Msg("cs2hun.guns_keep_one"));
-                return;
-            }
-            if (changed) ScheduleWeaponPrefsSave();
-            TellGunsSaved(player);
+            if (SetGuns(player.SteamID, weapons, on)) TellGunsSaved(player);
+            else player.PrintToChat(Msg("cs2hun.guns_keep_one"));
         });
         Server.NextFrame(() => ArenaSafely(() => OpenGunsCategory(player, category.Id, saved: true)));
+    }
+
+    // Be- vagy kikapcsolás és mentés. Hamis, ha nem maradna bekapcsolt kör (2026-12-09): ilyenkor minden marad, ahogy volt.
+    private bool SetGuns(ulong id, IEnumerable<string> weapons, bool on)
+    {
+        var list = weapons.ToList();
+        var wereOn = list.Where(w => _weaponPrefs.Enabled(id, w)).ToList();
+        var changed = _weaponPrefs.SetAll(id, list, on);
+        if (!on && changed && !ArenaWeapons.ActiveRounds(ArenaRounds).Any(r => string.IsNullOrWhiteSpace(r.Category) || AllowsRound(id, r)))
+        {
+            _weaponPrefs.SetAll(id, wereOn, true);
+            return false;
+        }
+        if (changed) ScheduleWeaponPrefsSave();
+        return true;
     }
 
     // A mentés visszajelzése: a kattintások után egyetlen sor (2026-12-22-ig minden kapcsolás külön, hosszú sort írt; a menü

@@ -4,7 +4,7 @@
 	</styles>
 	<Panel class="rtv-vote-root" hittest="false">
 		<!-- Version marker: invisible in-game, visible in a decompile so a mounted addon's revision can be identified. Bump when editing. -->
-		<Label class="rtv-version" text="cs2hun_vote revision 1 (RockTheVote 2.4.0 layout)" hittest="false" />
+		<Label class="rtv-version" text="cs2hun_vote revision 2 (RockTheVote 2.4.0 layout)" hittest="false" />
 		<Panel id="rtv_vote_dialog" class="rtv-vote-dialog" hittest="false">
 			<Label id="rtv_header" class="rtv-vote-kicker" text="{s:rtv_header}" hittest="false" />
 			<Panel class="rtv-vote-options" hittest="false">

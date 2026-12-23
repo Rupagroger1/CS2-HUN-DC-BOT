@@ -758,6 +758,11 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           megelőzheti az előző ölés naplósorát (a napló kötegekben jön), és a bot az ölést a naplósor ideje szerint a saját
           párbajához köti (`arenaLog.js`, `takeHeadshotOnly`); ha a két óra nem egyezne, a régi út (az utolsó jelzés) marad. A vesztes ugyanannyit
           veszít, mint máskor;
+        - **új középső panelek és kattintható menü** (`Hud/`, 2026-12-23; a tulajdonos: „a középső panelek teljes körű átvizsgálása
+          és megújítása”): saját panel a Workshop-csomagból (párbaj, eredmény, ELO, keresés, szünet, ranglépés, pálya végi
+          mérleg, kihívás, üdvözlő) és a `!menu` (fegyverek, skinek, párbaj, statisztika, segítség). A mód: `!panelek be | ki |
+          proba` (root; `plugins/CS2HUN/hud-mode.json`, a telepítő nem írja felül), alapból „proba”: csak a root látja, a többieknek
+          az alábbi régi kártya megy. Leírás, tartalék, módosítás: `docs/kozepso-panelek.md`;
         - **a párbaj kártyája középen** (`ArenaBanner.cs`; a tulajdonos, 2026-11-09, képpel: „ez a dolog jelenleg buggol,
           plusz hamar eltűnik … legyen letisztult, komoly, de mégis egyedi … minden új kör elején legyen kiemelve: Aréna 1 –
           AWP, Ellenfél: Matyi … ne tűnjön el gyorsan … az egyedi köröket még jobban emeld ki … egyedi kör a kés- és a

@@ -246,6 +246,8 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
         LoadWarmupSkip();
         LoadServerWebsite();
         LoadInstantArena();
+        // Az új középső panelek (Hud/HudPanels.cs).
+        LoadHud(hotReload);
         LoadBotTakeoverGuard();
         LoadChallengeSync();
         LoadRoleTags();
@@ -265,6 +267,7 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
         SaveWeaponPrefsIfPending();
         // A WeaponPaints születéskori kezelőjét visszaadja (SpawnLook.cs), hogy a CS2HUN nélkül is a régi módon működjön.
         GiveBackSpawnLook();
+        UnloadHud();
     }
 
     private bool HasApi => Config.ApiBase.Length > 0;

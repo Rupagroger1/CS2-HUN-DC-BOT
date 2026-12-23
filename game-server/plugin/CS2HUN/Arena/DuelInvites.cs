@@ -85,6 +85,9 @@ internal sealed class DuelInvites
 
     public bool HasInviteFor(ulong to, long now) => LatestTo(to, now) != null;
 
+    // Aki legutóbb kihívta (még él a kérése), vagy null.
+    public ulong? InviterOf(ulong to, long now) => LatestTo(to, now)?.From;
+
     // Az elfogadott párok (a párosítónak).
     public IReadOnlyList<(ulong A, ulong B)> Pairs() => _accepted.Select(p => (p.A, p.B)).ToList();
 

@@ -16,6 +16,7 @@ using CounterStrikeSharp.API.Modules.Admin;
 using CounterStrikeSharp.API.Modules.Commands;
 using CounterStrikeSharp.API.Modules.Utils;
 using CS2HUN.Arena;
+using CS2HUN.Hud;
 
 namespace CS2HUN;
 
@@ -37,6 +38,12 @@ public sealed partial class CS2HUNPlugin
             player.PrintToChat(Msg("cs2hun.rankup_chat", newName));
         }
         PlayRankUpSound(player);
+        // Az új panelen a ranglépésnek saját sávja van a párbaj kártyája alatt: nem kell a kettőt összevonni.
+        if (HudFor(player))
+        {
+            ShowHud(player, HudIds.Rank, HudViews.RankUp(HudLine, newTier), RankSeconds);
+            return;
+        }
         var rank = new RankUpShow(oldTier, newTier, Localizer["cs2hun.rankup_header"].Value);
         var frames = RankUpBanner.Frames(oldTier, newTier, rank.Header);
         if (!ArenaOn)

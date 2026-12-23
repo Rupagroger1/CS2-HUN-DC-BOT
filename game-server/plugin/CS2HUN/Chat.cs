@@ -16,6 +16,7 @@ using CounterStrikeSharp.API.Modules.Commands;
 using CounterStrikeSharp.API.Modules.Timers;
 using CounterStrikeSharp.API.Modules.Utils;
 using CS2HUN.Arena;
+using CS2HUN.Hud;
 using Microsoft.Extensions.Logging;
 
 namespace CS2HUN;
@@ -108,6 +109,12 @@ public sealed partial class CS2HUNPlugin
     private void WelcomeNewcomer(ulong steamId)
     {
         if (HumanPlayers().FirstOrDefault(p => p.SteamID == steamId) is not { } player) return;
+        // Az új panelen ugyanez olvashatóbban, a pálya szélén (Hud/HudGame.cs).
+        if (HudFor(player))
+        {
+            ShowHud(player, HudIds.Hello, HudViews.Hello(HudLine, NameOf(player)), HelloSeconds);
+            return;
+        }
         player.PrintToChat(Msg("cs2hun.welcome", NameOf(player)));
         player.PrintToChat(Line("cs2hun.welcome_how"));
         player.PrintToChat(Line("cs2hun.welcome_commands"));
@@ -233,6 +240,11 @@ public sealed partial class CS2HUNPlugin
     private void ShowMapTally(CCSPlayerController player)
     {
         if (player is not { IsValid: true, IsBot: false } || _mapTally.Take(player.SteamID) is not { } tally) return;
+        if (HudFor(player))
+        {
+            ShowHud(player, HudIds.Tally, HudViews.Tally(HudLine, tally.Wins, tally.Losses, tally.Points, tally.BestStreak), TallySeconds);
+            return;
+        }
         var points = $"{(tally.Points < 0 ? "−" : "+")}{DuelPointsText.Format(Math.Abs(tally.Points))}";
         player.PrintToChat(Msg(tally.Points < 0 ? "cs2hun.map_tally_minus" : "cs2hun.map_tally",
             tally.Wins.ToString(CultureInfo.InvariantCulture), tally.Losses.ToString(CultureInfo.InvariantCulture), points));

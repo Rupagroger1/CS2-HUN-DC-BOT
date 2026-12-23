@@ -438,6 +438,11 @@ public sealed partial class CS2HUNPlugin
     private void ShowWaiting(CCSPlayerController player, ulong id)
     {
         if (!player.IsValid || ArenaId(player) != id || !_matchmaker.Contains(id)) return;
+        if (HudFor(player))
+        {
+            ShowHudWaiting(player, id);
+            return;
+        }
         var waiting = ArenaBanner.Waiting(Localizer["cs2hun.arena_waiting_eyebrow"].Value, Localizer["cs2hun.arena_waiting"].Value, 120);
         // Az ellenfél megtalálása után is, amíg a helyükre nem kerülnek: így a párbaj kártyája ugyanabban a dobozban jön.
         ShowCenter(player, waiting, () => _matchmaker.Contains(id) || (_duelOf.TryGetValue(id, out var duel) && !duel.Placed));
@@ -508,7 +513,7 @@ public sealed partial class CS2HUNPlugin
         var limit = Math.Clamp(Config.Arena.DuelSeconds, 15, 600) * 1000L;
         foreach (var duel in _duelOf.Values.Distinct().Where(d => !d.Over && now - d.StartedAt > limit).ToList())
         {
-            EndDuel(duel, winner: null, requeueDelay: 0);
+            EndDuel(duel, winner: null, requeueDelay: 0, DuelEnd.TimeUp);
         }
         // Aki a párbajaiban sokáig nem mozdul, szünetre kerül (DuelWatch.cs).
         WatchIdle(now);
@@ -539,6 +544,8 @@ public sealed partial class CS2HUNPlugin
         var (invitePairs, inviteHold) = InvitePairing();
         challengePairs.AddRange(invitePairs);
         challengeHold.UnionWith(inviteHold);
+        // Aki a menüt nézi, nem kap ellenfelet (csak akit kihívott, vagy aki őt hívta ki: Hud/HudMenuSessions.cs).
+        challengeHold.UnionWith(HudMenuHold());
         // A párbaj vége utáni 1 mp-es szünetben lévők is (ReturningPlayers.cs): különben ilyenkor úgy tűnik, senki más nincs.
         var othersPlaying = _duelOf.Values.Any(d => !d.Over) || _returning.Any(now, _matchmaker.Contains);
         // A most párbajozó emberek párosítási értéke: a fair párosításhoz (Matchmaker: érdemes-e pár mp-et várni egy közelebbire).
@@ -557,6 +564,8 @@ public sealed partial class CS2HUNPlugin
         }
         foreach (var (a, b) in pairs)
         {
+            ArenaSafely(() => CloseHudMenuForDuel(a));
+            ArenaSafely(() => CloseHudMenuForDuel(b));
             StartDuel(a, b, since.GetValueOrDefault(a, now), since.GetValueOrDefault(b, now));
             if (invitePairs.Contains((a, b)) || invitePairs.Contains((b, a))) AnnounceInviteDuel(a, b);
             else if (challengePairs.Contains((a, b)) || challengePairs.Contains((b, a))) AnnounceChallengeDuel(a, b);
@@ -618,7 +627,10 @@ public sealed partial class CS2HUNPlugin
         var humans = ArenaPlayers().Count(p => !p.IsBot);
         var bots = Utilities.GetPlayers().Where(p => p is { IsValid: true, IsBot: true, IsHLTV: false }).ToList();
         var quota = BotQuota();
-        var (action, wanted) = _botFiller.Decide(humans, quota, bots.Count, NowMs);
+        // Aki a menüt nézi, most nem ellenfél: ha emiatt marad valaki pár nélkül, neki is kell bot (fordítva nem küldjük el a
+        // botot, hogy a menü bezárása után ne kelljen várni rá).
+        var active = humans - HudMenuAway(NowMs);
+        var (action, wanted) = _botFiller.Decide(active % 2 == 1 ? active : humans, quota, bots.Count, NowMs);
         switch (action)
         {
             case BotAction.SetQuota:
@@ -1219,6 +1231,11 @@ public sealed partial class CS2HUNPlugin
             _ => null,
         };
         if (special != null) PlaySpecialSound(player);
+        if (HudFor(player))
+        {
+            ArenaSafely(() => ShowHudDuel(player, duel, opponent, card, special?.Title));
+            return;
+        }
         // Minden képkockán az aktuális kocka (CenterShow.cs), amíg ez a párbaj tart.
         var show = new DuelCardShow(card, kind, special, Config.Arena.InfoSeconds,
             () => _duelOf.TryGetValue(id, out var current) && ReferenceEquals(current, duel) && !duel.Over);
@@ -1311,20 +1328,23 @@ public sealed partial class CS2HUNPlugin
     // !afk: szünet. Nézőnek megy (a párbajnak vége, az ellenfél újat kap); újra beírva visszajön a várakozók közé.
     private void OnArenaAfk(CCSPlayerController? player, CommandInfo info)
     {
-        if (player is not { IsValid: true, IsBot: false }) return;
-        ArenaSafely(() =>
+        if (player is { IsValid: true, IsBot: false }) ArenaSafely(() => ToggleAfk(player));
+    }
+
+    // Az új panel a szünet végéig kint van, és utána az ellenfélkeresés jön: ott a chat-sor elmarad.
+    private void ToggleAfk(CCSPlayerController player)
+    {
+        if (ArenaRules.Playing((int)player.Team))
         {
-            if (ArenaRules.Playing((int)player.Team))
-            {
-                player.ChangeTeam(CsTeam.Spectator);
-                player.PrintToChat(Msg("cs2hun.arena_afk_on"));
-            }
-            else
-            {
-                JoinArena(player, assignTeam: true);
-                player.PrintToChat(Msg("cs2hun.arena_afk_off"));
-            }
-        });
+            player.ChangeTeam(CsTeam.Spectator);
+            if (HudFor(player)) After(0.1f, () => ArenaSafely(() => ShowHudPaused(player, idle: false)));
+            else player.PrintToChat(Msg("cs2hun.arena_afk_on"));
+        }
+        else
+        {
+            JoinArena(player, assignTeam: true);
+            if (!HudFor(player)) player.PrintToChat(Msg("cs2hun.arena_afk_off"));
+        }
     }
 
     // A K4-Arenas parancsai, amelyek a saját arénában nincsenek: ha valaki megszokásból beírja, megtudja, mi van helyette
@@ -1345,7 +1365,8 @@ public sealed partial class CS2HUNPlugin
         if (!duel.Placed) return;
         // Nem az ellenfele ölte meg (megölte magát, leesett): ha már sérült volt, feladás (DuelWatch.cs).
         var attacker = @event.Attacker;
-        if (attacker is not { IsValid: true } || ArenaId(attacker) != duel.Other(id)) TryForfeit(duel, id);
+        var killed = attacker is { IsValid: true } && ArenaId(attacker) == duel.Other(id);
+        if (attacker is not { IsValid: true } || !killed) TryForfeit(duel, id);
         else
         {
             SignalDuelKill(duel, ArenaId(attacker), @event.Weapon ?? "", @event.Noscope);
@@ -1353,11 +1374,11 @@ public sealed partial class CS2HUNPlugin
             // indul, a bot hírfolyama addig még nem hozza.
             if (IsHumanId(id) && IsHumanId(ArenaId(attacker))) _headToHead.Local(ArenaId(attacker), id, NowMs);
         }
-        EndDuel(duel, winner: duel.Other(id), requeueDelay: Config.Arena.RespawnDelaySeconds);
+        EndDuel(duel, winner: duel.Other(id), requeueDelay: Config.Arena.RespawnDelaySeconds, killed ? DuelEnd.Kill : DuelEnd.Other);
     }
 
     // A párbaj vége: a győztes az arénájában vár (az új ellenfél oda jön), mindketten a várakozók közé.
-    private void EndDuel(ArenaDuel duel, ulong? winner, float requeueDelay)
+    private void EndDuel(ArenaDuel duel, ulong? winner, float requeueDelay, DuelEnd end = DuelEnd.Other)
     {
         if (duel.Over) return;
         // A végig tétlen játékos ideje hozzáadódik (DuelWatch.cs).
@@ -1368,6 +1389,8 @@ public sealed partial class CS2HUNPlugin
         ShadowEnded(duel, winner);
         _duelOf.Remove(duel.A);
         _duelOf.Remove(duel.B);
+        // Az új paneleken az eredmény is látszik (Hud/HudGame.cs).
+        ArenaSafely(() => ShowHudResult(duel, winner, end));
         // A győztes (döntetlennél az egyik fél) az arénában vár: amíg el nem megy, az aréna az övé.
         var holder = winner ?? duel.A;
         if (ArenaPlayer(holder) is { PawnIsAlive: true })
@@ -1422,6 +1445,7 @@ public sealed partial class CS2HUNPlugin
         foreach (var player in ArenaPlayers()) JoinArena(player);
         // A kör újraindítása a plugin entitásait is törli: a felirat újra (a pálya entitásai a következő pillanatra készek).
         After(0.5f, () => ArenaSafely(PlaceBranding));
+        HudRoundStart();
     }
 
     // Noscope kör: a mesterlövész-fegyver másodlagos „lövése” (a távcső) minden képkockán későbbre tolva, így nem nyílik ki.
@@ -1539,7 +1563,8 @@ public sealed partial class CS2HUNPlugin
         {
             if (player is not { IsValid: true, IsBot: false }) continue;
             StopCenter(player);
-            ShowMapTally(player);
+            ArenaSafely(() => CloseHudMenu(player));
+            ArenaSafely(() => ShowMapTally(player));
         }
         // A kattintható szavazás fejléce és a pályák sora (PanoramaVote.cs) mindent elmond; külön sor csak akkor, ha az nem
         // indult el (2026-12-22-ig ugyanarról a szavazásról a RockTheVote és a CS2HUN is írt, összesen öt sort).
@@ -1565,7 +1590,14 @@ public sealed partial class CS2HUNPlugin
             message, minutes);
         foreach (var player in ArenaPlayers())
         {
-            if (player is { IsValid: true, IsBot: false }) player.PrintToChat(Msg(message));
+            if (player is not { IsValid: true, IsBot: false }) continue;
+            player.PrintToChat(Msg(message));
+            // Aki nem kap rögtön ellenfelet, annak az új panelen vissza az ellenfélkeresés (a szavazás alatt nem volt kint).
+            var id = ArenaId(player);
+            AfterThisMap(WaitingCardAfterSeconds, () => ArenaSafely(() =>
+            {
+                if (player.IsValid && HudFor(player)) ShowWaiting(player, id);
+            }));
         }
     }
 }

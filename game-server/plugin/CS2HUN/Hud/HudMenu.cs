@@ -1,0 +1,250 @@
+// A kattintható menü (!menu) oldalai: Fegyverek, Skinek, Párbaj, Statisztika, Segítség. Itt az oldalak tartalma és az, hogy
+// melyik gomb mit jelent; a kattintás végrehajtása a HudMenuSessions.cs-ben van.
+//
+// Az elrendezésben (cs2hun_hud.xml) minden gombnak állandó neve van (tile_1 … tile_18, row_1 … row_12, act_1, act_2): a
+// szerver oldalanként mondja meg, mit jelentenek (Clicks). Amelyik gomb nincs kint, annak nincs jelentése: egy régi, késve
+// megérkező kattintás így nem csinál semmit.
+// A CounterStrikeSharp-tól független, hogy kamu adatokkal kipróbálható legyen (scripts/arena-core-test).
+using System.Globalization;
+using CS2HUN.Arena;
+
+namespace CS2HUN.Hud;
+
+internal enum HudPage
+{
+    Guns,
+    Skins,
+    SkinList,
+    Duel,
+    Me,
+    Help,
+}
+
+internal abstract record HudAction
+{
+    public sealed record Open(HudPage Page) : HudAction;
+    // Egy kör be- vagy kikapcsolása (WeaponPrefs kulcsa).
+    public sealed record Toggle(string Key) : HudAction;
+    public sealed record AllRounds : HudAction;
+    public sealed record WeaponSkins(int Defindex) : HudAction;
+    public sealed record PickSkin(int Defindex, int Paint, string Label) : HudAction;
+    // Másik plugin menüje (WeaponPaints: !knife, !gloves, !agents): előbb ez a menü bezárul.
+    public sealed record Run(string Command) : HudAction;
+    public sealed record Challenge(ulong Player) : HudAction;
+    public sealed record Answer(bool Accept) : HudAction;
+    public sealed record Turn(int By) : HudAction;
+    public sealed record Pause : HudAction;
+    public sealed record Close : HudAction;
+}
+
+// On: kapcsoló be vagy ki; null: nem kapcsoló, hanem továbbvisz.
+internal sealed record HudTile(string Icon, string Text, bool? On, HudAction Action);
+
+internal sealed record HudGroup(string Title, IReadOnlyList<HudTile> Tiles);
+
+internal sealed record HudRow(string Text, string Side, bool On, HudAction Action);
+
+internal sealed record HudButton(string Text, HudAction Action);
+
+// Egy oldal tartalma. Csak az jelenik meg, ami nem null.
+internal sealed record HudScreen(HudPage Page, string Title, string Sub)
+{
+    public IReadOnlyList<HudGroup>? Groups { get; init; }
+    public IReadOnlyList<HudRow>? Rows { get; init; }
+    // Mit írjon a lista helyére, ha üres.
+    public string Empty { get; init; } = "";
+    public HudMe? Me { get; init; }
+    public string MeNext { get; init; } = "";
+    public string MeFoot { get; init; } = "";
+    public IReadOnlyList<(string Command, string Text)>? Help { get; init; }
+    public HudButton? Main { get; init; }
+    public HudButton? Second { get; init; }
+    public bool Paused { get; init; }
+}
+
+internal sealed record HudMenuView(HudPart Part, IReadOnlyDictionary<string, HudAction> Clicks, int PageIndex, int Pages);
+
+// Egy ellenfél a Párbaj oldalon.
+internal sealed record HudRival(ulong Id, string Name, int? Elo, bool Playing);
+
+internal static class HudMenu
+{
+    private static readonly (HudPage Page, string Key)[] Nav =
+    {
+        (HudPage.Guns, "guns"), (HudPage.Skins, "skins"), (HudPage.Duel, "duel"), (HudPage.Me, "me"), (HudPage.Help, "help"),
+    };
+
+    public static int PagesOf(int rows) => Math.Max(1, (rows + HudIds.Rows - 1) / HudIds.Rows);
+
+    public static HudMenuView Render(HudText text, HudScreen screen, int pageIndex = 0)
+    {
+        var part = new HudPart();
+        var clicks = new Dictionary<string, HudAction>();
+        void Button(string id, HudAction action, bool show = true)
+        {
+            clicks[id] = action;
+            if (show) part.With(id, HudIds.Shown);
+        }
+
+        part.Say("nav_brand", "CS2 HUN");
+        var active = screen.Page == HudPage.SkinList ? HudPage.Skins : screen.Page;
+        foreach (var (page, key) in Nav)
+        {
+            part.Say($"nav_{key}_t", text($"cs2hun.hud_nav_{key}"));
+            part.With($"nav_{key}", "active", page == active);
+            Button($"nav_{key}", new HudAction.Open(page), show: false);
+        }
+        part.Say("nav_pause_t", text(screen.Paused ? "cs2hun.hud_nav_resume" : "cs2hun.hud_nav_pause")).With("nav_pause_i", screen.Paused ? "i-play" : "i-pause");
+        part.Say("nav_close_t", text("cs2hun.hud_nav_close"));
+        Button("nav_pause", new HudAction.Pause(), show: false);
+        Button("nav_close", new HudAction.Close(), show: false);
+        part.Say("page_title", screen.Title).Say("page_sub", screen.Sub);
+
+        if (screen.Groups is { } groups)
+        {
+            part.With("tiles", HudIds.Shown);
+            for (var g = 0; g < Math.Min(groups.Count, HudIds.Groups); g++)
+            {
+                part.With($"group_{g + 1}", HudIds.Shown).Say($"group_{g + 1}_t", groups[g].Title);
+                for (var t = 0; t < Math.Min(groups[g].Tiles.Count, HudIds.TilesPerGroup); t++)
+                {
+                    var tile = groups[g].Tiles[t];
+                    var id = $"tile_{g * HudIds.TilesPerGroup + t + 1}";
+                    Button(id, tile.Action);
+                    part.With(id, "on", tile.On == true).With(id, "link", tile.On == null).With($"{id}_i", tile.Icon).Say($"{id}_t", tile.Text);
+                }
+            }
+        }
+
+        var pages = 1;
+        if (screen.Rows is { } rows)
+        {
+            pages = PagesOf(rows.Count);
+            pageIndex = Math.Clamp(pageIndex, 0, pages - 1);
+            part.With("rows", HudIds.Shown).With("rows_empty", HudIds.Shown, rows.Count == 0).Say("rows_empty", screen.Empty);
+            foreach (var (row, i) in rows.Skip(pageIndex * HudIds.Rows).Take(HudIds.Rows).Select((row, i) => (row, i)))
+            {
+                var id = $"row_{i + 1}";
+                Button(id, row.Action);
+                part.With(id, "on", row.On).Say($"{id}_t", row.Text).Say($"{id}_s", row.Side);
+            }
+            if (pages > 1)
+            {
+                part.With("pager", HudIds.Shown).Say("page_no", $"{pageIndex + 1} / {pages}");
+                Button("page_prev", new HudAction.Turn(-1), show: false);
+                Button("page_next", new HudAction.Turn(1), show: false);
+            }
+        }
+
+        if (screen.Me is { } me)
+        {
+            var duels = me.Wins + me.Losses;
+            part.With("me", HudIds.Shown).With("me_badge", HudIds.RankIcon(me.Tier ?? 0))
+                .Say("me_rank", RankUpBanner.NameOf(me.Tier ?? 0)).Say("me_next", screen.MeNext).Say("me_foot", screen.MeFoot)
+                .Say("me_elo", me.Elo is int elo ? Number(elo) : "–").Say("me_elo_l", "ELO")
+                .Say("me_place", me.Place is int place ? $"{Number(place)}." : "–").Say("me_place_l", text("cs2hun.hud_me_place"))
+                .Say("me_wins", $"{Number(me.Wins)}–{Number(me.Losses)}").Say("me_wins_l", text("cs2hun.hud_me_record"))
+                .Say("me_rate", duels > 0 ? $"{Number((int)Math.Round(100.0 * me.Wins / duels, MidpointRounding.AwayFromZero))}%" : "–")
+                .Say("me_rate_l", text("cs2hun.hud_me_rate"));
+        }
+
+        if (screen.Help is { } help)
+        {
+            part.With("help", HudIds.Shown);
+            foreach (var ((command, what), i) in help.Take(HudIds.HelpRows).Select((h, i) => (h, i)))
+            {
+                part.With($"help_{i + 1}", HudIds.Shown).Say($"help_{i + 1}_c", command).Say($"help_{i + 1}_t", what);
+            }
+        }
+
+        if (screen.Main is { } main)
+        {
+            Button("act_1", main.Action);
+            part.Say("act_1_t", main.Text);
+        }
+        if (screen.Second is { } second)
+        {
+            Button("act_2", second.Action);
+            part.Say("act_2_t", second.Text);
+        }
+        return new HudMenuView(part, clicks, pageIndex, pages);
+    }
+
+    private static string Number(int value) => value.ToString(CultureInfo.InvariantCulture);
+
+    // --- Az oldalak ---------------------------------------------------------------------------------------------------
+    // Fegyverek (!guns): mely körökkel játszik. A kikapcsolt csempe sötét, a bekapcsolt zöld.
+    public static HudScreen Guns(HudText text, IReadOnlyList<WeaponCategory> categories, Func<string, string> categoryName,
+        Func<string, string> itemName, Func<string, string> icon, Func<string, bool> enabled, bool paused, bool refused = false) =>
+        new(HudPage.Guns, text("cs2hun.hud_guns"), text(refused ? "cs2hun.hud_guns_keep_one" : "cs2hun.hud_guns_sub"))
+        {
+            Groups = categories.Select(c => new HudGroup(categoryName(c.Id),
+                c.Weapons.Select(w => new HudTile(icon(w), itemName(w), enabled(w), new HudAction.Toggle(w))).ToList())).ToList(),
+            Main = categories.SelectMany(c => c.Weapons).All(enabled) ? null : new HudButton(text("cs2hun.hud_guns_all"), new HudAction.AllRounds()),
+            Paused = paused,
+        };
+
+    // Skinek: előbb a fegyver, utána a listája; a többi (kés, kesztyű, ügynök) a WeaponPaints menüje.
+    public static HudScreen Skins(HudText text, IReadOnlyList<(int Defindex, string Icon, string Name)> weapons, bool paused) =>
+        new(HudPage.Skins, text("cs2hun.hud_skins"), text("cs2hun.hud_skins_sub"))
+        {
+            Groups = weapons.Chunk(HudIds.TilesPerGroup).Take(HudIds.Groups - 1).Select((chunk, i) => new HudGroup(i == 0 ? text("cs2hun.hud_skins_weapons") : "",
+                    chunk.Select(w => new HudTile(w.Icon, w.Name, null, new HudAction.WeaponSkins(w.Defindex))).ToList()))
+                .Append(new HudGroup(text("cs2hun.hud_skins_more"), new[]
+                {
+                    new HudTile("i-knife", text("cs2hun.hud_skins_knife"), null, new HudAction.Run("css_knife")),
+                    new HudTile("i-gloves", text("cs2hun.hud_skins_gloves"), null, new HudAction.Run("css_gloves")),
+                    new HudTile("i-agent", text("cs2hun.hud_skins_agent"), null, new HudAction.Run("css_agents")),
+                })).ToList(),
+            Paused = paused,
+        };
+
+    public static HudScreen SkinList(HudText text, int defindex, IReadOnlyList<SkinChoice> skins, int? chosen, bool paused) =>
+        new(HudPage.SkinList, SkinCatalog.WeaponTitle(skins), text("cs2hun.hud_skinlist_sub"))
+        {
+            Rows = skins.Select(s => SkinCatalog.ShortName(s.PaintName)).Zip(skins, (label, s) =>
+                    new HudRow(label, s.Paint == chosen ? text("cs2hun.hud_skin_chosen") : "", s.Paint == chosen, new HudAction.PickSkin(defindex, s.Paint, label)))
+                .ToList(),
+            Empty = text("cs2hun.hud_skinlist_empty"),
+            Main = new HudButton(text("cs2hun.hud_back"), new HudAction.Open(HudPage.Skins)),
+            Second = skins.Count == 0 ? null : new HudButton(text("cs2hun.hud_skin_default"), new HudAction.PickSkin(defindex, 0, text("cs2hun.hud_skin_default"))),
+            Paused = paused,
+        };
+
+    // Párbaj: kihívás név beírása nélkül. inviter: aki épp kihívta (akkor a két gomb a válasz).
+    public static HudScreen Duel(HudText text, IReadOnlyList<HudRival> rivals, ulong? partner, string? inviter, bool paused) =>
+        new(HudPage.Duel, text("cs2hun.hud_duel"), inviter != null ? text("cs2hun.hud_duel_invited", inviter) : text("cs2hun.hud_duel_sub"))
+        {
+            Rows = rivals.OrderByDescending(r => r.Playing).ThenByDescending(r => r.Elo ?? -1).ThenBy(r => r.Name, StringComparer.OrdinalIgnoreCase)
+                .Select(r => new HudRow(r.Name,
+                    r.Id == partner ? text("cs2hun.hud_duel_next") : !r.Playing ? text("cs2hun.hud_duel_away") : r.Elo is int elo ? text("cs2hun.hud_elo", elo) : "",
+                    r.Id == partner, new HudAction.Challenge(r.Id))).ToList(),
+            Empty = text("cs2hun.hud_duel_empty"),
+            Main = inviter != null ? new HudButton(text("cs2hun.hud_duel_yes"), new HudAction.Answer(true)) : null,
+            Second = inviter != null ? new HudButton(text("cs2hun.hud_duel_no"), new HudAction.Answer(false)) : null,
+            Paused = paused,
+        };
+
+    // thresholds: a rangok ELO-határai (SkillGroupElo).
+    public static HudScreen Me(HudText text, HudMe me, IReadOnlyList<int> thresholds, bool paused)
+    {
+        var tier = me.Tier ?? 0;
+        var next = tier < thresholds.Count && tier < RankUpBanner.Names.Length - 1 ? Math.Max(1, thresholds[tier] - (me.Elo ?? 0)) : (int?)null;
+        return new HudScreen(HudPage.Me, text("cs2hun.hud_me"), text("cs2hun.hud_me_sub"))
+        {
+            Me = me,
+            MeNext = me.Elo == null ? text("cs2hun.hud_me_none")
+                : next is int points ? text("cs2hun.hud_me_next", RankUpBanner.NameOf(tier + 1), points) : text("cs2hun.hud_me_top"),
+            MeFoot = text("cs2hun.hud_me_foot"),
+            Paused = paused,
+        };
+    }
+
+    public static HudScreen Help(HudText text, bool paused) =>
+        new(HudPage.Help, text("cs2hun.hud_help"), text("cs2hun.hud_help_sub"))
+        {
+            Help = Enumerable.Range(1, HudIds.HelpRows)
+                .Select(i => (Command: text($"cs2hun.hud_help_{i}_c"), Text: text($"cs2hun.hud_help_{i}_t"))).ToList(),
+            Paused = paused,
+        };
+}

@@ -66,19 +66,10 @@ public sealed partial class CS2HUNPlugin
         {
             if (!_duelInvites.HasInviteFor(me, now))
             {
-                player.PrintToChat(Msg(query.Length == 0 ? "cs2hun.pd_usage" : "cs2hun.pd_none"));
+                Reply(player, query.Length == 0 ? "cs2hun.pd_usage" : "cs2hun.pd_none");
                 return;
             }
-            if (!InTeam(player))
-            {
-                player.PrintToChat(Msg("cs2hun.pd_spectator"));
-                return;
-            }
-            if (InDiscordChallenge(me))
-            {
-                player.PrintToChat(Msg("cs2hun.pd_challenge_running"));
-                return;
-            }
+            if (!MayChallenge(player)) return;
             var (result, from) = _duelInvites.AcceptLatest(me, now);
             ReportInvite(player, result, from is ulong id ? ArenaPlayer(id) : null);
             return;
@@ -87,37 +78,28 @@ public sealed partial class CS2HUNPlugin
         {
             if (_duelInvites.DeclineLatest(me, now) is not ulong from)
             {
-                player.PrintToChat(Msg("cs2hun.pd_none"));
+                Reply(player, "cs2hun.pd_none");
                 return;
             }
             var sender = ArenaPlayer(from);
-            player.PrintToChat(Msg("cs2hun.pd_declined_ok", NameOf(sender)));
+            Reply(player, "cs2hun.pd_declined_ok", NameOf(sender));
             sender?.PrintToChat(Msg("cs2hun.pd_declined", NameOf(player)));
             return;
         }
 
-        if (!InTeam(player))
-        {
-            player.PrintToChat(Msg("cs2hun.pd_spectator"));
-            return;
-        }
-        if (InDiscordChallenge(me))
-        {
-            player.PrintToChat(Msg("cs2hun.pd_challenge_running"));
-            return;
-        }
+        if (!MayChallenge(player)) return;
         // A meghívott: pontos névegyezés előbb, különben a névrészlet (ha több játékosra illik, pontosabb név kell).
         var candidates = HumanPlayers().Where(p => ArenaId(p) != me).ToList();
         var exact = candidates.Where(p => string.Equals(p.PlayerName, query, StringComparison.OrdinalIgnoreCase)).ToList();
         var found = exact.Count > 0 ? exact : candidates.Where(p => p.PlayerName.Contains(query, StringComparison.OrdinalIgnoreCase)).ToList();
         if (found.Count == 0)
         {
-            player.PrintToChat(Msg(player.PlayerName.Contains(query, StringComparison.OrdinalIgnoreCase) ? "cs2hun.pd_self" : "cs2hun.pd_not_found", ChatText.Name(query)));
+            Reply(player, player.PlayerName.Contains(query, StringComparison.OrdinalIgnoreCase) ? "cs2hun.pd_self" : "cs2hun.pd_not_found", ChatText.Name(query));
             return;
         }
         if (found.Count > 1)
         {
-            player.PrintToChat(Msg("cs2hun.pd_ambiguous", ChatText.Name(query)));
+            Reply(player, "cs2hun.pd_ambiguous", ChatText.Name(query));
             return;
         }
         Challenge(player, found[0], now);
@@ -129,24 +111,24 @@ public sealed partial class CS2HUNPlugin
     {
         if (player is not { IsValid: true, IsBot: false }) return;
         var me = ArenaId(player);
-        if (!InTeam(player))
-        {
-            player.PrintToChat(Msg("cs2hun.pd_spectator"));
-            return;
-        }
-        if (InDiscordChallenge(me))
-        {
-            player.PrintToChat(Msg("cs2hun.pd_challenge_running"));
-            return;
-        }
+        if (!MayChallenge(player)) return;
         // A legutóbbi ember; ha közben kilépett, nem egy korábbit hívunk ki helyette.
         ulong? last = RecentOpponents(me)?.Where(IsHumanId).Select(id => (ulong?)id).FirstOrDefault();
         if (last is not ulong opponent || ArenaPlayer(opponent) is not { IsValid: true, IsBot: false } target)
         {
-            player.PrintToChat(Msg(last == null ? "cs2hun.pd_rematch_none" : "cs2hun.pd_rematch_gone"));
+            Reply(player, last == null ? "cs2hun.pd_rematch_none" : "cs2hun.pd_rematch_gone");
             return;
         }
         Challenge(player, target, NowMs);
+    }
+
+    // Kihívhat-e, vagy elfogadhat-e kihívást: játszik, és nincs futó /kihívása; ha nem, meg is mondja neki.
+    private bool MayChallenge(CCSPlayerController player)
+    {
+        if (!InTeam(player)) Reply(player, "cs2hun.pd_spectator");
+        else if (InDiscordChallenge(ArenaId(player))) Reply(player, "cs2hun.pd_challenge_running");
+        else return true;
+        return false;
     }
 
     private void Challenge(CCSPlayerController player, CCSPlayerController target, long now)
@@ -155,12 +137,12 @@ public sealed partial class CS2HUNPlugin
         var me = ArenaId(player);
         if (!InTeam(target))
         {
-            player.PrintToChat(Msg("cs2hun.pd_target_away", NameOf(target)));
+            Reply(player, "cs2hun.pd_target_away", NameOf(target));
             return;
         }
         if (InDiscordChallenge(ArenaId(target)))
         {
-            player.PrintToChat(Msg("cs2hun.pd_target_challenge", NameOf(target)));
+            Reply(player, "cs2hun.pd_target_challenge", NameOf(target));
             return;
         }
         var sent = _duelInvites.Send(me, ArenaId(target), now);
@@ -173,32 +155,33 @@ public sealed partial class CS2HUNPlugin
         switch (result)
         {
             case InviteResult.Sent:
-                player.PrintToChat(Msg("cs2hun.pd_sent", otherName, DuelInvites.InviteMs / 1000));
+                Reply(player, "cs2hun.pd_sent", otherName, DuelInvites.InviteMs / 1000);
                 other?.PrintToChat(Msg("cs2hun.pd_received", NameOf(player)));
+                ShowHudInvite(other, player);
                 break;
             case InviteResult.Accepted:
-                player.PrintToChat(Msg("cs2hun.pd_accepted", otherName));
+                Reply(player, "cs2hun.pd_accepted", otherName);
                 other?.PrintToChat(Msg("cs2hun.pd_accepted", NameOf(player)));
                 SchedulePairing();
                 break;
             case InviteResult.AlreadySent:
-                player.PrintToChat(Msg("cs2hun.pd_already", otherName));
+                Reply(player, "cs2hun.pd_already", otherName);
                 break;
             case InviteResult.Cooldown:
-                player.PrintToChat(Msg("cs2hun.pd_cooldown"));
+                Reply(player, "cs2hun.pd_cooldown");
                 break;
             case InviteResult.Self:
-                player.PrintToChat(Msg("cs2hun.pd_self"));
+                Reply(player, "cs2hun.pd_self");
                 break;
             case InviteResult.SelfBusy:
                 var partner = _duelInvites.PartnerOf(ArenaId(player)) is ulong id ? NameOf(ArenaPlayer(id)) : null;
-                player.PrintToChat(Msg("cs2hun.pd_busy_self", partner ?? "?"));
+                Reply(player, "cs2hun.pd_busy_self", partner ?? "?");
                 break;
             case InviteResult.TargetBusy:
-                player.PrintToChat(Msg("cs2hun.pd_busy_target", otherName));
+                Reply(player, "cs2hun.pd_busy_target", otherName);
                 break;
             default:
-                player.PrintToChat(Msg("cs2hun.pd_none"));
+                Reply(player, "cs2hun.pd_none");
                 break;
         }
     }

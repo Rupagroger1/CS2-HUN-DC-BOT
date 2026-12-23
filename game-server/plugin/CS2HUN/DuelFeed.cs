@@ -210,19 +210,20 @@ public sealed partial class CS2HUNPlugin
         var winPoints = duel.Points is double points ? points + duel.Bonus : Math.Max(0, duel.Gain);
         var lossPoints = duel.LossPoints ?? duel.Loss;
         var bonus = duel.Bonus > 0 ? BonusLabel(duel.Bonuses) : null;
-        winner?.PrintToChat(MsgFit(Text("cs2hun.duel_win", loserName, duel.WinnerElo, DuelPointsText.Format(winPoints)),
-            FirstElo(winner),
+        TellPoints(winner, won: true, winPoints, duel.WinnerElo,
+            Text("cs2hun.duel_win", loserName, duel.WinnerElo, DuelPointsText.Format(winPoints)),
             bonus != null ? Text("cs2hun.duel_win_bonus", duel.Bonus, bonus) : null,
             forfeit ? Text("cs2hun.duel_win_forfeit") : null,
             ChanceNote(duel.Chance, won: true),
-            duel.LoserCalibrating ? Text("cs2hun.duel_note_new") : null));
-        loser?.PrintToChat(MsgFit(Text("cs2hun.duel_loss", winnerName, duel.LoserElo, DuelPointsText.Format(lossPoints)),
-            FirstElo(loser),
+            duel.LoserCalibrating ? Text("cs2hun.duel_note_new") : null);
+        TellPoints(loser, won: false, lossPoints, duel.LoserElo,
+            Text("cs2hun.duel_loss", winnerName, duel.LoserElo, DuelPointsText.Format(lossPoints)),
             // Ha a 0-s padló miatt a bónusznál kevesebbet veszít, a bónuszt nem nevezzük meg.
             bonus != null && lossPoints > duel.Bonus ? Text("cs2hun.duel_loss_bonus", duel.Bonus, bonus) : null,
             forfeit ? Text("cs2hun.duel_loss_forfeit") : null,
             ChanceNote(duel.Chance, won: false),
-            duel.WinnerCalibrating ? Text("cs2hun.duel_note_new") : null));
+            duel.WinnerCalibrating ? Text("cs2hun.duel_note_new") : null);
+        NoteHudStreak(duel);
         if (winner != null) _mapTally.Add(winner.SteamID, won: true, winPoints);
         if (loser != null) _mapTally.Add(loser.SteamID, won: false, lossPoints);
 
@@ -236,6 +237,16 @@ public sealed partial class CS2HUNPlugin
 
         // Győzelmi sorozat: kihirdetés, megszakítás, kredit (Arena/Streak.cs).
         ShowStreak(duel, winner, winnerName, loserName);
+    }
+
+    // A párbaj pontja: az új panelen (Hud/HudGame.cs) egy csík, a legfontosabb megjegyzéssel, és a chatben nincs sora; akinél az
+    // új panel nem megy, vagy épp a menü takarja, annak a chat-sor.
+    private void TellPoints(CounterStrikeSharp.API.Core.CCSPlayerController? player, bool won, double points, int elo, string line, params string?[] notes)
+    {
+        if (player == null) return;
+        var extras = notes.Prepend(FirstElo(player)).ToArray();
+        if (HudFor(player) && KnownSeat(player)?.Menu == null) ShowHudPoints(player, won, points, elo, extras.FirstOrDefault(note => note != null));
+        else player.PrintToChat(MsgFit(line, extras));
     }
 
     private const long UnratedRepeatMs = 30 * 60_000;
