@@ -131,6 +131,12 @@ foreach ($output in $Outputs) {
 }
 Get-ChildItem -LiteralPath $gameDir -Recurse -File -Filter $TextureFilter -ErrorAction SilentlyContinue | Remove-Item -Force
 
+# Egy korábbi fordításból maradt rajz, ami már nincs a csomagban, ne kerüljön fel.
+foreach ($dir in @((Join-Path $contentDir $ImageDir), (Join-Path $gameDir $ImageDir))) {
+    if (-not (Test-Path -LiteralPath $dir)) { continue }
+    Get-ChildItem -LiteralPath $dir -File | Where-Object { $Images.BaseName -notcontains $_.BaseName } | Remove-Item -Force
+}
+
 $number = 0
 foreach ($source in $Sources) {
     $sourceFile = Join-Path $contentDir $source
