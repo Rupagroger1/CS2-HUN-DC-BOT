@@ -87,23 +87,19 @@ A tábla mindig eltakarja a gyári listát, mert azt elrejteni nem lehet: a maga
 - A CS2 saját panelje (`custom_hud_layout`), ugyanabban a Workshop-csomagban, mint a középső panelek. A TAB lenyomását a
   játékos gépe kezeli, ezért a tábla azonnal ott van; a szerver csak a tartalmat frissíti, félmásodpercenként, és csak azt, ami
   változott.
-- **A gyári lista változatlanul megy alatta.** Az látszik, ha a csomagban még nincs benne az új tábla, ha ki van kapcsolva, ha a
-  panel hibázott (a pálya végéig), és a pálya végi eredménynél.
+- **Mindenkinél, magától megy**, minden pályán, a szerver indulásától. 2026-12-24 óta nincs hozzá mód és bekapcsoló parancs (a
+  tulajdonos kérése; addig a `!tablista be | ki | proba` kapcsolta). Mikor jön létre, és miért nem látta senki 2026-12-24-én:
+  `docs/kozepso-panelek.md`, 6. „Működés”.
+- **A gyári lista változatlanul megy alatta.** Az látszik, ha a csomagban nincs benne az új tábla, ha a panel ismételten hibázott
+  (a pálya végéig), és a pálya végi eredménynél.
 - **Némítás, profil**: a gyári listán lehet egérrel rákattintani a játékosokra. Ehhez `!tab`: magadnak visszaváltasz a gyárira,
-  újabb `!tab` az újra. A szerver megjegyzi.
-
-| Parancs | Kinek | Mit csinál |
-|---|---|---|
-| `!tab` | mindenkinek | saját magadnak: új vagy gyári lista |
-| `!tablista proba` | root admin | csak a root admin látja az újat (ez az alap) |
-| `!tablista be` | root admin | mindenki az újat látja |
-| `!tablista ki` | root admin | mindenki a gyárit látja |
+  újabb `!tab` az újra. Csak a pálya végéig szól, és nem mentjük (2026-12-24-ig igen): a következő pályán mindenkinél az új megy.
 
 ## 5. Kiadás
 
-1. A plugin az `install-addons` lépéssel kerül a szerverre. Magában nem változtat semmin: a gyári TAB megy.
-2. A Workshop-csomag frissítése (`game-server/workshop/cs2hun_vote/README.md`, „Frissítés”). A játékosokhoz nem ér oda azonnal.
-3. A következő pályától a root admin az új táblát látja. Ha rendben van, és a frissítés másokhoz is odaért: `!tablista be`.
+1. A kinézet a Workshop-csomagban van: minden módosítása **új tételként** megy fel (`game-server/workshop/cs2hun_vote/README.md`,
+   „Frissítés”).
+2. A plugin és az új azonosító az `install-addons` lépéssel kerül a szerverre. Onnantól mindenkinél megy.
 
 ## 6. Módosítás és próba
 

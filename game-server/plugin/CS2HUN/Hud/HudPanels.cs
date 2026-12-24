@@ -1,21 +1,17 @@
 // Az új középső panelek (HUD) a játékban: a CS2 saját paneljével (custom_hud_layout; elrendezés és stílus:
 // workshop/cs2hun_vote/panorama/…/cs2hun_hud, tartalom: HudViews.cs, HudMenu.cs). Leírás: docs/kozepso-panelek.md.
 //
+// Mindenkinél, minden pályán, magától megy: nincs hozzá parancs és mód (2026-12-24, a tulajdonos: „alapértelmezetten,
+// automatikusan aktívak”; addig a !panelek be | ki | proba kapcsolta).
+//
 // Tartalék: a régi középső doboz (CenterShow.cs, WASD-menük) változatlanul megmarad, és az jelenik meg, ha
-//   - a szerver letöltött Workshop-csomagjában még nincs benne az új panel (a játékos ilyenkor nem látna semmit), vagy
-//   - a mód „ki”, vagy „proba”, és a játékos nem root admin, vagy
-//   - a panel hívása hibázik (pl. egy CS2-frissítés után): a pálya végéig a régi megy, a következő pályán újra próbáljuk.
-// A mód: !panelek be | ki | proba (root admin; hud-mode.json, telepítéskor megmarad). Alapból „proba”: a panel képe csak a
-// játékban látszik igazán, ezért előbb a tulajdonos nézi meg (!kartyak, !menu), és utána kapcsolja be mindenkinek.
+//   - a szerver letöltött Workshop-csomagjában nincs benne az új panel (a játékos ilyenkor nem látna semmit), vagy
+//   - a panel hívása ismételten hibázik (pl. egy CS2-frissítés után): a pálya végéig a régi megy, a következőn újra próbáljuk.
 //
 // Egyetlen entitás van, játékosonként más tartalommal. A kör újraindítása törli, ilyenkor újra létrejön, és mindenki megkapja
-// a mostani állapotát (HudState.cs). A pálya első köre előtt nem szabad létrehozni.
-using System.Text.Json;
+// a mostani állapotát (HudState.cs). Hogy mikor jöhet létre: HudGate.cs.
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
-using CounterStrikeSharp.API.Core.Attributes.Registration;
-using CounterStrikeSharp.API.Modules.Admin;
-using CounterStrikeSharp.API.Modules.Commands;
 using CounterStrikeSharp.API.Modules.Extensions;
 using CounterStrikeSharp.API.Modules.Timers;
 using CounterStrikeSharp.API.Modules.Utils;
@@ -51,27 +47,23 @@ public sealed partial class CS2HUNPlugin
     private readonly Dictionary<int, HudSlot> _hudSlots = new();
     private readonly Dictionary<int, HudSeat> _hudSeats = new();
     private CCSCustomHudLayout? _hud;
-    private HudMode _hudMode = HudMode.Trial;
-    // A csomagban benne van-e a panel (pályánként egyszer nézi meg); a panel ezen a pályán hibázott (HudSafely).
-    private string _hudCheckedMap = "";
-    private bool _hudInAddon;
-    private bool _hudBroken;
-    // Volt már kör a pályán (előtte entitást nem hozunk létre), és a kör kezdete után ettől az időtől lehet létrehozni.
-    private bool _hudRoundSeen;
-    private long _hudNotBefore;
+    // Mikor jöhet létre a panel, és használható-e még ezen a pályán (HudSafely).
+    private readonly HudGate _hudGate = new();
+    // A csomagban benne van-e a panel.
+    private readonly AddonCheck _hudAddon = new();
+    // Akinek a gépén a panel bizonyítottan megjelent: rákattintott a menüjére (ReportHud).
+    private readonly HashSet<ulong> _hudProven = new();
+    private string _hudReported = "";
     // A győzelmi sorozatok a bot hírfolyamából (DuelFeed.cs): az ellenfél kártyáján és a győzelem csempéjén.
     private readonly Dictionary<ulong, int> _hudStreaks = new();
-
-    private string HudModePath => Path.Combine(ModuleDirectory, "hud-mode.json");
 
     private string HudLine(string key, params object[] args) => Localizer[key, args].Value;
 
     private void LoadHud(bool hotReload)
     {
-        LoadHudMode();
-        _hudRoundSeen = hotReload;
-        RegisterListener<Listeners.OnMapStart>(_ => ForgetHudMap());
-        RegisterListener<Listeners.OnMapEnd>(ForgetHudMap);
+        if (hotReload) _hudGate.Reloaded(NowMs);
+        RegisterListener<Listeners.OnMapStart>(_ => { ForgetHudMap(); _hudGate.MapStarted(NowMs); });
+        RegisterListener<Listeners.OnMapEnd>(() => { ForgetHudMap(); _hudGate.MapEnded(); });
         RegisterListener<Listeners.OnCustomHudClicked>((player, layout, button) =>
         {
             if (player is not { IsValid: true, IsBot: false } || layout == null) return;
@@ -121,9 +113,7 @@ public sealed partial class CS2HUNPlugin
     private void ForgetHudMap()
     {
         _hud = null;
-        _hudBroken = false;
-        _hudRoundSeen = false;
-        _hudCheckedMap = "";
+        _hudAddon.Forget();
         _hudSeats.Clear();
         _hudSlots.Clear();
     }
@@ -131,72 +121,64 @@ public sealed partial class CS2HUNPlugin
     // --- Kinek az új, kinek a régi ------------------------------------------------------------------------------------
     // Az új panelt kapja-e a játékos. Ha igen, a régi doboz és a chat megfelelő sora elmarad.
     private bool HudFor(CCSPlayerController? player) =>
-        player is { IsValid: true, IsBot: false, IsHLTV: false } && ArenaOn && !_hudBroken && HudInAddon()
-        && HudRules.Shows(_hudMode, () => AdminManager.PlayerHasPermissions(player, "@css/root"));
+        player is { IsValid: true, IsBot: false, IsHLTV: false } && ArenaOn && !_hudGate.Broken && HudInAddon();
 
     // Benne van-e a panel a szerver letöltött Workshop-csomagjában (ugyanazt kapják a játékosok is).
-    private bool HudInAddon()
+    private bool HudInAddon() => InAddon(_hudAddon, HudIds.Compiled, "új középső panelek", "a régi középső doboz");
+
+    // Egy felület fájljai a szerver Workshop-csomagjában. Ha megvannak, a pálya végéig nem nézi újra; ha nem (a csomag
+    // letöltése még tarthat), fél percenként. A naplóba pályánként egyszer kerül.
+    private sealed class AddonCheck
+    {
+        public bool Found;
+        public bool Logged;
+        public long NextAt;
+
+        public void Forget() => (Found, Logged, NextAt) = (false, false, 0);
+    }
+
+    private bool InAddon(AddonCheck check, IReadOnlyList<string> files, string what, string instead)
     {
         if (!MapReady) return false;
-        if (_hudCheckedMap == Server.MapName) return _hudInAddon;
-        _hudCheckedMap = Server.MapName;
-        var missing = MissingFromAddon(HudIds.Compiled, out var searched);
-        _hudInAddon = missing.Count == 0;
-        if (_hudInAddon) Logger.LogInformation("CS2HUN: új középső panelek: a Workshop-csomagban megvannak (mód: {Mode}).", HudRules.NameOf(_hudMode));
-        else Logger.LogInformation("CS2HUN: új középső panelek: a szerver Workshop-csomagjaiban ({Searched}) még nincs benne: {Missing}. Addig a régi középső doboz megy.",
-            searched, string.Join(", ", missing));
-        return _hudInAddon;
+        if (check.Found || NowMs < check.NextAt) return check.Found;
+        check.NextAt = NowMs + 30_000;
+        var missing = MissingFromAddon(files, out var searched);
+        check.Found = missing.Count == 0;
+        if (check.Found) Logger.LogInformation("CS2HUN: {What}: a Workshop-csomagban megvan ({Count} fájl).", what, files.Count);
+        else if (!check.Logged)
+            Logger.LogWarning("CS2HUN: {What}: a szerver Workshop-csomagjaiban ({Searched}) nincs benne ({Count} fájl hiányzik, pl. {Missing}). Addig {Instead} megy.",
+                what, searched, missing.Count, missing[0], instead);
+        check.Logged = true;
+        return check.Found;
     }
 
-    private void LoadHudMode()
+    // Percenként megnézi, kihez jut el az új felület, és ha változott, a naplóba írja (a console művelet „Új felület” része).
+    private void ReportHud()
     {
-        try
-        {
-            if (File.Exists(HudModePath)) _hudMode = HudRules.Parse(JsonDocument.Parse(File.ReadAllText(HudModePath)).RootElement.GetProperty("mode").GetString()) ?? _hudMode;
-        }
-        catch (Exception)
-        {
-            Logger.LogWarning("CS2HUN: új középső panelek: a hud-mode.json nem olvasható; a mód: {Mode}.", HudRules.NameOf(_hudMode));
-        }
+        var humans = HumanPlayers().Where(p => p is { IsValid: true, IsHLTV: false }).ToList();
+        if (humans.Count == 0) return;
+        var panels = _hud is { IsValid: true } ? humans.Count(p => HudFor(p) && _hudSlots.ContainsKey(p.Slot)) : 0;
+        var tabs = _tab is { IsValid: true } ? humans.Count(p => TabFor(p) && _tabSeats.ContainsKey(p.Slot)) : 0;
+        var line = $"{humans.Count} játékosból {panels} kapja a paneleket, {tabs} a TAB-ot; eddig {_hudProven.Count} játékos gépén bizonyított (kattintott a menüben)";
+        if (line == _hudReported) return;
+        _hudReported = line;
+        Logger.LogInformation("CS2HUN: új felület: {Line}.", line);
     }
 
-    [ConsoleCommand("css_panelek", "Az új középső panelek: !panelek be | ki | proba")]
-    [CommandHelper(whoCanExecute: CommandUsage.CLIENT_AND_SERVER)]
-    [RequiresPermissions("@css/root")]
-    public void OnHudModeCommand(CCSPlayerController? caller, CommandInfo command)
-    {
-        if (HudRules.Parse(command.ArgCount > 1 ? command.GetArg(1) : null) is { } mode && mode != _hudMode)
-        {
-            _hudMode = mode;
-            ArenaSafely(HideHudEverywhere);
-            try
-            {
-                File.WriteAllText(HudModePath, JsonSerializer.Serialize(new { mode = HudRules.NameOf(mode) }));
-            }
-            catch (Exception)
-            {
-                Logger.LogWarning("CS2HUN: új középső panelek: a mód mentése nem sikerült; a szerver újraindulásáig marad: {Mode}.", HudRules.NameOf(mode));
-            }
-            Logger.LogInformation("CS2HUN: új középső panelek: a mód mostantól: {Mode}.", HudRules.NameOf(mode));
-        }
-        var state = !ArenaOn ? "cs2hun.hud_state_off_arena" : !HudInAddon() ? "cs2hun.hud_state_no_addon" : _hudBroken ? "cs2hun.hud_state_broken" : $"cs2hun.hud_state_{HudRules.NameOf(_hudMode)}";
-        command.ReplyToCommand(Msg(state));
-    }
-
-    // A motor hívásai: ha bármelyik hibázik, a pálya végéig mindenkinél a régi középső doboz megy. Az aréna menetét (párosítás,
-    // a párbaj vége) egy kijelzési hiba nem akaszthatja meg.
+    // A motor hívásai: ha bármelyik hibázik, a panel pár másodperc múlva újra létrejön; ha többször, a pálya végéig mindenkinél a
+    // régi középső doboz megy. Az aréna menetét (párosítás, a párbaj vége) egy kijelzési hiba nem akaszthatja meg.
     private void HudSafely(Action action)
     {
-        if (_hudBroken) return;
+        if (_hudGate.Broken) return;
         try
         {
             action();
         }
         catch (Exception error)
         {
-            _hudBroken = true;
-            Logger.LogWarning("CS2HUN: új középső panelek: a panel ezen a pályán nem használható ({Kind}: {Text}); a régi középső doboz megy.",
-                LogSafe(error.GetType().Name), LogSafe(error.Message));
+            _hudGate.Failed(NowMs);
+            Logger.LogWarning("CS2HUN: új középső panelek: a panel hívása hibázott ({Kind}: {Text}); {Next}.",
+                LogSafe(error.GetType().Name), LogSafe(error.Message), _hudGate.Broken ? "a pálya végéig a régi középső doboz megy" : "újra létrehozzuk");
             // Ami kint maradt, vagy a kattintásokat fogja, az is tűnjön el.
             Server.NextFrame(() => ArenaSafely(RemoveHudEntity));
         }
@@ -206,11 +188,14 @@ public sealed partial class CS2HUNPlugin
     // Csak akkor jön létre, ha van, akinek kell.
     private void EnsureHud()
     {
-        if (_hud is { IsValid: true } || _hudBroken || !_hudRoundSeen || NowMs < _hudNotBefore || _hudMode == HudMode.Off || !MapReady) return;
+        if (_hud is { IsValid: true } || !MapReady || !_hudGate.Ready(NowMs)) return;
         if (!HumanPlayers().Any(HudFor)) return;
         HudSafely(CreateHud);
         if (_hud == null) return;
+        _hudGate.Created(NowMs);
         foreach (var player in HumanPlayers()) HudResend(player);
+        Logger.LogInformation("CS2HUN: új középső panelek: létrejött a pályán ({Map}, {Round}), {Players} játékosnak elküldve.",
+            Server.MapName, _hudGate.RoundSeen ? "a kör kezdete után" : "kör nélkül", HumanPlayers().Count(HudFor));
     }
 
     private void CreateHud()
@@ -251,11 +236,11 @@ public sealed partial class CS2HUNPlugin
     // (utána a HudTick hozza létre).
     private void HudRoundStart()
     {
-        _hudRoundSeen = true;
         _hud = null;
+        _hudGate.RoundStarted(NowMs);
         // A saját játékoslista entitása is eltűnt (Tab/TabPanels.cs).
         _tab = null;
-        _hudNotBefore = NowMs + 500;
+        _tabGate.RoundStarted(NowMs);
     }
 
     // --- Küldés -------------------------------------------------------------------------------------------------------
@@ -297,7 +282,7 @@ public sealed partial class CS2HUNPlugin
     // semmi: a stílus szerint minden panel rejtve indul.
     private void HudResend(CCSPlayerController player)
     {
-        if (player is not { IsValid: true, IsBot: false } || _hudMode == HudMode.Off || _hud is not { IsValid: true }) return;
+        if (player is not { IsValid: true, IsBot: false } || _hud is not { IsValid: true }) return;
         if (!HudFor(player) && !_hudSlots.ContainsKey(player.Slot)) return;
         var seat = SeatOf(player);
         SendHud(player, seat.State.Everything());
@@ -333,19 +318,10 @@ public sealed partial class CS2HUNPlugin
     private bool HudCovered(CCSPlayerController player, HudSeat seat, string section) =>
         section != HudIds.Menu && (seat.Menu != null || (section == HudIds.Note && MenuOpen(player)));
 
-    private void HideHudEverywhere()
-    {
-        foreach (var player in HumanPlayers())
-        {
-            CloseHudMenu(player);
-            HideHud(player, HudIds.Sections);
-        }
-    }
-
     // Tizedmásodpercenként: a lejárt panelek elrejtése, a várakozó menü megnyitása.
     private void HudTick()
     {
-        if (!MapReady || _hudMode == HudMode.Off) return;
+        if (!MapReady) return;
         if (_hud is not { IsValid: true }) EnsureHud();
         if (_hudSeats.Count == 0) return;
         var now = NowMs;

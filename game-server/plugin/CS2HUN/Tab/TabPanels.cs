@@ -5,17 +5,18 @@
 // stílus erre mutatja a táblát, a gyári lista fölött. A szervernek nem kell tudnia, ki nyomja a TAB-ot, és nincs késés: a
 // tartalom már előre ott van. A tartalom közös (egyszer megy ki, a belépő is megkapja), és csak a változás megy ki.
 //
+// Mindenkinél, minden pályán, magától megy: nincs hozzá mód és bekapcsoló parancs (2026-12-24, a tulajdonos kérése; addig a
+// !tablista be | ki | proba kapcsolta).
+//
 // Tartalék: a gyári lista (az aréna szerinti sorrenddel, a rangképpel és a jelvényekkel) változatlanul megmarad alatta, és az
 // látszik, akinek az „on” osztály nem megy ki:
-//   - a szerver letöltött Workshop-csomagjában még nincs benne az új tábla, vagy a mód „ki” / „proba” (!tablista, root admin;
-//     tab-mode.json), vagy a panel hívása hibázott (a pálya végéig);
-//   - aki magának a gyárit kéri: !tab (ott lehet némítani és profilt nézni; tab-prefs.json);
+//   - a szerver letöltött Workshop-csomagjában nincs benne az új tábla, vagy a panel hívása ismételten hibázott (a pálya végéig);
+//   - aki egy pillanatra a gyárit kéri: !tab (ott lehet némítani és profilt nézni). Csak a pálya végéig szól, és nem mentjük: a
+//     következő pályán mindenkinél az új tábla megy;
 //   - a pálya végén (a CS2 saját eredménytáblája).
-using System.Text.Json;
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
 using CounterStrikeSharp.API.Core.Attributes.Registration;
-using CounterStrikeSharp.API.Modules.Admin;
 using CounterStrikeSharp.API.Modules.Commands;
 using CounterStrikeSharp.API.Modules.Cvars;
 using CounterStrikeSharp.API.Modules.Extensions;
@@ -43,23 +44,19 @@ public sealed partial class CS2HUNPlugin
     private readonly Dictionary<int, TabSeat> _tabSeats = new();
     private TabState _tabState = new();
     private CCSCustomHudLayout? _tab;
-    private HudMode _tabMode = HudMode.Trial;
-    private string _tabCheckedMap = "";
-    private bool _tabInAddon;
-    private bool _tabBroken;
-    // Akik maguknak a gyári listát kérték (!tab).
-    private HashSet<ulong> _tabStock = new();
+    // Mikor jöhet létre, és használható-e még ezen a pályán (TabSafely); a csomagban benne van-e (HudPanels.cs).
+    private readonly HudGate _tabGate = new();
+    private readonly AddonCheck _tabAddon = new();
+    // Akik ezen a pályán a gyári listát kérték maguknak (!tab).
+    private readonly HashSet<ulong> _tabStock = new();
     // A pályából hátralévő percek (néhány másodpercenként számolva).
     private (long AtMs, int? Minutes) _tabMinutes;
 
-    private string TabModePath => Path.Combine(ModuleDirectory, "tab-mode.json");
-    private string TabPrefsPath => Path.Combine(ModuleDirectory, "tab-prefs.json");
-
-    private void LoadTab()
+    private void LoadTab(bool hotReload)
     {
-        LoadTabFiles();
-        RegisterListener<Listeners.OnMapStart>(_ => ForgetTabMap());
-        RegisterListener<Listeners.OnMapEnd>(ForgetTabMap);
+        if (hotReload) _tabGate.Reloaded(NowMs);
+        RegisterListener<Listeners.OnMapStart>(_ => { ForgetTabMap(); _tabGate.MapStarted(NowMs); });
+        RegisterListener<Listeners.OnMapEnd>(() => { ForgetTabMap(); _tabGate.MapEnded(); });
         RegisterEventHandler<EventPlayerConnectFull>((@event, _) =>
         {
             // A belépő gépe a betöltés közben kapott állapotot felülírhatja: a saját részét utána is megkapja.
@@ -86,8 +83,8 @@ public sealed partial class CS2HUNPlugin
     private void ForgetTabMap()
     {
         _tab = null;
-        _tabBroken = false;
-        _tabCheckedMap = "";
+        _tabAddon.Forget();
+        _tabStock.Clear();
         _tabMinutes = default;
         _tabSeats.Clear();
         _tabState = new TabState();
@@ -95,61 +92,13 @@ public sealed partial class CS2HUNPlugin
     }
 
     // --- Kinek az új, kinek a gyári -----------------------------------------------------------------------------------
-    // Elérhető-e neki az új tábla (a saját !tab-beállítása nélkül).
+    // Elérhető-e neki az új tábla (a !tab-ja nélkül).
     private bool TabAvailable(CCSPlayerController? player) =>
-        player is { IsValid: true, IsBot: false, IsHLTV: false } && ArenaOn && !_tabBroken && TabInAddon()
-        && HudRules.Shows(_tabMode, () => AdminManager.PlayerHasPermissions(player, "@css/root"));
+        player is { IsValid: true, IsBot: false, IsHLTV: false } && ArenaOn && !_tabGate.Broken && InAddon(_tabAddon, TabIds.Compiled, "játékoslista", "a gyári TAB");
 
     private bool TabFor(CCSPlayerController player) => !_mapEnding && !_tabStock.Contains(player.SteamID) && TabAvailable(player);
 
-    private bool TabInAddon()
-    {
-        if (!MapReady) return false;
-        if (_tabCheckedMap == Server.MapName) return _tabInAddon;
-        _tabCheckedMap = Server.MapName;
-        var missing = MissingFromAddon(TabIds.Compiled, out var searched);
-        _tabInAddon = missing.Count == 0;
-        if (_tabInAddon) Logger.LogInformation("CS2HUN: játékoslista: a Workshop-csomagban megvan (mód: {Mode}).", HudRules.NameOf(_tabMode));
-        else Logger.LogInformation("CS2HUN: játékoslista: a szerver Workshop-csomagjaiban ({Searched}) még nincs benne ({Count} fájl hiányzik, pl. {Missing}). Addig a gyári TAB megy.",
-            searched, missing.Count, missing[0]);
-        return _tabInAddon;
-    }
-
-    private void LoadTabFiles()
-    {
-        try
-        {
-            if (File.Exists(TabModePath)) _tabMode = HudRules.Parse(JsonDocument.Parse(File.ReadAllText(TabModePath)).RootElement.GetProperty("mode").GetString()) ?? _tabMode;
-        }
-        catch (Exception)
-        {
-            Logger.LogWarning("CS2HUN: játékoslista: a tab-mode.json nem olvasható; a mód: {Mode}.", HudRules.NameOf(_tabMode));
-        }
-        try
-        {
-            if (File.Exists(TabPrefsPath)) _tabStock = JsonSerializer.Deserialize<HashSet<ulong>>(File.ReadAllText(TabPrefsPath)) ?? new();
-        }
-        catch (Exception)
-        {
-            Logger.LogWarning("CS2HUN: játékoslista: a tab-prefs.json nem olvasható; mindenkinek az új tábla megy.");
-        }
-    }
-
-    private void SaveTabPrefs()
-    {
-        try
-        {
-            var temp = TabPrefsPath + ".tmp";
-            File.WriteAllText(temp, JsonSerializer.Serialize(_tabStock));
-            File.Move(temp, TabPrefsPath, true);
-        }
-        catch (Exception)
-        {
-            Logger.LogWarning("CS2HUN: játékoslista: a beállítások mentése nem sikerült (a következő változáskor újra).");
-        }
-    }
-
-    [ConsoleCommand("css_tab", "TAB: az új vagy a gyári játékoslista magadnak")]
+    [ConsoleCommand("css_tab", "TAB: a gyári játékoslista magadnak (némítás, profil), a pálya végéig; újra beírva vissza")]
     [CommandHelper(whoCanExecute: CommandUsage.CLIENT_ONLY)]
     public void OnTabCommand(CCSPlayerController? caller, CommandInfo command)
     {
@@ -160,57 +109,33 @@ public sealed partial class CS2HUNPlugin
             return;
         }
         var stock = !_tabStock.Remove(caller.SteamID) && _tabStock.Add(caller.SteamID);
-        SaveTabPrefs();
         ArenaSafely(TabTick);
         caller.PrintToChat(Msg(stock ? "cs2hun.tab_stock_look" : "cs2hun.tab_new_look"));
     }
 
-    [ConsoleCommand("css_tablista", "Az új játékoslista (TAB): !tablista be | ki | proba")]
-    [CommandHelper(whoCanExecute: CommandUsage.CLIENT_AND_SERVER)]
-    [RequiresPermissions("@css/root")]
-    public void OnTabModeCommand(CCSPlayerController? caller, CommandInfo command)
-    {
-        if (HudRules.Parse(command.ArgCount > 1 ? command.GetArg(1) : null) is { } mode && mode != _tabMode)
-        {
-            _tabMode = mode;
-            ArenaSafely(TabTick);
-            if (mode == HudMode.Off) ArenaSafely(RemoveTabEntity);
-            try
-            {
-                File.WriteAllText(TabModePath, JsonSerializer.Serialize(new { mode = HudRules.NameOf(mode) }));
-            }
-            catch (Exception)
-            {
-                Logger.LogWarning("CS2HUN: játékoslista: a mód mentése nem sikerült; a szerver újraindulásáig marad: {Mode}.", HudRules.NameOf(mode));
-            }
-            Logger.LogInformation("CS2HUN: játékoslista: a mód mostantól: {Mode}.", HudRules.NameOf(mode));
-        }
-        var state = !ArenaOn ? "cs2hun.tab_state_off_arena" : !TabInAddon() ? "cs2hun.tab_state_no_addon" : _tabBroken ? "cs2hun.tab_state_broken" : $"cs2hun.tab_state_{HudRules.NameOf(_tabMode)}";
-        command.ReplyToCommand(Msg(state));
-    }
-
     // --- Az entitás ---------------------------------------------------------------------------------------------------
-    // A motor hívásai: ha bármelyik hibázik, a pálya végéig mindenkinél a gyári lista látszik.
+    // A motor hívásai: ha bármelyik hibázik, a tábla pár másodperc múlva újra létrejön; ha többször, a pálya végéig a gyári
+    // lista látszik.
     private void TabSafely(Action action)
     {
-        if (_tabBroken) return;
+        if (_tabGate.Broken) return;
         try
         {
             action();
         }
         catch (Exception error)
         {
-            _tabBroken = true;
-            Logger.LogWarning("CS2HUN: játékoslista: a tábla ezen a pályán nem használható ({Kind}: {Text}); a gyári TAB megy.",
-                LogSafe(error.GetType().Name), LogSafe(error.Message));
+            _tabGate.Failed(NowMs);
+            Logger.LogWarning("CS2HUN: játékoslista: a tábla hívása hibázott ({Kind}: {Text}); {Next}.",
+                LogSafe(error.GetType().Name), LogSafe(error.Message), _tabGate.Broken ? "a pálya végéig a gyári TAB megy" : "újra létrehozzuk");
             Server.NextFrame(() => ArenaSafely(RemoveTabEntity));
         }
     }
 
-    // A tábla csak a pálya első köre után hozható létre, és a kör újraindítása törli (HudRoundStart, HudPanels.cs).
+    // Hogy mikor jöhet létre: HudGate.cs; a kör újraindítása törli (HudRoundStart, HudPanels.cs).
     private void EnsureTab()
     {
-        if (_tab is { IsValid: true } || !_hudRoundSeen || NowMs < _hudNotBefore) return;
+        if (_tab is { IsValid: true } || !_tabGate.Ready(NowMs)) return;
         TabSafely(() =>
         {
             RemoveTabEntity();
@@ -224,9 +149,13 @@ public sealed partial class CS2HUNPlugin
             }
             _tab = tab;
         });
+        if (_tab == null) return;
+        _tabGate.Created(NowMs);
         // Amit az előző entitás már megkapott, azt az újnak is el kell küldeni.
         SendTab(_tabState.Everything());
         foreach (var player in HumanPlayers()) ResendTabSeat(player);
+        Logger.LogInformation("CS2HUN: játékoslista: létrejött a pályán ({Map}, {Round}), {Players} játékosnak elküldve.",
+            Server.MapName, _tabGate.RoundSeen ? "a kör kezdete után" : "kör nélkül", HumanPlayers().Count(TabFor));
     }
 
     private void RemoveTabEntity()
@@ -268,7 +197,7 @@ public sealed partial class CS2HUNPlugin
     // Félmásodpercenként: a tábla mostani tartalma, és kinek melyik a saját lapja. Ha senkinek nem kell, semmi nem készül.
     private void TabTick()
     {
-        if (!MapReady || !ArenaOn || (_tabMode == HudMode.Off && _tabSeats.Count == 0)) return;
+        if (!MapReady || !ArenaOn) return;
         var humans = HumanPlayers().ToList();
         var viewers = humans.Where(TabFor).ToHashSet();
         TabContent? content = null;

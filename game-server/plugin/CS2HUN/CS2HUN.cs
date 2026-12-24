@@ -251,7 +251,7 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
         LoadInstantArena();
         // Az új középső panelek (Hud/HudPanels.cs).
         LoadHud(hotReload);
-        LoadTab();
+        LoadTab(hotReload);
         LoadBotTakeoverGuard();
         LoadChallengeSync();
         LoadRoleTags();

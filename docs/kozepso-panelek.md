@@ -127,25 +127,34 @@ a pályaszavazás panelje és a TAB), a tartalmat a plugin küldi:
 | `HudState.cs` | mi van kint kinél: csak a változás megy ki |
 | `HudGame.cs` | melyik esemény mit mutat, és meddig |
 | `HudMenuSessions.cs` | a menü megnyitása, kattintások, bezárás |
-| `HudPanels.cs` | a panel létrehozása és küldése, a mód |
+| `HudPanels.cs`, `HudGate.cs` | a panel létrehozása és küldése, és hogy mikor jöhet létre |
 
-**Ki látja: `!panelek`** (root admin; a szerver konzoljából `css_panelek`).
+**Ki látja: mindenki, magától**, minden pályán, a szerver indulásától. 2026-12-24 óta nincs hozzá parancs és mód (a tulajdonos
+kérése; addig a `!panelek be | ki | proba` kapcsolta, a szerveren ott maradt `hud-mode.json`-t a plugin nem olvassa). A `!kartyak`
+(root admin) minden panelt végigmutat egymás után (kb. 40 mp).
 
-| Mód | Ki látja az új paneleket |
-|---|---|
-| `!panelek proba` (alap) | csak a root admin; mindenki másnak a régi doboz |
-| `!panelek be` | mindenki |
-| `!panelek ki` | senki |
+**Mikor jön létre** (`HudGate.cs`): a pálya első köre után fél másodperccel; ha a pályán nem indul kör, a pálya indulása után
+8 mp-cel akkor is. A kör újraindítása törli, utána újra létrejön.
 
-A mód a `plugins/CS2HUN/hud-mode.json`-ba kerül, újraindítás és telepítés után is megmarad. A `!kartyak` minden panelt végigmutat
-egymás után (kb. 40 mp).
+**Miért nem látta senki 2026-12-24-én.** Két külön oka volt:
+
+1. *Nem jött létre.* A panel és a TAB a pálya első körére várt. 08:40-től (UTC) a játék egyik pályán sem indított kört, ezért
+   egyik sem jött létre, senkinél, és ennek a naplóban nem volt nyoma. A pályaszavazás panelját a RockTheVote hozza létre, az
+   nem vár a körre: ezért az ment. A kör azért nem indult, mert a plugin `KeepMatchStarted` része (ami a „Meccs kezdetéig”
+   visszaszámlálást tiltja) a pálya legelejétől jelezte a játéknak, hogy a meccs már elindult; ha a pálya bemelegítéssel indult,
+   annak a lezárása mégis elindította a kört. Most a plugin a pálya elején maga indítja a kört (`Arena/MatchStart.cs`), a
+   `KeepMatchStarted` csak az elindult meccset védi, és a panel kör nélkül is létrejön.
+2. *A játékos gépén a régi csomag maradt* (2026-12-23 este): lásd `game-server/workshop/cs2hun_vote/README.md`, „Frissítés”.
+
+**Ellenőrzés a naplóból** (a munkafolyamat `console` művelete, „Új felület” rész): pályánként „a pálya első köre elindult”,
+„létrejött a pályán (…), N játékosnak elküldve”, és ha változik, „N játékosból N kapja a paneleket, N a TAB-ot”. Hogy a játékos
+gépén is megjelent, azt a szerver csak onnan tudja, ha rákattint a menüre (`!menu`); a sor ezt is számolja.
 
 **Tartalék.** A régi középső doboz és a WASD-menük kódja megmaradt, és magától az megy, ha
-- a szerver letöltött Workshop-csomagjában nincs benne az új panel vagy valamelyik rajza (pályánként egyszer nézi meg, és a
-  naplóba írja);
-- a mód szerint a játékos nem kapja;
-- a panel létrehozása vagy küldése hibázik (pl. egy CS2-frissítés után): a pálya végéig mindenkinél a régi, a következő pályán
-  újra próbálja.
+- a szerver letöltött Workshop-csomagjában nincs benne az új panel vagy valamelyik rajza (fél percenként újra megnézi, és
+  pályánként egyszer a naplóba írja);
+- a panel létrehozása vagy küldése ismételten hibázik (pl. egy CS2-frissítés után): az első két hiba után 5 mp múlva újra
+  létrehozza, a harmadik után a pálya végéig mindenkinél a régi megy, és a következő pályán újra próbálja.
 
 A `!menu` a régi doboznál is megy: WASD-menüként, ugyanazokkal a pontokkal.
 
@@ -161,7 +170,8 @@ tudunk ([cs2-hud-panel](https://github.com/nvmxre/cs2-hud-panel), [Source 2 Wiki
 - a gyökér Panelnek nem lehet azonosítója; elemen belüli stílus (`style`) nincs; csak lefordított stílusfájl tölthető be;
 - a `@keyframes` neve idézőjelben áll, és csak átlátszóságot változtathat; méret és láthatóság nem animálható;
 - az állapot a játékos helyéhez (slot) kötődik, nem a játékoshoz: új játékosnál minden elemet újra kell küldeni;
-- a kör újraindítása törli a panelt, a pálya első köre előtt nem szabad létrehozni.
+- a kör újraindítása törli a panelt, utána újra létre kell hozni. Kör nélküli pályán is létrehozható (a pályaszavazás panelje
+  2026-12-24-én 14 ilyen pályán ment).
 
 Ezeket a `scripts/hud/check.js` nézi, a CI-ban is.
 

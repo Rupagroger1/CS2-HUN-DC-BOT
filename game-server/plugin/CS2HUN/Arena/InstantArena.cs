@@ -135,6 +135,8 @@ public sealed partial class CS2HUNPlugin
             After(0.1f, () => Server.ExecuteCommand("exec cs2hun-arena.cfg"));
             After(1.0f, () => ArenaSafely(BuildArenas));
             After(3f, () => ArenaSafely(LogTeamLogos));
+            // Az első kör, mielőtt a játékosok betöltenek (MatchStart.cs); a bemelegítés lezárása (Warmup.cs) 1 mp-nél van.
+            AfterThisMap(FirstRoundAfterSeconds, () => ArenaSafely(() => StartFirstRound(attempt: 0)));
         });
         RegisterListener<Listeners.OnPlayerTakeDamagePre>(OnArenaDamage);
         // A pálya saját felszerelés-osztója (game_player_equip) ki, ha a kör újraindítása újra létrehozza (lásd RemoveMapEquip).
@@ -700,6 +702,7 @@ public sealed partial class CS2HUNPlugin
     {
         if (now < _arenaReportAt) return;
         _arenaReportAt = now + 60_000;
+        ReportHud();
         var players = ArenaPlayers().ToList();
         if (players.Count == 0 && _duelsStarted == 0) return;
         Logger.LogInformation("CS2HUN: aréna az utolsó percben: {Duels} párbaj indult, {Decals} folttörlés, {Rescued} kimentés a kezdődobozból, {Commence} kimaradt újraindítás; most {Active} párbaj, {Waiting} várakozó, {Players} játékos ({Bots} bot, bot_quota {Quota}), {Arenas} aréna (ebből {Used} különbözőben indult párbaj), {KnifeFixes} késről fegyverre váltás, {Repaired} javított párbajkezdés, {Late} párbajnál kesztyű miatt később jövő fegyver, {Rested} győztes keze pihent az új fegyver előtt (legrövidebb {RestMin} ms), {RestMissed} nem; várakozás a sorban (emberek, a halál utáni {Respawn:0.0} mp nélkül): {Waits} párosítás, átlag {WaitAvg:0.0} mp, leghosszabb {WaitMax:0.0} mp, {Target:0} mp fölött {WaitsOverTarget}, {Limit:0} mp fölött {WaitsLong}; visszavágó {Rematches} ({ThirdInRow} harmadszor egymás után, {HumanDuels} emberi párbajból); pálya: {Map}.",
@@ -1183,7 +1186,8 @@ public sealed partial class CS2HUNPlugin
     // minden szünet (!afk, tétlenség) után megtörtént, amikor a bot visszajött (2026-12-05, a tulajdonos képe: „nem értem,
     // miért van ilyen meccs kezdetéig való visszaszámláló”): a bot így kb. 10 mp-cel később érkezett, és a kör
     // újraindulásakor mindenki a pálya alatti kezdődobozba került. Az arénában nincs „meccs”, ezért minden képkockán
-    // jelezzük a játéknak, hogy a meccs már elindult.
+    // jelezzük a játéknak, hogy a meccs már elindult. Csak a pálya első köre után (2026-12-24): előtte ettől a kör el sem
+    // indult (MatchStart.cs).
     private CCSGameRulesProxy? _rulesProxy;
     private long _rulesLookupAt;
     private long _commenceLoggedAt;
@@ -1201,7 +1205,7 @@ public sealed partial class CS2HUNPlugin
                 _rulesProxy = Utilities.FindAllEntitiesByDesignerName<CCSGameRulesProxy>("cs_gamerules").FirstOrDefault();
                 if (_rulesProxy is not { IsValid: true }) return;
             }
-            if (_rulesProxy.GameRules is not { } rules || rules.FirstConnected || rules.WarmupPeriod) return;
+            if (_rulesProxy.GameRules is not { } rules || rules.FirstConnected || !MatchStartRules.KeepStarted(rules.GameStartTime, rules.WarmupPeriod)) return;
             rules.FirstConnected = true;
             // Csak akkor számít, ha mindkét csapatban van játékos (különben a játék úgysem indítaná újra).
             if (rules.NumSpawnableTerrorist <= 0 || rules.NumSpawnableCT <= 0) return;

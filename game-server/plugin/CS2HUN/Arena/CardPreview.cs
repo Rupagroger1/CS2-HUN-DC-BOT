@@ -2,8 +2,8 @@
 // Csak root admin: !kartyak. Sorban: párbaj ember ellen (ARÉNA 2 · AK-47, mérleg 3–1), bot ellen (Desert Eagle), a
 // különleges körök (noscope első találkozással, csak fejlövés, kés, R8 Revolver), az ellenfélkeresés, a szünet, a
 // ranglépés egyedül, és a ranglépés a párbaj kártyájával egy panelben (2026-12-20); mindegyik a valódi idejéig (összesen
-// kb. 35 mp). Elsőbbséggel megy: közben a saját párbajod kártyája megvárja. Akinél az új panelek mennek (!panelek,
-// Hud/HudPanels.cs), annak azokat mutatja végig.
+// kb. 35 mp). Elsőbbséggel megy: közben a saját párbajod kártyája megvárja. Ahol az új panelek mennek
+// (Hud/HudPanels.cs), ott azokat mutatja végig.
 using CounterStrikeSharp.API.Core;
 using CounterStrikeSharp.API.Core.Attributes.Registration;
 using CounterStrikeSharp.API.Modules.Admin;
