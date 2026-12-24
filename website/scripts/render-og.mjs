@@ -33,8 +33,8 @@ const PAGES = {
   csapattars: 'og-csapattars-7.jpg',
   toplista: 'og-toplista-7.jpg',
   tamogatas: 'og-tamogatas-5.jpg',
-  skins: 'og-skins-7.jpg',
-  elo: 'og-elo-7.jpg',
+  skins: 'og-skins-8.jpg',
+  elo: 'og-elo-8.jpg',
   // A Közösség oldal részeinek rövid linkjei (scripts/build-shortlinks.mjs)
   rolunk: 'og-rolunk-8.jpg',
   miert: 'og-miert-7.jpg',

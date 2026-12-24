@@ -1755,7 +1755,7 @@ a Részletesen rész”).
   csatornával oda megy ki, `@everyone` csak a `ping` bepipálásával (csatorna nélkül a ping hibát ad). A **#1v1-szerver**
   csatornába küldött példány lesz a magától frissülő (a korábbi lekerül, a „törölve” jelző megszűnik), és a kártya
   rögtön alá kerül. Máshová küldött példányt a bot **nem** frissít.
-- A fejléckép az oldal megosztási képének (`website/public/img/og-elo-7.jpg`) korábbi, 3D-s logós változata (a rajzolás:
+- A fejléckép az oldal megosztási képének (`website/public/img/og-elo-8.jpg`) korábbi, 3D-s logós változata (a rajzolás:
   `node website/scripts/render-og.mjs elo`), a bot példánya `src/assets/arena/elo-guide-banner.jpg`. Új kép után ezt is
   másold át: a csatolmány nevében a kép ujjlenyomata van, így a kint lévő kártya a következő induláskor magától cserél.
 

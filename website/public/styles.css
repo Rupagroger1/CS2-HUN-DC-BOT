@@ -979,13 +979,6 @@ html[data-calm="on"] .slot {
   pointer-events: none;
 }
 
-/* Az „1v1” jel a címben: a cím betűivel, a két ellenfél (az 1-esek) a sáv sötét színével, köztük a fehér v – ugyanaz a
-   felállás, mint az /1v1 oldal pontokból rajzolt feliratán (dots.js: SHAPES.duel). */
-.mark1v1 b {
-  font-weight: inherit;
-  color: var(--ink);
-}
-
 .band .slot {
   align-self: stretch;
   min-height: clamp(180px, 26vw, 330px);
