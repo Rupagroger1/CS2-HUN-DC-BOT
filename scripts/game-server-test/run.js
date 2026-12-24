@@ -870,6 +870,9 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
         '30 mp-ig tétlen volt, szünetre került (néző).', '', 'csapatválasztása a pálya betöltésekor nem hozza vissza a szünetről.',
         'a pályaváltás után is szüneten marad (tétlen).', '30 mp-ig tétlen volt, szünetre került (néző).', 'szünete véget ért (kilépett).']
         .map((what) => `${stamp(2)} [INFO] plugin:CS2HUN CS2HUN: ${what ? `aréna: Kamu Tétlen ${what}` : 'am_kamu: 12 aréna (24 kezdőpontból).'}`),
+      // Az AFK-jelzések és a figyelmeztetések: a tétlen játékosé után szünet jött, az aktívé után nem.
+      ...['Kamu Tétlen az előző párbajában sem mozdult: ha most veszít, nem számít (AFK).', 'Kamu Aktív az előző párbajában sem mozdult: ha most veszít, nem számít (AFK).',
+        'Kamu Aktív figyelmeztetést kapott, mert eddig nem mozdult.'].map((what) => `${stamp(2)} [INFO] plugin:CS2HUN CS2HUN: aréna: ${what}`),
       `${stamp(2)} [INFO] plugin:CS2HUN CS2HUN: a chat-szűrő bekapcsolt (TextMsg, azonosító: 124).`,
       `${stamp(2)} [WARN] plugin:CS2HUN CS2HUN: a bot ELO-végpontja nem válaszol (Connection refused (10.20.30.40:5015) http://10.20.30.40:5015/cs2-api/titkos-kulcs-77); ELO nélkül megy tovább.`,
       `${stamp(1)} [INFO] plugin:CS2HUN CS2HUN: a bemelegítés kimarad (mp_warmup_end), a meccs rögtön indul.`,
@@ -902,6 +905,9 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
       /4 szünet, 1 játékos; 2 visszatérés: legfeljebb 3 mp 2, .*; 3 alkalommal 180 mp-en belül megint szünet \(váltakozás\); 1 alkalommal új szünet visszatérési sor nélkül/.test(out)
       && /új pálya \(am_kamu\), szünetel: 1\. játékos\n.*1\. játékostól csapatválasztás .*\n.*1\. játékos az új pályán is szünetel\n.*\n.*1\. játékos szünete véget ért \(kilépett\)/.test(out)
       && /1\. játékos visszajött 0 mp után \(gomb: Attack\)/.test(out), out);
+    check('napló: az AFK-jelzések és figyelmeztetések száma, és hány után nem lett szünet (téves érzékelés gyanúja), nevek nélkül',
+      /AFK-jelzés: 2 \(2 játékos\), ebből 60 mp-en belül szünet lett 1, nem lett 1\n„Itt vagy\?” figyelmeztetés: 1 \(1 játékos\), ebből 60 mp-en belül szünet lett 0, nem lett 1/.test(out)
+      && !/Kamu Aktív/.test(out.split('=== Szünetek')[1]?.split('=== Párosítás')[0] ?? 'Kamu Aktív'), out);
     check('napló: a párbajkezdések napi összesítése, a javítással, és a párosításé is megmarad',
       /25 párbaj indult, 1 kezdést kellett javítani, 3 párbajnál jött a fegyver a kesztyű miatt később\nA győztes keze az új fegyver előtt 12 alkalommal pihent eleget \(legrövidebb 250 ms\), 1 alkalommal nem\n {2}[0-9:]{5} {2}párbajkezdés javítva: a\(z\) 1\. játékos nem kapott fegyvert \(mód: P\)\./.test(out)
       && /3 perc párosítással, 25 párosítás;/.test(out), out);

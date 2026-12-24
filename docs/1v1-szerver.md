@@ -1054,9 +1054,10 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
         („feladta” fegyverrel; a weboldalon is így látszik, a chatben az ELO-sor végén). Csak két ember párbajában;
         sértetlenül kilépni továbbra is szabad (nincs ELO). A győztes sorozata nő, a vesztesé nullázódik.
       - **Tétlen játékos** (`Arena/DuelWatch.cs`, `Arena.AfkSeconds`, alapból 30; 2026-11-10, átnézés): aki a párbajaiban
-        összesen 30 mp-ig semmit nem csinál (nem nyom új gombot, nem fordul 3°-ot), szünetre kerül
-        (néző, mint az `!afk`-kal), az ellenfele új ellenfelet kap. A párbajok közti várakozás nem számít, és bármilyen
-        bevitel nulláról indítja. Ez nem feladás (nincs ELO). 0 = kikapcsolva. Visszajönni (2026-12-01, a tulajdonos
+        összesen 30 mp-ig semmit nem csinál (nem nyúl a gombokhoz és az egérhez, nem találja el az ellenfelét, nem ír a
+        chatbe), szünetre kerül (néző, mint az `!afk`-kal), az ellenfele új ellenfelet kap. 20 mp után figyelmeztetést kap
+        („Itt vagy? Mozdulj, különben szünet jön”). A párbajok közti várakozás nem számít, és bármilyen bevitel nulláról
+        indítja. Ez nem feladás (nincs ELO). 0 = kikapcsolva. Visszajönni (2026-12-01, a tulajdonos
         kérése) elég megnyomni egy gombot vagy kattintani; az `!afk` és a csapatválasztás is működik. A saját `!afk`-kal
         szünetelőkre ez nem vonatkozik (ők nézni akarnak, a kattintás a nézett játékost váltja).
         **Csak a saját bevitel számít** (2026-12-23, a tulajdonos: „ha ALT+TAB-bal kilépek … a szerver folyamatosan
@@ -1069,7 +1070,7 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           el), vagy a nézett játékos váltása (`spec_next`, `spec_prev`, `spec_mode`). Az egér mozgatása magában nem: belső
           nézetben nem különböztethető meg a nézett játékosétól;
         - a TAB nem számít (az ALT+TAB része), és az sem, ami végig lenyomva áll (beragadt gomb);
-        - párbajban a helyzet változása sem (lökhetik is), a helyére tétel utáni 0,4 mp-ben pedig a nézési irány sem;
+        - párbajban a helyzet változása sem (lökhetik is), a helyére tétel utáni 0,4 mp-ben pedig semmi;
         - a szünet a pályaváltáson is átmegy: aki nem nyom semmit, az új pályán sem kap ellenfelet. Az első estén egyszer
           mégis elveszett (20:41 szünet, 20:52 új pálya, 20:53 megint szünet; UTC). A napló kizárta, hogy a párosító törölte
           volna; ami maradt: gombnyomás a szavazás alatt, `!afk`, vagy a pálya betöltésekor érkező csapatválasztás. Azóta az
@@ -1078,6 +1079,19 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
         1,8 mp után)”), a `console` művelet pedig összesíti a szüneteket. Az első estén (2026-12-23, 11 szünet) mind a 10
         visszatérés gombnyomásra jött, és négyszer látszott, hogy a nézési irány 2–3 mp után gomb nélkül változott: a régi
         szabály ezeknél hozta volna vissza a játékost. Próbák: `scripts/arena-core-test/IdleScenarios.cs`.
+        **Aki játszik, nem kerülhet szünetre** (2026-12-23, a tulajdonos: a játékosok szerint a rendszer „véletlenszerűen
+        AFK-ba helyezte őket, annak ellenére, hogy aktívan játszottak”). Lehetséges volt, a valódi érzékelő kóddal
+        megismételve: a párbajt csak negyedmásodpercenként néztük, így egy 60–130 ms-os lenyomás (egy lövés, egy távcső)
+        többnyire két minta közé esett, az egér pedig csak a kezdőiránytól 3°-ra számított. Aki szöget tartott, annál több
+        párbajon át semmi nem látszott, és az idejük összeadódott 30 mp-ig; gyors (1–2 mp-es) párbajoknál pedig téves
+        AFK-jelzés jött (a győztes nem kapott pontot, és „nem mozdult” állt a chatben). Azóta párbajban:
+        - a gombokat és az egeret **képkockánként** nézzük, az első bevitelig; a gomb **elengedése** is bevitel;
+        - az egérnek az **összes** mozgása számít, 1°-tól (akinek a keze nincs az egéren, annál ez pontosan 0);
+        - az ellenfél eltalálása és a chat is azt jelenti, hogy a játékos itt van;
+        - csak a látott idő telik: ha a teste épp nem olvasható, vagy a szerver megakad, az nem tétlenség;
+        - 10 mp-cel a szünet előtt „Itt vagy?”, minden párbajban egyszer.
+        A `console` művelet azt is kiírja, hány AFK-jelzés és figyelmeztetés után **nem** lett szünet: ha sok, az érzékelés
+        megint téved.
       - **`!afk`** (szünet): nézőnek tesz (a párbajnak vége, az ellenfél újat kap), újra beírva visszakerül a várakozók
         közé. A K4-Arenas `!challenge`, `!duel` és `!queue` parancsa ebben az üzemmódban egy sorban elmondja, mi van
         helyette (az ellenfelet a párosító adja, várólista helyett azonnal jön az új ellenfél); a `!guns` és a `!rounds`
@@ -1533,7 +1547,7 @@ egy ellen.
     többet), de csak annyi, amennyit az ellenfél erőssége indokol: `bónusz × min(1, 2 × (1 − várható eredmény))`, így egy
     sokkal gyengébb ellenfél legyőzése nem hoz teljes bónuszt (a szimulációban a sima bónusz a top játékost 534-ről 708-ra
     emelte, így csak 599-re). A sorozat a naplóból számol: a szezonban az utolsó számított vereség óta (`winStreak`).
-  - **AFK:** ha a vesztes az előző párbajában sem mozdult, és ebben is legalább 1 mp-e áll, a plugin jelzi (`type: idle`,
+  - **AFK:** ha a vesztes az előző párbajában sem mozdult (legalább 1 mp-ig), és ebben is legalább 1 mp-e áll, a plugin jelzi (`type: idle`,
     `DuelWatch.cs`, `IdleRules`), és a párbaj nem számít (sem pont, sem győzelem vagy vereség; a naplóban `rated = 0`).
     Így a gép elől felállt játékos a szünetig (30 mp tétlenség) legfeljebb egy párbajt veszít, nem tízet. Ha mégis
     megmozdul, a jelzés visszavonódik.

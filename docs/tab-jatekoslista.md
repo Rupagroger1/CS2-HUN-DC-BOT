@@ -102,9 +102,8 @@ A tábla mindig eltakarja a gyári listát, mert azt elrejteni nem lehet: a maga
 ## 5. Kiadás
 
 1. A plugin az `install-addons` lépéssel kerül a szerverre. Magában nem változtat semmin: a gyári TAB megy.
-2. A Workshop-csomag frissítése (`game-server/workshop/cs2hun_vote/README.md`): `build.bat`, majd **Update**; a **Contents**
-   listában 56 fájl.
-3. A következő pályától a root admin az új táblát látja. Ha rendben van: `!tablista be`.
+2. A Workshop-csomag frissítése (`game-server/workshop/cs2hun_vote/README.md`, „Frissítés”). A játékosokhoz nem ér oda azonnal.
+3. A következő pályától a root admin az új táblát látja. Ha rendben van, és a frissítés másokhoz is odaért: `!tablista be`.
 
 ## 6. Módosítás és próba
 

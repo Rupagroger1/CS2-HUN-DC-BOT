@@ -1,7 +1,8 @@
 // Saját aréna: a párbaj figyelése (a tulajdonos kérései, 2026-11-10, az átnézés 6., 7. és 11. pontja).
 //
-// - Tétlen játékos (6.): aki a párbajaiban összesen Arena.AfkSeconds (30) másodpercig semmit nem csinál (nem nyom gombot,
-//   nem fordul), szünetre kerül: néző lesz, mint az !afk-kal, és a chatben megtudja, hogyan jöhet vissza. A párbajok közti
+// - Tétlen játékos (6.): aki a párbajaiban összesen Arena.AfkSeconds (30) másodpercig semmit nem csinál (nem nyúl a gombokhoz
+//   és az egérhez, nem találja el az ellenfelét, nem ír), és 10 mp-cel előtte az „Itt vagy?” figyelmeztetésre sem mozdul,
+//   szünetre kerül: néző lesz, mint az !afk-kal, és a chatben megtudja, hogyan jöhet vissza. A párbajok közti
 //   várakozás nem számít; bármilyen bevitel nulláról indítja. Így egy gép elől felállt játékos nem ad ingyen győzelmet, és
 //   nem tartja fel az ellenfeleit. Vissza csak a saját gombnyomása hozza (ArenaIdle.cs: miért nem a nézési irány), és a
 //   szünet a pályaváltáson is átmegy: amíg meg nem nyom valamit, nem kap ellenfelet.
@@ -20,14 +21,15 @@ using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
 using CounterStrikeSharp.API.Modules.Utils;
 using CS2HUN.Arena;
+using CS2HUN.Hud;
 using Microsoft.Extensions.Logging;
 
 namespace CS2HUN;
 
 public sealed partial class CS2HUNPlugin
 {
-    // A párbajokban eddig tétlenül töltött idő (ezredmásodperc), játékosonként; mozdulatnál törlődik.
-    private readonly Dictionary<ulong, long> _idleMs = new();
+    // Az utolsó bevitele óta véget ért párbajaiban tétlenül töltött idő, játékosonként; bármilyen bevitel törli.
+    private readonly Dictionary<ulong, IdleTally> _idleTally = new();
     // Akit a tétlenség miatt a rendszer tett nézőnek: ez nem feladás.
     private readonly HashSet<ulong> _idleMoved = new();
     // Akik a tétlenség miatt nézők lettek: bármelyik gombra (billentyű, kattintás) maguktól visszajönnek (a tulajdonos kérése,
@@ -45,11 +47,21 @@ public sealed partial class CS2HUNPlugin
             ArenaSafely(() => OnDuelHurt(@event));
             return HookResult.Continue;
         });
-        // Minden képkockán: egy rövid kattintás a negyedmásodperces ütemben elveszne.
-        RegisterListener<Listeners.OnTick>(() =>
+        // Minden képkockán: egy rövid kattintás a negyedmásodperces ütemben elveszne (a szüneten és a párbajban is).
+        RegisterListener<Listeners.OnTick>(Measure("tétlenség", () =>
         {
             if (_idleBreak.Count > 0) ArenaSafely(SampleIdleBreaks);
-        });
+            if (_duelOf.Count > 0) ArenaSafely(SampleDuelInput);
+        }).Invoke);
+        // Aki ír, itt van (írás közben nincs gomb és egér).
+        foreach (var command in new[] { "say", "say_team" })
+        {
+            AddCommandListener(command, (player, _) =>
+            {
+                if (player is { IsValid: true, IsBot: false }) ArenaSafely(() => NotePresence(ArenaId(player)));
+                return HookResult.Continue;
+            }, HookMode.Pre);
+        }
         // A néző kattintása és ugrása (a nézett játékos, ill. a nézet váltása) parancsként is jöhet (IdleBreak.Command).
         foreach (var command in new[] { "spec_next", "spec_prev", "spec_mode" })
         {
@@ -74,66 +86,93 @@ public sealed partial class CS2HUNPlugin
         var victimId = ArenaId(victim);
         if (!_duelOf.TryGetValue(victimId, out var duel) || duel.Over || duel.Other(victimId) != ArenaId(attacker)) return;
         duel.Hurt.Add(victimId);
+        // Aki eltalálta az ellenfelét, itt van.
+        NotePresence(ArenaId(attacker));
         ShadowHurt(victimId, ArenaId(attacker));
     }
 
     // --- Tétlenség ----------------------------------------------------------------------------------------------------
-    // Negyedmásodpercenként (ArenaTick): a párbajban lévő, még nem mozdult emberek.
-    private void WatchIdle(long now)
+    // Minden képkockán: a párbajban lévő emberek gombjai és egere, az első bevitelükig (ArenaIdle.cs: miért nem ritkábban).
+    private void SampleDuelInput()
     {
-        var limit = Config.Arena.AfkSeconds;
-        if (limit <= 0 || _duelOf.Count == 0) return;
-        var idle = new List<(CCSPlayerController Player, ArenaDuel Duel)>();
+        if (Config.Arena.AfkSeconds <= 0) return;
+        var now = NowMs;
+        List<ulong>? here = null;
         // Amíg a két játékos nincs a helyén, nincs mihez képest mozdulniuk (a helyére tevés mozdulatnak látszana).
-        foreach (var duel in _duelOf.Values.Distinct().Where(d => !d.Over && d.Placed).ToList())
+        foreach (var (id, duel) in _duelOf)
         {
-            foreach (var id in new[] { duel.A, duel.B })
+            if (duel.Over || !duel.Placed || !IsHumanId(id) || duel.Active.Contains(id) || _placeOnSpawn.ContainsKey(id)) continue;
+            try
             {
-                if (!IsHumanId(id) || duel.Active.Contains(id) || _placeOnSpawn.ContainsKey(id)) continue;
-                try
-                {
-                    if (ArenaPlayer(id) is not { IsBot: false, PawnIsAlive: true } player) continue;
-                    if (player.PlayerPawn.Value is not { IsValid: true } pawn) continue;
-                    var angles = pawn.EyeAngles;
-                    var buttons = (ulong)player.Buttons;
-                    if (!duel.Idle.TryGetValue(id, out var start))
-                    {
-                        // Az első minta a helyére tétel után: ehhez képest figyeljük, csinál-e valamit.
-                        duel.Idle[id] = new IdleWatch(now, angles.X, angles.Y, buttons);
-                        continue;
-                    }
-                    if (start.Moved(now, angles.X, angles.Y, buttons))
-                    {
-                        duel.Active.Add(id);
-                        _idleMs.Remove(id);
-                        // Mégis itt van: az AFK-jelzés visszavonva (a veresége számít).
-                        if (duel.IdleSignaled.Remove(id)) SignalIdle(duel, id, idle: false);
-                        continue;
-                    }
-                    // Az előző párbajában is végig tétlen volt (a tétlen ideje onnan jön), és most is áll: AFK (IdleRules).
-                    if (IdleRules.IsAfk(_idleMs.GetValueOrDefault(id), now - start.At) && duel.IdleSignaled.Add(id))
-                    {
-                        SignalIdle(duel, id, idle: true);
-                    }
-                    if (_idleMs.GetValueOrDefault(id) + (now - start.At) >= limit * 1000L) idle.Add((player, duel));
-                }
-                catch (Exception)
-                {
-                    // Ha a játékos teste épp nem olvasható, a következő mintánál újra; a párosítás ettől nem áll meg.
-                }
+                var known = duel.Idle.TryGetValue(id, out var seat);
+                if ((known ? seat.Player : ArenaPlayer(id)) is not { IsValid: true, IsBot: false, PawnIsAlive: true } player || player.SteamID != id) continue;
+                if (player.PlayerPawn.Value is not { IsValid: true } pawn) continue;
+                var angles = pawn.EyeAngles;
+                var buttons = (ulong)player.Buttons;
+                // Az első minta a helyére tétel után: ehhez képest figyeljük, csinál-e valamit.
+                if (!known) duel.Idle[id] = (player, new IdleWatch(now, angles.X, angles.Y, buttons));
+                else if (seat.Watch.Moved(now, angles.X, angles.Y, buttons)) (here ??= new()).Add(id);
+            }
+            catch (Exception)
+            {
+                // Ha a játékos teste épp nem olvasható, a következő képkockán újra; addig a tétlen ideje sem telik (IdleWatch).
             }
         }
-        foreach (var (player, duel) in idle) MoveIdle(player, duel);
+        foreach (var id in here ?? []) NotePresence(id);
     }
 
+    // A játékos itt van: mozdította az egerét, lenyomott vagy elengedett egy gombot, eltalálta az ellenfelét, vagy írt a chatbe.
+    private void NotePresence(ulong id)
+    {
+        _idleTally.Remove(id);
+        if (!_duelOf.TryGetValue(id, out var duel) || duel.Over || !duel.Active.Add(id)) return;
+        // Mégis itt van: az AFK-jelzés visszavonva (a veresége számít).
+        if (duel.IdleSignaled.Remove(id)) SignalIdle(duel, id, idle: false);
+    }
+
+    // Negyedmásodpercenként (ArenaTick): mi következik abból, hogy valaki még semmit nem csinált (IdleRules).
+    private void WatchIdle()
+    {
+        var limit = Config.Arena.AfkSeconds * 1000L;
+        if (limit <= 0) return;
+        List<(CCSPlayerController Player, ArenaDuel Duel)>? idle = null;
+        foreach (var (id, duel) in _duelOf)
+        {
+            if (duel.Over || duel.Active.Contains(id) || !duel.Idle.TryGetValue(id, out var seat) || !seat.Player.IsValid) continue;
+            var carried = _idleTally.GetValueOrDefault(id).Ms;
+            var total = carried + seat.Watch.IdleMs;
+            // Az előző párbajában is végig tétlen volt (a tétlen ideje onnan jön), és most is áll: AFK.
+            if (IdleRules.IsAfk(carried, seat.Watch.IdleMs) && duel.IdleSignaled.Add(id)) SignalIdle(duel, id, idle: true);
+            if (IdleRules.Pauses(total, limit)) (idle ??= new()).Add((seat.Player, duel));
+            else if (IdleRules.Warns(total, limit) && duel.IdleWarned.Add(id)) WarnIdle(seat.Player, id, duel);
+        }
+        foreach (var (player, duel) in idle ?? []) MoveIdle(player, duel);
+    }
+
+    // „Itt vagy?”: az első bevitelig (vagy a párbaj végéig, a szünetig) kint van.
+    private void WarnIdle(CCSPlayerController player, ulong id, ArenaDuel duel)
+    {
+        Logger.LogInformation("CS2HUN: aréna: {Name} figyelmeztetést kapott, mert eddig nem mozdult.", player.PlayerName);
+        bool Still() => !duel.Over && !duel.Active.Contains(id) && _duelOf.TryGetValue(id, out var current) && ReferenceEquals(current, duel);
+        if (HudFor(player))
+        {
+            ShowHud(player, HudIds.Card, HudViews.StillThere(HudLine), IdleWarnSeconds, Still);
+            return;
+        }
+        ShowCenter(player, new[] { new BannerFrame(0, ArenaBanner.Idle(Localizer["cs2hun.arena_idle_eyebrow"].Value,
+            Localizer["cs2hun.arena_idle_warn"].Value, Localizer["cs2hun.arena_idle_hint"].Value), IdleWarnSeconds) }, Still);
+    }
+
+    private const int IdleWarnSeconds = (int)(IdleRules.WarnMs / 1000) + 2;
+
     // A párbaj végén: aki végig tétlen volt, annak az ideje hozzáadódik (a következő párbajban folytatódik).
-    private void CountIdle(ArenaDuel duel, long now)
+    private void CountIdle(ArenaDuel duel)
     {
         if (Config.Arena.AfkSeconds <= 0) return;
         foreach (var id in new[] { duel.A, duel.B })
         {
-            if (!IsHumanId(id) || duel.Active.Contains(id) || !duel.Idle.TryGetValue(id, out var start)) continue;
-            _idleMs[id] = _idleMs.GetValueOrDefault(id) + Math.Max(0, now - start.At);
+            if (duel.Active.Contains(id) || !duel.Idle.TryGetValue(id, out var seat)) continue;
+            _idleTally[id] = _idleTally.GetValueOrDefault(id).Add(seat.Watch.IdleMs);
         }
     }
 
@@ -141,14 +180,16 @@ public sealed partial class CS2HUNPlugin
     {
         if (!player.IsValid || duel.Over) return;
         var id = ArenaId(player);
-        Logger.LogInformation("CS2HUN: aréna: {Name} {Seconds} mp-ig tétlen volt, szünetre került (néző).", player.PlayerName, Config.Arena.AfkSeconds);
+        var watch = duel.Idle.TryGetValue(id, out var seat) ? seat.Watch : null;
+        Logger.LogInformation("CS2HUN: aréna: {Name} {Seconds} mp-ig tétlen volt, szünetre került (néző): {Duels} párbajon át, az egere {Turned} fokot mozdult.",
+            player.PlayerName, Config.Arena.AfkSeconds, _idleTally.GetValueOrDefault(id).Duels + 1, (watch?.Turned ?? 0).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture));
         if (ArenaPlayer(duel.Other(id)) is { IsValid: true, IsBot: false } other) other.PrintToChat(Msg("cs2hun.arena_idle_opponent", NameOf(player)));
         // Előbb a párbaj vége (nem feladás), utána néző: a nézőváltás halál- és csapateseménye már nem talál párbajt.
         _idleMoved.Add(id);
         LeaveArena(id);
         StopDuelCard(player);
         player.ChangeTeam(CsTeam.Spectator);
-        _idleBreak[id] = new IdleBreak(NowMs, duel.Idle.GetValueOrDefault(id)?.Buttons ?? 0, player.PlayerName);
+        _idleBreak[id] = new IdleBreak(NowMs, watch?.Buttons ?? 0, player.PlayerName);
         // Az új panel a visszatérésig kint van, és mindent elmond; a régi doboz 7 mp-ig, ezért mellé chat-sor is.
         if (HudFor(player))
         {

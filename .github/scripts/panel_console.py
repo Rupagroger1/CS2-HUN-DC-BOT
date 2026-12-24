@@ -486,6 +486,11 @@ TEAM_LINE = re.compile(r"CS2HUN: aréna: (?P<name>.*) csapatválasztása a pály
 # A szünet vége bevitel nélkül (kilépett, csapatot váltott).
 LEFT_LINE = re.compile(r"CS2HUN: aréna: (?P<name>.*) szünete véget ért \((?P<how>[^)]*)\)")
 MAP_LINE = re.compile(r"CS2HUN: (?P<map>[\w./-]+): \d+ aréna \(\d+ kezdőpontból\)")
+# Az AFK-jelzés (ha ő veszít, a párbaj nem számít) és az „Itt vagy?” figyelmeztetés (2026-12-23 óta).
+SIGNAL_LINE = re.compile(r"CS2HUN: aréna: (?P<name>.*) az előző párbajában sem mozdult: ha most veszít")
+WARN_LINE = re.compile(r"CS2HUN: aréna: (?P<name>.*) figyelmeztetést kapott, mert eddig nem mozdult")
+# Aki a jelzés után ennyi másodpercen belül nem került szünetre, az közben megmozdult: ott volt (vagy kilépett).
+PAUSE_FOLLOWS_SECONDS = 60
 # Ha valaki a visszatérése után ennyi másodpercen belül megint szünetre kerül, a visszatérése gyanús: nem volt ott.
 AGAIN_SECONDS = 180
 
@@ -565,9 +570,23 @@ def idle_report(breaks):
         print(row)
 
 
+def presence_report(breaks, signals):
+    """Kit nézett a szerver tétlennek, és kiről derült ki, hogy ott volt (2026-12-23, a tulajdonos: aktív játékosok kerültek
+    AFK-ba). signals: (idő mp-ben, „signal” vagy „warn”, név); a sok, szünet nélküli jelzés téves érzékelésre utal."""
+    for kind, label in (("signal", "AFK-jelzés"), ("warn", "„Itt vagy?” figyelmeztetés")):
+        rows = [(at, name) for at, what, name in signals if what == kind]
+        if not rows:
+            print(f"{label}: 0")
+            continue
+        paused = sum(any(what == "away" and name == who and 0 <= then - at <= PAUSE_FOLLOWS_SECONDS for then, what, name, _how in breaks)
+                     for at, who in rows)
+        print(f"{label}: {len(rows)} ({len({name for _, name in rows})} játékos), ebből {PAUSE_FOLLOWS_SECONDS} mp-en belül szünet lett "
+              f"{paused}, nem lett {len(rows) - paused}")
+
+
 def perf_report(text, limit=150):
     """A CS2HUN plugin teljesítmény-, akadás- és párosítási sorai egy CounterStrikeSharp-naplóból, összesítve."""
-    rows, hitches, arena, starts, fixes, hands, breaks = [], [], [], [], [], [], []
+    rows, hitches, arena, starts, fixes, hands, breaks, signals = [], [], [], [], [], [], [], []
     for line in text.splitlines():
         entry = CSS_ENTRY.match(line)
         if not entry:
@@ -589,6 +608,11 @@ def perf_report(text, limit=150):
         match = START_LINE.search(message)
         if match:
             fixes.append((stamp, match.group("what")))
+            continue
+        seen = [(what, match) for what, pattern in (("signal", SIGNAL_LINE), ("warn", WARN_LINE)) if (match := pattern.search(message))]
+        if seen:
+            hours, minutes, seconds = (int(part) for part in clock.split(":"))
+            signals.append((hours * 3600 + minutes * 60 + seconds, seen[0][0], seen[0][1].group("name")))
             continue
         found = [(what, match) for what, pattern in (("away", IDLE_LINE), ("back", BACK_LINE), ("kept", KEPT_LINE),
                                                 ("team", TEAM_LINE), ("left", LEFT_LINE), ("map", MAP_LINE))
@@ -655,6 +679,7 @@ def perf_report(text, limit=150):
         print(f"  {stamp}  {what}")
 
     idle_report(breaks)
+    presence_report(breaks, signals)
 
     print("=== Párosítás (a percenkénti aréna-sorok, emberek; a halál utáni 1 mp nélkül) ===")
     busy = [(stamp, a) for stamp, a in arena if a["pairs"] > 0]

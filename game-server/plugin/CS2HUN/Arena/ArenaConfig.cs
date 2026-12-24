@@ -54,7 +54,7 @@ public sealed class ArenaConfig
     [JsonPropertyName("InfoSeconds")] public int InfoSeconds { get; set; } = 2;
 
     // Tétlen játékos (2026-11-10, a tulajdonos kérése): aki a párbajaiban összesen ennyi másodpercig semmit nem csinál
-    // (nem nyom gombot, nem fordul), szünetre kerül (néző, mint az !afk). A párbajok közti várakozás nem számít, és
+    // (nem nyúl a gombokhoz és az egérhez), szünetre kerül (néző, mint az !afk). A párbajok közti várakozás nem számít, és
     // bármilyen bevitel nulláról indítja. 0 = kikapcsolva.
     [JsonPropertyName("AfkSeconds")] public int AfkSeconds { get; set; } = 30;
 

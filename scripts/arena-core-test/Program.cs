@@ -1088,8 +1088,8 @@ var arenaDefaults = new ArenaConfig();
 Check("alapbeállítás: 30 mp tétlenség után szünet, a sérült kilépése feladás", arenaDefaults.AfkSeconds == 30 && arenaDefaults.ForfeitCounts);
 // AFK-vereség (ELO 2, 2026-12-07; Azu panasza: „pár mp AFK −60 ELO”): az előző párbajában is végig tétlen, és ebben is 1 mp-e áll.
 Check("AFK: az első tétlen párbaj még számít (nem hozott tétlen időt)", !IdleRules.IsAfk(0, 5000) && !IdleRules.IsAfk(0, 29_000));
-Check("AFK: az előzőben is végig tétlen, és most 1 mp-e áll → nem számít; 1 mp alatt még igen",
-    IdleRules.IsAfk(2500, 1000) && IdleRules.IsAfk(1, 8000) && !IdleRules.IsAfk(2500, 999) && !IdleRules.IsAfk(2500, 0));
+Check("AFK: az előzőben is végig (legalább 1 mp-ig) tétlen, és most 1 mp-e áll → nem számít; 1 mp alatt, bármelyikben, még igen",
+    IdleRules.IsAfk(2500, 1000) && IdleRules.IsAfk(1000, 8000) && !IdleRules.IsAfk(999, 8000) && !IdleRules.IsAfk(2500, 999) && !IdleRules.IsAfk(2500, 0));
 {
     // Egy gép elől felállt játékos: párbajonként 3 mp-en belül megölik (a tétlen ideje gyűlik), 30 mp-nél szünetre kerül.
     long carried = 0;

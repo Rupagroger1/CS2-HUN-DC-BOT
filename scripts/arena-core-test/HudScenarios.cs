@@ -107,6 +107,9 @@ internal static class HudScenarios
         var fresh = HudViews.Waiting(text, null, false);
         check("ellenfélkeresés: közben a saját rangja, ELO-ja, helye; az új játékosnál egy sor", wait.Texts["card_title"] == RankUpBanner.NameOf(13) && wait.Texts["card_sub"] == "868 ELO · 7. hely"
             && fresh.Texts["card_sub"] == "Az első párbajod után lesz ELO-d" && On(fresh, HudIds.Card, "solo") && On(fresh, "card_hex", "breathe"), wait.Texts["card_sub"]);
+        var there = HudViews.StillThere(text);
+        check("tétlenség: a szünet előtt „Itt vagy?”, egy sorban a teendővel", there.Texts["card_word"] == "Itt vagy?" && there.Texts["card_sub"] == "Mozdulj, különben szünet jön"
+            && On(there, HudIds.Card, "solo") && On(there, "card_hex", "i-pause") && On(there, HudIds.Card, HudIds.Quiet), there.Texts["card_sub"]);
         var tally = HudViews.Tally(text, 4, 9, -31.25, 2);
         check("mérleg: mínusz pont", tally.Texts["tally_elo"].StartsWith('−') && On(tally, "tally_elo", "minus") && tally.Texts["tally_streak"] == "2", tally.Texts["tally_elo"]);
         var map = new MapTally();
@@ -256,6 +259,7 @@ internal static class HudScenarios
         Add("dontetlen", (HudIds.Card, HudViews.Draw(text, 60)));
         Add("kereses", (HudIds.Card, HudViews.Waiting(text, me, false)));
         Add("kereses-regota", (HudIds.Card, HudViews.Waiting(text, me, true)));
+        Add("itt-vagy", (HudIds.Card, HudViews.StillThere(text)));
         Add("szunet", (HudIds.Card, HudViews.Paused(text, true)));
         Add("szunet-afk", (HudIds.Card, HudViews.Paused(text, false)));
         Add("ranglepes", (HudIds.Card, HudViews.Duel(text, human)), (HudIds.Rank, HudViews.RankUp(text, 11, "+12,4", 664)));

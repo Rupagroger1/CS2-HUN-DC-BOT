@@ -7,8 +7,14 @@
 // engine->SetViewAngles( target->EyeAngles() )). A szerver ezt a szünetelő fordulásának látta, és visszatette a párbajba; ott
 // 30 mp tétlenség után újra szünetre került, és így tovább. Ezért:
 // - szüneten csak egy frissen lenyomott gomb (billentyű vagy egérgomb) számít, a nézési irány nem;
-// - párbajban (ahol a nézési irány a játékosé) a fordulás és a frissen lenyomott gomb; a helyzete nem (lökhetik is);
+// - párbajban (ahol a nézési irány a játékosé) az egér mozgása és bármelyik gomb változása; a helyzete nem (lökhetik is);
 // - ami végig lenyomva áll, az nem bevitel (ALT+TAB-kor egy gomb beragadhat), és a TAB sem (az ALT+TAB része).
+//
+// Aki játszik, nem kerülhet szünetre (2026-12-23, a tulajdonos: „véletlenszerűen AFK-ba helyezte őket, annak ellenére, hogy
+// aktívan játszottak”). Az ok: a párbajt csak negyedmásodpercenként néztük, így egy rövid lenyomás (egy lövés, egy távcső:
+// 60–130 ms) legtöbbször két minta közé esett, az egér pedig csak a kezdőiránytól 3°-ra számított. Aki egy szöget tartott, vagy
+// 1–2 mp alatt nyert, annál semmi nem látszott, és ez a párbajokon át összeadódott. Ezért képkockánként nézzük, a gomb
+// elengedése is bevitel, az egérnek az összes mozgása számít, és a szünet előtt a játékos figyelmeztetést kap.
 namespace CS2HUN.Arena;
 
 internal static class IdleInput
@@ -19,6 +25,9 @@ internal static class IdleInput
     // A két minta között lenyomott gombok, a TAB nélkül.
     public static ulong Pressed(ulong before, ulong now) => now & ~before & ~Scoreboard;
 
+    // A két minta között lenyomott vagy elengedett gombok, a TAB nélkül.
+    public static ulong Changed(ulong before, ulong now) => (before ^ now) & ~Scoreboard;
+
     // Két szög különbsége 0 és 180 fok között (a 359° és az 1° között 2°).
     public static float AngleDiff(float a, float b)
     {
@@ -27,31 +36,47 @@ internal static class IdleInput
     }
 }
 
-// Egy játékos egy párbajban: a helyére tétel utáni első minta (at: mikor, ezredmásodperc) óta csinált-e bármit.
+// Egy játékos egy párbajban: a helyére tétel utáni első minta (at: mikor, ezredmásodperc) óta csinált-e bármit. Képkockánként
+// kap mintát (DuelWatch.cs, SampleDuelInput).
 internal sealed class IdleWatch(long at, float pitch, float yaw, ulong buttons)
 {
-    // Ennyi fok már fordulás.
+    // Az egér ennyi fokot mozdult összesen (oda-vissza is): itt van. Akinek a keze nincs az egéren, annál ez pontosan 0.
+    public const float MouseDegrees = 1f;
+    // A 2026-12-23 előtti határ: a szünet naplójához (IdleBreak.ViewTurnedAfterMs).
     public const float TurnDegrees = 3f;
-    // A helyére tétel után a játékos gépe még a régi irányt küldheti: ennyi ideig a nézési irány csak kiindulópont.
+    // A helyére tétel után a játékos gépe még a régi irányt küldheti, és az újraéledéskor eleve lenyomva tartott gomb is ekkor
+    // jelenik meg újra: ennyi ideig minden csak kiindulópont.
     public const long SettleMs = 400;
+    // Két minta között legfeljebb ennyi számít tétlen időnek: amíg a játékost nem látjuk (vagy a szerver megakad), nem telik.
+    public const long MaxStepMs = 100;
 
+    private long _last = at;
     private float _pitch = pitch;
     private float _yaw = yaw;
 
     public long At { get; } = at;
     public ulong Buttons { get; private set; } = buttons;
+    // Az egér összes mozgása (fok) és a látottan tétlen idő (ms), ebben a párbajban.
+    public float Turned { get; private set; }
+    public long IdleMs { get; private set; }
 
-    // Az új minta: igaz, ha a játékos fordult vagy gombot nyomott.
+    // Az új minta: igaz, ha a játékos mozdította az egerét, vagy lenyomott vagy elengedett egy gombot.
     public bool Moved(long now, float pitch, float yaw, ulong buttons)
     {
-        var pressed = IdleInput.Pressed(Buttons, buttons);
-        Buttons = buttons;
-        if (pressed != 0) return true;
-        if (now - At >= SettleMs) return IdleInput.AngleDiff(_pitch, pitch) >= TurnDegrees || IdleInput.AngleDiff(_yaw, yaw) >= TurnDegrees;
-        _pitch = pitch;
-        _yaw = yaw;
-        return false;
+        var changed = IdleInput.Changed(Buttons, buttons);
+        var turned = MathF.Max(IdleInput.AngleDiff(_pitch, pitch), IdleInput.AngleDiff(_yaw, yaw));
+        IdleMs += Math.Clamp(now - _last, 0, MaxStepMs);
+        (_last, _pitch, _yaw, Buttons) = (now, pitch, yaw, buttons);
+        if (now - At < SettleMs) return false;
+        Turned += turned;
+        return changed != 0 || Turned >= MouseDegrees;
     }
+}
+
+// Egy játékos tétlen ideje az utolsó bevitele óta, a már véget ért párbajaiból (ahol végig nem csinált semmit).
+internal readonly record struct IdleTally(long Ms, int Duels)
+{
+    public IdleTally Add(long idleMs) => new(Ms + Math.Max(0, idleMs), Duels + 1);
 }
 
 // Egy tétlenség miatti szünet, az első gombnyomásig. held: a szünet előtt lenyomva álló (beragadt) gombok; name: a naplóba, ha
@@ -119,14 +144,22 @@ internal sealed class IdleBreak(long since, ulong held, string name = "")
     }
 }
 
-// AFK-vereség (ELO 2, 2026-12-07; DuelWatch.cs): ha a vesztes ilyen, a párbaj nem számít az ELO-ba.
+// Mi következik a tétlenségből (DuelWatch.cs). AFK-vereség (ELO 2, 2026-12-07): ha a vesztes ilyen, a párbaj nem számít az ELO-ba.
 internal static class IdleRules
 {
+    // Ennyivel a szünet előtt a játékos figyelmeztetést kap („Itt vagy?”): egyetlen mozdulat elég, hogy ne kerüljön szünetre.
+    public const long WarnMs = 10_000;
+
+    // idleMs: az összes tétlen idő (a korábbi párbajokból hozott és a mostani).
+    public static bool Pauses(long idleMs, long limitMs) => idleMs >= limitMs;
+    public static bool Warns(long idleMs, long limitMs) => idleMs >= Math.Max(limitMs / 2, limitMs - WarnMs);
+
     // Ennyi tétlenség után a párbajban (ha az előzőben is végig tétlen volt).
     public const long UnratedAfterMs = 1000;
 
     // carriedMs: az előző párbaj(ok)ból hozott tétlen idő (csak az kerül ide, aki egy párbajban végig nem mozdult; bármilyen
     // mozdulat nullázza), idleInDuelMs: ebben a párbajban mióta áll. Az első tétlen párbaj még számít: akkor még nem
-    // tudható, hogy a játékos nincs ott, vagy csak vár (pl. egy szöget tart).
-    public static bool IsAfk(long carriedMs, long idleInDuelMs) => carriedMs > 0 && idleInDuelMs >= UnratedAfterMs;
+    // tudható, hogy a játékos nincs ott, vagy csak vár (pl. egy szöget tart). Az előzőben is legalább ennyit kellett állnia: egy fél
+    // másodperces párbajban, amelyikben semmit nem tudott csinálni, még nem volt AFK (2026-12-23).
+    public static bool IsAfk(long carriedMs, long idleInDuelMs) => carriedMs >= UnratedAfterMs && idleInDuelMs >= UnratedAfterMs;
 }
