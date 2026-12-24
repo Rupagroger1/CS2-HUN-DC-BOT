@@ -94,6 +94,7 @@ public sealed partial class CS2HUNPlugin
                 var id = ArenaId(player);
                 _hudStreaks.Remove(id);
                 foreach (var key in _hudSkins.Keys.Where(k => k.Player == id).ToList()) _hudSkins.Remove(key);
+                foreach (var key in _hudLooks.Keys.Where(k => k.Player == id).ToList()) _hudLooks.Remove(key);
             }
             return HookResult.Continue;
         });

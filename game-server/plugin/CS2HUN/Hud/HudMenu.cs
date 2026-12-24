@@ -15,6 +15,11 @@ internal enum HudPage
     Guns,
     Skins,
     SkinList,
+    // Kések; kesztyűtípusok és egy típus skinjei; egy oldal ügynökei.
+    Knives,
+    Gloves,
+    GloveList,
+    Agents,
     Duel,
     Me,
     Help,
@@ -31,8 +36,14 @@ internal abstract record HudAction
     public sealed record AllRounds : HudAction;
     public sealed record WeaponSkins(int Defindex) : HudAction;
     public sealed record PickSkin(int Defindex, int Paint, string Label) : HudAction;
-    // Másik plugin menüje (WeaponPaints: !knife, !gloves, !agents): előbb ez a menü bezárul.
-    public sealed record Run(string Command) : HudAction;
+    // Kés: a gyári a SkinCatalog.DefaultKnife (akkor nincs skinlistája, Defindex 0).
+    public sealed record PickKnife(string Weapon, int Defindex) : HudAction;
+    public sealed record GloveSkins(int Defindex) : HudAction;
+    // Defindex 0: a gyári kesztyű.
+    public sealed record PickGlove(int Defindex, int Paint) : HudAction;
+    // Az ügynökök másik oldala (2 = T, 3 = CT); Model null: a gyári.
+    public sealed record AgentSide(int Team) : HudAction;
+    public sealed record PickAgent(int Team, string? Model) : HudAction;
     public sealed record Challenge(ulong Player) : HudAction;
     public sealed record Answer(bool Accept) : HudAction;
     public sealed record Reported(ulong Player) : HudAction;
@@ -87,6 +98,9 @@ internal static class HudMenu
         (HudPage.Guns, "guns"), (HudPage.Skins, "skins"), (HudPage.Duel, "duel"), (HudPage.Me, "me"), (HudPage.Help, "help"),
     };
 
+    // Lapszám helyett: az a lap, amelyiken a kiválasztott sor van (egy lista első megnyitásakor).
+    public const int AtChosen = -1;
+
     public static int PagesOf(int rows) => Math.Max(1, (rows + HudIds.Rows - 1) / HudIds.Rows);
 
     public static HudMenuView Render(HudText text, HudScreen screen, int pageIndex = 0)
@@ -102,7 +116,7 @@ internal static class HudMenu
         // Az aloldalak a saját fülük alatt vannak.
         var active = screen.Page switch
         {
-            HudPage.SkinList => HudPage.Skins,
+            HudPage.SkinList or HudPage.Knives or HudPage.Gloves or HudPage.GloveList or HudPage.Agents => HudPage.Skins,
             HudPage.Report or HudPage.ReportReason => HudPage.Help,
             _ => screen.Page,
         };
@@ -141,6 +155,7 @@ internal static class HudMenu
         if (screen.Rows is { } rows)
         {
             pages = PagesOf(rows.Count);
+            if (pageIndex == AtChosen) pageIndex = rows.TakeWhile(row => !row.On).Count() is var at && at < rows.Count ? at / HudIds.Rows : 0;
             pageIndex = Math.Clamp(pageIndex, 0, pages - 1);
             part.With("rows", HudIds.Shown).With("rows_empty", HudIds.Shown, rows.Count == 0).Say("rows_empty", screen.Empty);
             foreach (var (row, i) in rows.Skip(pageIndex * HudIds.Rows).Take(HudIds.Rows).Select((row, i) => (row, i)))
@@ -205,7 +220,7 @@ internal static class HudMenu
             Paused = paused,
         };
 
-    // Skinek: előbb a fegyver, utána a listája; a többi (kés, kesztyű, ügynök) a WeaponPaints menüje.
+    // Skinek: előbb a fegyver, utána a listája; alul a kés, a kesztyű és az ügynök.
     public static HudScreen Skins(HudText text, IReadOnlyList<(int Defindex, string Icon, string Name)> weapons, bool paused) =>
         new(HudPage.Skins, "", text("cs2hun.hud_skins_sub"))
         {
@@ -213,24 +228,76 @@ internal static class HudMenu
                     chunk.Select(w => new HudTile(w.Icon, w.Name, null, new HudAction.WeaponSkins(w.Defindex))).ToList()))
                 .Append(new HudGroup(text("cs2hun.hud_skins_more"), new[]
                 {
-                    new HudTile("i-knife", text("cs2hun.hud_skins_knife"), null, new HudAction.Run("css_knife")),
-                    new HudTile("i-gloves", text("cs2hun.hud_skins_gloves"), null, new HudAction.Run("css_gloves")),
-                    new HudTile("i-agent", text("cs2hun.hud_skins_agent"), null, new HudAction.Run("css_agents")),
+                    new HudTile("i-knife", text("cs2hun.hud_skins_knife"), null, new HudAction.Open(HudPage.Knives)),
+                    new HudTile("i-gloves", text("cs2hun.hud_skins_gloves"), null, new HudAction.Open(HudPage.Gloves)),
+                    new HudTile("i-agent", text("cs2hun.hud_skins_agent"), null, new HudAction.Open(HudPage.Agents)),
                 })).ToList(),
             Paused = paused,
         };
 
-    public static HudScreen SkinList(HudText text, int defindex, IReadOnlyList<SkinChoice> skins, int? chosen, bool paused) =>
+    private static HudRow Choice(HudText text, string label, string side, bool chosen, HudAction action) =>
+        new(label, chosen ? text("cs2hun.hud_skin_chosen") : side, chosen, action);
+
+    // knife: a kések listájáról jött ide.
+    public static HudScreen SkinList(HudText text, int defindex, IReadOnlyList<SkinChoice> skins, int? chosen, bool paused, bool knife = false) =>
         new(HudPage.SkinList, SkinCatalog.WeaponTitle(skins), text("cs2hun.hud_skinlist_sub"))
         {
-            Rows = skins.Select(s => SkinCatalog.ShortName(s.PaintName)).Zip(skins, (label, s) =>
-                    new HudRow(label, s.Paint == chosen ? text("cs2hun.hud_skin_chosen") : "", s.Paint == chosen, new HudAction.PickSkin(defindex, s.Paint, label)))
-                .ToList(),
+            Rows = SkinCatalog.Labels(skins).Zip(skins, (label, s) => Choice(text, label, "", s.Paint == chosen, new HudAction.PickSkin(defindex, s.Paint, label))).ToList(),
             Empty = text("cs2hun.hud_skinlist_empty"),
-            Back = HudPage.Skins,
+            Back = knife ? HudPage.Knives : HudPage.Skins,
             Second = skins.Count == 0 ? null : new HudButton(text("cs2hun.hud_skin_default"), new HudAction.PickSkin(defindex, 0, text("cs2hun.hud_skin_default"))),
             Paused = paused,
         };
+
+    // Kések: a kattintott kés rögtön az övé, és nyílik a skinjeinek listája. chosen: a mostani kése, null: gyári.
+    public static HudScreen Knives(HudText text, IReadOnlyList<SkinItem> knives, string? chosen, bool paused) =>
+        new(HudPage.Knives, text("cs2hun.hud_skins_knife"), text("cs2hun.hud_knives_sub"))
+        {
+            Rows = knives.Select(k => Choice(text, k.Title, "", k.WeaponName == chosen, new HudAction.PickKnife(k.WeaponName, k.Defindex))).ToList(),
+            Empty = text("cs2hun.hud_skinlist_empty"),
+            Back = HudPage.Skins,
+            Second = new HudButton(text("cs2hun.hud_knife_default"), new HudAction.PickKnife(SkinCatalog.DefaultKnife, 0)),
+            Paused = paused,
+        };
+
+    // Kesztyűk: előbb a típus, utána a skinje. chosen: a mostani kesztyűje, null: gyári.
+    public static HudScreen Gloves(HudText text, IReadOnlyList<SkinItem> gloves, int? chosen, bool paused) =>
+        new(HudPage.Gloves, text("cs2hun.hud_skins_gloves"), text("cs2hun.hud_gloves_sub"))
+        {
+            Rows = gloves.Select(g => Choice(text, g.Title, "", g.Defindex == chosen, new HudAction.GloveSkins(g.Defindex))).ToList(),
+            Empty = text("cs2hun.hud_skinlist_empty"),
+            Back = HudPage.Skins,
+            Second = DefaultGlove(text),
+            Paused = paused,
+        };
+
+    // chosen: a mostani festése, ha épp ilyen típusú kesztyűje van.
+    public static HudScreen GloveList(HudText text, IReadOnlyList<SkinChoice> skins, int? chosen, bool paused) =>
+        new(HudPage.GloveList, SkinCatalog.WeaponTitle(skins), text("cs2hun.hud_skinlist_sub"))
+        {
+            Rows = SkinCatalog.Labels(skins).Zip(skins, (label, s) => Choice(text, label, "", s.Paint == chosen, new HudAction.PickGlove(s.Defindex, s.Paint))).ToList(),
+            Empty = text("cs2hun.hud_skinlist_empty"),
+            Back = HudPage.Gloves,
+            Second = DefaultGlove(text),
+            Paused = paused,
+        };
+
+    private static HudButton DefaultGlove(HudText text) => new(text("cs2hun.hud_glove_default"), new HudAction.PickGlove(0, 0));
+
+    // Ügynökök, oldalanként (team: 2 = T, 3 = CT): az arénában a két oldal párbajonként cserélődik.
+    public static HudScreen Agents(HudText text, int team, IReadOnlyList<AgentChoice> agents, string? chosen, bool paused)
+    {
+        var other = team == 2 ? 3 : 2;
+        return new HudScreen(HudPage.Agents, text(team == 2 ? "cs2hun.hud_agents_t" : "cs2hun.hud_agents_ct"), "")
+        {
+            Rows = agents.Select(a => Choice(text, a.Name, a.Faction, a.Model == chosen, new HudAction.PickAgent(team, a.Model))).ToList(),
+            Empty = text("cs2hun.hud_skinlist_empty"),
+            Back = HudPage.Skins,
+            Main = new HudButton(text(other == 2 ? "cs2hun.hud_agents_to_t" : "cs2hun.hud_agents_to_ct"), new HudAction.AgentSide(other)),
+            Second = new HudButton(text("cs2hun.hud_agent_default"), new HudAction.PickAgent(team, null)),
+            Paused = paused,
+        };
+    }
 
     // Párbaj: kihívás név beírása nélkül. inviter: aki épp kihívta (akkor a két gomb a válasz).
     public static HudScreen Duel(HudText text, IReadOnlyList<HudRival> rivals, ulong? partner, string? inviter, bool paused) =>

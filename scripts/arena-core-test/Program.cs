@@ -1066,9 +1066,21 @@ var ak = SkinCatalog.ForWeapon(catalog, 7);
 Check("AK-47 a kézben: csak az AK skinjei, egy festék egyszer, a fájl sorrendjében", ak.Select(s => s.Paint).SequenceEqual(new[] { 180, 282 }), string.Join(",", ak.Select(s => s.Paint)));
 Check("a menü címe a fegyver neve (AK-47), a sorokban csak a skin neve", SkinCatalog.WeaponTitle(ak) == "AK-47" && SkinCatalog.ShortName(ak[0].PaintName) == "Tűzkígyó");
 var knife = SkinCatalog.ForWeapon(catalog, 507);
-Check("kés a kézben: a kés típusának (Karambit) skinjei", knife.Count == 1 && SkinCatalog.WeaponTitle(knife) == "★ Karambit" && SkinCatalog.ShortName(knife[0].PaintName) == "Fade");
+Check("kés a kézben: a kés típusának (Karambit) skinjei", knife.Count == 1 && SkinCatalog.WeaponTitle(knife) == "Karambit" && SkinCatalog.ShortName(knife[0].PaintName) == "Fade");
 Check("fegyver, amihez nincs skin: üres lista (a játékos a !skins-t kapja)", SkinCatalog.ForWeapon(catalog, 31).Count == 0);
 Check("nem tömb vagy üres fájl: üres lista", SkinCatalog.Parse("{}").Count == 0 && SkinCatalog.Parse("[]").Count == 0);
+var agentList = SkinCatalog.ParseAgents("""
+[
+  { "team": 2, "image": "x", "model": "null", "agent_name": "Ügynök | Alap" },
+  { "team": 2, "image": "x", "model": "tm_phoenix/tm_phoenix_variantg", "agent_name": "Csúzli | Phoenix" },
+  { "team": "2", "image": "x", "model": "tm_leet/tm_leet_varianti", "agent_name": "„Ozirisz” | Elite Crew" },
+  { "team": 3, "image": "x", "model": "ctm_fbi/ctm_fbi_variantb", "agent_name": "Ava különleges ügynök | FBI" },
+  { "team": 5, "image": "x", "model": "x/y", "agent_name": "Rossz oldal" },
+  { "model": "nincs csapata" }
+]
+""");
+Check("ügynökök: a gyári és a hibás sorok kimaradnak, a név és a csapat külön", agentList.Count == 3 && SkinCatalog.AgentsOf(agentList, 3).Single() is { Name: "Ava különleges ügynök", Faction: "FBI" });
+Check("ügynökök: oldalanként, csapatonként rendezve", SkinCatalog.AgentsOf(agentList, 2).Select(a => a.Name).SequenceEqual(new[] { "„Ozirisz”", "Csúzli" }));
 
 // --- A középső panelek és az egymás elleni mérleg (ArenaBanner.cs, RankUpBanner.cs, HeadToHead.cs; 2026-12-20 megújítva):
 // CenterPanelScenarios.cs (lent, a ranglépéssel együtt). Itt: melyik kör különleges.

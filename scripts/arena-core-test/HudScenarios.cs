@@ -149,7 +149,7 @@ internal static class HudScenarios
         var one = Skin(0);
         var last = Skin(2);
         check("skinlista: 31 skin három oldal, az utolsón 7 sor", one.Pages == 3 && last.Clicks.Keys.Count(k => k.StartsWith("row_")) == 7
-            && last.Clicks["row_7"].Equals(new HudAction.PickSkin(7, 31, SkinCatalog.ShortName(skins[30].PaintName))) && last.Part.Texts["page_no"] == "3 / 3", last.Part.Texts["page_no"]);
+            && last.Clicks["row_7"].Equals(new HudAction.PickSkin(7, 31, SkinCatalog.Labels(skins)[30])) && last.Part.Texts["page_no"] == "3 / 3", last.Part.Texts["page_no"]);
         check("skinlista: a kiválasztott meg van jelölve", On(one.Part, "row_4", "on") && one.Part.Texts["row_4_s"] == "kiválasztva" && !On(one.Part, "row_5", "on"), "");
         check("skinlista: a lapozás a széleken megáll", Skin(-1).PageIndex == 0 && Skin(9).PageIndex == 2, "");
         check("skinlista: vissza a fegyverekhez, és „Skin nélkül”; a címe a fegyver neve", one.Clicks["page_back"].Equals(new HudAction.Open(HudPage.Skins))
@@ -178,6 +178,7 @@ internal static class HudScenarios
         check("menü: a fül játék közben „Néző”, nézőként és szünetben „Játék”", HudMenu.Render(text, HudMenu.Help(text, true)).Part.Texts["nav_pause_t"] == "Játék"
             && HudMenu.Render(text, HudMenu.Help(text, false)).Part.Texts["nav_pause_t"] == "Néző" && HudMenu.Render(text, HudMenu.Help(text, false)).Clicks["nav_pause"].Equals(new HudAction.Switch()), "");
         Entry(check, text);
+        Looks(check, text);
 
         var report = HudMenu.Render(text, HudMenu.Report(text, new ReportTarget[] { new(2, "Matyi"), new(3, "Zoli", Left: true) }, 2, false, id => id == 2 ? 14 : null));
         check("jelentés: a listában a legutóbbi ellenfél és a kilépett is jelölve", report.Clicks["row_1"].Equals(new HudAction.Reported(2)) && report.Clicks["row_2"].Equals(new HudAction.Reported(3))
@@ -260,6 +261,58 @@ internal static class HudScenarios
             .ToList();
 
     // Minden panel, ahogy a játékos látja (név → panelek).
+    // A WeaponPaints valódi tárgylistái a weboldal katalógusából (website/scripts/build-skin-catalog.mjs), a WeaponPaints alakjában.
+    private static (List<SkinChoice> Skins, List<SkinChoice> Gloves, List<AgentChoice> Agents) RealLooks()
+    {
+        var path = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "website", "public", "skin-data", "catalog.json"));
+        var root = JsonDocument.Parse(File.ReadAllText(path)).RootElement;
+        // „★ Karambit” → „Karambit (★)”, ahogy a WeaponPaints fájljában áll; a fázisok ott nincsenek a névben.
+        string Head(JsonElement item) => item.GetProperty("l").GetString()! is var l && l.StartsWith("★ ") ? $"{l[2..]} (★)" : l;
+        IEnumerable<SkinChoice> Of(JsonElement item) => item.GetProperty("skins").EnumerateArray().Select(s => new SkinChoice(item.GetProperty("d").GetInt32(),
+            item.TryGetProperty("n", out var name) ? name.GetString()! : "", s[0].GetInt32(), $"{Head(item)} | {s[1].GetString()!.Split(" · ")[0]}"));
+        var agents = new[] { ("t", 2), ("ct", 3) }.SelectMany(side => root.GetProperty("agents").GetProperty(side.Item1).EnumerateArray()
+            .Select(a => new { team = side.Item2, model = a[0].GetString(), agent_name = a[1].GetString() }));
+        return (root.GetProperty("groups").EnumerateArray().SelectMany(g => g.GetProperty("weapons").EnumerateArray()).Concat(root.GetProperty("knives").EnumerateArray()).SelectMany(Of).ToList(),
+            root.GetProperty("gloves").EnumerateArray().SelectMany(Of).ToList(), SkinCatalog.ParseAgents(JsonSerializer.Serialize(agents)));
+    }
+
+    // Kés, kesztyű, ügynök a kattintható menüben (a tulajdonos kérése, 2026-12-24).
+    private static void Looks(Action<string, bool, string> check, HudText text)
+    {
+        var (all, gloves, agents) = RealLooks();
+        var tiles = HudMenu.Render(text, HudMenu.Skins(text, SkinWeapons(), false));
+        check("skinek: a kés, a kesztyű és az ügynök is az új menüben nyílik", new[] { HudPage.Knives, HudPage.Gloves, HudPage.Agents }.All(page => tiles.Clicks.Values.Contains(new HudAction.Open(page))), "");
+
+        var knives = SkinCatalog.Knives(all);
+        check("kések: mind a 20, csillag nélkül, ábécében", knives.Count == 20 && knives[0].Title == "Árnyéktőr" && knives[1].Title == "Bajonett" && knives[^1].Title == "Zsigerelőkés" && knives.All(k => !k.Title.Contains('★')),
+            string.Join(", ", knives.Select(k => k.Title)));
+        var list = HudMenu.Render(text, HudMenu.Knives(text, knives, "weapon_knife_butterfly", false), HudMenu.AtChosen);
+        var at = knives.FindIndex(k => k.WeaponName == "weapon_knife_butterfly");
+        check("kések: a listát ott nyitja ki, ahol a mostani kése van", list.Pages == 2 && list.PageIndex == at / HudIds.Rows && On(list.Part, $"row_{at % HudIds.Rows + 1}", "on")
+            && list.Part.Texts[$"row_{at % HudIds.Rows + 1}_t"] == "Pillangókés", $"{list.PageIndex}. lap");
+        var first = HudMenu.Render(text, HudMenu.Knives(text, knives, null, false), HudMenu.AtChosen);
+        check("kések: gyári késnél az első lap, semmi nincs megjelölve; a gyári külön gomb", first.PageIndex == 0 && !Enumerable.Range(1, 12).Any(i => On(first.Part, $"row_{i}", "on"))
+            && first.Clicks["act_2"].Equals(new HudAction.PickKnife("weapon_knife", 0)) && first.Clicks["row_1"].Equals(new HudAction.PickKnife("weapon_knife_push", 516)) && On(first.Part, "nav_skins", "active"), "");
+        var karambit = SkinCatalog.ForWeapon(all, 507);
+        var fades = HudMenu.Render(text, HudMenu.SkinList(text, 507, karambit, 568, false, knife: true), HudMenu.AtChosen);
+        check("késskin: a vissza a késekhez visz, a cím a kés neve", fades.Clicks["page_back"].Equals(new HudAction.Open(HudPage.Knives)) && fades.Part.Texts["page_title"] == "Karambit", fades.Part.Texts["page_title"]);
+        var labels = SkinCatalog.Labels(karambit);
+        check("késskin: nincs két egyforma nevű sor (a Doppler fázisa ki van írva)", labels.Distinct().Count() == labels.Count && labels.Contains("Doppler · Rubin"), string.Join(", ", labels));
+
+        var kinds = SkinCatalog.Items(gloves);
+        var glove = HudMenu.Render(text, HudMenu.Gloves(text, kinds, 5030, false), HudMenu.AtChosen);
+        check("kesztyűk: előbb a típus, utána a skinje", kinds.Count == 8 && glove.Clicks.Values.OfType<HudAction.GloveSkins>().Count() == 8 && glove.Clicks["act_2"].Equals(new HudAction.PickGlove(0, 0)), $"{kinds.Count}");
+        var sport = SkinCatalog.ForWeapon(gloves, 5030);
+        var pairs = HudMenu.Render(text, HudMenu.GloveList(text, sport, sport[3].Paint, false), HudMenu.AtChosen);
+        check("kesztyű skinje: a kiválasztott megjelölve, vissza a típusokhoz", On(pairs.Part, "row_4", "on") && pairs.Clicks["row_4"].Equals(new HudAction.PickGlove(5030, sport[3].Paint))
+            && pairs.Clicks["page_back"].Equals(new HudAction.Open(HudPage.Gloves)), "");
+
+        var side = SkinCatalog.AgentsOf(agents, 2);
+        var agent = HudMenu.Render(text, HudMenu.Agents(text, 2, side, side[20].Model, false), HudMenu.AtChosen);
+        check("ügynökök: oldalanként, a másik oldal egy gomb, a gyári egy másik", side.Count == 34 && agent.PageIndex == 1 && On(agent.Part, "row_9", "on") && agent.Clicks["act_1"].Equals(new HudAction.AgentSide(3))
+            && agent.Clicks["act_2"].Equals(new HudAction.PickAgent(2, null)), $"{side.Count}, {agent.PageIndex}. lap");
+    }
+
     // A belépési választó: a saját paneljén és (régebbi Workshop-csomagnál) a menü helyén ugyanaz a két lehetőség.
     private static void Entry(Action<string, bool, string> check, HudText text)
     {
@@ -325,7 +378,14 @@ internal static class HudScenarios
         var off = new HashSet<string> { "weapon_ssg08", "weapon_glock", "round_knife" };
         Menu("menu-fegyverek", HudMenu.Guns(text, Categories, c => text($"cs2hun.hud_cat_{c}"), k => ItemName(text, k), IconOf, k => !off.Contains(k), false));
         Menu("menu-skinek", HudMenu.Skins(text, SkinWeapons(), false));
-        Menu("menu-skinlista", HudMenu.SkinList(text, 7, Skins(31), 4, false), 0);
+        var (all, gloves, agents) = RealLooks();
+        Menu("menu-skinlista", HudMenu.SkinList(text, 7, SkinCatalog.ForWeapon(all, 7), 675, false));
+        Menu("menu-kesek", HudMenu.Knives(text, SkinCatalog.Knives(all), "weapon_knife_karambit", false));
+        Menu("menu-kesskin", HudMenu.SkinList(text, 507, SkinCatalog.ForWeapon(all, 507), 418, false, knife: true));
+        Menu("menu-kesztyuk", HudMenu.Gloves(text, SkinCatalog.Items(gloves), 5030, false));
+        Menu("menu-kesztyuskin", HudMenu.GloveList(text, SkinCatalog.ForWeapon(gloves, 5030), 10048, false));
+        Menu("menu-ugynok-t", HudMenu.Agents(text, 2, SkinCatalog.AgentsOf(agents, 2), "tm_phoenix/tm_phoenix_variantg", false), HudMenu.AtChosen);
+        Menu("menu-ugynok-ct", HudMenu.Agents(text, 3, SkinCatalog.AgentsOf(agents, 3), null, false));
         Menu("menu-parbaj", HudMenu.Duel(text, new[]
         {
             new HudRival(1, "Kovács Bence", 1042, true, 17), new HudRival(2, "Matyi", 913, true, 14), new HudRival(3, "Zoli", 655, true, 10), new HudRival(4, "Petra", null, true), new HudRival(5, "Gergő", 720, false, 11),

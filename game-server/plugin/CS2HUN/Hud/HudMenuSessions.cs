@@ -9,6 +9,7 @@
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
 using CounterStrikeSharp.API.Modules.Commands;
+using CounterStrikeSharp.API.Modules.Utils;
 using CS2HUN.Arena;
 using CS2HUN.Hud;
 
@@ -19,6 +20,7 @@ public sealed partial class CS2HUNPlugin
     private sealed class HudMenuState
     {
         public HudPage Page;
+        // Melyik fegyver, kés vagy kesztyű listája; az ügynököknél az oldal (2 = T, 3 = CT).
         public int Defindex;
         public int PageIndex;
         // Egy művelet eredménye az oldal alcíme helyén (pl. „Kihívtad: Matyi”), a következő kattintásig.
@@ -34,6 +36,8 @@ public sealed partial class CS2HUNPlugin
     private const long HudMenuAwayMs = 3_000;
     // A menüben most kiválasztott skinek (a fegyver azonosítója → festék): a lista rögtön mutassa, ne a mentés után.
     private readonly Dictionary<(ulong Player, int Defindex), int> _hudSkins = new();
+    // Ugyanígy a kése („weapon_knife_karambit”), a kesztyűje („5030:10048”) és a két ügynöke; üres: a gyári.
+    private readonly Dictionary<(ulong Player, string What), string> _hudLooks = new();
 
     private void LoadHudMenu()
     {
@@ -70,6 +74,8 @@ public sealed partial class CS2HUNPlugin
         var weapon = player.PawnIsAlive ? player.PlayerPawn.Value?.WeaponServices?.ActiveWeapon.Value : null;
         int defindex = weapon is { IsValid: true } ? weapon.AttributeManager.Item.ItemDefinitionIndex : 0;
         if (SkinCatalog.ForWeapon(LoadSkinCatalog(), defindex).Count > 0) OpenHudMenu(player, HudPage.SkinList, defindex);
+        // A gyári késnek nincs skinje: előbb kést választ.
+        else if (defindex is 42 or 59 && HasLooks(HudPage.Knives)) OpenHudMenu(player, HudPage.Knives);
         else OpenHudMenu(player, HudPage.Skins);
     }
 
@@ -172,7 +178,7 @@ public sealed partial class CS2HUNPlugin
     {
         menu.Page = page;
         menu.Defindex = defindex;
-        menu.PageIndex = 0;
+        menu.PageIndex = HudMenu.AtChosen;
         menu.Notice = null;
         menu.Refused = false;
     }
@@ -199,7 +205,19 @@ public sealed partial class CS2HUNPlugin
             case HudPage.SkinList:
                 var skins = SkinCatalog.ForWeapon(LoadSkinCatalog(), menu.Defindex);
                 return HudMenu.SkinList(HudLine, menu.Defindex, skins,
-                    _hudSkins.TryGetValue((id, menu.Defindex), out var paint) ? paint : WeaponPaintsBridge.SkinOf(player.Slot, menu.Defindex), paused);
+                    _hudSkins.TryGetValue((id, menu.Defindex), out var paint) ? paint : WeaponPaintsBridge.SkinOf(player.Slot, menu.Defindex), paused,
+                    knife: SkinCatalog.Knives(skins).Count > 0);
+            case HudPage.Knives:
+                return HudMenu.Knives(HudLine, SkinCatalog.Knives(LoadSkinCatalog()), LookOf(player, "kés", () => WeaponPaintsBridge.KnifeOf(player.Slot)), paused);
+            case HudPage.Gloves:
+                return HudMenu.Gloves(HudLine, SkinCatalog.Items(LoadGloveCatalog()), GloveNow(player)?.Defindex, paused);
+            case HudPage.GloveList:
+                var glove = GloveNow(player);
+                return HudMenu.GloveList(HudLine, SkinCatalog.ForWeapon(LoadGloveCatalog(), menu.Defindex), glove?.Defindex == menu.Defindex ? glove?.Paint : null, paused);
+            case HudPage.Agents:
+                if (menu.Defindex == 0) menu.Defindex = player.Team == CsTeam.CounterTerrorist ? 3 : 2;
+                return HudMenu.Agents(HudLine, menu.Defindex, SkinCatalog.AgentsOf(LoadAgentCatalog(), menu.Defindex),
+                    LookOf(player, $"ügynök {menu.Defindex}", () => WeaponPaintsBridge.AgentOf(player.Slot, (CsTeam)menu.Defindex)), paused);
             case HudPage.Duel:
                 var rivals = HumanPlayers().Where(p => ArenaId(p) != id)
                     .Select(p => new HudRival(ArenaId(p), p.PlayerName, _stats.TryGetValue(ArenaId(p), out var s) ? s.Elo : null, InTeam(p), HudTierOf(ArenaId(p)))).ToList();
@@ -219,6 +237,17 @@ public sealed partial class CS2HUNPlugin
                     key => HudIds.WeaponIcon(ArenaRounds.FirstOrDefault(r => ArenaWeapons.PrefKey(r) == key) is { } round ? ArenaWeapons.PrefWeapon(round) : key),
                     key => _weaponPrefs.Enabled(id, key), paused, menu.Refused);
         }
+    }
+
+    // A menüben most választott, különben ami a WeaponPaints szerint rajta van; null: a gyári.
+    private string? LookOf(CCSPlayerController player, string what, Func<string?> worn) =>
+        _hudLooks.TryGetValue((ArenaId(player), what), out var chosen) ? (chosen.Length > 0 ? chosen : null) : worn();
+
+    private (int Defindex, int Paint)? GloveNow(CCSPlayerController player)
+    {
+        var glove = LookOf(player, "kesztyű", () => (WeaponPaintsBridge.WantedGlove(player.Slot, CsTeam.Terrorist)
+            ?? WeaponPaintsBridge.WantedGlove(player.Slot, CsTeam.CounterTerrorist)) is { } worn ? $"{worn.Def}:{worn.Paint}" : null)?.Split(':');
+        return glove is [var def, var paint] ? (int.Parse(def), int.Parse(paint)) : null;
     }
 
     private HudMe? HudMeOf(ulong id) => _stats.TryGetValue(id, out var stats) ? new HudMe(stats.Elo, HudTierOf(id), stats.Rank) : null;
@@ -269,13 +298,12 @@ public sealed partial class CS2HUNPlugin
                 if (!InTeam(player)) ChoosePlay(player, "a menüben");
                 else if (!WatchAfterThisDuel(player)) ChooseWatch(player, "a menüben");
                 return;
-            case HudAction.Run run:
-                // A másik plugin menüje a képernyő közepére rajzol: előbb ez bezárul.
+            case HudAction.Open { Page: HudPage.Knives or HudPage.Gloves or HudPage.Agents } looks when !HasLooks(looks.Page):
+                // A tárgylista most nem olvasható: a WeaponPaints saját menüje a képernyő közepére rajzol, előbb ez bezárul.
                 CloseHudMenu(player);
-                UsedFeature(player, "ws");
                 Server.NextFrame(() => ArenaSafely(() =>
                 {
-                    if (player.IsValid) player.ExecuteClientCommandFromServer(run.Command);
+                    if (player.IsValid) OpenOldLooks(player, looks.Page);
                 }));
                 return;
             case HudAction.Open { Page: HudPage.Report }:
@@ -299,7 +327,7 @@ public sealed partial class CS2HUNPlugin
                 GoToPage(menu, HudPage.SkinList, weapon.Defindex);
                 break;
             case HudAction.Turn turn:
-                menu.PageIndex += turn.By;
+                menu.PageIndex = Math.Max(0, menu.PageIndex + turn.By);
                 break;
             case HudAction.Toggle toggle:
                 menu.Refused = !SetGuns(player.SteamID, new[] { toggle.Key }, on: !_weaponPrefs.Enabled(player.SteamID, toggle.Key));
@@ -311,6 +339,23 @@ public sealed partial class CS2HUNPlugin
                 break;
             case HudAction.PickSkin skin:
                 if (ChooseSkin(player, skin.Defindex, skin.Paint, skin.Label, quiet: true)) _hudSkins[(id, skin.Defindex)] = skin.Paint;
+                break;
+            case HudAction.PickKnife knife:
+                if (!ChooseKnife(player, knife.Weapon)) break;
+                _hudLooks[(id, "kés")] = knife.Defindex == 0 ? "" : knife.Weapon;
+                if (knife.Defindex != 0) GoToPage(menu, HudPage.SkinList, knife.Defindex);
+                break;
+            case HudAction.GloveSkins gloves:
+                GoToPage(menu, HudPage.GloveList, gloves.Defindex);
+                break;
+            case HudAction.PickGlove glove:
+                if (ChooseGlove(player, glove.Defindex, glove.Paint)) _hudLooks[(id, "kesztyű")] = glove.Defindex == 0 ? "" : $"{glove.Defindex}:{glove.Paint}";
+                break;
+            case HudAction.AgentSide side:
+                GoToPage(menu, HudPage.Agents, side.Team);
+                break;
+            case HudAction.PickAgent agent:
+                if (ChooseAgent(player, agent.Team, agent.Model)) _hudLooks[(id, $"ügynök {agent.Team}")] = agent.Model ?? "";
                 break;
             case HudAction.Challenge challenge:
                 if (ArenaPlayer(challenge.Player) is { IsValid: true, IsBot: false } target && MayChallenge(player)) Challenge(player, target, NowMs);

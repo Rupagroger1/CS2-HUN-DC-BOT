@@ -40,7 +40,7 @@ a változást kell elküldeni. A pályaszavazás nálunk már ilyen. Az új pane
 | Párbajkihívás | Hiányzik, csak chat-sor. | Ki hívott ki. | Aki lő, nem olvas chatet: a kihívás lejár. | – | – | **Új panel** (rövid üzenet) |
 | Főmenü | Hiányzik. | Húsznál több parancs van, menü nélkül. | – | – | Aki nem ismeri a parancsokat, nem találja meg a funkciókat. | **Új**: `!menu` |
 | Győzelmi sorozat | Külön panel nem kell. | A mérföldkő a chatben és hanggal szól. | – | – | – | **Nincs külön panel**: a győzelem csempéjén („3 sorban”) és az ellenfél kártyáján látszik |
-| WeaponPaints (`!knife`, `!gloves`, `!agents`) és az admin menüje | Igen. | Más készítők pluginjai. | Saját menüjük. | – | – | **Marad**; a Skinek oldalról egy kattintás |
+| WeaponPaints (`!knife`, `!gloves`, `!agents`) és az admin menüje | Igen. | Más készítők pluginjai. | Saját menüjük. | – | – | 2026-12-24-ig maradt; azóta a kés, a kesztyű és az ügynök is a **Skinek oldal** része (az admin menüje marad) |
 
 ## 3. A közös elvek
 
@@ -64,17 +64,24 @@ a változást kell elküldeni. A pályaszavazás nálunk már ilyen. Az új pane
 | Kártya: párbaj | minden párbaj elején | fegyver ikonja és neve · az ellenfél rangjelvénye · neve · ELO vagy „új játékos” · „6 győzelem sorban”, ha van · egymás elleni mérleg |
 | Kártya: győzelem, vereség, döntetlen | a párbaj végétől a következő kártyáig | ki ellen · friss mérleg · „3 sorban” |
 | ELO-csík a kártya alatt | amikor a pont megjön | +12,4 · 880 ELO · bónusz · mennyi van a következő rangig |
-| Kártya: ellenfélkeresés | amíg vár | saját rang, ELO, helyezés; 10 mp után az ok |
+| Belépési választó | belépés után, amíg nem dönt | két nagy gomb: Játék indítása (rögtön kap-e ellenfelet, vagy hányan várnak) · Nézőként csatlakozás (hány párbaj megy) |
+| Kártya: ellenfélkeresés | amíg vár | saját rang, ELO, helyezés; 10 mp után az ok; ha minden aréna foglalt: hányadik a sorban, és hányan várnak |
 | Kártya: szünet | amíg tart | hogyan folytassa |
+| Kártya: néző | 7 mp-ig, amikor nézőnek megy | hogyan álljon be játszani |
 | Ranglépés | 4 mp | az új jelvény, a rang neve, ELO |
 | Rövid üzenet a jobb szélen | kihívás érkezésekor | ki hívott ki, hogyan válaszolhat |
 | Üdvözlő bal oldalt | egyszer, az első belépéskor | három mondat a szerverről |
 | Pálya végi mérleg | a szavazás alatt (legalább 3 párbaj után) | győzelem, vereség, ELO, legjobb sorozat |
 | Pályaszavazás a jobb szélen | a pálya végén és `!rtv` után | sorok számmal, szavazatsáv és szavazatszám, hátralévő idő, a végén a nyertes |
-| Menü | `!menu` (és `!guns`, `!ws`) | Fegyverek · Skinek · Párbaj · Statisztika · Segítség · Szünet |
+| Menü | `!menu` (és `!guns`, `!ws`, `!skins`, `!knife`, `!gloves`, `!agents`) | Fegyverek · Skinek (kés, kesztyű, ügynök is) · Párbaj · Statisztika · Segítség · Néző / Játék |
 
 **A menü és a párbaj.** Aki a menüt nézi, az nem tud mozogni, ezért nem kap közben ellenfelet, és ez nem számít tétlenségnek.
 Párbaj közben kérve a menü a párbaj végén nyílik ki. 90 másodperc kattintás nélkül bezárul.
+
+**A belépési választó** a párbaj kártyájának nagy testvére: a vágás két oldala a két lehetőség, középen a logó. Az állapotból
+következik (`HudEntryPanel.cs`): addig van kint, amíg a játékos nem döntött; a pályaszavazás idejére félreáll. Amíg a szerver
+Workshop-csomagja régebbi (nincs benne az `entry` panel rajza), ugyanez a két gomb a menü helyén jelenik meg, így a funkció a
+csomag feltöltése nélkül is működik. Hogy mi következik a döntésből: `docs/1v1-szerver.md`, „Belépés: játék vagy nézés”.
 
 ## 5. A kinézet
 
@@ -123,6 +130,7 @@ a pályaszavazás panelje és a TAB), a tartalmat a plugin küldi:
 | `scripts/hud/build-vote.js` → `…/cs2hun_vote.xml`, `cs2hun_vote.css` | a pályaszavazás |
 | `game-server/plugin/CS2HUN/Hud/HudIds.cs` | az elemek nevei, ikonok, és mely fájloknak kell a csomagban lenniük |
 | `HudVote.cs` | a pályaszavazás élő része |
+| `HudEntryView.cs`, `HudEntryPanel.cs` | a belépési választó tartalma, és hogy mikor van kint |
 | `HudViews.cs`, `HudMenu.cs` | a panelek és a menü oldalainak tartalma |
 | `HudState.cs` | mi van kint kinél: csak a változás megy ki |
 | `HudGame.cs` | melyik esemény mit mutat, és meddig |

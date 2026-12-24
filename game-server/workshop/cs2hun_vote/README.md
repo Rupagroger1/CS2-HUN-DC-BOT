@@ -7,7 +7,8 @@ kell tenniük, és feliratkozniuk sem kell.
 Ugyanebben a csomagban van a szerver logója is (a hatszög-jelvény), a T és a CT csapatlogójaként (lent:
 „Csapatlogó”), és a pályák falán világító neon CS2HUN.HU tábla (lent: „Neon tábla”).
 
-2026-12-23 óta a játék középső paneljei is ebben vannak (párbaj, eredmény, ranglépés, kattintható menü; `cs2hun_hud`): a
+2026-12-23 óta a játék középső paneljei is ebben vannak (párbaj, eredmény, ranglépés, belépési választó, kattintható menü;
+`cs2hun_hud`): a
 tartalmukat a saját plugin küldi, leírás: `docs/kozepso-panelek.md`. Az elrendezésük készített fájl
 (`node scripts/hud/build-layout.js`), kézzel nem írjuk. Amíg a feltöltött csomagban nincsenek benne, a szerveren a régi középső
 doboz megy.
@@ -28,7 +29,7 @@ cs2hun_vote/
   panorama/styles/custom_game/cs2hun_hud.css    a kinézetük
   panorama/layout/custom_game/cs2hun_tab.xml    a játékoslista (TAB) felépítése
   panorama/styles/custom_game/cs2hun_tab.css    a kinézete
-  panorama/images/custom_game/cs2hun/*.svg      a 18 rang jelvénye, a lapok, jelek és ikonok (101 rajz)
+  panorama/images/custom_game/cs2hun/*.svg      a 18 rang jelvénye, a lapok, jelek és ikonok (109 rajz)
   panorama/images/tournaments/teams/cs2hun.svg  a csapatlogó (a hatszög-jelvény)
   materials/cs2hun/neon_sign.vmat               a neon tábla anyaga (saját fényű, nem átlátszó)
   materials/cs2hun/neon_sign.png                a neon tábla képe (scripts/render-neon-sign.js rajzolja)

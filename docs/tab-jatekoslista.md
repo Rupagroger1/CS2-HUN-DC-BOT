@@ -30,7 +30,8 @@ játszik, és melyik arénában vagy te. Ilyen listát csak egy arénaszerver tu
 - **A saját arénád** fehér kerettel és fehér hatszöggel jelölve: nem kell keresni magad.
 - **Párbaj végén** 2,5 mp-ig a győztes lapja zöld, a vesztesé halvány, utána jön az új ellenfél. Aki az arénában marad, az az
   oldalán marad, ezért a lista nem ugrál.
-- **Alul** azok, akik épp várnak, és halványan, szünet jellel, akik szünetelnek vagy csak néznek.
+- **Alul** azok, akik épp várnak, és halványan, akik szünetelnek (két sáv) vagy csak néznek (szem; a régebbi Workshop-csomagban
+  ennél is két sáv látszik).
 - **Szabad arénák**: legalább négy sor mindig látszik, az üresek keretként. Kevés játékosnál sem üres a tábla.
 
 ### A 18 rang jelvénye

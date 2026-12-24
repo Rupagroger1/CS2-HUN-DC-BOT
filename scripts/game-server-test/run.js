@@ -883,6 +883,8 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
       `${stamp(3)} [INFO] plugin:CS2HUN CS2HUN: a pálya első köre elindult (am_kamu, 1 indítás után, GameStartTime 3,2).`,
       `${stamp(3)} [INFO] plugin:CS2HUN CS2HUN: új középső panelek: létrejött a pályán (am_kamu, a kör kezdete után), 2 játékosnak elküldve.`,
       `${stamp(3)} [INFO] plugin:CS2HUN CS2HUN: játékoslista: létrejött a pályán (am_kamu, a kör kezdete után), 2 játékosnak elküldve.`,
+      `${stamp(3)} [INFO] plugin:CS2HUN CS2HUN: belépés: Kamu néző Béla választott: játszik (panel, 4.2 mp a belépése után).`,
+      `${stamp(3)} [INFO] plugin:CS2HUN CS2HUN: belépés: most 1 játszik, 0 néző, 1 még választ.`,
       `${stamp(3)} [INFO] plugin:CS2HUN CS2HUN: új felület: 2 játékosból 2 kapja a paneleket, 2 a TAB-ot; eddig 1 játékos gépén bizonyított (kattintott a menüben).`,
       // A dupla fegyverelővétel próbája (RoundTest.cs): külön részben, a legutóbbi állással.
       `${stamp(3)} [INFO] plugin:CS2HUN CS2HUN: próba: állás: A: 0 dupla / 5 kiosztás`,
@@ -931,6 +933,9 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
       && !/Fegyverkiosztás|Dupla előhúzás|Óra-késés/.test(out), out.slice(-2500));
     check('napló: a saját felület (első kör, panelek, TAB, hány játékos kapja) külön részben',
       /--- Új felület: panelek és TAB \(a mai napló\)\n {2}\| .*a pálya első köre elindult.*\n {2}\| .*új középső panelek: létrejött.*\n {2}\| .*játékoslista: létrejött.*\n {2}\| .*új felület: 2 játékosból 2 kapja a paneleket, 2 a TAB-ot/.test(out), out.slice(-2500));
+    check('napló: a belépési választó külön részben, a játékosok neve nélkül',
+      /--- Belépés: játék vagy nézés \(a mai napló\)\n {2}\| .*belépés: \(játékos\) választott: játszik \(panel, 4\.2 mp.*\n {2}\| .*belépés: most 1 játszik, 0 néző, 1 még választ\./.test(out)
+      && !out.includes('Béla'), out.slice(-2500));
     const probe = out.slice(out.indexOf('--- Dupla fegyverelővétel'));
     check('napló: a dupla fegyverelővétel próbája külön részben, a legutóbbi állással, a hosszú mérés-sor is végig',
       /^--- Dupla fegyverelővétel: próba \(a mai napló\)\n {2}Állás: A: 1 dupla \/ 6 kiosztás\n {2}\| .*11\. kiosztás: M, .*\n {2}\| .*DUPLA a 11\. kiosztásnál: M.*\n {2}\| .*mérés 11 \(M, játék lépése\): .*\| mérés-vége\n/.test(probe)
@@ -1289,10 +1294,11 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     check('skinek: a beállítás (adatbázis) már a kicsomagolás előtt fent van (a CounterStrikeSharp azonnal betölti a plugint)',
       parseCssJson(panel.wpConfigAtExtract ?? '{}').DatabaseHost === 'db.kamu.hu', String(panel.wpConfigAtExtract).slice(0, 200));
     const wp = parseCssJson(panel.files.get(WP_CONFIG)?.content ?? '{}');
-    check('skinek: a játékszerver adatbázisa, magyar skin-nevek, a weboldal, !skins = a teljes menü (a !ws a CS2HUN-é), nincs !kill',
+    check('skinek: a játékszerver adatbázisa, magyar skin-nevek, a weboldal, a skinek parancsai a CS2HUN-é (a WeaponPaints menüi wp-előtaggal), nincs !kill',
       wp.DatabaseHost === 'db.kamu.hu' && wp.DatabasePort === 3306 && wp.DatabaseName === 's7_arena' && wp.DatabaseUser === 'u7_kamu'
       && wp.DatabasePassword === DB_PASSWORD && wp.SkinsLanguage === 'hu' && wp.Website === 'cs2hun.hu/skins' && wp.ConfigVersion === 10
-      && JSON.stringify(wp.Additional?.CommandSkinSelection) === JSON.stringify(['skins']) && wp.Additional.CommandKillEnabled === false,
+      && ['SkinSelection', 'Knife', 'Glove', 'Agent'].map((key) => wp.Additional?.[`Command${key}`]?.join()).join() === 'wpskins,wpknife,wpgloves,wpagents'
+      && wp.Additional.CommandKillEnabled === false,
       JSON.stringify({ ...wp, DatabasePassword: '…' }));
     const core = JSON.parse(panel.files.get(CORE_JSON).content);
     check('skinek: a CounterStrikeSharp FollowCS2ServerGuidelines kikapcsolva, a többi beállítás marad', core.FollowCS2ServerGuidelines === false

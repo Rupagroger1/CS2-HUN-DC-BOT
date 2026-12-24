@@ -1092,18 +1092,39 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
         - 10 mp-cel a szünet előtt „Itt vagy?”, minden párbajban egyszer.
         A `console` művelet azt is kiírja, hány AFK-jelzés és figyelmeztetés után **nem** lett szünet: ha sok, az érzékelés
         megint téved.
-      - **`!afk`** (szünet): nézőnek tesz (a párbajnak vége, az ellenfél újat kap), újra beírva visszakerül a várakozók
-        közé. A K4-Arenas `!challenge`, `!duel` és `!queue` parancsa ebben az üzemmódban egy sorban elmondja, mi van
+      - **Belépés: játék vagy nézés** (a tulajdonos kérése, 2026-12-24: „ne kerüljön automatikusan azonnal játékba …
+        mindenki maga dönthesse el, mikor szeretne játszani, és mikor szeretne csak nézőként jelen lenni”;
+        `Arena/EntryDesk.cs` a szabályok, `Arena/EntryFlow.cs` a játékban, `Hud/HudEntryView.cs` a felület):
+        - Aki belép, néző, és egy másodperc múlva megjelenik a választó: **Játék indítása** vagy **Nézőként
+          csatlakozás**. Alattuk élő sor: rögtön kap-e ellenfelet vagy hányan várnak, és hány párbaj megy. Amíg nem
+          választ, semmi nem teszi be a játékba; a chat kétszer szól neki (15 és 60 mp után).
+        - Ugyanezt teszi a `!play` (`!jatek`), a `!spec` (`!nezo`), a CS2 saját csapatválasztója (M: bármelyik csapat =
+          játék) és a `!menu` „Néző” / „Játék” füle. Bármikor át lehet váltani; **párbaj közben kérve a párbaj még
+          lemegy**, és csak utána lesz néző (`!play`: mégis marad).
+        - **A néző nem kerülhet a párosításba:** a sorba csak az áll be, aki a „játszik” állapotban van (`JoinArena`,
+          `Requeue`), és ha bármi más (admin, plugin, a játék) csapatba tenné, visszakerül nézőnek (`KeepOut`).
+        - **A sor:** ha minden aréna foglalt, a várakozó kártyáján látszik, hányadik, és hányan várnak. A felszabaduló
+          arénába a legrégebben várakozó kerül, a hozzá legjobban illő ellenféllel. Minden 5 mp várakozás növeli az
+          elsőbbségét (`Matchmaker.LeftOutWeight`): próbával mérve (2 aréna, 9 ember, köztük egy sokkal erősebb) a
+          leghosszabb várakozás 78 mp-ről 21 mp-re csökkent.
+        - **Pályaváltáskor a döntés megmarad** (10 percig, a lassan töltőnek is); aki kilép és visszajön, újra választ.
+          Akit a tétlenség tett szünetre, az továbbra is játékos: egy gombnyomásra visszajön.
+        - A beállítás: `AskOnJoin` (alapból igen; nemmel mindenki rögtön játszik, mint 2026-12-24 előtt). A naplóban
+          „belépés:” sorok: ki mit választott, és percenként, ha változott, hányan választanak, játszanak és néznek.
+        - Próba: `dotnet run --project scripts/arena-core-test -- --entry` (kamu szerver a valódi szabályokkal és
+          párosítóval: belépés, váltás párbaj közben, admin, tétlenség, pályaváltás, kilépés, sor, és 8 × 1500 véletlen
+          esemény 24 játékossal).
+      - **`!afk`** (szünet): azonnal nézőnek tesz (a párbajnak vége, az ellenfél újat kap), újra beírva visszakerül a
+        várakozók közé. A K4-Arenas `!challenge`, `!duel` és `!queue` parancsa ebben az üzemmódban egy sorban elmondja, mi van
         helyette (az ellenfelet a párosító adja, várólista helyett azonnal jön az új ellenfél); a `!guns` és a `!rounds`
         a fegyverválasztó (fent). A `!parancsok` (`!help`) az itteni parancsokat sorolja (`!guns`, `!ws`, kés/kesztyű,
-        `!afk`, `!elo`, `!top`, `rtv`, `!dc`).
+        `!play`, `!spec`, `!afk`, `!elo`, `!top`, `rtv`, `!dc`).
       - **Néző és csapat nélküli játékos** (`ArenaRules.cs`; 2026-11-08, a tulajdonos: „ha használom a !hide-ot … egy kis
         idő után mégis visszadob”): a SimpleAdmin `!hide`-ja (css_hide) megöli az admint, nézőnek, majd csapat nélkülire
         teszi. A párbaj vége után a rendszer korábban mindkét felet visszatette a várakozók közé, a csapat nélkülit T-be
-        rakva. Most csapatot csak az új belépő kap (ha a belépés utáni 2 mp-ben nem ment nézőnek), és az, aki maga kér
-        (csapatválasztó, `!afk`). Aki nézőnek vagy csapat nélkülire vált, kikerül a párosításból (a várakozók közül, a
-        párbajából, a megtartott arénájából). A `!hide` vége (újra `!hide`) nézőnek tesz: onnan a csapatválasztóval vagy
-        `!afk`-val lehet visszajönni.
+        rakva. Csapatot csak az kap, aki maga kéri (2026-12-24 óta az új belépő is: lásd „Belépés: játék vagy nézés”). Aki nézőnek vagy csapat nélkülire vált, kikerül a párosításból (a várakozók közül, a
+        párbajából, a megtartott arénájából), és a pályaváltás sem teszi vissza. A `!hide` vége (újra `!hide`) nézőnek
+        tesz: onnan a csapatválasztóval vagy `!play`-jel lehet visszajönni.
       - **„Láthatatlan” játékos** (a tulajdonos jelezte, 2026-11-08): párbaj közben a plugin negyedmásodpercenként
         ellenőrzi a párbajozók testét. Ha más csapatban maradt, mint a játékos, átlátszó, vagy nem normál módon rajzolódik,
         kijavítja, és percenként legfeljebb egyszer a naplóba írja („aréna: … nem látszott volna (…); javítva”).
@@ -1206,10 +1227,17 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
   - **skinek (WeaponPaints)**: a tulajdonos döntése (2026-10-28). **A Valve szabályaival ütközik** (a szerver nem adhat
     olyan tárgyat, ami nincs meg a játékosnak). A szerverbérlők szerint a Valve ezért a szerver tulajdonosát korlátozhatja:
     nem kérhet új GSLT-t, tiltják a telefonszámát, rövidebb játéktiltást kaphat. A tulajdonos ezt a kockázatot vállalta.
-    - Parancsok: `!ws` / `!skin` (a kézben lévő fegyver skinjei, a CS2HUN-é; az alap késnél azt írja, hogy előbb a
-      `!knife`; a választás után egyetlen csere és egy „Skin frissítve.” sor: a plugin előbb a WeaponPaints memóriájába
+    - **`!ws`, `!skins`, `!knife`, `!gloves`, `!agents` az új kattintható menüben nyílnak** (a tulajdonos kérése, 2026-12-24:
+      „A kés skin kiválasztásánál még a régi menü jön vissza”; `SkinMenu.cs`, `Hud/HudMenu.cs`): kés, utána a skinje;
+      kesztyűtípus, utána a skinje; ügynök, oldalanként külön. A választás ugyanazon az úton kerül az adatbázisba, mint a
+      weboldalé (`WriteLoadout`), mindkét oldalra. A lista a WeaponPaints saját tárgylistáiból jön (`skins_hu.json`,
+      `gloves_hu.json`, `agents_hu.json`). A WeaponPaints WASD-menüi tartaléknak maradtak wp-előtaggal (`!wpknife`,
+      `!wpgloves`, `!wpagents`, `!wpskins`): a telepítő így írja a beállításába, és a CS2HUN ezeket nyitja meg annál,
+      akinél az új menü nem megy.
+    - Parancsok: `!ws` / `!skin` (a kézben lévő fegyver skinjei, a CS2HUN-é; az alap késnél a kések listája
+      nyílik; a választás után egyetlen csere és egy „Skin frissítve.” sor: a plugin előbb a WeaponPaints memóriájába
       tölti az új skint, és csak utána kér `wp_refresh`-t – 2026-12-04-ig kettőt kért, mert a WeaponPaints az első kérésre
-      még a régi adattal adja újra a fegyvert; `WeaponPaintsBridge.cs`), `!skins` (a WeaponPaints teljes menüje), `!knife`, `!gloves`, `!agents`, `!music`, `!pins`, `!stattrak`; `!wp` újratölti
+      még a régi adattal adja újra a fegyvert; `WeaponPaintsBridge.cs`), `!music`, `!pins`, `!stattrak`; `!wp` újratölti
       a választást; `!wsinfo` a tudnivalókat és a weboldalt (`cs2hun.hu/skins`) írja ki. A `!kill` ki van kapcsolva (az
       arénában a saját halál a másiknak adná a kört).
     - A weboldalon (`cs2hun.hu/skins`, Steam-belépéssel) is választható; a szerverre a saját plugin viszi át (fent).
@@ -1231,7 +1259,7 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
       - Az egyetlen forrás: `game-server/configs/menu_controls.json` (CounterStrikeSharp `PlayerButtons` nevek, a
         fagyasztás és a szavazás hossza). A szerveren három menükönyvtár rajzol, az `install-addons` mindhármat ehhez
         igazítja, és piros, ha valamelyik eltér:
-        - MenuManagerCore (`!knife`, `!gloves`, `!agents`, `!skins`, a CS2HUN `!ws` és `!guns`, az admin menü): a
+        - MenuManagerCore (a WeaponPaints és a CS2HUN tartalék menüi – `!wpknife`, `!wpgloves` … –, az admin menü): a
           `configs/plugins/MenuManagerCore/MenuManagerCore.json` `ButtonsConfig`-ja (gyárilag a vissza a Ctrl volt),
           `MoveWhileOpenMenu: false`; a szerveren átírt egyéb beállítás marad. A WeaponPaints és a SimpleAdmin
           `MenuType`-ja `dynamic`, a CS2HUN a `NewMenuForcetype(…, ButtonMenu)`-t kéri: így a `!menus`-szal választott
