@@ -1154,7 +1154,7 @@ write_addon_configs() {
   # pályát mutatja (MapsToShow = a lista mérete, gyárilag 6). A sorrend a gyűjteményé: a szavazó véletlenszerűen keverne,
   # a CS2HUN menüőre rendezi vissza (MenuGuard.cs).
   # A menük (menu_controls.json): a szavazó menü típusa mindenhol a WASD-menü (a CS2MenuManager config.toml-ja szerint),
-  # és mivel a menü alatt a játékos áll, a szavazás legfeljebb MapVoteSeconds ideig tart (gyárilag 60, illetve 150 mp).
+  # és mivel a menü alatt a játékos áll, a szavazás legfeljebb MapVoteSeconds ideig tart (15 mp, a tulajdonos kérése, 2026-12-24; gyárilag 60, illetve 150 mp).
   local map_count
   map_count="$(grep -vc '^//' "$maplist" || true)"
   (( map_count > 0 )) || map_count=6

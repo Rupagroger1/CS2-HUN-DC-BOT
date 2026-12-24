@@ -253,7 +253,7 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
     `!timeleft`, `!maps`, és a pálya végi szavazás. 2026-12-04 óta (a tulajdonos: „egy pálya max. 15 percig tartson, és
     a végén minden felhasználó válasszon a pályák közül, mintha csak egy rtv lett volna; a mostani pályát is vissza
     lehessen választani”) a 15. perc **végén** indul (`ForceMapChange: false`; korábban 3 perccel előtte, játék közben),
-    mindenkinek, 30 mp-ig: az összes többi pálya és a **„Maradjon ez a pálya (+15 perc)”** (akárhányszor,
+    mindenkinek, 15 mp-ig (2026-12-24-ig 30): az összes többi pálya és a **„Maradjon ez a pálya (+15 perc)”** (akárhányszor,
     `MaxMapExtensions: 0`). Közben a saját aréna áll: a párbajok döntetlenül (ELO nélkül) véget érnek, új nem indul, és
     a chat szól, hogy szavazzanak. Ha a „Maradjon” nyer, az aréna megy tovább; különben a RockTheVote a szavazás végén
     pályát vált. **Ha a RockTheVote nem indítja el a szavazást** (2026-12-14, a tulajdonos: „nem sikerült pályát választaniuk a játékosoknak”: a napló szerint napokon át órákig ugyanaz a pálya ment, pl. 12-14-én 10:57 és 18:54 között 30-szor az am_winterbound, a RockTheVote egyszer sem indított szavazást, a plugin 60 mp után lezárta a kört, és a CS2 ugyanazt a pályát töltötte be újra; frissen indított szerveren még ment, később beragadt), a pálya idejének lejárta után 5 mp-cel (`Arena.MapVoteStartSeconds`) a plugin indítja el, a RockTheVote saját `StartVote`-jával (`Arena/MapVotePause.cs`, `KickMapVote`), és a naplóba írja a RockTheVote állapotát (`CS2HUN: a pálya ideje lejárt, de a RockTheVote nem indított szavazást: …`: EofVoteHappening, MapChangeScheduled, bemelegítés, GameStartTime, játszott idő). **Az ok** (a napló, 2026-12-15, 12:16-tól minden pálya végén): a CS2 `GameStartTime`-ja 0, minden állapotjelző hamis, bemelegítés nincs. A RockTheVote a játszott időt a `GameStartTime`-ból számolja, és ha az 0, a játszott idő nála 0, a pálya ideje sosem jár le, ezért a saját időzítője sosem indít (`TimeLimitManager.TimePlayed`). A CS2HUN ilyenkor a pálya indulásától méri az időt, így ő tudja, hogy lejárt. Frissen indított szerveren a `GameStartTime` még be van állítva, ezért ment akkor rendben. **Miért 0** (2026-12-24, a szerver kódjából): a pályán egyetlen kör sem indult el, mert a plugin `KeepMatchStarted` része a pálya elejétől jelezte, hogy a meccs már elindult. Azóta a plugin a pálya elején elindítja a kört (`Arena/MatchStart.cs`; a naplóban: „a pálya első köre elindult”), így a RockTheVote időzítője is megy. A plugin indítása azóta minden pálya végén működik (12-15., 08:22–15:55: 30 pályaindulás, ugyanaz a pálya egymás után egyszer sem; a másik pályára váltó utolsó lépésre nem volt szükség). Ha 60 mp alatt sem jön pályaváltás (`Arena.MapVoteWaitSeconds`), a plugin **egy másik pályára vált** a szavazás listájából (bot nélküli pályára nem; `SwitchToRotationMap`, a chat szól); korábban csak lezárta a kört, és ugyanaz a pálya jött. Ha nincs hová váltani, vagy a váltás 30 mp alatt sem történik meg, lezárja a kört, mint eddig. A naplóban: a `console` művelet „Pályaszavazás és pályaváltás” része (a pályaindulások sorban és a szavazás sorai). A `!rtv` a pálya
@@ -263,7 +263,7 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
     döntetlenül, ELO nélkül véget érnek), és **aki már szavazott, nem mozoghat** (körülnézni tud), amíg el nem dől, hol
     megy tovább a játék: új pálya nyert → a pályaváltásig; a „Maradjon” nyert → mindenki újra mozoghat, az aréna indul
     (`Arena/MapVotePause.cs`, `MapVoteState.cs`: a RockTheVote 2.4.0 belső neveivel, reflexióval; ha nem olvasható,
-    csak a 15. perc végén áll meg az aréna, fagyasztás nélkül). Ha mindenki szavazott, a szavazás a 30 mp előtt véget ér
+    csak a 15. perc végén áll meg az aréna, fagyasztás nélkül). Ha mindenki szavazott, a szavazás a 15 mp előtt véget ér
     (a RockTheVote így működik). A szavazás vége után a RockTheVote 3 mp-cel vált (ennyi idő alatt mindenki látja, melyik
     pálya nyert); az `!rtv` után eddig ez elé jött még 5 mp (`Rtv.MapChangeDelay`), most 0. Ha 30 mp alatt sem jön a
     váltás (`Arena.MapChangeWaitSeconds`), a fagyasztás feloldódik, és az aréna megy tovább. A pályalistát a Workshop-gyűjteményből írja (`név:azonosító`), így egy új pálya után
@@ -1239,7 +1239,7 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
         - CS2MenuManager (a pályaszavazás: `!rtv`, `!nominate`, a pálya végi szavazás): a repó
           `game-server/configs/CS2MenuManager/config.toml`-ja kerül a `shared/CS2MenuManager/config.toml` helyére
           (gyárilag a kilépés a Tab volt, és a játékos mozoghatott); a lábléc és a kijelölés színe olyan, mint a többi
-          menüé. A szavazó minden menüje WASD-menü, a szavazás 30 mp (gyárilag 60, a pálya végén 150), mert addig áll a
+          menüé. A szavazó minden menüje WASD-menü, a szavazás 15 mp (gyárilag 60, a pálya végén 150), mert addig áll a
           játékos; az R-rel bármikor kiléphet.
         - KitsuneMenu (a K4-Arenas menüje, ha a K4 aréna fut): `game-server/configs/KitsuneMenu` (lásd lent).
       - **Két menü egyszerre:** ha a játékosnak nyitva van egy menüje (pl. `!knife`), és megnyílik a pályaszavazás, a
