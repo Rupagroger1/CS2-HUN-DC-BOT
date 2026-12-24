@@ -14,8 +14,8 @@ tartalmukat a saját plugin küldi, leírás: `docs/kozepso-panelek.md`. Az elre
 doboz megy.
 
 A saját rangjelvények és rajzok is itt vannak (`panorama/images/custom_game/cs2hun`, `node scripts/hud/build-images.js`). A
-2026-12-23-i változatban volt egy saját játékoslista (TAB, `cs2hun_tab`) is: 2026-12-24 óta a gyári TAB megy, a táblát a csomag
-következő feltöltése már nem tartalmazza (addig benne marad, de a plugin nem használja).
+2026-12-23-i változatban volt egy saját játékoslista (TAB, `cs2hun_tab`) is: 2026-12-24 óta a gyári TAB megy, és a csomagban
+sincs benne.
 
 A pályaszavazó fájljai a RockTheVote (M-archand/RockTheVote-CSS, 2.4.0) panorámás menüjén alapulnak, mert a szerver ugyanazt a
 RockTheVote-ot használja, és a panel elemeinek nevét ő adja. A 3. változattól (2026-12-23) csak a nevek az övéi: a felépítés
@@ -141,6 +141,7 @@ viszont mindenkinek le kell töltenie, belépéskor, magától.
    maradjon fent. A szerveren a régi csomag fájljai is ott maradnak; a plugin csak a bekapcsoltat nézi (`mm_extra_addons`).
 
 - 2026-12-24: `3862295620`, ugyanazzal a 111 fájllal, mint az addigi `3853404089` (bájtra összevetve).
+- 2026-12-24: `3862456194`: az új menü az adminpanellel, a belépési választó; a saját TAB-tábla kikerült (98 fájl).
 
 A meglévő tétel gombjai a Workshop Managerben (kijelölés után): az **Edit** csak a nevet, a leírást és a képet módosítja, a
 **Re-Upload** a fájlokat cseréli (ott van a **Contents** is). Mindkét ablak a leírásnak csak az elejét tölti vissza, és a
