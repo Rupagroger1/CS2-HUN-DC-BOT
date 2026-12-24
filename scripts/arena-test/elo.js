@@ -1774,6 +1774,34 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
         choices.length === 1 && choices[0].value === ID.anna && choices[0].name.includes('kaposgepesz033') && choices[0].name.includes('játékban: Anna'),
         JSON.stringify(choices));
       check('játékosnullázás: üres kereséssel mindenki, ELO szerint', (await arenaTools.autocomplete(fake6())).length === 3);
+      {
+        // „Beállítások betöltése sikertelen” (2026-12-25): lassú vagy hibás adatbázis, és a vágásnál kettészelt díszes betű.
+        const withPlayers = (list) => { const f = fake6(); f.client = { ...f.client, arenaRatings: list }; return arenaTools.autocomplete(f); };
+        const row = (name, n, elo = 1000) => ({ position: n, steamId64: `7656119800000000${n}`, name, elo, wins: 100, losses: 100, discordId: null });
+        const labels = [];
+        for (let pad = 0; pad < 4; pad += 1) labels.push(...await withPlayers({ listPlayersForAdmin: async () => [row(`${'x'.repeat(pad)}${'𝕱'.repeat(60)}`, 1)] }));
+        check('játékoskereső: díszes betűs hosszú név is érvényes, legfeljebb 100 karakter', labels.length === 4 && labels.every((c) => c.name.isWellFormed() && c.name.length <= 100), JSON.stringify(labels));
+        const twice = await withPlayers({ listPlayersForAdmin: async () => [row('Kati', 1), row('Kati', 1), row('Laci', 2)] });
+        check('játékoskereső: két Discord-fiókhoz kötött Steam-fiók csak egyszer szerepel', twice.length === 2, JSON.stringify(twice));
+        let mode = 'ok';
+        const flaky = { listPlayersForAdmin: () => (mode === 'ok' ? Promise.resolve([row('Kati', 1)]) : mode === 'hiba' ? Promise.reject(new Error('próba: nincs adatbázis')) : new Promise(() => {})) };
+        const warn = console.warn;
+        console.warn = () => {};
+        try {
+          await withPlayers(flaky);
+          mode = 'hiba';
+          check('játékoskereső: adatbázishibánál a legutóbbi lista', (await withPlayers(flaky)).length === 1);
+          mode = 'lassu';
+          const waiting = withPlayers(flaky);
+          await env.advance(1_600);
+          check('játékoskereső: lassú adatbázisnál időben a legutóbbi lista', (await waiting).length === 1);
+          const first = withPlayers({ listPlayersForAdmin: () => new Promise(() => {}) });
+          await env.advance(2_400);
+          check('játékoskereső: korábbi lista nélkül is válaszol a 3 másodperces határ előtt', (await first).length === 0);
+        } finally {
+          console.warn = warn;
+        }
+      }
 
       let unknown = '';
       const bad = fake6({ jatekos: 'senkise' });
