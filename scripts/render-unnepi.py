@@ -2,7 +2,7 @@
 hóba. Utána visszapörög az idő, a bomba összeáll: az ismétlésnek nincs varrata.
 
 Változatok: karacsony (a kijelzőn a végén 12:24, a felirat BOLDOG KARÁCSONYT!), ujev (a kijelzőn és 3D-ben is 2027, tűzijátékkal).
-Két lépés (telepítés: a scripts/render-tulipan.py elején; a másodikhoz ffmpeg is kell):
+Két lépés (telepítés: a scripts/render-tulipan.py elején; a másodikhoz ffmpeg és gifsicle is kell):
 
     ~/blender-venv/bin/python scripts/render-unnepi.py karacsony kockak <mappa> [név,név...]    a 3D-s kockák (a már készeket kihagyja)
     ~/blender-venv/bin/python scripts/render-unnepi.py karacsony gif <mappa>                    utómunka: fények, hó, feliratok, GIF
@@ -479,6 +479,7 @@ def frames_3d(folder, only):
 INTRO, COUNT, PANIC, REWIND = 52, 14, 16, 18     # kockák: 2027 a hurok elején, egy másodperc, a kijelzőn a 2027, visszapörgetés
 START = INTRO + REWIND                           # itt áll össze a bomba
 BOOM = START + 3 * COUNT + PANIC                 # itt robban
+LOSSY = 95                                       # a Discord ingyenes határa 10 MB
 FRAMES = BOOM + BURST + (HOLD - INTRO)
 
 
@@ -672,7 +673,7 @@ def compose(folder, only=None):
             age = c - step * COUNT
             lamp = age < 4 if step < 3 else age % 4 < 2
             body = load(f'a{step * 2 + lamp}')
-            k = 1 + .10 * smooth(c / (BOOM - START)) + (.012 * math.exp(-age / 2) if step < 3 else 0)
+            k = 1 + .034 * (step - 1 + smooth((age + 1) / 4)) if step else 1  # ütemre közelít, két ütem közt áll a kép (a fájl is kisebb)
             if step == 3:
                 q = age / PANIC
                 dx, dy = 2.6 * q * math.sin(age * 2.4), 2.0 * q * math.cos(age * 3.1)
@@ -685,14 +686,14 @@ def compose(folder, only=None):
             k = 1 + .10 * math.exp(-burst / 2.2)
             shake = 9 * math.exp(-burst / 5)
             dx, dy = shake * math.sin(burst * 2.7), shake * math.cos(burst * 3.7)
-            flash = math.exp(-burst / 2.0)
+            flash = math.exp(-burst / 1.4)
             text = smooth((burst - 15) / 9)
         fire, glow = sparks(f) if f < INTRO or f >= BOOM else (0, 0)
-        back = sky * (1 + 3.2 * np.array(glow, np.float32)) + fire + light * .5
+        back = sky * (1 + (0 if XMAS else 3.2) * np.array(glow, np.float32)) + fire + light * .5
         body = zoom(body, k, dx, dy)
         a = body[..., 3:]
         fog = np.clip(1 - np.abs(yy - 196) / 46, 0, 1)[..., None] ** 1.5 * .16  # pára a hómező szélén
-        rgb = body[..., :3] * (1 + .5 * np.array(glow, np.float32)) + light * body[..., :3] * 4
+        rgb = body[..., :3] * (1 + (0 if XMAS else .5) * np.array(glow, np.float32)) + light * body[..., :3] * 4
         out = back * (1 - a) + rgb * a
         out = out + fog * (np.array([.22, .27, .36], np.float32) - out) * (0.6 + 0.4 * (1 - a))
         out = out + (fire * .12 if not np.isscalar(fire) else 0)
@@ -706,17 +707,22 @@ def compose(folder, only=None):
             ball = math.exp(-e / 4.5)
             r = 90 + 330 * (1 - math.exp(-e / 3))
             puff = (.45 + .75 * smoke_b[..., None])
-            out = out + (blob(400, 215, r, (1, .50, .16), 1.7 * ball) + blob(400, 215, r * .6, (1, .86, .55), 1.9 * ball)) * puff
+            out = out + (blob(400, 215, r, (1, .46, .15), .95 * ball) + blob(400, 215, r * .6, (1, .80, .52), .9 * ball)) * puff
             ring = 40 + 470 * (1 - math.exp(-e / 6))
             d = np.hypot(xx - 400, (yy - 245) / .55)
             out = out + (np.exp(-((d - ring) / (7 + e * 1.4)) ** 2) * .75 * math.exp(-e / 6))[..., None] * np.array([1, .88, .70], np.float32)
-        out = out + flash * np.array([1.15, 1.02, .85], np.float32)
+        out = out + flash * np.array([.80, .70, .56], np.float32)
         if INTRO <= f < START:                                     # visszapörgetés: hideg árnyalat, sávok, mint egy visszatekert felvétel
             q = math.sin(math.pi * (f - INTRO + .5) / REWIND)
             out = out * (1 - q * np.array([.22, .08, 0], np.float32))
             for j in range(3):
                 y0 = int((f * 53 + j * 149) % H)
                 out[y0:y0 + 5] = np.roll(out[y0:y0 + 5], 14, axis=1) * 1.25 + .05 * q
+        if burst is not None:                                      # a kiégő részek lágyan telítődnek, nem lapos fehérbe
+            warm = clamp(math.exp(-(burst - 1) / 7))
+            out = out * (1 - warm * np.array([-.12, .15, .32], np.float32))
+            over = np.maximum(out - .74, 0)
+            out = np.minimum(out, .74) + .26 * (1 - np.exp(-over / .40))
         fall = snowfall(f)
         out = out * (1 - fall * .85) + np.array([.93, .96, 1], np.float32) * fall * .85
         if text > 0:
@@ -747,6 +753,7 @@ def compose(folder, only=None):
         subprocess.run(['ffmpeg', '-y', '-v', 'error', '-framerate', str(FPS), '-i', os.path.join(tmp, '%03d.png'), '-filter_complex',
                         '[0]split[a][b];[a]palettegen=max_colors=256:stats_mode=full[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle',
                         '-loop', '0', OUT], check=True)
+    subprocess.run(['gifsicle', '-b', '-O3', f'--lossy={LOSSY}', OUT], check=True)
     print(OUT, FRAMES, 'kocka', round(os.path.getsize(OUT) / 1048576, 2), 'MB')
 
 
