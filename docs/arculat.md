@@ -98,8 +98,11 @@ ellenfél, köztük a fehér V: így a zászló is kiadja magát. Az anyaga és 
   összeállnak, és a felirat villanással, lökéshullámmal és szikrákkal csapódik össze; a végén egy fénysáv úszik át a betűkön.
   A szétrepülés minden eleme egyetlen értékből jön (`scripts/brand/attores.py`, `spread`), ezért pontos a visszapörgetés és
   nincs varrat az ismétlésnél. Előtte: a két 1-es a V-nek billent (kevésnek bizonyult).
-- **A weboldalon** (`website/public/img/1v1/`): az `/1v1` fejlécében a két pontokból álló játékos között (`.duelmark`, mozog is),
-  a főoldal aréna-részének címében (`.mark1v1`), a többi 1v1 oldal morzsamenüjében, és az 1v1, az ELO és a skinek megosztási
+- **A weboldalon** (`website/public/img/1v1/`): az `/1v1` fejlécében a felirat **pontokból** áll, az oldal
+  többi ábrájának stílusában, a két játékos között (`dots.js`: `SHAPES.duel`, `Field.shoot`; 2026-12-24, a tulajdonos kérése: a 3D-s
+  animáció „nagyon nem illik a weboldal stílusához”). 6–7 másodpercenként az egyik játékos rálő a másikra: a lövedék a lövő saját
+  pontjaiból áll össze, lassítva átszakítja a V-t, és a pontok maguktól visszarendeződnek. **3D-s animáció a weboldalra ne kerüljön.**
+  Állóképként a 3D-s logó marad a főoldal aréna-részének címében (`.mark1v1`), a többi 1v1 oldal morzsamenüjében, és az ELO és a skinek megosztási
   képén. Ezek a másolatok vékony sötét szegélyt kapnak, mert a zöld 1-es a zöld fejlécbe beleolvadna.
 - **A Discordon** az állapotkártya címe mellett és a `/szerver` 1v1 fülén (`logo-512.png`), és az ELO-magyarázat fejlécképén.
 - **A játékban** a TAB fejlécében, a `!menu` tetején és az üdvözlésen: a CS2 felülete itt csak vektoros rajzot fogad biztosan, ezért ott

@@ -27,7 +27,7 @@ const splitFile = path.join(here, 'og-split.html');
 const PAGES = {
   home: 'og-13.jpg',
   kozosseg: 'og-kozosseg-5.jpg',
-  '1v1': 'og-1v1-7.jpg',
+  '1v1': 'og-1v1-8.jpg',
   biztonsag: 'og-biztonsag-7.jpg',
   parancsok: 'og-parancsok-8.jpg',
   csapattars: 'og-csapattars-7.jpg',

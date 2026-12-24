@@ -116,6 +116,9 @@
     knife: '/img/arena/skin-kes.webp',
   };
 
+  // Az 1v1 ábra mérete és a lövés adatai a rajz egységeiben: honnan indul a lövedék, hol a V közepe, és mekkora a sebesség.
+  const DUEL = { w: 400, h: 170, y: 88, muzzle: 92, target: 352, middle: 200, speed: 560, first: 2.6, every: 6.5 };
+
   const SHAPES = {
     hungary(c, w, h) {
       fit(c, w, h, 1000, 613);
@@ -306,12 +309,24 @@
       c.lineTo(226, 170);
       c.fill();
     },
-    // Két fél, egymással szemben: párbaj. Köztük üres hely az 1v1 szerver logójának (.duelmark: a logó kép, a pontok
-    // közé a styles.css teszi).
+    // Két fél, egymással szemben, köztük az 1v1 szerver felirata: 1V1. A két ellenfél időnként átlő rajta (Field.shoot); az
+    // ottani számítás ugyanezzel a 400×170-es rajzzal dolgozik (DUEL).
     duel(c, w, h) {
-      fit(c, w, h, 400, 170);
-      person(c, 52, 34, 126, INK.lit);
-      person(c, 348, 34, 126, INK.lit);
+      fit(c, w, h, DUEL.w, DUEL.h);
+      person(c, 48, 30, 122, INK.lit);
+      person(c, 352, 30, 122, INK.lit);
+      // Dőlt betűk, mint a logón: a két 1-es a két ellenfél, köztük a világos V.
+      c.transform(1, 0, -0.2, 1, 18, 0);
+      const poly = (ink, ...at) => {
+        c.fillStyle = ink;
+        c.beginPath();
+        for (let i = 0; i < at.length; i += 2) c.lineTo(at[i], at[i + 1]);
+        c.fill();
+      };
+      const one = (x) => poly(INK.hot, x, 58, x + 25, 36, x + 48, 36, x + 48, 148, x + 20, 148, x + 20, 72, x, 84);
+      one(98);
+      one(250);
+      poly(INK.lit, 154, 36, 184, 36, 201, 104, 218, 36, 248, 36, 217, 148, 185, 148);
     },
     // Szöveg vagy szám.
     text(c, w, h, slot) {
@@ -743,9 +758,11 @@
     allocate(count) {
       const old = this.dots;
       const dots = {};
-      for (const key of ['x', 'y', 'vx', 'vy', 'tx', 'ty', 'jx', 'jy', 'size', 'toSize', 'wait', 'stiff', 'depth', 'alpha']) dots[key] = new Float32Array(count);
+      for (const key of ['x', 'y', 'vx', 'vy', 'tx', 'ty', 'jx', 'jy', 'size', 'toSize', 'wait', 'loose', 'stiff', 'depth', 'alpha']) dots[key] = new Float32Array(count);
       dots.tone = new Uint8Array(count);
       dots.toTone = new Uint8Array(count);
+      dots.held = new Uint8Array(count);
+      this.shot = null;
       // Véletlen, de állandó sorrend: ebből kerül ki, melyik pont az online és melyik a hangban lévő tag.
       dots.order = Uint32Array.from({ length: count }, (_, i) => i);
       for (let i = count - 1; i > 0; i -= 1) {
@@ -914,6 +931,127 @@
       this.wake(true);
     }
 
+    // --- Párbaj (az 1v1 ábrája): az egyik fél lő, a lövedék lassítva átüti a V-t, és eltalálja a másikat; a szétrepült
+    // pontok aztán maguktól visszarendeződnek. Felváltva lőnek. A két lövés között nem mozog semmi, a rajzolás is áll.
+    duelAt() {
+      const place = this.places[this.active];
+      const unit = Math.min(place.w / DUEL.w, place.h / DUEL.h);
+      return { unit, x: place.x + (place.w - DUEL.w * unit) / 2, y: place.y + (place.h - DUEL.h * unit) / 2 };
+    }
+
+    plan(delay) {
+      clearTimeout(this.timer);
+      if (this.frozen || !this.slots.some((slot) => slot.dataset.dots === 'duel')) return;
+      this.timer = setTimeout(() => {
+        if (this.visible && !document.hidden && !this.shot && this.slots[this.active]?.dataset.dots === 'duel') this.shoot();
+        else this.plan(DUEL.first);
+      }, delay * 1000);
+    }
+
+    shoot() {
+      const { dots, count } = this;
+      const at = this.duelAt();
+      this.side = -(this.side ?? -1);
+      const side = this.side;
+      // A lövedék a lövő saját pontjaiból áll össze: hegyes orrú alak, a rács sűrűségével.
+      const gap = Math.max(this.shapeOf(this.active).step * this.places[this.active].w / at.unit, 2.6);
+      const form = [];
+      const rows = Math.max(1, Math.floor(10 / (gap * 0.87)));
+      for (let row = -rows; row <= rows; row += 1) {
+        const y = row * gap * 0.87;
+        // Ívelt orr, elöl középen a csúccsal.
+        const nose = 30 - 26 * (Math.abs(y) / 10) ** 1.7;
+        for (let x = nose; x > -24; x -= gap) form.push([x, y]);
+      }
+      const own = [];
+      for (let i = 0; i < count; i += 1) {
+        const x = (dots.tx[i] - at.x) / at.unit;
+        if (side > 0 ? x < 90 : x > DUEL.w - 90) own.push([Math.abs(x - DUEL.middle) + dots.depth[i] * 60, i]);
+      }
+      own.sort((a, b) => a[0] - b[0]);
+      const bullet = form.slice(0, Math.min(form.length, own.length >> 1)).map(([x, y], n) => {
+        const i = own[n][1];
+        dots.held[i] = 1;
+        dots.tone[i] = HOT;
+        dots.size[i] = dots.toSize[i] * 1.2;
+        return { i, x, y, fromX: dots.x[i], fromY: dots.y[i] };
+      });
+      this.shot = { bullet, side, time: 0, x: DUEL.muzzle, broken: false };
+      this.wake(true);
+    }
+
+    // Az adott oldalon álló pontok szétrepülnek (loose: ennyi ideig nem húzza vissza őket a helyük).
+    shatter(at, x, y, side, inside, power) {
+      const { dots, count } = this;
+      for (let i = 0; i < count; i += 1) {
+        if (dots.held[i] || !inside((dots.tx[i] - at.x) / at.unit, dots.toTone[i])) continue;
+        const dx = (dots.x[i] - at.x) / at.unit - x;
+        const dy = (dots.y[i] - at.y) / at.unit - y;
+        const d = Math.hypot(dx, dy) || 1;
+        const push = power * (0.45 + Math.random() * 0.75) * at.unit;
+        dots.vx[i] = (dx / d) * push + side * push * 0.5;
+        dots.vy[i] = (dy / d) * push;
+        dots.loose[i] = 0.42 + Math.random() * 0.5;
+      }
+    }
+
+    // A lövés egy képkockája. Visszaadja, milyen gyorsan telik az idő (a V-nél lassított felvétel).
+    fire(dt) {
+      const { shot, dots, count } = this;
+      const { side } = shot;
+      const at = this.duelAt();
+      const gather = 0.42;
+      shot.time += dt;
+      let pace = 1;
+      if (shot.time > gather) {
+        const slow = clamp((shot.x - 172) / 14, 0, 1) * clamp((262 - shot.x) / 26, 0, 1);
+        pace = 1 - 0.86 * slow * slow * (3 - 2 * slow);
+        shot.x += DUEL.speed * dt * pace;
+      }
+      const place = (x) => (side > 0 ? x : DUEL.w - x);
+      const centre = place(shot.x);
+      const p = Math.min(1, shot.time / gather);
+      const ease = p * p * (3 - 2 * p);
+      for (const { i, x, y, fromX, fromY } of shot.bullet) {
+        const toX = at.x + (centre + x * side) * at.unit;
+        const toY = at.y + (DUEL.y + y) * at.unit;
+        dots.x[i] = fromX + (toX - fromX) * ease;
+        dots.y[i] = fromY + (toY - fromY) * ease;
+        dots.vx[i] = 0;
+        dots.vy[i] = 0;
+      }
+      if (p < 1) return pace;
+      // A lövedék maga előtt és mellett félretolja a pontokat (az 1-esek is megnyílnak).
+      const reach = 25 * at.unit;
+      const bx = at.x + centre * at.unit;
+      const by = at.y + DUEL.y * at.unit;
+      for (let i = 0; i < count; i += 1) {
+        if (dots.held[i]) continue;
+        const dx = (dots.x[i] - bx) * 0.7;
+        const dy = dots.y[i] - by;
+        const d = Math.hypot(dx, dy) || 1;
+        if (d > reach) continue;
+        dots.vy[i] += (dy / d) * 5200 * at.unit * (1 - d / reach) * dt * pace;
+        dots.vx[i] += side * 1500 * at.unit * (1 - d / reach) * dt * pace;
+      }
+      if (!shot.broken && shot.x > DUEL.middle - 26) {
+        shot.broken = true;
+        this.shatter(at, centre, DUEL.y, side, (x, tone) => tone === LIT && x > 110 && x < DUEL.w - 110, 330);
+      }
+      if (shot.x >= DUEL.target - 18) {
+        this.shatter(at, centre, DUEL.y, side, (x) => (side > 0 ? x > DUEL.w - 96 : x < 96), 150);
+        for (const { i } of shot.bullet) {
+          dots.held[i] = 0;
+          dots.vx[i] = side * (60 + Math.random() * 160) * at.unit;
+          dots.vy[i] = (Math.random() - 0.5) * 260 * at.unit;
+          dots.loose[i] = 0.3 + Math.random() * 0.4;
+        }
+        this.shot = null;
+        this.plan(DUEL.every);
+      }
+      return pace;
+    }
+
     step(dt) {
       const { dots, count, pointer } = this;
       const reach = 88;
@@ -922,6 +1060,20 @@
         if (dots.alpha[i] < 1) {
           dots.alpha[i] = Math.min(1, dots.alpha[i] + dt * 3.2);
           moving = true;
+        }
+        if (dots.held[i]) {
+          moving = true;
+          continue;
+        }
+        if (dots.loose[i] > 0) {
+          dots.loose[i] -= dt;
+          const drag = Math.exp(-3.4 * dt);
+          dots.vx[i] *= drag;
+          dots.vy[i] *= drag;
+          dots.x[i] += dots.vx[i] * dt;
+          dots.y[i] += dots.vy[i] * dt;
+          moving = true;
+          continue;
         }
         if (dots.wait[i] > 0) {
           dots.wait[i] -= dt;
@@ -1027,7 +1179,7 @@
       }
       let moving = false;
       if (!this.frozen && this.animating) {
-        moving = this.step(dt);
+        moving = this.step(dt * (this.shot ? this.fire(dt) : 1));
         const { scene, pointer, gainTo } = this;
         const ease = Math.min(1, dt * 6);
         for (const [key, to] of [['shiftX', pointer.shiftX], ['shiftY', pointer.shiftY]]) {
@@ -1084,6 +1236,7 @@
       this.assign(this.active);
       if (intro) this.enter();
       this.fresh = false;
+      this.plan(DUEL.first);
 
       new IntersectionObserver((entries) => {
         this.visible = entries.at(-1).isIntersecting;
@@ -1127,6 +1280,7 @@
         if (count === this.count) return;
         this.allocate(count);
         this.assign(this.active);
+        this.plan(DUEL.first);
       }).observe(this.host, { attributes: true, attributeFilter: ['data-count'] });
       if (!this.frozen) this.listen();
     }

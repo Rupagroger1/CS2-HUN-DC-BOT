@@ -987,28 +987,6 @@ html[data-calm="on"] .slot {
   transform: translate(calc(var(--u) * 78), calc(var(--u) * 20));
 }
 
-/* Az 1v1 Aréna ábrája: a két pontokból álló játékos között a szerver logója, ugyanígy arányosan (SHAPES.duel, 400×170). */
-.duelmark {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  container-type: size;
-  pointer-events: none;
-}
-
-.duelmark__logo {
-  /* A kép négyzetes: a felirat a közepén van, körülötte a robbanásnak marad hely, ezért túlnyúlhat az ábrán. */
-  --u: min(100cqw / 400, 100cqh / 170);
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: calc(var(--u) * 256);
-  max-width: none;
-  height: auto;
-  transform: translate(-50%, -50%);
-}
-
 /* Az 1v1 szerver logója a címben, az „1v1” szó helyén. */
 .mark1v1 {
   display: inline-block;

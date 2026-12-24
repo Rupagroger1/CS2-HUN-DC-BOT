@@ -168,7 +168,8 @@
   // A fejléc pontjai: egy pont egy párbaj az elmúlt 24 órából (arena.stats.day; a „week” hétfőn nulláról indul). A dots.js a data-count változását figyeli;
   // túl sok pontnál (gyenge gép) egy pont több párbajt jelent, és ezt a felirat is kiírja.
   const DUEL_DOTS_MAX = 5000;
-  const DUEL_DOTS_MIN = 120;
+  // Ennél kevesebb pontból a felirat (1V1) már nem olvasható: olyankor az alap pontszám marad, felirat nélkül.
+  const DUEL_DOTS_MIN = 400;
 
   function renderDuelDots(stats) {
     const slot = $('[data-hub-duels]');

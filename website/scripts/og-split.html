@@ -154,7 +154,6 @@
     at('sub').textContent = page.sub;
     at('slot').dataset.dots = page.dots;
     if (page.dots === 'bot') at('slot').innerHTML = '<div class="botslash"><img class="botslash__robot" src="/img/bot/robot.webp" alt=""></div>';
-    if (page.dots === 'duel') at('slot').innerHTML = '<div class="duelmark"><img class="duelmark__logo" src="/img/1v1/robbanas-allo.webp" alt=""></div>';
     if (page.mark) at('title').insertAdjacentHTML('beforebegin', '<img class="og__mark" src="/img/1v1/logo.webp" alt="">');
     if (page.text) at('slot').dataset.text = page.text;
     // A főoldal térképén kb. annyi pont van, ahány tag; a képen szám nem szerepel, ezért a napi eltérés nem számít.
