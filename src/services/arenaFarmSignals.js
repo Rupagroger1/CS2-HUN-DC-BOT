@@ -5,11 +5,11 @@
 // Párokat vizsgál a futó szezonból. Erős jel az, ami két egymással valóban küzdő játékosnál véletlenül alig fordul elő:
 //   - rule:  az esélyesebb fél eredménye eltér attól függően, hogy a pár párbajai épp számítanak-e (arenaSkill.oneSided)
 //   - swap:  a győzelmek feltűnően hosszú, felváltott sorozatokban jönnek (sorozatpróba)
-//   - quick: a párbajaik sokkal gyorsabban lemennek, mint másoknak
 // Kísérő jel, ami önmagában ártatlan is lehet:
 //   - feed:   az egyik játékos pontjainak nagy része ettől az egy ellenféltől jött
 //   - free:   a pontok nagy része úgy jött, hogy az ellenfél 0 ELO-n állt, vagyis neki nem került semmibe
 //   - volume: mindketten leginkább egymással játszanak
+// A párbajok gyorsasága nem jel: kevés játékosnál a visszavágó mindig gyors (az éles adatokon szinte minden párra illett).
 const arenaSkill = require('./arenaSkill');
 
 const MIN_PAIR_DUELS = 40;
@@ -20,22 +20,12 @@ const RULE_MIN_SIDE = 15;
 const SWAP_Z = -4;
 const SWAP_RATIO = 0.65;
 const SWAP_MIN_SHARE = 0.2;
-const QUICK_RATIO = 0.6;
-const QUICK_MIN_GAPS = 30;
-// Egymás utáni párbajnak az számít, ami ennyi időn belül követi az előzőt.
-const REMATCH_MS = 3 * 60_000;
 const FEED_SHARE = 0.35;
 const FEED_POINTS = 100;
 const FREE_SHARE = 0.5;
 const VOLUME_SHARE = 0.4;
 const VOLUME_DUELS = 100;
-const STRONG = new Set(['rule', 'swap', 'quick']);
-
-const median = (values) => {
-  if (!values.length) return null;
-  const sorted = [...values].sort((a, b) => a - b);
-  return sorted[Math.floor(sorted.length / 2)];
-};
+const STRONG = new Set(['rule', 'swap']);
 
 // Mennyire tér el két arány (k1/n1 és k2/n2) a véletlentől, szórásban mérve.
 function proportionZ(k1, n1, k2, n2) {
@@ -118,8 +108,6 @@ function reviewPairs(duels, { player = null } = {}) {
   // Játékosonként a nyereséges ellenfeleitől szerzett pontok összege: ehhez viszonyít a feed.
   const earned = new Map();
   for (const [key, points] of net) if (points > 0) add(earned, key.split('|')[0], points);
-  const gapsOf = (list) => list.slice(1).map((duel, i) => duel.at - list[i].at).filter((gap) => gap > 0 && gap <= REMATCH_MS);
-  const usualGap = median([...pairs.values()].map(gapsOf).filter((gaps) => gaps.length >= QUICK_MIN_GAPS).map(median));
 
   const found = [];
   for (const [key, list] of pairs) {
@@ -149,11 +137,6 @@ function reviewPairs(duels, { player = null } = {}) {
       const { z, ratio, longest } = runsTest(list.map((duel) => duel.winnerId === favourite));
       if (losses / list.length >= SWAP_MIN_SHARE && z <= SWAP_Z && ratio <= SWAP_RATIO) {
         signal('swap', `Hosszú, felváltott sorozatokban nyernek (a leghosszabb ${longest} párbaj).`);
-      }
-      const gaps = gapsOf(list);
-      const gap = median(gaps);
-      if (usualGap && gaps.length >= QUICK_MIN_GAPS && gap <= usualGap * QUICK_RATIO) {
-        signal('quick', `Nagyon gyors párbajok: jellemzően ${Math.round(gap / 1000)} mp, másoknál ${Math.round(usualGap / 1000)} mp.`);
       }
       if (points >= FEED_POINTS && pointShare >= FEED_SHARE) {
         signal('feed', `A pontjai ${percent(pointShare)}-a ettől az ellenféltől jött (${arenaSkill.formatPoints(points)} ELO).`);
