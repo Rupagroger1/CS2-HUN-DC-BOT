@@ -954,21 +954,6 @@ html[data-calm="on"] .slot {
   cursor: auto;
 }
 
-/* Pontok nélküli hely (a bot robotja): a rendes egérmutató kell, célkereszt nincs. */
-.slot[data-dots="none"] {
-  cursor: auto;
-}
-
-/* A bot robotja az ábra helyén. */
-.slot__robot {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  pointer-events: none;
-}
-
 .band .slot {
   align-self: stretch;
   min-height: clamp(180px, 26vw, 330px);
