@@ -120,6 +120,7 @@ A weboldal ugyanígy, magától frissül, ha a `website/` mappa változik ([webs
 **Közösségi rendszerek**
 - `tempVoiceManager.js` (ideiglenes hangszobák), `ticketManager.js`, `tickets.js` és `services/ticketArchive.js` (ticketek,
   a lezártak átirata és csatolmányai), `services/serverAudit.js` (`/admin csatorna átvizsgálás`),
+  `services/serverLayout.js` (`/admin csatorna átrendezés`),
   `giveawayManager.js` és `giveaways.js` (nyereményjáték), `services/selfRoles.js` (rangválasztó), `rulesMessages.js` (szabályzat).
 
 **Naplózás (#log)**

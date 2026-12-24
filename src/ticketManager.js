@@ -413,6 +413,9 @@ class TicketManager {
 
   async init() {
     if (!this.guildId || !this.panelChannelId) return;
+    // A ticketek saját kategóriája, ha az /admin csatorna átrendezés létrehozta (services/serverLayout.js).
+    const saved = await getJsonState(`ticket_category:${this.guildId}`).catch(() => null);
+    if (saved?.categoryId) this.categoryId = saved.categoryId;
     await this.ensurePanel();
     this.panelTimer = setInterval(() => {
       this.ensurePanel().catch((error) => console.warn(`Ticketpanel frissítése sikertelen: ${error.message}`));
