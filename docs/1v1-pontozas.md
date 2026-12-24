@@ -181,6 +181,13 @@ Egy új játékos (valódi tudás 950, a saját szintjén játszik) látható EL
   - Mindkét irányban +11 (torzítás nélkül).
 - **7 napra is.** Különben napi 10 párbajjal egy hónap alatt ~960 farmolható.
 
+**A pontot érő párbajokra is (2026-12-24, a tulajdonos döntése):**
+- Ha a pár pontot érő párbajaiból 24 órán belül legalább 20-ból, vagy 7 napon belül legalább 40-ből 85%-ot ugyanaz nyert, a párbaj nem ér pontot (`arenaSkill.pairUnrated`).
+- A nem számított párbajok ezen nem változtatnak: a pár addig áll, amíg a régi pontot érők ki nem esnek az ablakból.
+- Miért nem egyszerű 24 órás tiltás az első egyoldalú pillanattól: egy kiegyenlített pár is indulhat 8–2-re. A valódi párbajnaplón visszajátszva az a rendes párok számított párbajainak 22%-át vette volna el, ez a változat 2,3%-át.
+- A szimulációban (egy évnyi rendes játék) egyszer sem lép életbe.
+- Visszamenőleg semmit nem változtat, a már megszerzett ELO marad.
+
 A szabály csak a szezon (vagy a kézi nullázás) óta lejátszott párbajokat nézi. Az `ARENA_ELO_PAIR_DAILY_LIMIT` párkorlát (alapból ki) változatlan.
 
 ### 4. Meglévő adatok, átállás, nullázás

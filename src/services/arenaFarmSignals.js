@@ -17,6 +17,9 @@ const MIN_PAIR_DUELS = 40;
 const RULE_Z = 3.3;
 const RULE_GAP = 0.15;
 const RULE_MIN_SIDE = 15;
+// Az ettől kezdve lejátszott párbajoknál a pontot érők szerinti szabály is él (arenaSkill.pairUnrated): ott a tárolt jelölés
+// dönt. A korábbiaknál nem használható, mert egy játékos nullázása utólag minden párbaját nem számítottra állítja.
+const COUNTED_RULE_SINCE = Date.UTC(2026, 11, 24, 22, 0);
 const SWAP_Z = -4;
 const SWAP_RATIO = 0.65;
 const SWAP_MIN_SHARE = 0.2;
@@ -73,6 +76,7 @@ function ruleSplit(duels, favourite) {
       if (arenaSkill.oneSided(count, window.wins)) blocked = true;
       if (count >= arenaSkill.ONE_SIDED_DUELS) counts = true;
     }
+    if (duel.at >= COUNTED_RULE_SINCE && !duel.rated) blocked = true;
     if (blocked || counts) {
       const side = blocked ? split.off : split.on;
       side[1] += 1;

@@ -95,6 +95,12 @@ const ONE_SIDED_DUELS = 10;
 const ONE_SIDED_SHARE = 0.8;
 const ONE_SIDED_WINDOW_MS = DAY_MS;
 const ONE_SIDED_LONG_WINDOW_MS = 7 * DAY_MS;
+// Ugyanez a pontot érő párbajokra is (a tulajdonos döntése, 2026-12-24): ha 24 órán belül legalább 20-ból, vagy 7 napon belül
+// legalább 40-ből 85%-ot ugyanaz nyert, a pár nem ér pontot. A nem számított párbajok ezen nem változtatnak, így a pár addig
+// áll, amíg a régiek ki nem esnek az ablakból. A határ azért magasabb, hogy a kiegyenlített párokat ne érintse.
+const COUNTED_DUELS = 20;
+const COUNTED_LONG_DUELS = 40;
+const COUNTED_SHARE = 0.85;
 
 const clamp = (value, lo, hi) => Math.max(lo, Math.min(hi, value));
 const finite = (value, fallback) => (Number.isFinite(Number(value)) && value !== null ? Number(value) : fallback);
@@ -292,6 +298,14 @@ function oneSided(pairDuels, wins) {
   return n >= ONE_SIDED_DUELS && Math.max(a, n - a) / n >= ONE_SIDED_SHARE;
 }
 
+// Pont nélküli-e a pár következő párbaja. day és week: a pár korábbi párbajai 24 órán, ill. 7 napon belül – mind (duels) és
+// ebből az egyik félé (wins), a pontot érők (rated) és ebből ugyanazé a félé (ratedWins).
+function pairUnrated({ day, week }) {
+  const counted = (rated, wins, min) => rated >= min && Math.max(wins, rated - wins) / rated >= COUNTED_SHARE;
+  return oneSided(day.duels, day.wins) || oneSided(week.duels, week.wins)
+    || counted(day.rated, day.ratedWins, COUNTED_DUELS) || counted(week.rated, week.ratedWins, COUNTED_LONG_DUELS);
+}
+
 // Távoli-e a pár (MISMATCH_SHARE; az ELO 4 óta csak a győzelmi sorozathoz): a párbaj előtti esélyek a két tudásértékből (a tétlenséggel nőtt
 // bizonytalansággal; egy még bizonytalan játékosnál az esély közelebb van 50%-hoz, így ritkábban teljesül).
 function mismatch({ winner, loser, now = Date.now() }) {
@@ -320,6 +334,9 @@ module.exports = {
   ONE_SIDED_SHARE,
   ONE_SIDED_WINDOW_MS,
   ONE_SIDED_LONG_WINDOW_MS,
+  COUNTED_DUELS,
+  COUNTED_LONG_DUELS,
+  COUNTED_SHARE,
   MISMATCH_SHARE,
   MIN_GAIN_BELOW,
   POINT_STEP,
@@ -336,6 +353,7 @@ module.exports = {
   formatPoints,
   evenPoints,
   oneSided,
+  pairUnrated,
   mismatch,
   matchRating,
 };

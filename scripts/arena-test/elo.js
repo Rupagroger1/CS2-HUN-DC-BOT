@@ -184,6 +184,13 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
     check('farmolás elleni szabály: 10 korábbi párbajból 8 győzelem egyoldalú (bármelyik félé: 2 is), 7 nem, 9 párbaj még nem',
       arenaSkill.oneSided(10, 8) && arenaSkill.oneSided(10, 2) && !arenaSkill.oneSided(10, 7) && !arenaSkill.oneSided(10, 3)
       && !arenaSkill.oneSided(9, 9) && arenaSkill.oneSided(40, 32));
+    const none = { duels: 0, wins: 0, rated: 0, ratedWins: 0 };
+    const side = (duels, wins, rated, ratedWins) => ({ duels, wins, rated, ratedWins });
+    check('a pontot érőkből is: 24 órán belül 20-ból 17, 7 napon belül 40-ből 34 (bármelyik félé); alatta számít',
+      arenaSkill.pairUnrated({ day: side(27, 17, 20, 17), week: none }) && arenaSkill.pairUnrated({ day: side(27, 10, 20, 3), week: none })
+      && !arenaSkill.pairUnrated({ day: side(27, 16, 20, 16), week: none }) && !arenaSkill.pairUnrated({ day: side(24, 17, 19, 17), week: none })
+      && arenaSkill.pairUnrated({ day: none, week: side(50, 34, 40, 34) }) && !arenaSkill.pairUnrated({ day: none, week: side(50, 34, 39, 34) })
+      && arenaSkill.pairUnrated({ day: side(10, 8, 10, 8), week: none }) && !arenaSkill.pairUnrated({ day: none, week: none }));
     const settledPair = { winner: settled(700), loser: settled(700), now };
     check('felzárkózás egy ellenfél ellen csak az első 30 számított párbajban (60 nap; 2026-12-09 előtt 10): utána csak a tudásérték lépése',
       points(settled(300, 700), settled(700)).gain > 8 && arenaSkill.duelPoints({ ...settledPair, winner: settled(300, 700), pairRated: 29 }).gain > 8
@@ -1390,6 +1397,44 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
     const nextWeek = await win(ID.anna, ID.bela);
     check('7 napos ablak: másnap is nem számít, egy hét múlva újra számít', nextDay.unratedReason === 'one-sided' && nextWeek.rated === true,
       JSON.stringify([nextDay, nextWeek]));
+
+    // 2026-12-24: a pontot érő párbajok aránya is számít, így a nem számított vereségek nem nyitják újra a párt.
+    const g3 = `${guildId}-szamitott`;
+    const counted = new ArenaRatings({ guildId: g3 });
+    for (const [id, name] of [[ID.anna, 'Anna'], [ID.bela, 'Béla'], [ID.cili, 'Cili']]) {
+      // eslint-disable-next-line no-await-in-loop
+      await seedPlayer(id, 700, name, g3, SETTLED);
+    }
+    // n párbaj 20 mp-enként; wins(i, unrated): a győz-e az i-ediken (unrated: az előző párbajuk nem számított). Hány számított.
+    const series = async (a, b, n, wins) => {
+      let rated = 0;
+      let unrated = false;
+      for (let i = 0; i < n; i += 1) {
+        const [winner, loser] = wins(i, unrated) ? [a, b] : [b, a];
+        k += 1;
+        // eslint-disable-next-line no-await-in-loop
+        const result = await counted.recordDuel({ winner: { steamId64: winner, name: 'W' }, loser: { steamId64: loser, name: 'L' }, weapon: 'ak47', eventKey: `sz-${k}` });
+        unrated = !result.rated;
+        if (result.rated) rated += 1;
+        // eslint-disable-next-line no-await-in-loop
+        await env.advance(20_000);
+      }
+      return rated;
+    };
+    const HOUR = 60 * 60 * 1000;
+    const days = [await series(ID.anna, ID.bela, 200, (i, unrated) => !unrated)];
+    for (let day = 0; day < 2; day += 1) {
+      // eslint-disable-next-line no-await-in-loop
+      await env.advance(25 * HOUR);
+      // eslint-disable-next-line no-await-in-loop
+      days.push(await series(ID.anna, ID.bela, 200, (i, unrated) => !unrated));
+    }
+    check('aki csak a nem számított párbajokat veszíti el: naponta legfeljebb ~20, egy héten legfeljebb ~40 párbaja ér pontot (napi 200-ból)',
+      days[0] <= 22 && days[0] + days[1] + days[2] <= 46, days.join(', '));
+    const even = await series(ID.bela, ID.cili, 200, (i) => [true, true, false, true, false][i % 5]);
+    check('a 60–40-es pár mind a 200 párbaja számít', even === 200, String(even));
+    const streaky = await series(ID.anna, ID.cili, 60, (i) => i < 9 || i % 2 === 0);
+    check('a 9–0-ra induló, utána kiegyenlített pár pár párbaj után újra számít', streaky >= 50, String(streaky));
   });
 
   await section('E12 ELO-szezon: a nyitáskor új szezon, a tesztszezon archiválva (a tulajdonos döntése, 2026-11-13)', async () => {

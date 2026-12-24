@@ -1555,7 +1555,8 @@ egy ellen.
 - **ELO 3 (2026-12-08, a mostani):** rejtett tudásérték (Glicko-2; a párosítás ezt használja) és a belőle számolt látható
   ELO (a rang és a toplista ebből). Egyenlő erőnél továbbra is +8 / −8, a fejlövés +1-e a vesztestől. A sorozatbónusz
   megszűnt. Farmolás ellen: ha egy pár 24 órán vagy 7 napon belül legalább 10-szer játszott, és valamelyikük legalább
-  80%-ot nyert, a párbaj nem ér pontot. Az új játékos ~25 párbaj alatt a helyére kerül. A meglévő ELO-k és rangok nem
+  80%-ot nyert, a párbaj nem ér pontot; 2026-12-24 óta akkor sem, ha a pontot érő párbajaikból nyert valamelyikük legalább
+  85%-ot (24 óra alatt 20, 7 nap alatt 40 ilyen párbajtól). Az új játékos ~25 párbaj alatt a helyére kerül. A meglévő ELO-k és rangok nem
   változtak. Részletek, összevetés és szimuláció: [`1v1-pontozas.md`](1v1-pontozas.md). Az alábbi ELO 2-leírás a
   történethez marad (a K, a beszoktatás, a bizonyosság és a sorozatbónusz már nem él).
 - **Győzelmi sorozat ELO nélkül (2026-12-08):** csak a pontot hozó győzelem viszi tovább, a számított vereség megszakítja.
