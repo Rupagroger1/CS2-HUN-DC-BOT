@@ -3,7 +3,8 @@
 //
 //   lapok (plate_, slab_…)   a két vége ferde vagy egyenes; a vágásnál világosabb, és ott fut a lap színes éle
 //   jelek (sign_…)           hatszögben: győzelem = ép kard, vereség = a vágásnál kettétört kard, döntetlen = két ellentétes kard,
-//                            keresés = a CS2 HUN célkeresztje, szünet = két ferde sáv, kihívás = keresztbe tett kardok
+//                            keresés = a visszavont célkeresztes logó (a plugin nem mutatja, helyette a kihívásé látszik), szünet = két ferde
+//                            sáv, kihívás = keresztbe tett kardok
 //   ikonok (icon_…)          egyszínű fehérek, a stílus festi át őket (wash-color)
 'use strict';
 const { SLOPE, CX, CY, COLORS, n, fill, light, dark, spin, hex, rim, metal, cut, base, star, sword, crown, shield, svg, badge, mark } = require('./draw.js');

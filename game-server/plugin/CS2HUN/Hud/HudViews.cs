@@ -95,7 +95,8 @@ internal static class HudViews
     // alone: már régebb óta nincs kivel játszania. line: minden aréna foglalt, és ő ennyiedik a sorban (EntryQueue).
     public static HudPart Waiting(HudText text, HudMe? me, bool alone, (int Place, int Waiting)? line = null)
     {
-        var part = State(HudIds.Quiet, "i-search", text("cs2hun.hud_waiting")).With("card_hex", "breathe");
+        // A csomag „i-search” jele a visszavont célkeresztes logó (2026-12-24), ezért itt a kardok vannak.
+        var part = State(HudIds.Quiet, "i-duel", text("cs2hun.hud_waiting")).With("card_hex", "breathe");
         if (line is { } queue) return part.Right(text, text("cs2hun.hud_queue", queue.Place), text("cs2hun.hud_queue_sub", queue.Waiting));
         if (alone) return part.Right(text, text("cs2hun.hud_waiting_alone"), text("cs2hun.hud_waiting_alone_sub"));
         if (me?.Elo is not int elo) return part.Right(text, "", text("cs2hun.hud_waiting_new"));
