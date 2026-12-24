@@ -155,15 +155,32 @@ public sealed partial class CS2HUNPlugin
         return data;
     }
 
+    // A bekapcsolt csomag azonosítója (a telepítő írja a MultiAddonManager beállítófájljába). Üres, ha nem olvasható.
+    private IReadOnlyList<string> MountedAddons()
+    {
+        var file = Path.GetFullPath(Path.Combine(ModuleDirectory, "..", "..", "..", "..", "cfg", "multiaddonmanager", "multiaddonmanager.cfg"));
+        try
+        {
+            return File.Exists(file) ? AddonVpk.MountedIds(File.ReadAllText(file)) : [];
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return [];
+        }
+    }
+
     // A szerver Workshop-letöltései (game/bin/linuxsteamrt64/steamapps/workshop/content/730/<azonosító>/*.vpk): melyikben
-    // van meg a fájl. Csak a fejlécet és a tartalomjegyzéket olvassa (a pályák nagy VPK-it sem egészben).
+    // van meg a fájl. Csak a bekapcsolt csomagot nézi: egy frissítés után (mindig új tétel) a régi is a lemezen marad, és ha
+    // azt találná meg előbb, az új panelt hiányzónak venné. Csak a fejlécet és a tartalomjegyzéket olvassa.
     private string? FindAddonWith(string compiledFile, out string searched)
     {
         var roots = WorkshopRoots();
+        var mounted = MountedAddons();
         var count = 0;
         foreach (var root in roots)
         {
-            foreach (var file in Directory.EnumerateFiles(root, "*.vpk", SearchOption.AllDirectories))
+            var folders = mounted.Count == 0 ? [root] : mounted.Select(id => Path.Combine(root, id)).Where(Directory.Exists).ToList();
+            foreach (var file in folders.SelectMany(folder => Directory.EnumerateFiles(folder, "*.vpk", SearchOption.AllDirectories)))
             {
                 // A több részes VPK-k számozott darabjaiban (…_000.vpk) nincs tartalomjegyzék.
                 var name = Path.GetFileNameWithoutExtension(file);
@@ -196,7 +213,8 @@ public sealed partial class CS2HUNPlugin
                 }
             }
         }
-        searched = roots.Count == 0 ? "nincs Workshop-mappa" : $"{count} csomag";
+        searched = roots.Count == 0 ? "nincs Workshop-mappa"
+            : count == 0 && mounted.Count > 0 ? $"a bekapcsolt {string.Join(", ", mounted)} még nincs letöltve" : $"{count} csomag";
         return null;
     }
 

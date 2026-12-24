@@ -88,6 +88,10 @@ internal static class NeonSignScenarios
         var old = Vpk(2, ("vxml_c", "panorama/layout/hud", "hud_vote", 40), ("vcss_c", "panorama/styles/hud", "hud_vote", 0));
         Check("neon tábla: a régi csomagban (csak szavazómenü) nincs modell → a régi felirat marad",
             !AddonVpk.Contains(old, "models/cs2hun/neon_sign.vmdl_c") && AddonVpk.Contains(old, "panorama/layout/hud/hud_vote.vxml_c"));
+        Check("csomag: a bekapcsolt azonosító a MultiAddonManager beállításából (a megjegyzés és az időkorlát sora nem az)",
+            string.Join("+", AddonVpk.MountedIds("// mm_extra_addons: a csomag\r\nmm_extra_addons\t\t\"3862295620\"\r\nmm_client_extra_addons\t\"\"\nmm_extra_addons_timeout\t10\n")) == "3862295620"
+            && string.Join("+", AddonVpk.MountedIds("mm_extra_addons \"111111, 222222\"")) == "111111+222222"
+            && AddonVpk.MountedIds("mm_extra_addons \"\"\nmm_extra_addons_timeout 10").Count == 0 && AddonVpk.MountedIds("").Count == 0);
         var broken = new byte[64];
         var cut = v2[..120];
         var badVersion = (byte[])v2.Clone();
