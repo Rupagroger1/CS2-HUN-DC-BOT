@@ -103,8 +103,8 @@ ellenfél, köztük a fehér V: így a zászló is kiadja magát. Az anyaga és 
   animáció „nagyon nem illik a weboldal stílusához”). 6–7 másodpercenként az egyik játékos rálő a másikra: a lövedék a lövő saját
   pontjaiból áll össze, lassítva átszakítja a V-t, és a pontok maguktól visszarendeződnek. **3D-s animáció a weboldalra ne kerüljön.**
   2026-12-24 óta a 3D-s logó állóképként sincs a weboldalon (a tulajdonos kérése: „nagyon nem illik ide”). A főoldal
-  aréna-részének címében és az ELO és a skinek megosztási képén az „1v1” a cím betűivel áll, sötét 1-esekkel és fehér v-vel
-  (`.mark1v1`), a morzsamenükben sima szöveg. A mappában csak a Discordnak szóló `logo-512.png` maradt.
+  aréna-részének címében és az ELO és a skinek megosztási képén az „1v1” a cím betűivel áll, végig fehéren
+  (a tulajdonos kérése), a morzsamenükben sima szöveg. A mappában csak a Discordnak szóló `logo-512.png` maradt.
 - **A Discordon** az állapotkártya címe mellett és a `/szerver` 1v1 fülén (`logo-512.png`), és az ELO-magyarázat fejlécképén.
 - **A játékban** a belépési választón és az üdvözlésen: a CS2 felülete itt csak vektoros rajzot fogad biztosan, ezért ott
   ugyanez a felirat lapokból rajzolva van (`scripts/hud/logo-1v1.js` → `brand.svg`). A játékosok a Workshop-csomag következő
