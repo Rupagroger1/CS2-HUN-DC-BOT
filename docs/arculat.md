@@ -138,7 +138,8 @@ A betűk és az állókép: `scripts/render-1v1-logo.py`; az animáció: `script
 
 ## A korábbi jel: trikolór célkereszt (2026-12-21, 2026-12-24-én visszavonva)
 
-**Már sehol nem használjuk, új képre ne kerüljön.** A leírás és a rajzoló a többi, vele készült kép (bannerek) miatt maradt meg.
+**Már sehol nem használjuk, új képre ne kerüljön.** A játékban a „várakozás ellenfélre” jele is ez volt: ott 2026-12-24
+óta a két kard látszik (a rajza a Workshop-csomagban még megvan, de a plugin nem mutatja). A leírás és a rajzoló a többi, vele készült kép (bannerek) miatt maradt meg.
 
 A tulajdonos 2026-12-21-én teljes, „prémium” arculatmegújítást kért (új logó, mozis banner, mindkettő animálva is),
 a térdelő lövészt pedig elvetette („túl gagyi”). A cél egy olyan jel lett, amire az ember ránéz, és azonnal beugrik,
