@@ -256,7 +256,7 @@ const html = `<!doctype html>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>${esc(TITLE)} | CS2 Hungary</title>
+  <title>${esc(TITLE)}</title>
   <meta name="description" content="${esc(DESCRIPTION)}">
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
   <meta name="theme-color" content="#0b110e">
