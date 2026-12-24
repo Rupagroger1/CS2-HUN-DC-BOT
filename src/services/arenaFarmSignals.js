@@ -163,4 +163,4 @@ function reviewPairs(duels, { player = null } = {}) {
   return found.sort((x, y) => strongOf(y) - strongOf(x) || y.signals.length - x.signals.length || y.points - x.points || y.duels - x.duels);
 }
 
-module.exports = { MIN_PAIR_DUELS, proportionZ, runsTest, reviewPairs };
+module.exports = { COUNTED_RULE_SINCE, MIN_PAIR_DUELS, proportionZ, runsTest, reviewPairs };

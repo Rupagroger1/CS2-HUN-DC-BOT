@@ -747,6 +747,18 @@ function arenaDeedCard(entry) {
   };
 }
 
+// Az egyszeri ELO-levonás a farmolásgyanús pároknál (arenaFarmCorrection.js).
+function arenaCorrectionCard(entry) {
+  const players = Array.isArray(entry.metadata?.players) ? entry.metadata.players : [];
+  return {
+    color: COLORS.sanction,
+    title: '📉 ELO-levonás a farmolásgyanús pároknál',
+    details: players.map((player) => `• ${[plainText(player.name, 64), steamProfileLink(player.steamId64)].filter(Boolean).join(' · ')}: `
+      + `**${player.before?.elo} → ${player.elo}** ELO (${player.duels} párbaj)`),
+    flags: ['Az ellenfelek ELO-ja és a párbajnapló nem változott. A korábbi értékek elmentve, a levonás visszavonható.'],
+  };
+}
+
 function buildSpec(entry, context) {
   const action = entry.action;
   if (action.startsWith('message_')) return messageCard(entry, context);
@@ -757,6 +769,7 @@ function buildSpec(entry, context) {
   if (action === 'admin_command') return adminCard(entry, context);
   if (action === 'arena_admin') return arenaAdminCard(entry, context);
   if (action === 'arena_deed') return arenaDeedCard(entry);
+  if (action === 'arena_farm_correction') return arenaCorrectionCard(entry);
   return null;
 }
 

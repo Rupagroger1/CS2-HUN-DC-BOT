@@ -1406,6 +1406,8 @@ class ArenaRatings {
   }
 
   // A futó szezon minden párbaja időrendben, a farmolásra utaló jelek kereséséhez (arenaFarmSignals.js). A törölt játékoséi nem.
+  // voided: pontot ért, de egy játékos nullázása (resetPlayer) utólag nem számítottra állította; a pontjai ilyenkor is
+  // megvannak (a napló pontváltozása megmaradt, a tized pontos ELO 4 előttieké egészben).
   async getSeasonDuels(now = this.now()) {
     if (!this.guildId) return [];
     const db = await initDatabase();
@@ -1417,13 +1419,21 @@ class ArenaRatings {
        ORDER BY occurred_at ASC, id ASC`,
       this.guildId, this.seasonSince(now), ANONYMOUS_ID, ANONYMOUS_ID,
     );
+    const firstV4 = rows.find((row) => isRatedV4(toInt(row.rated)));
+    const tenthsFrom = firstV4 ? toInt(firstV4.occurredAt) : Infinity;
     return rows.map((row) => {
-      const { gain, loss, bonus } = duelDelta(row);
+      const rated = toInt(row.rated) >= RATED_YES;
+      const voided = !rated && toInt(row.eloChange) > 0;
+      const unit = toInt(row.occurredAt) >= tenthsFrom ? POINT_TENTHS : 1;
+      const { gain, loss, bonus } = voided
+        ? { gain: toInt(row.eloChange) / unit, loss: toInt(row.loserChange) / unit, bonus: 0 }
+        : duelDelta(row);
       return {
         winnerId: String(row.winnerId),
         loserId: String(row.loserId),
         at: toInt(row.occurredAt),
-        rated: toInt(row.rated) >= RATED_YES,
+        rated,
+        voided,
         gain: gain + bonus,
         loss,
         loserElo: toInt(row.loserElo),
