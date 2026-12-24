@@ -159,5 +159,117 @@ function randomOf(seed) {
     check('admin szinttől használható', requiredLevel('arena gyanus-parok') === STAFF_LEVELS.ADMIN);
   });
 
+  await section('F5 az egyszeri, visszamenőleges levonás (arenaFarmCorrection.js)', async () => {
+    const { planCorrection, runFarmCorrection, STATE_KEY } = require(src('services/arenaFarmCorrection.js'));
+    const guildId = env.world.guild.id;
+    const raw = env.db.raw;
+    await raw.run('DELETE FROM arena_duels');
+    await raw.run('DELETE FROM arena_players');
+    const id = Object.fromEntries(['farm', 'feed', 'reset', 'mate', 'h0', 'h1', 'h2'].map((key, index) => [key, `7656119796029000${index}`]));
+    const random = randomOf(21);
+    const cheat = (j, off) => random() < (off ? 0.5 : 0.95);
+    const farmed = play('farm', 'feed', 300, {}, cheat);
+    // Akit nulláztak: a párbajai utólag nem számítottak, de az ellenfele a tőle szerzett pontokat megtartotta.
+    const voided = [
+      ...play('farm', 'reset', 200, { from: START + 5 * MINUTE }, cheat),
+      ...play('reset', 'mate', 200, { from: START + 9 * MINUTE }, cheat),
+    ].map((duel) => ({ ...duel, voided: duel.rated, rated: false }));
+    const honest = [['h0', 'h1'], ['h0', 'h2'], ['h1', 'h2'], ['farm', 'h0']]
+      .flatMap(([a, b], index) => play(a, b, 90, { from: START + index * 20 * MINUTE }, () => random() < 0.6));
+    // Egyoldalú, de végig egyforma pár: a szigorúbb szabály ezt is érintené, mégsem gyanús.
+    const uneven = play('h2', 'mate', 60, { perDay: 9, from: START + 3 * 60 * MINUTE }, (j) => j % 10 !== 0);
+    const all = [...farmed, ...voided, ...honest, ...uneven].sort((x, y) => x.at - y.at);
+    let seq = 0;
+    for (const duel of all) {
+      seq += 1;
+      const scored = duel.rated || duel.voided;
+      // eslint-disable-next-line no-await-in-loop
+      await raw.run(`INSERT INTO arena_duels (guild_id, event_key, winner_steam_id64, loser_steam_id64, winner_elo, loser_elo, elo_change, loser_change, rated, weapon, headshot, occurred_at)
+        VALUES (?, ?, ?, ?, 500, 200, ?, ?, ?, 'ak47', 0, ?)`, guildId, `c-${seq}`, id[duel.winnerId], id[duel.loserId], scored ? 83 : 0, scored ? 61 : 0, duel.rated ? 20 : 0, duel.at);
+    }
+    for (const key of Object.keys(id)) {
+      const zero = key === 'reset';
+      // eslint-disable-next-line no-await-in-loop
+      await raw.run(`INSERT INTO arena_players (guild_id, steam_id64, name, elo, elo_frac, best_elo, wins, losses, first_seen_at, last_duel_at, rank_tier, skill, skill_rd, skill_vol, skill_at)
+        VALUES (?, ?, ?, ?, ?, 2600, 10, 10, ?, ?, ?, ?, 60, 0.06, ?)`, guildId, id[key], `név_${key}`, zero ? 0 : 2500, zero ? null : 0.4, START, START, zero ? 0 : 17, zero ? null : 2550.5, START);
+    }
+
+    // A várt levonás külön, a szabály leírásából számolva (10/80%, illetve a pontot érőkből 20/85% és 40/85%).
+    const expected = [farmed, voided.filter((duel) => [duel.winnerId, duel.loserId].includes('farm'))].reduce((total, list) => {
+      const past = [];
+      let sum = total;
+      for (const duel of list) {
+        const share = (items) => Math.max(...['farm', 'x'].map((who) => items.filter((item) => (item.winnerId === 'farm') === (who === 'farm')).length)) / items.length;
+        const blocked = [[DAY, 20], [7 * DAY, 40]].some(([ms, min]) => {
+          const recent = past.filter((item) => item.at > duel.at - ms);
+          const counted = recent.filter((item) => item.counted);
+          return (recent.length >= 10 && share(recent) >= 0.8) || (counted.length >= min && share(counted) >= 0.85);
+        });
+        const scored = duel.rated || duel.voided;
+        past.push({ ...duel, counted: scored && !blocked });
+        if (scored && blocked) sum += duel.winnerId === 'farm' ? 83 : -61;
+      }
+      return sum;
+    }, 0) / 10;
+
+    const ratings = new ArenaRatings({ guildId, seasonStart: String(START - DAY) });
+    const calls = [];
+    const logged = [];
+    let backup = { ok: true };
+    ratings.backup = async () => { calls.push('mentés'); return backup; };
+    const client = {
+      arenaRatings: ratings,
+      logManager: { log: async (...args) => { logged.push(args); } },
+      websiteSync: { runOnce: async () => { calls.push('weboldal'); } },
+      arenaWebsite: { refreshAll: async () => { calls.push('profilok'); } },
+    };
+    const players = () => raw.all('SELECT * FROM arena_players ORDER BY steam_id64');
+    const duelsNow = async () => JSON.stringify(await raw.all('SELECT * FROM arena_duels ORDER BY id'));
+    const marker = () => raw.get('SELECT state_json AS json FROM app_state WHERE state_key = ?', `${STATE_KEY}:${guildId}`);
+    const [before, duelsBefore] = [await players(), await duelsNow()];
+    const untouched = async () => JSON.stringify(before) === JSON.stringify(await players()) && !await marker();
+    const options = { tries: 3, pause: async () => { calls.push('várakozás'); } };
+
+    const plan = planCorrection(await ratings.getSeasonDuels());
+    check('csak a gyanús pár esélyesebb játékosa; a nullázott, az egyoldalú és a rendes párok nem', plan.length === 1 && plan[0].steamId64 === id.farm, JSON.stringify(plan));
+    check('a levonás a szabályból külön számolva is ennyi, a nullázott ellenféltől megtartott pontokkal', expected > 50 && Math.abs(plan[0].cut - expected) < 0.05, `${plan[0]?.cut} / ${expected}`);
+    check('a határidő utáni párbajok nem számítanak bele', planCorrection(await ratings.getSeasonDuels(), { until: START }).length === 0);
+
+    backup = { ok: false, skipped: true, reason: 'already_running' };
+    check('mentés nélkül nem történik semmi, de többször próbálja', (await runFarmCorrection(client, options)).status === 'no-backup' && calls.filter((item) => item === 'mentés').length === 3 && await untouched(), calls.join());
+    backup = { ok: true };
+    check('ha több játékost érintene a jóváhagyottnál, nem történik semmi', (await runFarmCorrection(client, { ...options, maxPlayers: 0 })).status === 'too-many' && await untouched());
+
+    calls.length = 0;
+    const said = [];
+    const original = console.log;
+    console.log = (...args) => { said.push(args.join(' ')); };
+    const result = await runFarmCorrection(client, options).finally(() => { console.log = original; });
+    const after = await players();
+    const [old, now] = [before, after].map((rows) => rows.find((row) => row.steam_id64 === id.farm));
+    const total = (row) => Math.round((row.elo + (row.elo_frac ?? 0)) * 10) / 10;
+    check('kész: a látható ELO és a tudásérték ugyanannyival csökkent', result.status === 'done' && Math.abs(total(old) - total(now) - expected) < 0.05
+      && Math.abs(old.skill - now.skill - expected) < 0.05, `${total(old)} → ${total(now)}, ${old.skill} → ${now.skill}`);
+    check('a rang az új ELO-hoz igazodik; a legjobb ELO, a mérleg és a bizonytalanság marad', now.rank_tier < old.rank_tier
+      && ['best_elo', 'wins', 'losses', 'skill_rd', 'skill_vol', 'skill_at', 'last_duel_at'].every((key) => old[key] === now[key]), JSON.stringify(now));
+    check('senki más nem változott, a párbajnapló sem', JSON.stringify(before.filter((row) => row !== old)) === JSON.stringify(after.filter((row) => row !== now)) && duelsBefore === await duelsNow());
+    const saved = JSON.parse((await marker()).json).players[0];
+    check('a korábbi értékek elmentve (visszavonható)', saved.steamId64 === id.farm && saved.before.elo === old.elo && saved.before.eloFrac === old.elo_frac
+      && saved.before.skill === old.skill && saved.before.rankTier === old.rank_tier, JSON.stringify(saved));
+    check('előbb mentés, utána frissül a weboldal', calls.join() === 'mentés,weboldal,profilok', calls.join());
+    check('a konzolon nincs név és SteamID', said.length > 0 && !/név_|7656119/.test(said.join('\n')), said.join('\n'));
+    const { buildLogMessage } = require(src('services/logCards.js'));
+    const card = JSON.stringify(buildLogMessage({ category: logged[0][0], action: logged[0][1], ...logged[0][2], timestamp: new Date(START).toISOString() }));
+    check('az adminnapló kártyáján: ki, mennyiről mennyire', logged.length === 1 && card.includes('farm') && card.includes(`${old.elo} → ${now.elo}`), card);
+    const again = await runFarmCorrection(client, options);
+    check('másodszor nem von le semmit', again.status === 'already' && JSON.stringify(after) === JSON.stringify(await players()) && logged.length === 1);
+    // A tizedes pontok (ELO 4) előtti nullázott párbaj pontjai egészben vannak a naplóban.
+    await raw.run(`INSERT INTO arena_duels (guild_id, event_key, winner_steam_id64, loser_steam_id64, winner_elo, loser_elo, elo_change, loser_change, rated, weapon, headshot, occurred_at)
+      VALUES (?, 'c-old', ?, ?, 500, 200, 9, 7, 0, 'ak47', 0, ?)`, guildId, id.reset, id.mate, START - 60 * MINUTE);
+    const read = (await ratings.getSeasonDuels()).filter((duel) => duel.voided);
+    check('a nullázott párbajok pontjai: a régi egészben, az új tizedesre', read[0].gain === 9 && read[0].loss === 7 && read[1].gain === 8.3 && read[1].loss === 6.1
+      && read.every((duel) => !duel.rated), JSON.stringify(read.slice(0, 2)));
+  });
+
   finish();
 })().catch((error) => { process.stderr.write(`TESZT HIBA ${error.stack || error}\n`); process.exit(1); });

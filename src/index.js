@@ -2083,6 +2083,8 @@ client.once(Events.ClientReady, async (readyClient) => {
   runStartupBackground('1v1 párbajnapló takarítása', () => arenaRatings.startRetention());
   runStartupBackground('1v1 ELO-szezon', () => arenaRatings.startSeasonWatch());
   runStartupBackground('1v1 heti királyok', () => arenaWeeklyKings.start());
+  // Egyszeri, visszamenőleges ELO-levonás a farmolásgyanús pároknál (services/arenaFarmCorrection.js; a tulajdonos döntése, 2026-12-24).
+  runStartupBackground('1v1 farmolás-levonás', () => require('./services/arenaFarmCorrection').runFarmCorrection(readyClient));
   // Egy játékos 1v1-adatainak törlése, kérésenként egyszer (services/arenaPlayerErasure.js; a tulajdonos kérése, 2026-12-16).
   runStartupBackground('1v1 játékos adatainak törlése', () => require('./services/arenaPlayerErasure').runPlayerErasures(readyClient));
   // Az ELO-rendszer magyarázata a #1v1-szerver csatornában: egyszer kiküldi, változáskor újra kiküldi (nem szerkeszti;

@@ -1722,6 +1722,14 @@ Marble Fade, 🥉 M4A4 | Temukau. Minimum párbajszám nincs: egy párbaj után 
   40 közös párbajt játszó párokat nézi; 🔴 erős jel, ami véletlenül alig fordul elő, 🟡 kísérő jel, ami önmagában ártatlan is
   lehet (kevés játékosnál a párosítás is ugyanazokat hozza össze). **Jelzés, nem bizonyíték**: a pár mellett a párbajaik linkje
   is ott van a weboldalra, döntés előtt azt kell megnézni. Játékossal megadva az ő összes ellenfele látszik, jel nélkül is.
+- **Egyszeri ELO-levonás a farmolásgyanús pároknál** (`src/services/arenaFarmCorrection.js`; a tulajdonos döntése, 2026-12-24):
+  a szigorított farmolás elleni szabály visszajátszása azoknak a pároknak a korábbi párbajain, amelyeknél más az eredmény,
+  amikor nem jár pont. Ami ma már nem érne pontot, annak a nyereségét az esélyesebb fél elveszti (az ott elvesztett pontjait
+  visszakapja); a látható ELO és a rejtett tudásérték ugyanannyival csökken. Az ellenfelek ELO-ja, a párbajnapló, a
+  győzelmek, a vereségek és a legjobb ELO nem változik. A bot induláskor futtatja, egyszer: csak elkészült adatbázis-mentés
+  után, egy tranzakcióban, és legfeljebb a jóváhagyott 4 játékosnál (ha többet érintene, nem csinál semmit). A korábbi
+  értékek az `app_state` `arena_farm_correction_20261224:<szerver>` sorában maradnak, ebből vonható vissza. A részletek a
+  #log-ban, a konzolon név nélkül.
 - **`/admin arena verseny-felhivas [csatorna] [ping]`** (admin): a bejelentés (`src/services/arenaLaunchAnnouncement.js`,
   a banner `src/assets/event/arena-verseny-banner.png`). Csatorna nélkül csak te látod; csatornával oda megy ki; az
   `@everyone` csak a `ping` bepipálásával (csatorna nélkül a ping hibát ad). Ha a toplistán még van valaki, az előnézet
