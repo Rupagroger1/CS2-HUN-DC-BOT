@@ -9,6 +9,7 @@
    tartalom szélén; telefonon középen, a cím fölött. */
 .cmdband__bot {
   position: relative;
+  cursor: auto; /* pontok nélkül nincs célkereszt, a rendes mutató kell (.slot: none) */
 }
 
 .cmdband__bot img {

@@ -153,16 +153,12 @@
         c.fill();
       }
     },
-    // A „/” jel, mellette üres hely a bot robotjának (.botslash: a robot kép, a pontok helyére a styles.css teszi).
+    // A bot: a pontok a robot képe (.slot__robot) mögé gyűlnek, a képernyője takarásába, ezért álló helyzetben nem látszanak;
+    // görgetéskor onnan repülnek ki a következő ábrába, és a robotra kattintva szétugranak mögüle.
     bot(c, w, h) {
-      fit(c, w, h, 380, 260);
+      fit(c, w, h, 260, 260);
       c.fillStyle = INK.lit;
-      c.beginPath();
-      c.moveTo(104, 0);
-      c.lineTo(158, 0);
-      c.lineTo(58, 260);
-      c.lineTo(4, 260);
-      c.fill();
+      disc(c, 130, 158, 34);
     },
     // A logó célkeresztje a zászló három színével.
     logo(c, w, h) {

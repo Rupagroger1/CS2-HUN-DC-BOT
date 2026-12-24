@@ -149,7 +149,7 @@
       rolunk: { band: 'dark', title: 'Rólunk', sub: 'Magyar CS2-közösség 2023 óta', dots: 'logo' },
       miert: { band: 'red', title: 'Miért itt?', sub: 'Csapattársak, hírek, rangok, saját hangszobák', dots: 'chat' },
       modok: { band: 'red', title: 'Játékmódok', sub: 'Premier, Versengő, Szárnysegéd, Roham, Faceit', dots: 'text', text: '5v5' },
-      bot: { band: 'paper', title: 'CS2 HUN bot', sub: 'Csapatkeresés, szintek, kredit, CS2-hírek', dots: 'bot' },
+      bot: { band: 'paper', title: 'CS2 HUN bot', sub: 'Csapatkeresés, szintek, kredit, CS2-hírek', robot: true },
       'heti-toplista': { band: 'red', title: 'Heti toplista', sub: 'A hét legaktívabb tagjai. Hétfőnként újraindul.', dots: 'podium' },
       szabalyzat: { band: 'paper', title: 'Szabályzat', sub: 'A Discord-szerver szabályai', dots: 'text', text: '§' },
       gyik: { band: 'red', title: 'Gyakori\nkérdések', sub: 'A közösségről, a botról és az 1v1 Arénáról', dots: 'text', text: '?' },
@@ -166,7 +166,6 @@
     if (page.dots) at('slot').dataset.dots = page.dots;
     else at('band').removeAttribute('data-field');
     if (page.robot) at('slot').innerHTML = '<img class="og__robot" src="/img/bot/robot.webp" alt="">';
-    if (page.dots === 'bot') at('slot').innerHTML = '<div class="botslash"><img class="botslash__robot" src="/img/bot/robot.webp" alt=""></div>';
     if (page.mark) at('title').insertAdjacentHTML('beforebegin', '<span class="og__mark"><span class="mark1v1"><b>1</b>v<b>1</b></span> Aréna</span>');
     if (page.text) at('slot').dataset.text = page.text;
     // A főoldal térképén kb. annyi pont van, ahány tag; a képen szám nem szerepel, ezért a napi eltérés nem számít.
