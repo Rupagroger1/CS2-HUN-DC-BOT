@@ -81,7 +81,7 @@ function page(link) {
   <!-- Rövid, megosztható link a főoldal egy részére: saját megosztási képpel és szöveggel, és azonnal továbbvisz a
        ${esc(target)} részre. Generált fájl: a scripts/build-shortlinks.mjs készíti, ott szerkeszd. -->
   <meta http-equiv="refresh" content="0; url=${esc(target)}">
-  <title>${esc(link.title.includes('Counter-Strike 2 Hungary') ? link.title : `${link.title} | CS2 Hungary`)}</title>
+  <title>${esc(link.title.includes('Counter-Strike 2 Hungary') ? link.title : `${link.title} | CS2 HUN`)}</title>
   <meta name="description" content="${esc(link.description)}">
   <meta name="robots" content="noindex, follow">
   <meta name="theme-color" content="#0b110e">
