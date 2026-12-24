@@ -1384,7 +1384,9 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     check(`aréna: „k4” mód a CS2HUN beállításában is, a saját aréna cfg-je fent (game/csgo/cfg); a repó módja (${repoArenaMode}) érvényes`,
       ['k4', 'instant'].includes(repoArenaMode) && pluginConfig.Arena?.Mode === 'k4'
       && panel.files.get('/game/csgo/cfg/cs2hun-arena.cfg')?.content === REPO_FILE('configs', 'cs2hun-arena.cfg')
-      && /^mp_ignore_round_win_conditions 1$/m.test(REPO_FILE('configs', 'cs2hun-arena.cfg')) && /Aréna: K4-Arenas/.test(withPlugin.out),
+      && /^mp_ignore_round_win_conditions 1$/m.test(REPO_FILE('configs', 'cs2hun-arena.cfg'))
+      // A gyári csapatválasztó nem nyílhat ki a belépési választó alatt (2026-12-24).
+      && /^sv_disable_teamselect_menu 1$/m.test(REPO_FILE('configs', 'cs2hun-arena.cfg')) && /Aréna: K4-Arenas/.test(withPlugin.out),
       JSON.stringify(pluginConfig.Arena));
     {
       // „instant”: a K4-Arenas és a bot-kiegészítője a plugins/disabled mappába; vissza „k4”-re: onnan vissza.

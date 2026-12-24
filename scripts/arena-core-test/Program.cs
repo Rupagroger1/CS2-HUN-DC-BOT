@@ -744,6 +744,9 @@ Check("!hide: nézőnek váltva kikerül a párosításból", ArenaRules.LeavesO
 Check("!hide: csapat nélkülire váltva is kikerül", ArenaRules.LeavesOnTeamChange(none));
 Check("!hide: a párbaj vége után (csapat nélkül) nem kerül vissza magától", ArenaRules.Join(none, assignTeam: false) == ArenaJoin.Skip);
 Check("néző a párbaj vége után sem kerül vissza magától", ArenaRules.Join(spec, assignTeam: false) == ArenaJoin.Skip);
+Check("a néző és a csapat nélküli TAB-járól lekerül az aréna száma", ArenaRules.ClearsTag(spec, "ARÉNA 2") && ArenaRules.ClearsTag(none, "ARÉNA 2"));
+Check("aki játszik, annál marad", !ArenaRules.ClearsTag(tTeam, "ARÉNA 2") && !ArenaRules.ClearsTag(ctTeam, "ARÉNA 2"));
+Check("a most belépőnek még nincs klánjele (null): nincs mit törölni, és nem hiba", !ArenaRules.ClearsTag(spec, null) && !ArenaRules.ClearsTag(none, null) && !ArenaRules.ClearsTag(spec, ""));
 Check("T↔CT váltás (a párbaj oldala) nem veszi ki a párosításból", !ArenaRules.LeavesOnTeamChange(tTeam) && !ArenaRules.LeavesOnTeamChange(ctTeam));
 Check("T-ben vagy CT-ben: a várakozók közé", ArenaRules.Join(tTeam, false) == ArenaJoin.Queue && ArenaRules.Join(ctTeam, false) == ArenaJoin.Queue);
 Check("új belépő (még csapat nélkül): csapatot kap és beáll", ArenaRules.AssignOnConnect(none) && ArenaRules.Join(none, true) == ArenaJoin.AssignTeamThenQueue);

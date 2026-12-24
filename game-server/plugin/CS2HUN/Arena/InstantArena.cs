@@ -514,7 +514,7 @@ public sealed partial class CS2HUNPlugin
 
     private void ClearArenaTag(CCSPlayerController player)
     {
-        if (!Config.Arena.ClanTags || !player.IsValid || player.Team is CsTeam.Terrorist or CsTeam.CounterTerrorist || player.Clan.Length == 0) return;
+        if (!Config.Arena.ClanTags || !player.IsValid || !ArenaRules.ClearsTag((int)player.Team, player.Clan)) return;
         player.Clan = "";
         Utilities.SetStateChanged(player, "CCSPlayerController", "m_szClan");
     }

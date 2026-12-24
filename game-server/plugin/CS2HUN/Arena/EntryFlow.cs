@@ -4,8 +4,11 @@
 // A belépő néző lesz, és a választó jelenik meg nála; a várakozók közé csak a döntése után kerül. Válthat később is, bármikor:
 //   !play (!jatek, !játék)                 játék: a várakozók közé
 //   !spec (!nezo, !néző)                   néző; párbaj közben a párbaj végén
-//   a !menu utolsó előtti füle, és a CS2 csapatválasztója (M) ugyanezt teszi
+//   a menü „Játék” / „Nézés” gombja ugyanezt teszi
 //   !afk                                   szünet, mint eddig: párbaj közben is rögtön (ha már sérült, az feladás)
+//
+// A CS2 saját csapatválasztója ki van kapcsolva (cs2hun-arena.cfg: sv_disable_teamselect_menu): belépéskor magától kinyílna, a
+// mi választónkkal együtt.
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
 using CounterStrikeSharp.API.Modules.Commands;
