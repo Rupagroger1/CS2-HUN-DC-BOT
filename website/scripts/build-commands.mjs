@@ -274,16 +274,16 @@ const html = `<!doctype html>
   <meta property="og:url" content="${ORIGIN}${PAGE_PATH}">
   <meta property="og:title" content="${esc(SHARE_TITLE)}">
   <meta property="og:description" content="${esc(DESCRIPTION)}">
-  <meta property="og:image" content="${ORIGIN}/img/og-parancsok-8.jpg">
+  <meta property="og:image" content="${ORIGIN}/img/og-parancsok-9.jpg">
   <meta property="og:image:type" content="image/jpeg">
   <meta property="og:image:width" content="2400">
   <meta property="og:image:height" content="1260">
-  <meta property="og:image:alt" content="CS2 HUN – Parancsok, nagy perjellel">
+  <meta property="og:image:alt" content="CS2 HUN – Parancsok, a bot fehér robotjával">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="${esc(SHARE_TITLE)}">
   <meta name="twitter:description" content="${esc(DESCRIPTION)}">
-  <meta name="twitter:image" content="${ORIGIN}/img/og-parancsok-8.jpg">
-  <meta name="twitter:image:alt" content="CS2 HUN – Parancsok, nagy perjellel">
+  <meta name="twitter:image" content="${ORIGIN}/img/og-parancsok-9.jpg">
+  <meta name="twitter:image:alt" content="CS2 HUN – Parancsok, a bot fehér robotjával">
 
   <script type="application/ld+json">
 ${JSON.stringify(jsonLd, null, 2)}
@@ -292,8 +292,6 @@ ${JSON.stringify(jsonLd, null, 2)}
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/commands.css">
   <script src="/site.js" defer></script>
-  <link rel="prefetch" href="/dots-worker.js" data-dots-worker>
-  <script src="/dots.js" defer></script>
   <script src="/commands.js" defer></script>
 </head>
 <body>
@@ -303,14 +301,14 @@ ${JSON.stringify(jsonLd, null, 2)}
   ${topbar('parancsok')}
 
   <main class="cmdpage" id="top">
-    <header class="band cmdband" data-field data-band="paper" data-count="700" aria-labelledby="cmd-title">
+    <header class="band cmdband" data-band="paper" aria-labelledby="cmd-title">
       <div class="container band__inner">
         <div class="band__copy">
           <nav class="crumbs" aria-label="Morzsamenü"><a href="/">CS2 HUN</a><span aria-hidden="true">/</span><a href="/kozosseg#bot">Bot</a><span aria-hidden="true">/</span><span>Parancsok</span></nav>
           <h1 class="band__title" id="cmd-title">Parancsok</h1>
           <p class="band__lead">Írj egy <code class="code">/</code> jelet a Discord <strong>#bot-parancsok</strong> csatornájába, és válassz a listából. Itt megtalálod, melyik mit csinál.</p>
         </div>
-        <div class="slot" data-dots="bot"><div class="botslash"><img class="botslash__robot" src="/img/bot/robot.webp" alt="" width="768" height="768" decoding="async"></div></div>
+        <div class="slot cmdband__bot"><img src="/img/bot/robot.webp" data-bot-anim="/img/bot/robot-animalt.webp" alt="" width="768" height="768" decoding="async" fetchpriority="high"></div>
       </div>
     </header>
 

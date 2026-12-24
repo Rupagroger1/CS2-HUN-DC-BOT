@@ -78,12 +78,23 @@
       text-wrap: balance;
     }
 
-    /* Az 1v1 szerver logója a cím fölött, a sáv tetején. */
+    /* Az 1v1 oldalakon a szerver neve a cím fölött, a sáv tetején. */
     .og__mark {
       position: absolute;
       left: 0;
       top: 0;
-      height: 118px;
+      font: 800 44px/1 var(--display);
+      letter-spacing: -0.02em;
+    }
+
+    /* Csak a bot robotja, pontok nélkül (mint a /parancsok fejlécében). */
+    .og__robot {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      object-position: 100% 50%;
     }
 
     /* Főoldal: a térkép a cím mögé is benyúlik, mint az oldalon. */
@@ -129,7 +140,7 @@
       kozosseg: { band: 'red', title: 'Közösség', sub: 'Counter-Strike 2 Hungary Discord-szerver', dots: 'chat' },
       '1v1': { band: 'green', title: '1v1 Aréna', sub: 'Saját CS2-szerver, ELO-toplistával', dots: 'duel' },
       biztonsag: { band: 'paper', title: 'Biztonság', sub: 'Hogyan védjük a szervert és az adataidat', dots: 'shield' },
-      parancsok: { band: 'paper', title: 'Parancsok', sub: 'A CS2 HUN bot összes parancsa', dots: 'bot' },
+      parancsok: { band: 'paper', title: 'Parancsok', sub: 'A CS2 HUN bot összes parancsa', robot: true },
       csapattars: { band: 'red', title: 'Csapattárs-\nkeresés', sub: 'Premier, Versengő, Szárnysegéd, Roham, Faceit', dots: 'squad' },
       toplista: { band: 'dark', title: 'Toplisták', sub: 'Discord-aktivitás és 1v1 Aréna ELO', dots: 'podium' },
       tamogatas: { band: 'red', title: 'Támogatás', sub: 'Patreon, egyszeri összeg vagy skin', dots: 'heart' },
@@ -152,9 +163,11 @@
     at('title').style.whiteSpace = 'pre';
     at('title').textContent = page.title;
     at('sub').textContent = page.sub;
-    at('slot').dataset.dots = page.dots;
+    if (page.dots) at('slot').dataset.dots = page.dots;
+    else at('band').removeAttribute('data-field');
+    if (page.robot) at('slot').innerHTML = '<img class="og__robot" src="/img/bot/robot.webp" alt="">';
     if (page.dots === 'bot') at('slot').innerHTML = '<div class="botslash"><img class="botslash__robot" src="/img/bot/robot.webp" alt=""></div>';
-    if (page.mark) at('title').insertAdjacentHTML('beforebegin', '<img class="og__mark" src="/img/1v1/logo.webp" alt="">');
+    if (page.mark) at('title').insertAdjacentHTML('beforebegin', '<span class="og__mark"><span class="mark1v1"><b>1</b>v<b>1</b></span> Aréna</span>');
     if (page.text) at('slot').dataset.text = page.text;
     // A főoldal térképén kb. annyi pont van, ahány tag; a képen szám nem szerepel, ezért a napi eltérés nem számít.
     if (id === 'home') {
@@ -183,6 +196,7 @@
     ])
       .then(() => {
         fit();
+        if (!page.dots) return;
         // A pontmező csak a kész elrendezésre épülhet.
         const script = document.createElement('script');
         script.src = '/dots.js';
@@ -193,6 +207,10 @@
         });
       })
       .then(async () => {
+        if (!page.dots) {
+          window.__ready = true;
+          return;
+        }
         for (let i = 0; i < 200 && !at('band').classList.contains('has-field'); i += 1) await frames(2);
         if (!at('band').classList.contains('has-field')) throw new Error('A pontmező nem készült el');
         await frames(20);

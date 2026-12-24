@@ -987,20 +987,11 @@ html[data-calm="on"] .slot {
   transform: translate(calc(var(--u) * 78), calc(var(--u) * 20));
 }
 
-/* Az 1v1 szerver logója a címben, az „1v1” szó helyén. */
-.mark1v1 {
-  display: inline-block;
-  width: auto;
-  height: 1.02em;
-  margin-right: 0.14em;
-  vertical-align: -0.16em;
-}
-
-/* A morzsamenüben az 1v1 oldalakon. */
-.crumbs .mark1v1 {
-  height: 20px;
-  margin: -4px 5px -4px 0;
-  vertical-align: middle;
+/* Az „1v1” jel a címben: a cím betűivel, a két ellenfél (az 1-esek) a sáv sötét színével, köztük a fehér v – ugyanaz a
+   felállás, mint az /1v1 oldal pontokból rajzolt feliratán (dots.js: SHAPES.duel). */
+.mark1v1 b {
+  font-weight: inherit;
+  color: var(--ink);
 }
 
 .band .slot {

@@ -102,8 +102,9 @@ ellenfél, köztük a fehér V: így a zászló is kiadja magát. Az anyaga és 
   többi ábrájának stílusában, a két játékos között (`dots.js`: `SHAPES.duel`, `Field.shoot`; 2026-12-24, a tulajdonos kérése: a 3D-s
   animáció „nagyon nem illik a weboldal stílusához”). 6–7 másodpercenként az egyik játékos rálő a másikra: a lövedék a lövő saját
   pontjaiból áll össze, lassítva átszakítja a V-t, és a pontok maguktól visszarendeződnek. **3D-s animáció a weboldalra ne kerüljön.**
-  Állóképként a 3D-s logó marad a főoldal aréna-részének címében (`.mark1v1`), a többi 1v1 oldal morzsamenüjében, és az ELO és a skinek megosztási
-  képén. Ezek a másolatok vékony sötét szegélyt kapnak, mert a zöld 1-es a zöld fejlécbe beleolvadna.
+  2026-12-24 óta a 3D-s logó állóképként sincs a weboldalon (a tulajdonos kérése: „nagyon nem illik ide”). A főoldal
+  aréna-részének címében és az ELO és a skinek megosztási képén az „1v1” a cím betűivel áll, sötét 1-esekkel és fehér v-vel
+  (`.mark1v1`), a morzsamenükben sima szöveg. A mappában csak a Discordnak szóló `logo-512.png` maradt.
 - **A Discordon** az állapotkártya címe mellett és a `/szerver` 1v1 fülén (`logo-512.png`), és az ELO-magyarázat fejlécképén.
 - **A játékban** a belépési választón és az üdvözlésen: a CS2 felülete itt csak vektoros rajzot fogad biztosan, ezért ott
   ugyanez a felirat lapokból rajzolva van (`scripts/hud/logo-1v1.js` → `brand.svg`). A játékosok a Workshop-csomag következő
