@@ -104,7 +104,8 @@ ellenfél, köztük a fehér V: így a zászló is kiadja magát. Az anyaga és 
   pontjaiból áll össze, lassítva átszakítja a V-t, és a pontok maguktól visszarendeződnek. **3D-s animáció a weboldalra ne kerüljön.**
   Állóképként a 3D-s logó marad a főoldal aréna-részének címében (`.mark1v1`), a többi 1v1 oldal morzsamenüjében, és az ELO és a skinek megosztási
   képén. Ezek a másolatok vékony sötét szegélyt kapnak, mert a zöld 1-es a zöld fejlécbe beleolvadna.
-- **A Discordon** az állapotkártya címe mellett és a `/szerver` 1v1 fülén (`logo-512.png`), és az ELO-magyarázat fejlécképén.
+- **A Discordon** a `/szerver` 1v1 fülén (`logo-512.png`) és az ELO-magyarázat fejlécképén. Az #1v1-aréna állapotkártyáján nincs
+  (2026-12-24, a tulajdonos kérése).
 - **A játékban** a belépési választón és az üdvözlésen: a CS2 felülete itt csak vektoros rajzot fogad biztosan, ezért ott
   ugyanez a felirat lapokból rajzolva van (`scripts/hud/logo-1v1.js` → `brand.svg`). A játékosok a Workshop-csomag következő
   frissítésével kapják meg. Mozogni ott nem tud (a Panorama a szerver panelein csak átlátszóságot animál), és a CS2
