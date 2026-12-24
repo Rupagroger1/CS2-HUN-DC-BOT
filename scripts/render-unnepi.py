@@ -1,12 +1,13 @@
-"""Ünnepi GIF a bejelentésekhez (2026-12-24): karácsonyi C4 a hóban, visszaszámol, a kijelzőjén megjelenik a 2027, felrobban, és a
-robbanásból a trikolór 2027 csapódik a hóba. Utána visszapörög az idő, a bomba összeáll: az ismétlésnek nincs varrata.
+"""Ünnepi GIF-ek a bejelentésekhez (2026-12-24): ünnepi C4 a hóban visszaszámol, felrobban, és a robbanásból 3D-s felirat csapódik a
+hóba. Utána visszapörög az idő, a bomba összeáll: az ismétlésnek nincs varrata.
 
+Változatok: karacsony (a kijelzőn a végén 12:24, a felirat BOLDOG KARÁCSONYT!), ujev (a kijelzőn és 3D-ben is 2027, tűzijátékkal).
 Két lépés (telepítés: a scripts/render-tulipan.py elején; a másodikhoz ffmpeg is kell):
 
-    ~/blender-venv/bin/python scripts/render-unnepi.py kockak <mappa> [név,név...]    a 3D-s kockák (a már készeket kihagyja)
-    ~/blender-venv/bin/python scripts/render-unnepi.py gif <mappa>                    utómunka: tűzijáték, hó, feliratok, GIF
+    ~/blender-venv/bin/python scripts/render-unnepi.py karacsony kockak <mappa> [név,név...]    a 3D-s kockák (a már készeket kihagyja)
+    ~/blender-venv/bin/python scripts/render-unnepi.py karacsony gif <mappa>                    utómunka: fények, hó, feliratok, GIF
 
-A kockák: a0–a7 (a bomba négy kijelzőállása, a lámpája be- és kikapcsolva), b00–b30 (robbanás), h00–h71 (a 2027 lassú fordulása).
+A kockák: a0–a7 (a bomba négy kijelzőállása, a lámpája ki- és bekapcsolva), b00–b30 (robbanás), h00–h71 (a felirat lassú fordulása).
 """
 import math
 import os
@@ -16,10 +17,12 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'scripts', 'brand'))
-OUT = os.path.join(ROOT, 'assets', 'branding', 'winter', 'unnepi-2027.gif')
+VARIANT = sys.argv[1] if len(sys.argv) > 1 else 'karacsony'
+XMAS = VARIANT != 'ujev'
+OUT = os.path.join(ROOT, 'assets', 'branding', 'winter', 'karacsony-bejelentes.gif' if XMAS else 'ujev-2027.gif')
 W, H, FPS = 800, 450, 20
 BURST, HOLD = 30, 72
-DISPLAYS = ['00:03', '00:02', '00:01', '2027']
+DISPLAYS = ['00:03', '00:02', '00:01', '12:24' if XMAS else '2027']
 
 
 def hold_frame(i):
@@ -34,8 +37,9 @@ def hold_frame(i):
 def frames_3d(folder, only):
     import bpy
     import bmesh
+    import numpy as np
     from mathutils import Matrix, Vector
-    from blender3d import Nodes, add, aim, area, lathe, linear, material, new_scene, shader, text_mesh, word
+    from blender3d import Nodes, add, aim, area, lathe, linear, material, new_scene, shader, simplify, inset, text_mesh
 
     rnd = random.Random(2027)
     scene = new_scene(W, H, 22, ambient=(.008, .012, .026))
@@ -206,7 +210,7 @@ def frames_3d(folder, only):
             rounded('lcd', (1.74, .04, .58), (0, F - .35, 1.26), lcd_mat, .015)]
     face = F - .378
     # Hétszegmenses számjegyek
-    SEG = {'0': 'abcdef', '1': 'bc', '2': 'abged', '3': 'abgcd', '7': 'abc', ' ': ''}
+    SEG = {'0': 'abcdef', '1': 'bc', '2': 'abged', '3': 'abgcd', '4': 'fgbc', '7': 'abc', ' ': ''}
     digits = []
     dw, dh, th = .25, .42, .058
     for k, cx in enumerate((-.60, -.235, .235, .60)):
@@ -266,7 +270,7 @@ def frames_3d(folder, only):
             out.append(o)
         return out
     for s, seed in ((-1, 0), (1, 1)):
-        pts = [(s * 1.0, -.45, .55), (s * 1.62, -.75, .42), (s * 1.75, -1.05, .05), (s * 1.35, -1.45, .04), (s * 1.95, -1.6, .04), (s * 2.45, -1.15, .05), (s * 2.9, -.65, .07)]
+        pts = [(s * 1.0, -.45, .55), (s * 1.60, -.72, .40), (s * 1.72, -1.0, .05), (s * 1.42, -1.42, .04), (s * 1.02, -1.62, .04), (s * .58, -1.50, .04), (s * .22, -1.72, .04)]
         objs = string(pts, seed)
         bpy.context.view_layer.update()
         keep = lean.copy()
@@ -275,17 +279,13 @@ def frames_3d(folder, only):
         lean = keep
     # Gömbdíszek
     ball_mats = [material('gomb piros', deep_red, .55, .14, 1), material('gomb feher', white, .1, .16, 1), material('gomb zold', deep_green, .55, .14, 1)]
-    for x, y, r, k in ((-1.98, -.25, .34, 2), (-2.42, -.75, .22, 1), (2.02, -.2, .30, 0), (2.5, -.45, .24, 1), (1.72, -.62, .17, 2), (-1.62, -.78, .16, 0)):
+    for x, y, r, k in ((-2.36, -1.70, .18, 2), (-1.99, -1.95, .14, 1), (-2.32, -2.15, .10, 0), (2.36, -1.70, .18, 0), (1.99, -1.95, .14, 2), (2.32, -2.15, .10, 1)):
         bpy.ops.mesh.primitive_uv_sphere_add(segments=64, ring_count=32, radius=r, location=(x, y, r - .05))
         ball = bpy.context.object
         bpy.ops.object.shade_smooth()
         ball.data.materials.append(ball_mats[k])
         cap = add('kupak', lathe('kupak', [(r * .24, 0, 0), (r * .24, r * .2, 0), (0, r * .22, 0)], 0, [gold], segments=24))
         cap.matrix_world = Matrix.Translation((x, y, r - .05)) @ Matrix.Rotation(.5, 4, 'Y') @ Matrix.Rotation(.5, 4, 'X') @ Matrix.Translation((0, 0, r * .96))
-        bpy.context.view_layer.update()
-        keep, lean = lean, Matrix.Identity(4)
-        piece([ball, cap], (x, y, r), (x * 3, -3.4, 4 + rnd.random() * 2), 6)
-        lean = keep
     # Hórögök, amelyek csak a robbanáskor válnak ki a hóból
     keep, lean = lean, Matrix.Identity(4)
     for i in range(70):
@@ -295,30 +295,97 @@ def frames_3d(folder, only):
         o.data.materials.append(snow_mat)
         piece([o], tuple(o.location), (math.cos(a) * rnd.uniform(2, 7), math.sin(a) * 3 - 1, rnd.uniform(4, 10)), 3)
 
-    # --- 2027 ---
-    enamel = material('zomanc', white, 0, .2, 1)
-    n = Nodes(enamel)
-    y = n.new('SeparateXYZ', Vector=n.coords()).outputs[1]
+    # --- A felirat ---
+    from mathutils.geometry import tessellate_polygon
+    from shapely.geometry import LineString, Polygon
+    from shapely.ops import unary_union
+
     cap_h = max(v.co.y for v in text_mesh('H').vertices)
-    color = n.mix(n.remap(y, cap_h * .352, cap_h * .358, 0, 1), (*deep_green, 1), n.mix(n.remap(y, cap_h * .660, cap_h * .666, 0, 1), (*white, 1), (*deep_red, 1)))
-    n.put(shader(enamel).inputs['Base Color'], color)
-    n.put(shader(enamel).inputs['Emission Color'], color)
-    shader(enamel).inputs['Emission Strength'].default_value = .32
-    steel = material('acel', (.62, .66, .74), 1, .22)
-    year, verts = word('2027', enamel, steel, depth=.15, bevel=.022, spacing=1.05)
-    size = 1.66 / cap_h
-    for p in year.data.polygons:  # a homloklap sík, különben a sarkoknál behorpadna a tükröződés
-        if abs(p.normal.z) > .999:
-            p.use_smooth = False
-    mid = (verts[:, 0].min() + verts[:, 0].max()) / 2
-    year.rotation_mode = 'QUATERNION'
+    side_mat = material('oldal', deep_green, 0, .25, 1) if XMAS else material('acel', (.62, .66, .74), 1, .22)
+
+    def enamel(colors):
+        """Zománc: egy szín, vagy három sáv alulról fölfelé."""
+        m = material('zomanc', colors[0], 0, .2, 1)
+        n, b = Nodes(m), shader(m)
+        y = n.new('SeparateXYZ', Vector=n.coords()).outputs[1]
+        color = (*colors[0], 1)
+        for c, edge in zip(colors[1:], (.355, .663)):
+            color = n.mix(n.remap(y, cap_h * (edge - .003), cap_h * (edge + .003), 0, 1), color, (*c, 1))
+        n.put(b.inputs['Base Color'], color)
+        n.put(b.inputs['Emission Color'], color)
+        b.inputs['Emission Strength'].default_value = .32
+        return m
+
+    def solid_word(text, front, depth, bevel=.022, spacing=1.05):
+        """Letört élű szó; a lyukas betűk (O, D, Á) homloka is egy darab. Visszaad: test, alakzat."""
+        flat = text_mesh(text, 0, spacing)
+        xy = [tuple(v.co)[:2] for v in flat.vertices]
+        shape = unary_union([Polygon([xy[i] for i in p.vertices]).buffer(1e-5, join_style=2) for p in flat.polygons if p.area > 1e-9])
+        verts, faces, slots, flats = [], [], [], []
+        for poly in getattr(shape, 'geoms', [shape]):
+            tops = []
+            for k, ring in enumerate((poly.exterior, *poly.interiors)):
+                pts = np.array(ring.coords)[:-1]
+                if ring.is_ccw == (k > 0):
+                    pts = pts[::-1]
+                pts = simplify(pts, .0012)
+                if (ring.length < .02) or len(pts) < 3:
+                    continue
+                rings = [(pts, -depth)] + [(inset(pts, bevel * (1 - math.cos(math.radians(a)))), depth - bevel + bevel * math.sin(math.radians(a)))
+                                           for a in (0, 22.5, 45, 67.5, 90)]
+                first, n = len(verts), len(pts)
+                for loop, z in rings:
+                    verts += [(x, y, z) for x, y in loop]
+                for q in range(len(rings) - 1):
+                    for i in range(n):
+                        j = (i + 1) % n
+                        faces.append((first + q * n + i, first + q * n + j, first + (q + 1) * n + j, first + (q + 1) * n + i))
+                        slots.append(1 if q == 0 else 0)
+                        flats.append(False)
+                tops.append(range(first + (len(rings) - 1) * n, first + len(rings) * n))
+            index = [i for t in tops for i in t]
+            for tri in tessellate_polygon([[Vector(verts[i]) for i in t] for t in tops]):
+                tri = [index[i] for i in tri]
+                (ax, ay, _), (bx, by, _), (cx, cy, _) = (verts[i] for i in tri)
+                faces.append(tuple(tri if (bx - ax) * (cy - ay) - (cx - ax) * (by - ay) > 0 else tri[::-1]))
+                slots.append(0)
+                flats.append(True)
+        mesh = bpy.data.meshes.new(text)
+        mesh.from_pydata(verts, [], faces)
+        mesh.materials.append(front)
+        mesh.materials.append(side_mat)
+        for p, slot, level in zip(mesh.polygons, slots, flats):
+            p.material_index, p.use_smooth = slot, not level
+        mesh.set_sharp_from_angle(angle=math.radians(30))
+        return add(text, mesh), shape
+
+    greeting = []  # (test, helye a feliraton belül)
+    rows = [('KARÁCSONYT!', [deep_red], .69, .02, .13), ('BOLDOG', [white], .84, .93, .13)] if XMAS else [('2027', [deep_green, white, deep_red], 1.66, 0, .15)]
+    for text, colors, tall, z0, depth in rows:
+        obj, shape = solid_word(text, enamel(colors), depth)
+        size = tall / cap_h
+        x0, _, x1, _ = shape.bounds
+        local = Matrix.Translation((0, 0, z0)) @ Matrix.Rotation(math.radians(90), 4, 'X') @ Matrix.Scale(size, 4) @ Matrix.Translation((-(x0 + x1) / 2, 0, 0))
+        greeting.append((obj, local))
+        if XMAS:  # hó a betűk tetején
+            balls, x = [], x0
+            while x < x1:
+                cut = shape.intersection(LineString([(x, -1), (x, 3)]))
+                if not cut.is_empty and cut.bounds[3] > cap_h * .93:
+                    for d in (-.55, .1, .7):
+                        balls.append(((x - (x0 + x1) / 2) * size, -d * depth * size, z0 + cut.bounds[3] * size + rnd.uniform(-.012, .012), rnd.uniform(.045, .075)))
+                x += .035
+            greeting.append((snow('betuho', balls, .7, .016), Matrix.Identity(4)))
+    for o, _ in greeting:
+        o.rotation_mode = 'QUATERNION'
 
     def pose_year(t, sway=0):
         q = max(0, min(1, (t - 1) / 13))
         grow = 0 if q <= 0 else 1 + 2.4 * (q - 1) ** 3 + 1.4 * (q - 1) ** 2  # túllendülő érkezés
         turn = (1 - q) ** 2 * 1.5 + sway
-        return (Matrix.Translation((0, .1, .9 * (1 - q) ** 2 - .05)) @ Matrix.Rotation(turn, 4, 'Z') @ Matrix.Rotation(math.radians(90), 4, 'X')
-                @ Matrix.Scale(max(.0005, size * grow), 4) @ Matrix.Translation((-mid, 0, 0)))
+        whole = Matrix.Translation((0, .1, .9 * (1 - q) ** 2 - .05)) @ Matrix.Rotation(turn, 4, 'Z') @ Matrix.Scale(max(.0005, grow), 4)
+        for o, local in greeting:
+            o.matrix_world = whole @ local
 
     # --- Fények ---
     area((-4.5, -6, 6), (0, 0, 1), 3.2, (.80, .89, 1), 330)
@@ -333,7 +400,7 @@ def frames_3d(folder, only):
 
     def show(text, lamp):
         chars = text.replace(':', '')
-        on = seg_green if text == '2027' else seg_red
+        on = seg_green if text == DISPLAYS[3] else seg_red
         for ch, segs in zip(chars, digits):
             for name, o in segs.items():
                 o.data.materials[0] = on if name in SEG[ch] else seg_off
@@ -350,7 +417,7 @@ def frames_3d(folder, only):
             m = Matrix.Translation(center + d) @ Matrix.Rotation(spin * s, 4, axis) @ Matrix.Translation(-center)
             for o, base in objs:
                 o.matrix_world = m @ base
-        year.matrix_world = pose_year(t)
+        pose_year(t)
         blast.energy = 0 if t <= 0 else 5200 * math.exp(-(t - 1) / 3.2)
 
     def key(objs, frame):
@@ -375,16 +442,18 @@ def frames_3d(folder, only):
     pose(0)
     for name in [x for x in names if x[0] == 'a']:
         i = int(name[1:])
-        year.hide_render = True
+        for o, _ in greeting:
+            o.hide_render = True
         show(DISPLAYS[i // 2], i % 2)
         shoot(name)
-    year.hide_render = False
+    for o, _ in greeting:
+        o.hide_render = False
     todo = [x for x in names if x[0] == 'b']
     if todo:
-        show('2027', True)
+        show(DISPLAYS[3], True)
         for f in range(-1, BURST + 2):
             pose(f)
-            key(movers + [year], f + 10)
+            key(movers + [o for o, _ in greeting], f + 10)
             blast.keyframe_insert('energy', frame=f + 10)
         for name in todo:
             scene.frame_set(int(name[1:]) + 10)
@@ -394,13 +463,14 @@ def frames_3d(folder, only):
         for o in movers:
             o.animation_data_clear()
             o.hide_render = True
-        year.animation_data_clear()
+        for o, _ in greeting:
+            o.animation_data_clear()
         blast.animation_data_clear()
         blast.energy = 0
         scene.render.use_motion_blur = False
         for name in todo:
             p = 2 * math.pi * int(name[1:]) / HOLD
-            year.matrix_world = pose_year(99, .13 * math.sin(p))
+            pose_year(99, (.10 if XMAS else .13) * math.sin(p))
             shoot(name)
 
 
@@ -475,15 +545,18 @@ def compose(folder, only=None):
         a = np.asarray(big.resize((W, size * 2), Image.BOX), np.float32)
         pre = np.dstack([a[..., :3] * a[..., 3:] / 255, a[..., 3]])
         out = np.zeros((H, W, 4), np.float32)
-        out[y:y + size * 2] = pre[:H - y] / 255
+        pre = pre[size // 3:] if y == 0 else pre  # a legfelső sor a kép széléhez közel
+        out[y:y + len(pre)] = pre[:H - y] / 255
         return out
 
-    title = lettering([('CS2HUN', '#eef2f7'), ('.HU', '#e5394a')], 62, 2)
+    title = lettering([('CS2HUN', '#eef2f7'), ('.HU', '#e5394a')], *((56, 0) if XMAS else (62, 2)))
     wish = lettering([('BOLDOG KARÁCSONYT ', '#ffffff'), ('ÉS ', '#ffffff'), ('ÚJ ÉVET!', '#ffffff')], 58, 348)
 
     def shadow(layer, r, strength):
         img = Image.fromarray((layer[..., 3] * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(r))
         return np.clip(np.asarray(img, np.float32)[..., None] / 255 * strength, 0, 1)
+    if XMAS:  # itt maga a köszöntés 3D-s
+        wish = wish * 0
     shades = [shadow(title, 7, 1.1), shadow(wish, 8, 1.25)]
     floor = np.clip((yy - 340) / 110, 0, 1)[..., None] ** .8  # a felirat alatt sötétebb a hó
 
@@ -491,6 +564,15 @@ def compose(folder, only=None):
     def rocket(birth, x, y, power, color, n, seed, gold=.25, life=26):
         g = np.random.default_rng(seed)
         a, e = g.random(n) * 2 * np.pi, np.sqrt(g.uniform(.25, 1, n))
+        if XMAS and birth > BOOM:  # hópehely: hat ág, ágankénti oldalágakkal
+            arm, k = g.integers(0, 6, n) * np.pi / 3 + np.pi / 6, np.sqrt(g.random(n))
+            twig = g.random(n) < .55
+            at, out_ = g.choice([.42, .68, .88], n), g.random(n)
+            side = g.choice([-1, 1], n) * np.pi / 3
+            px = np.where(twig, at + out_ * .30 * np.cos(side), k)
+            py = np.where(twig, out_ * .30 * np.sin(side), 0)
+            c, s = np.cos(arm), np.sin(arm)
+            return dict(birth=birth, x=x, y=y, vx=(px * c - py * s) * power * .72, vy=(px * s + py * c) * power * .72, cols=np.repeat([color], n, axis=0), life=life * g.uniform(.85, 1, n), end=life, fall=.012)
         speed = power * (1.5 if birth > BOOM else 1) * (.55 + .45 * g.random(n)) * (e if gold < .9 else 1)
         cols = np.where(g.random(n)[:, None] < gold, np.array([GOLD]), np.array([color]))
         return dict(birth=birth, x=x, y=y, vx=np.cos(a) * speed, vy=np.sin(a) * speed, cols=cols, life=life * g.uniform(.7, 1, n), end=life)
@@ -502,6 +584,12 @@ def compose(folder, only=None):
               rocket(T + 49, 520, 84, 16, RED, 80, 10), rocket(T + 57, 170, 88, 16, WHITE, 80, 11), rocket(T + 65, 640, 92, 16, GREEN, 80, 12),
               rocket(T + 72, 400, 74, 15, RED, 70, 13, life=22)]
 
+    if XMAS:
+        ICE = (.55, .82, 1)
+        shells = shells[:3] + [rocket(T + b, x, y, power, color, 150, 20 + i, life=26) for i, (b, x, y, power, color) in enumerate((
+            (10, 175, 92, 17, GOLD), (16, 640, 84, 17, ICE), (30, 95, 150, 13, ICE), (37, 705, 140, 14, GOLD), (50, 190, 80, 17, ICE),
+            (58, 625, 96, 18, GOLD), (68, 110, 120, 14, GOLD)))]
+
     def sparks(f):
         """Rakéták fénye az f. kockában: (éles csíkok és ragyogásuk, az ég megvilágítása)."""
         img = Image.new('RGB', (W * SS, H * SS))
@@ -510,7 +598,7 @@ def compose(folder, only=None):
         def at(s, t):
             k = .13
             q = (1 - np.exp(-k * t)) / k
-            return s['x'] + s['vx'] * q, s['y'] + s['vy'] * q + .055 * t * t
+            return s['x'] + s['vx'] * q, s['y'] + s['vy'] * q + s.get('fall', .055) * t * t
         for s in shells:
             t = (f - s['birth'] + 9) % FRAMES - 9
             if t < 0 and s['birth'] > T:  # felszálló csóva
@@ -604,7 +692,7 @@ def compose(folder, only=None):
         body = zoom(body, k, dx, dy)
         a = body[..., 3:]
         fog = np.clip(1 - np.abs(yy - 196) / 46, 0, 1)[..., None] ** 1.5 * .16  # pára a hómező szélén
-        rgb = body[..., :3] * (1 + 1.1 * np.array(glow, np.float32)) + light * body[..., :3] * 4
+        rgb = body[..., :3] * (1 + .5 * np.array(glow, np.float32)) + light * body[..., :3] * 4
         out = back * (1 - a) + rgb * a
         out = out + fog * (np.array([.22, .27, .36], np.float32) - out) * (0.6 + 0.4 * (1 - a))
         out = out + (fire * .12 if not np.isscalar(fire) else 0)
@@ -612,7 +700,7 @@ def compose(folder, only=None):
         hot = np.clip(out - .72, 0, 1)
         halo = np.dstack([np.asarray(Image.fromarray((hot[..., c] * 255).astype(np.uint8)).resize((W // 4, H // 4), Image.BOX).filter(ImageFilter.GaussianBlur(3.2)).resize((W, H), Image.BILINEAR), np.float32) / 255
                           for c in range(3)])
-        out = out + halo * .9
+        out = out + halo * (.5 if XMAS else .9)
         if burst is not None:                                      # tűzgömb, lökéshullám, villanás
             e = burst if f >= BOOM else burst * .9
             ball = math.exp(-e / 4.5)
@@ -632,7 +720,7 @@ def compose(folder, only=None):
         fall = snowfall(f)
         out = out * (1 - fall * .85) + np.array([.93, .96, 1], np.float32) * fall * .85
         if text > 0:
-            out = out * (1 - floor * .62 * text)
+            out = out * (1 - floor * (.25 if XMAS else .62) * text)
             for layer, shade, delay, rise in ((title, shades[0], 0, -14), (wish, shades[1], 0, 16)):
                 if text < 1 and f >= BOOM:
                     layer, shade = (np.roll(v, int(round(rise * (1 - text))), axis=0) for v in (layer, shade))
@@ -670,9 +758,9 @@ def _call(f):
 
 
 if __name__ == '__main__':
-    mode, folder = sys.argv[1], os.path.abspath(sys.argv[2])
+    mode, folder = sys.argv[2], os.path.abspath(sys.argv[3])
     os.makedirs(folder, exist_ok=True)
     if mode == 'kockak':
-        frames_3d(folder, sys.argv[3].split(',') if len(sys.argv) > 3 else None)
+        frames_3d(folder, sys.argv[4].split(',') if len(sys.argv) > 4 else None)
     else:
         compose(folder)
