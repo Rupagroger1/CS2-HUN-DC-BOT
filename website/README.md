@@ -24,7 +24,7 @@ A **főoldal** a hármat mutatja be egymás után.
 | `public/lfg.css` | a csapatkeresések kártyái és táblája (`.lfg-*`, `.lfgboard`): a `/kozosseg` és a `/csapattars-keresese` tölti be |
 | `public/elo.js` | az ELO-kalkulátor (`/1v1-elo`) |
 | `public/site.js` | a közös szkript minden oldalon: felső sáv és menü, a Steam-fiók gombja (közös belépés, lásd lent), egyszeri beúszás, animációkapcsoló, a bot-bemutató fülei, másolás gombok, és ahol kell, az élő adat (`/api/stats`, 30 mp-enként): Discord-számok, a hangszobák, a következő hiányos csapat (`[data-lfg-squad]`), az aréna állapota, címe és ELO-toplistája, a párbajfolyam (`[data-feed]`), aktivitási toplista fülekkel. A profiloldal a `window.cs2hun` segédeit használja. Minden lekérés után `cs2hun:stats` eseményt küld (`detail`: `{ data, now, stale, liveStale }`, hibánál `{ error: true }`), és a `window.cs2hun.stats`-ba is beteszi: az `arena-hub.js`, a `community-hub.js` és a `dots.js` ebből dolgozik, külön nem kérnek le semmit |
-| `public/jatekos.html` + `public/player.css` + `public/player.js` | a játékosprofil (`/jatekos/<slug>`) sablonja és szkriptje; magában a `/jatekos` kezdőoldal. Lásd lent *Játékosprofilok* |
+| `public/jatekos.html` + `public/player.css` + `public/player.js` + `public/duel-log.js` (a párbajnapló számolása) | a játékosprofil (`/jatekos/<slug>`) sablonja és szkriptje; magában a `/jatekos` kezdőoldal. Lásd lent *Játékosprofilok* |
 | `public/boot.js` | azonnal fut: `js` osztály, mozgás-mód (`data-motion`, `data-calm`) és az évszak (`data-season`) – ettől nem villan fel a tartalom betöltéskor; kikapcsolt animációknál az oldalátmenetet is átugorja |
 | `public/img/bot/*.webp` | a bot saját kártyái (rang, kredit, szintlépés) a bot-bemutatóhoz: az `assets/kartyak-bemutato.png` kivágásai, kicsinyítve |
 | `scripts/layout.mjs` + `scripts/build-layout.mjs` | a közös felső sáv, lábléc és ikonkészlet **egy helyen**: a kézzel szerkesztett oldalakba a `<!-- layout:… -->` jelölők közé írja be (`node scripts/build-layout.mjs`), a `/parancsok` oldalt a `build-commands.mjs` ugyanebből építi. Menüpont vagy láblécelem módosítása csak itt, utána futtasd mindkettőt. A deploy előtti ellenőrzés (`.github/scripts/website-check.mjs`) elavult közös résznél megáll |
@@ -119,8 +119,8 @@ megjelenik, az elrendezés nem ugrik (CLS 0–0,01), és betöltés után 5 mp-c
   A határ, a Duna, a Tisza és a Balaton a Natural Earth közkincs adataiból (`dots.js`: `MAP`). Ha az élő adat nem ér ide
   időben, az előző oldalon látott létszámmal rajzol. Télen a pontok hóesésként érkeznek (`data-season="xmas"`).
 - **Fejezetek** (`.chapter`, a magyar zászló sorrendjében: piros, fehér, zöld): görgetve ugyanezek a pontok rendeződnek át. A
-  Közösségnél öt alak, annyi kitöltve, ahányan a legújabb nyitott csapatkeresésben vannak, mellette a hangszobák; a botnál egy
-  perjel és a parancsok; az 1v1 Arénánál az AK-47, a toplista első három helye, az elmúlt nap párbajai és a szerver címe.
+  Közösségnél öt alak, annyi kitöltve, ahányan a legújabb nyitott csapatkeresésben vannak, mellette a hangszobák; a botnál a
+  robot (a pontok mögötte gyűlnek össze) és a parancsok; az 1v1 Arénánál az AK-47, a toplista első három helye, az elmúlt nap párbajai és a szerver címe.
 - **Zárás**: a célkereszt logó, a Discord-gomb, alatta a támogatás sora.
 - A rajzolás a `site.js`-ben (`renderHome`, `renderSquad`) és a `dots.js`-ben; beégetett szám nincs.
 - A felső sáv és a lábléc minden oldalon ugyanaz (a tulajdonos kérése, 2026-12-21).
@@ -551,6 +551,18 @@ ha a `WEBSITE_SYNC_URL` és a `WEBSITE_SYNC_TOKEN` meg van adva). Állapot a Dis
   van. Csak az szerepel, akinek van profilja, így az elrejtett tag és a törölt játékos nem. **Összevetés** (`player.js`:
   `setupRivals`): a listából, keresővel, vagy belépve a „Velem” gombbal; a másik profil a `/api/arena/profile`-ból jön, csak
   kérésre. A választás a címbe kerül (`/jatekos/<slug>?vs=<slug>`), a link elküldhető.
+- **Párbajnapló** (`#parbajok`; 2026-12-24, a tulajdonos kérése): elsőre a profilban lévő 8 legutóbbi párbaj látszik, az „Összes
+  párbaj” gombra pedig a teljes elérhető mérkőzéstörténet: ellenfél, eredmény, fegyver, pont, időpont. Szűrhető ellenfélre,
+  eredményre és időszakra (egy nap; ha van korábbi szezonból való párbaj, szezonra is), fölötte a szűrt párbajok mérlege,
+  napi bontásban is. 50 soronként töltődik be (`player.js`: `setupLog`; a számolás a `duel-log.js`-ben, böngésző nélkül is
+  próbálható). A link elküldhető: `?parbajok=mind`, egy ellenfélre `?parbajok=<slug>`; az összevetés „Egymás elleni
+  párbajaik” gombja is ide visz. Az oldal csak a tényeket mutatja, gyanúsnak senkit nem jelöl.
+  **Adat**: `GET /api/arena/duels?slug=<slug>` (`functions/api/arena/duels.js`), csak kérésre, 2 percig gyorsítótárazva. A bot
+  játékosonként és UTC-naponként egy tömör csomagot küld (`src/services/arenaWebsite.js`: `packDuels`, `syncDuels`), és csak a
+  változott napot. A sorok a `site_live` táblában vannak (`duels:<slug>:<nap>`), új tábla nem kellett. Annyi látszik, amennyi a
+  bot párbajnaplójában megvan (`ARENA_DUEL_RETENTION_DAYS`, alapból 90 nap): a teljes szinkron a kiöregedett napokat a
+  weboldalról is törli. Akinek nincs profilja (elrejtett vagy törölt játékos), annak a naplója sem elérhető, a többiekében pedig
+  „Rejtett tag”, illetve „Névtelen játékos”.
 - **Feltöltés**: a bot 5 percenként (és másfél perccel indulás után) összegyűjti a profilokat, és csak a változottakat tölti
   fel (`/api/arena/profiles`, 25-ösével); a kikerülteket (pl. elrejtett tag) azonnal törli, 6 óránként pedig mindent újra
   feltölt, és a listán nem szereplőket a weboldalon is törli (`prune`). A helyezések egy sorban mennek (`site_live` → `arena_ranks`).

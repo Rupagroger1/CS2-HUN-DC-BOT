@@ -8,12 +8,24 @@
 // párbajok, a SteamID nincs a profilban),
 // a csak-változás feltöltést, a rejtett tag eltávolítását, a profilképeket (a valódi rajzolóval, JPEG), a profilból kért
 // rangkártya-szerkesztő jelzését (pollSoon), és a weboldal kiesését.
+const path = require('node:path');
+const { pathToFileURL } = require('node:url');
+const { readFileSync } = require('node:fs');
+const vm = require('node:vm');
 const { boot, createRunner, src } = require('../economy-test/harness.js');
+
+const WEBSITE = path.join(__dirname, '..', '..', 'website');
+const load = (file) => import(pathToFileURL(path.join(WEBSITE, file)).href);
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 
 (async () => {
+  // A párbajnaplót a weboldal valódi végpontjai fogadják (kamu D1), és a böngésző valódi kódja (duel-log.js) bontja ki.
+  const { FakeD1 } = await import(pathToFileURL(path.join(__dirname, 'fakeD1.mjs')).href);
+  const [duelsApi, profilesApi] = [await load('functions/api/arena/duels.js'), await load('functions/api/arena/profiles.js')];
+  // A Node figyelmeztetései (kísérleti SQLite, ES-modulok) még a konzolfigyelés előtt.
+  await new Promise((resolve) => { setTimeout(resolve, 20); });
   const env = await boot({ seed: 21, start: Date.UTC(2026, 9, 20, 10, 0, 0) });
   const { world } = env;
   const { check, section, finish, expectConsole } = createRunner(env);
@@ -87,6 +99,17 @@ const DAY = 24 * HOUR;
   // --- Kamu weboldal ---
   const posts = [];
   let siteDown = false;
+  const siteEnv = { SYNC_TOKEN: 'titok', CARD_DB: new FakeD1() };
+  let duelsDown = false;
+  const browser = { window: {}, Intl, Date, Number, Math, Array, Map, Object, String };
+  vm.runInNewContext(readFileSync(path.join(WEBSITE, 'public', 'duel-log.js'), 'utf8'), browser);
+  const siteLog = async (key) => {
+    const response = await duelsApi.onRequestGet({
+      request: new Request(`https://cs2hun.hu/api/arena/duels?slug=${key}`), env: siteEnv, waitUntil: () => {},
+    });
+    const data = await response.json();
+    return { status: response.status, text: JSON.stringify(data), duels: data.ok ? browser.window.cs2hunDuels.unpack(data.days) : [] };
+  };
   let cardRequests = 0;
   let serverCards = {};
   const originalFetch = global.fetch;
@@ -99,7 +122,15 @@ const DAY = 24 * HOUR;
     const body = init.body ? JSON.parse(init.body) : null;
     posts.push({ path, body });
     if (path === '/api/live') return Response.json({ ok: true, cardRequests });
-    if (path === '/api/arena/profiles') return Response.json({ ok: true, cards: serverCards });
+    if (path === '/api/arena/profiles') {
+      const saved = await profilesApi.onRequestPost({ request: new Request(target, init), env: siteEnv });
+      if (!saved.ok) return saved;
+      return Response.json({ ok: true, cards: serverCards });
+    }
+    if (path === '/api/arena/duels') {
+      if (duelsDown) return new Response('hiba', { status: 503 });
+      return duelsApi.onRequestPost({ request: new Request(target, init), env: siteEnv });
+    }
     if (path === '/api/arena/card') {
       serverCards = { ...serverCards, [body.slug]: body.version };
       return Response.json({ ok: true });
@@ -292,6 +323,10 @@ const DAY = 24 * HOUR;
       const first = of('/api/arena/profiles')[0]?.body;
       check('Béla slugja a törlendők között', first?.remove?.includes(slug(2)), JSON.stringify(first?.remove));
       check('és már nincs a helyezések között', first && !(slug(2) in first.ranks.ranks));
+      const [own, annaLog] = [await siteLog(slug(2)), await siteLog(slug(1))];
+      const left = siteEnv.CARD_DB.raw.prepare("SELECT COUNT(*) AS n FROM site_live WHERE key LIKE ?").get(`duels:${slug(2)}:%`);
+      check('a párbajnaplója is törlődik, és a többiekében rögtön „Rejtett tag” lesz', own.status === 404 && left.n === 0
+        && annaLog.duels.length > 0 && !annaLog.text.includes(slug(2)) && !annaLog.text.includes('Bela'), JSON.stringify([own.status, left.n]));
     });
 
     await section('AW8 a weboldal kiesése: nem áll le, és utána folytatja', async () => {
@@ -341,6 +376,88 @@ const DAY = 24 * HOUR;
       check('csak Anna profilja megy fel, vip: false', pushed.length === 1 && pushed[0].slug === slug(1) && pushed[0].body.vip === false,
         JSON.stringify(pushed.map((item) => [item.slug, item.body.vip])));
       check('csak Anna profilképe készül újra', cards.length === 1 && cards[0].body.slug === slug(1), JSON.stringify(cards.map((item) => item.body.slug)));
+    });
+
+    // Egy játékos naplója a weboldalon ugyanaz-e, mint az adatbázisban (sorrend, eredmény, pont, fegyver, fejlövés, időpont).
+    const logMatches = async (n) => {
+      const site = await siteLog(slug(n));
+      const own = await ratings.getDuelLog(ID(n));
+      const line = (duel, at) => [Math.floor(at / 1000), duel.won, duel.hs ?? duel.headshot, duel.weapon, duel.rated === false ? null : duel.change].join('|');
+      const [a, b] = [site.duels.map((duel) => line(duel, duel.at)), own.map((duel) => line(duel, duel.occurredAt))];
+      return { ok: site.status === 200 && own.length > 0 && a.join() === b.join(), site, own, detail: JSON.stringify([a.length, b.length, a.slice(0, 2), b.slice(0, 2)]) };
+    };
+    const logsMatch = async (...players) => {
+      const results = [];
+      // eslint-disable-next-line no-await-in-loop
+      for (const n of players) results.push(await logMatches(n));
+      return results;
+    };
+    const daysOf = () => of('/api/arena/duels').flatMap((item) => item.body.days);
+
+    // Itt már Béla és az eredetileg is rejtett tag sem szerepel a weboldalon (AW7).
+    await section('AW11 párbajnapló: a teljes előzmény a weboldalon, a bottól a böngészőig', async () => {
+      const results = await logsMatch(1, 3, 4);
+      check('mindhárom profil naplója ugyanaz, mint az adatbázisban', results.every((item) => item.ok), JSON.stringify(results.map((item) => item.detail)));
+      check('több, mint a profilban lévő 8', results.every((item) => item.own.length > 8), JSON.stringify(results.map((item) => item.own.length)));
+      const { site } = results[0];
+      const names = new Set(site.duels.map((duel) => `${duel.opponent.name}/${duel.opponent.slug}`));
+      check('az ellenfelek neve és linkje: a profilosé a profiljáé, a rejtett tagé „Rejtett tag” link nélkül', names.has(`Cili/${slug(3)}`)
+        && names.has('Rejtett tag/null') && !site.text.includes('Rejtozkodo') && !site.text.includes('Bela') && !/discord\.gg/.test(site.text), JSON.stringify([...names]));
+      check('SteamID nincs a naplóban', !/7656119\d{10}/.test(site.text));
+      check('a rejtett tagnak és az újoncnak nincs naplója', (await siteLog(slug(5))).status === 404 && (await siteLog(slug(6))).status === 404);
+      clear();
+      await env.advance(5 * 60_000);
+      await sync.profilesOnce();
+      check('változás nélkül nem megy fel napló', of('/api/arena/duels').length === 0);
+      await duel(1, 3, { headshot: true });
+      await env.advance(5 * 60_000);
+      await sync.profilesOnce();
+      check('egy új párbaj: csak a két játékos mai napja megy fel', daysOf().length === 2
+        && daysOf().map((item) => item.slug).sort().join() === [slug(1), slug(3)].sort().join(), JSON.stringify(daysOf().map((item) => [item.slug, item.day])));
+      const [a, c] = [await logMatches(1), await logMatches(3)];
+      check('és mindkettőjüknél ott van', a.ok && c.ok && a.site.duels[0].won && !c.site.duels[0].won, JSON.stringify([a.detail, c.detail]));
+    });
+
+    await section('AW12 párbajnapló: ha a feltöltés nem sikerül, a profil akkor is felmegy, és a napló pótlódik', async () => {
+      clear();
+      duelsDown = true;
+      await duel(4, 3);
+      await env.advance(5 * 60_000);
+      const result = await sync.profilesOnce();
+      check('a profilok felmentek, a napló nem', result?.pushed === 2 && result.duels === null, JSON.stringify(result));
+      // A következő körökben a profil már nem változott, a napló mégis pótlódik, akkor is, ha közben elmúlt egy nap.
+      await sync.profilesOnce();
+      await env.advance(26 * HOUR);
+      duelsDown = false;
+      await duel(4, 1);
+      await env.advance(60_000);
+      await sync.profilesOnce();
+      const results = await logsMatch(1, 3, 4);
+      check('a kiesés alatti és utáni párbajok is megvannak', results.every((item) => item.ok), JSON.stringify(results.map((item) => item.detail)));
+      check('egy figyelmeztetés, nem körönként', env.consoleLines.filter((line) => /párbajnapló\): sikertelen/.test(line.text)).length === 1);
+      expectConsole(/párbajnapló\): sikertelen/);
+    });
+
+    await section('AW13 párbajnapló: teljes kör, nullázás, régi napok', async () => {
+      clear();
+      await env.advance(7 * HOUR);
+      const result = await sync.profilesOnce();
+      check('a teljes kör csak a változott napot küldi (itt nincs ilyen), és jelzi a legrégebbi napot', result.full && daysOf().length === 0
+        && Number.isInteger(of('/api/arena/duels').at(-1)?.body.oldestDay), JSON.stringify(of('/api/arena/duels').map((item) => item.body)));
+      // Cili ELO-ját nullázzák: a párbajai „nem számított”-ak lesznek, az ellenfelei naplójában is.
+      await ratings.resetPlayer(ID(3));
+      await sync.refreshAll();
+      const anna1 = await logMatches(1);
+      check('nullázás után az ellenfélnél is „nem számított”', anna1.ok && anna1.site.duels.filter((item) => item.opponent.name === 'Cili').length > 0
+        && anna1.site.duels.filter((item) => item.opponent.name === 'Cili').every((item) => item.change === null), anna1.detail);
+      // Ami a bot naplójából már kiöregedett, a weboldalról is eltűnik.
+      const first = await raw().get('SELECT MIN(occurred_at) AS at FROM arena_duels WHERE guild_id = ?', guildId);
+      const cut = (Math.floor(first.at / DAY) + 1) * DAY;
+      await raw().run('DELETE FROM arena_duels WHERE guild_id = ? AND occurred_at < ?', guildId, cut);
+      await sync.refreshAll();
+      const old = siteEnv.CARD_DB.raw.prepare("SELECT COUNT(*) AS n FROM site_live WHERE key LIKE 'duels:%' AND CAST(substr(key, 18) AS INTEGER) < ?").get(cut / DAY);
+      const after = await logsMatch(1, 4);
+      check('a kiöregedett nap a weboldalról is eltűnik, a többi marad', old.n === 0 && after.every((item) => item.ok), JSON.stringify([old.n, after.map((item) => item.detail)]));
     });
   } finally {
     global.fetch = originalFetch;

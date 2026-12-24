@@ -6,7 +6,8 @@
 // (ensureSchema), így élesítéskor nem kell külön lépés. A bot MySQL-adatbázisa a netre továbbra sem kerül ki: a
 // weboldal csak azt látja, amit a bot ide feltölt.
 //  - site_live: az élő adat (a bot 30 mp-enként: online, hangban, az aréna állapota, a friss párbajok) és a profilok
-//    helyezései (egy-egy sor).
+//    helyezései (egy-egy sor); a játékosok párbajnaplója (duels:<slug>:<nap>, játékosonként és naponként egy sor;
+//    functions/api/arena/duels.js).
 //  - arena_profiles: játékosonként a profil (slug → JSON). A címben a slug van, nem a SteamID (azt nem tesszük ki).
 //  - arena_cards: a profil megosztási képe (JPEG, base64), a bot rajzolja.
 //  - discord_clicks: naponta és forrásonként a /discord link kattintásai.
@@ -70,6 +71,16 @@ const dayFormat = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Budapest'
 // A nap (magyar idő szerint), pl. „2026-11-06”.
 export function budapestDay(timestamp = Date.now()) {
   return dayFormat.format(new Date(timestamp));
+}
+
+// A párbajnapló sorai a site_live táblában: „duels:<slug>:<UTC-nap sorszáma>”. A „;” közvetlenül a „:” után következik, így
+// egy tartomány az egész napló, vagy egy játékosé.
+export const duelKey = (slug, day) => `duels:${slug}:${day}`;
+export const DUEL_KEYS = "key >= 'duels:' AND key < 'duels;'";
+
+export function dropDuels(db, slugs) {
+  return db.prepare(`DELETE FROM site_live WHERE ${DUEL_KEYS} AND substr(key, 7, 10) IN (SELECT value FROM json_each(?1))`)
+    .bind(JSON.stringify(slugs));
 }
 
 export async function readLive(db, key) {

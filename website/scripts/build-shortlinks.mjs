@@ -43,7 +43,7 @@ const LINKS = [
     title: 'Counter-Strike 2 Hungary bot',
     description: 'A szerver saját Discord-botja: csapatkeresés, szintek és rangok, kredit, CS2-hírek magyarul, moderáció.',
     icon: '/img/bot/robot-224.webp', iconSize: 112,
-    image: 'og-bot-8.jpg', alt: 'CS2 HUN – A bot, a célkereszt szemű robottal',
+    image: 'og-bot-9.jpg', alt: 'CS2 HUN – A bot, a célkereszt szemű robottal',
   },
   // A /toplista 2026 novembere óta önálló oldal (public/toplista.html: a Discord és az 1v1 Aréna toplistája); a heti nézete
   // innen nyílik.

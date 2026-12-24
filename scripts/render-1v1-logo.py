@@ -20,7 +20,6 @@ import bpy  # noqa: E402
 import numpy as np  # noqa: E402
 from mathutils import Matrix  # noqa: E402
 from PIL import Image  # noqa: E402
-from scipy.ndimage import distance_transform_edt  # noqa: E402
 
 import attores  # noqa: E402
 from blender3d import add, aim, area, new_scene, shader, word  # noqa: E402
@@ -108,28 +107,12 @@ def logo():
     print(f'{OUT}: 1v1-logo.png, 1v1-logo-szeles.png')
 
 
-def outlined(image, width):
-    """Vékony sötét szegély a betűk köré: a weboldal zöld fejlécén a zöld 1-es enélkül beleolvadna a háttérbe."""
-    wide = Image.new('RGBA', (image.width + 2 * width + 8, image.height + 2 * width + 8))
-    wide.paste(image, (width + 4, width + 4))
-    pixels = np.asarray(wide).astype(float)
-    alpha = pixels[..., 3:] / 255
-    edge = np.clip(width + .5 - distance_transform_edt(pixels[..., 3] < 128), 0, 1)[..., None]
-    total = alpha + (1 - alpha) * edge
-    color = (pixels[..., :3] * alpha + np.array((8, 14, 11)) * (1 - alpha) * edge) / np.maximum(total, 1e-6)
-    return Image.fromarray(np.concatenate([color, total * 255], -1).round().astype('uint8'), 'RGBA')
-
-
 def web():
     folder = os.path.join(robot.ROOT, 'website', 'public', 'img', '1v1')
     os.makedirs(folder, exist_ok=True)
-    wide = outlined(Image.open(os.path.join(OUT, '1v1-logo-szeles.png')), 13)
-    for name, width in (('logo', 720), ('logo-320', 320)):
-        size = (width, round(wide.height * width / wide.width))
-        wide.resize(size, Image.LANCZOS).save(os.path.join(folder, name + '.webp'), quality=90, method=6, exact=True)
     square = Image.open(os.path.join(OUT, '1v1-logo.png'))
     square.resize((512, 512), Image.LANCZOS).save(os.path.join(folder, 'logo-512.png'), optimize=True)
-    print(f'{folder}: logo.webp, logo-320.webp, logo-512.png')
+    print(f'{folder}: logo-512.png')
 
 
 if __name__ == '__main__':

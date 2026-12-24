@@ -5,6 +5,28 @@
   padding-bottom: clamp(18px, 2.4vw, 32px);
 }
 
+/* A fejlécben a bot robotja (a mozgó képet a site.js tölti be): a kép a sáv teljes magasságát kitölti, jobb széle a
+   tartalom szélén; telefonon középen, a cím fölött. */
+.cmdband__bot {
+  position: relative;
+  cursor: auto; /* pontok nélkül nincs célkereszt, a rendes mutató kell (.slot: none) */
+}
+
+.cmdband__bot img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: 100% 50%;
+}
+
+@media (max-width: 760px) {
+  .cmdband__bot img {
+    object-position: 50% 50%;
+  }
+}
+
 /* --- Kereső és szűrők ------------------------------------------------------------------------------------------------ */
 
 .cmdtools {

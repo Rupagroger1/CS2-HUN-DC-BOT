@@ -147,6 +147,9 @@ jobs:
       - name: 1v1 – az adminpanel naplója (kártya, ellenőrzés, ismételt kérés, végpont)
         run: node scripts/arena-test/adminlog.js
 
+      - name: 1v1 – ELO-farmolásra utaló jelek (/admin arena gyanus-parok; csak olvas, a becsületes párok nem kapnak erős jelet)
+        run: node scripts/arena-test/farm.js
+
       # A weboldal rangkártya-szerkesztője a bot rajzolójának böngészős másolatával rajzol: ha a bot kártyakódja változik,
       # a csomagot is újra kell építeni (node website/scripts/build-card-renderer.mjs), különben az előnézet eltérne.
       - name: Rangkártya-rajzoló csomag naprakész (weboldal)

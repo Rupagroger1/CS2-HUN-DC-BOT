@@ -79,7 +79,7 @@ a CS2-höz), AK-47 és karambit (nincs köze a bothoz).
   CS2HUN.HU felirat. A felirat jobbra ül, mert balra lent a profilkép, jobbra fent a menügomb takar.
 
 - **A weboldalon** (2026-12-23, a tulajdonos kérésére) mindenhol ez jelöli a botot: a főoldal bot részén és a `/parancsok`
-  fejlécében a pontokból álló „/” mellett (`.botslash`; a főoldalon mozog is), a `/kozosseg#bot` címe előtt, a `/bot` rövid
+  fejlécében (mozog; 2026-12-24 óta a tulajdonos kérésére a pontokból álló „/” nélkül), a `/kozosseg#bot` címe előtt, a `/bot` rövid
   linken, és a `/bot` és a `/parancsok` megosztási képén. A fájlok (`website/public/img/bot/robot*.webp`) a `bot-ikon.png` és a
   feliratos animáció kicsinyített másai. A weboldal és a közösség logója továbbra is a célkereszt: az a CS2 HUN jele, a robot a boté.
 - **A Discordon** a bot kártyái (`/help`, `/támogatás`) a bot élő profilképét mutatják, tehát maguktól követik a cserét.
@@ -102,8 +102,9 @@ ellenfél, köztük a fehér V: így a zászló is kiadja magát. Az anyaga és 
   többi ábrájának stílusában, a két játékos között (`dots.js`: `SHAPES.duel`, `Field.shoot`; 2026-12-24, a tulajdonos kérése: a 3D-s
   animáció „nagyon nem illik a weboldal stílusához”). 6–7 másodpercenként az egyik játékos rálő a másikra: a lövedék a lövő saját
   pontjaiból áll össze, lassítva átszakítja a V-t, és a pontok maguktól visszarendeződnek. **3D-s animáció a weboldalra ne kerüljön.**
-  Állóképként a 3D-s logó marad a főoldal aréna-részének címében (`.mark1v1`), a többi 1v1 oldal morzsamenüjében, és az ELO és a skinek megosztási
-  képén. Ezek a másolatok vékony sötét szegélyt kapnak, mert a zöld 1-es a zöld fejlécbe beleolvadna.
+  2026-12-24 óta a 3D-s logó állóképként sincs a weboldalon (a tulajdonos kérése: „nagyon nem illik ide”). A főoldal
+  aréna-részének címében és az ELO és a skinek megosztási képén az „1v1” a cím betűivel áll, végig fehéren
+  (a tulajdonos kérése), a morzsamenükben sima szöveg. A mappában csak a Discordnak szóló `logo-512.png` maradt.
 - **A Discordon** a `/szerver` 1v1 fülén (`logo-512.png`) és az ELO-magyarázat fejlécképén. Az #1v1-aréna állapotkártyáján nincs
   (2026-12-24, a tulajdonos kérése).
 - **A játékban** a belépési választón és az üdvözlésen: a CS2 felülete itt csak vektoros rajzot fogad biztosan, ezért ott

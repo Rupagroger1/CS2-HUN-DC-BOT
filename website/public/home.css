@@ -163,6 +163,11 @@ html[data-consent="ask"] .hero {
   text-wrap: balance;
 }
 
+/* Az „1v1 Aréna” egy sorban marad: a legnagyobb betűméretnél pár képponttal kilógna a hasábból. */
+#ch-arena {
+  font-size: clamp(42px, 6.3vw, 96px);
+}
+
 .chapter__lead {
   max-width: 27em;
   margin-top: clamp(18px, 2vw, 28px);

@@ -8,6 +8,7 @@
 // 2026-12-22 óta (a tulajdonos kérése) az ellenfelek elleni mérleg és két játékos összevetése is itt van (profile.rivals;
 // setupRivals). Az összevetéshez a másik játékos adatlapja külön kérés (/api/arena/profile), csak ha a látogató kéri; a
 // választás a címbe kerül (?vs=<slug>), így elküldhető.
+// 2026-12-24 óta (a tulajdonos kérése) a teljes párbajnapló is itt van, kérésre töltve és szűrhetően (setupLog, duel-log.js).
 // Minden név és szöveg textContent-ként kerül be; a görbe SVG, animáció nélkül.
 (() => {
   'use strict';
@@ -19,10 +20,16 @@
   const SVG_NS = 'http://www.w3.org/2000/svg';
   const DAY_MS = 24 * 60 * 60_000;
   const HOUR_MS = 60 * 60_000;
+  // A párbajnapló ennyi soronként jelenik meg.
+  const LOG_STEP = 50;
   const POLL_MS = 3000;
   const POLL_LIMIT_MS = 90_000;
   const dayFormat = new Intl.DateTimeFormat('hu-HU', { timeZone: 'Europe/Budapest', month: 'short', day: 'numeric' });
   const fullFormat = new Intl.DateTimeFormat('hu-HU', { timeZone: 'Europe/Budapest', year: 'numeric', month: 'short', day: 'numeric' });
+
+  const dateFormat = new Intl.DateTimeFormat('hu-HU', { timeZone: 'Europe/Budapest', year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' });
+  const clockFormat = new Intl.DateTimeFormat('hu-HU', { timeZone: 'Europe/Budapest', hour: '2-digit', minute: '2-digit' });
+  const exactFormat = new Intl.DateTimeFormat('hu-HU', { timeZone: 'Europe/Budapest', dateStyle: 'medium', timeStyle: 'medium' });
 
   function parse() {
     const raw = main.dataset.profile ?? '';
@@ -385,32 +392,228 @@
       return;
     }
     const now = Date.now();
-    host.replaceChildren(...items.map((item) => {
-      const li = h.el('li', `pduel ${item.won ? 'pduel--win' : 'pduel--loss'}`);
-      li.append(h.el('span', 'pduel__res', item.won ? 'Győzelem' : 'Vereség'));
-      const who = h.el('span', 'pduel__who');
-      who.append(h.el('span', 'pduel__vs', 'ellen'), h.playerName(item.opponent.name ?? '?', item.opponent.slug, 'pduel__name'));
-      li.append(who);
-      const how = h.el('span', 'pduel__how');
-      const weapon = h.weaponName(item.weapon);
-      if (weapon) how.append(h.el('span', 'kf__weapon', weapon));
-      if (item.hs) {
-        const hs = h.el('span', 'kf__hs', 'HS');
-        hs.title = 'Fejlövés';
-        how.append(hs);
-      }
-      li.append(how);
-      const change = h.el('span', 'pduel__elo');
-      if (item.rated === false || !h.isNum(item.change)) {
-        change.textContent = 'nem számított';
-        change.classList.add('pduel__elo--off');
-      } else {
-        // A bot a pont nagyságát küldi; a vereségnél ennyit veszített.
-        change.textContent = signed(item.won ? item.change : -item.change);
-      }
-      li.append(change, h.el('span', 'pduel__ago', h.isNum(item.at) ? h.ago(item.at, now) : ''));
+    host.replaceChildren(...items.map((item) => duelRow(h, {
+      ...item,
+      // A bot a pont nagyságát küldi; a vereségnél ennyit veszített.
+      change: item.rated === false || !h.isNum(item.change) ? null : item.change,
+    }, h.isNum(item.at) ? h.ago(item.at, now) : '')));
+  }
+
+  // Egy párbaj sora (a legutóbbiaknál és a párbajnaplóban): eredmény, ellenfél, fegyver, pont, időpont.
+  function duelRow(h, duel, when) {
+    const li = h.el('li', `pduel ${duel.won ? 'pduel--win' : 'pduel--loss'}`);
+    li.append(h.el('span', 'pduel__res', duel.won ? 'Győzelem' : 'Vereség'));
+    const who = h.el('span', 'pduel__who');
+    who.append(h.el('span', 'pduel__vs', 'ellen'), h.playerName(duel.opponent.name ?? '?', duel.opponent.slug, 'pduel__name'));
+    li.append(who);
+    const how = h.el('span', 'pduel__how');
+    const weapon = h.weaponName(duel.weapon);
+    if (weapon) how.append(h.el('span', 'kf__weapon', weapon));
+    if (duel.hs) {
+      const hs = h.el('span', 'kf__hs', 'HS');
+      hs.title = 'Fejlövés';
+      how.append(hs);
+    }
+    li.append(how);
+    const change = h.el('span', 'pduel__elo');
+    if (duel.change === null) {
+      change.textContent = 'nem számított';
+      change.classList.add('pduel__elo--off');
+    } else {
+      change.textContent = signed(duel.won ? duel.change : -duel.change);
+    }
+    const time = h.el('time', 'pduel__ago', when);
+    if (h.isNum(duel.at)) {
+      time.dateTime = new Date(duel.at).toISOString();
+      time.title = exactFormat.format(new Date(duel.at));
+    }
+    li.append(change, time);
+    return li;
+  }
+
+  // --- Párbajnapló (2026-12-24, a tulajdonos kérése): a teljes elérhető mérkőzéstörténet ------------------------------
+  // Csak az „Összes párbaj” gombra (vagy a ?parbajok=… linkre) töltődik le, és LOG_STEP soronként jelenik meg, hogy több ezer
+  // párbajnál se lassuljon az oldal. A szűrés a böngészőben megy; a kiválasztott ellenfél a címbe kerül, így elküldhető
+  // (?parbajok=<slug>, mindenkinél ?parbajok=mind). Az oldal csak a tényeket mutatja, nem minősít.
+
+  async function loadDuels(slug) {
+    const days = [];
+    let before = null;
+    do {
+      // eslint-disable-next-line no-await-in-loop
+      const response = await fetch(`/api/arena/duels?slug=${slug}${before === null ? '' : `&before=${before}`}`, { headers: { accept: 'application/json' } });
+      // eslint-disable-next-line no-await-in-loop
+      const data = await response.json();
+      if (!response.ok || !data?.ok || !Array.isArray(data.days)) throw new Error(data?.error ?? String(response.status));
+      days.push(...data.days);
+      before = Number.isInteger(data.before) && (before === null || data.before < before) ? data.before : null;
+    } while (before !== null);
+    return window.cs2hunDuels.unpack(days);
+  }
+
+  function setupLog(h, profile) {
+    const { filter, summarize, group } = window.cs2hunDuels;
+    const section = $('#parbajok');
+    const more = $('[data-p-log-more]', section);
+    const status = $('[data-p-log-status]', section);
+    const list = $('[data-p-recent]', section);
+    const who = $('#log-who', section);
+    const result = $('#log-result', section);
+    const when = $('#log-when', section);
+    const seasonSince = h.isNum(profile.seasonSince) ? profile.seasonSince : 0;
+    let duels = null;
+    let loading = false;
+    let rivals = [];
+    let rival = null;
+    let shown = [];
+    let days = new Map();
+    let drawn = 0;
+
+    const setAddress = () => {
+      const url = new URL(location.href);
+      url.searchParams.set('parbajok', SLUG_RE.test(rival ?? '') ? rival : 'mind');
+      history.replaceState(history.state, '', url);
+    };
+
+    // A nap fejléce: dátum, és a nap (szűrt) párbajainak mérlege.
+    function dayRow(duel) {
+      const sum = days.get(duel.day);
+      const li = h.el('li', 'plog__day');
+      li.append(h.el('h3', 'plog__date', dateFormat.format(new Date(duel.at))),
+        h.el('p', 'plog__daysum', `${h.formatNumber(sum.count)} párbaj, ${score(sum.wins, sum.losses)}, ${signed(sum.points)} ELO`));
       return li;
-    }));
+    }
+
+    function drawMore() {
+      const rows = [];
+      for (let i = drawn; i < Math.min(drawn + LOG_STEP, shown.length); i += 1) {
+        if (i === 0 || shown[i].day !== shown[i - 1].day) rows.push(dayRow(shown[i]));
+        rows.push(duelRow(h, shown[i], clockFormat.format(new Date(shown[i].at))));
+      }
+      list.append(...rows);
+      drawn = Math.min(drawn + LOG_STEP, shown.length);
+      const left = shown.length - drawn;
+      more.hidden = left === 0;
+      more.textContent = left > LOG_STEP ? `További ${LOG_STEP} párbaj (még ${h.formatNumber(left)})` : `További ${left} párbaj`;
+    }
+
+    function render() {
+      const [kind, value] = when.value.split(':');
+      shown = filter(duels, {
+        rival,
+        result: result.value || null,
+        day: kind === 'day' ? value : null,
+        since: kind === 'season' ? seasonSince : null,
+        until: kind === 'earlier' ? seasonSince : null,
+      });
+      days = new Map(group(shown, 'day').map(({ id, items }) => [id, summarize(items)]));
+      const sum = summarize(shown);
+      const cells = [
+        ['Párbaj', h.formatNumber(sum.count)],
+        ['Győzelem–vereség', score(sum.wins, sum.losses)],
+        ['ELO összesen', signed(sum.points)],
+        ['Nem számított', h.formatNumber(sum.off)],
+      ];
+      $('[data-p-log-sum]', section).replaceChildren(...cells.map(([label, text]) => {
+        const cell = h.el('div');
+        cell.append(h.el('dt', '', label), h.el('dd', '', text));
+        return cell;
+      }));
+      drawn = 0;
+      list.replaceChildren();
+      if (shown.length) {
+        drawMore();
+      } else {
+        more.hidden = true;
+        list.append(h.el('li', 'feed__empty', 'Nincs ilyen párbaj. Válassz másik ellenfelet, eredményt vagy időszakot.'));
+      }
+    }
+
+    function fillPeriods() {
+      const option = (value, label) => {
+        const node = h.el('option', '', label);
+        node.value = value;
+        return node;
+      };
+      const hasEarlier = duels.some((duel) => duel.at < seasonSince);
+      const byDay = h.el('optgroup');
+      byDay.label = 'Egy nap';
+      byDay.append(...group(duels, 'day').map(({ id, items }) => option(`day:${id}`, `${dayFormat.format(new Date(items[0].at))} (${items.length})`)));
+      when.replaceChildren(option('', 'Bármikor'),
+        ...(hasEarlier ? [option('season', profile.season || 'Ez a szezon'), option('earlier', 'Korábbi szezon')] : []), byDay);
+      // A profil többi része a futó szezonról szól: ha van korábbi párbaj is, elsőre itt is az látszik.
+      if (hasEarlier && duels[0].at >= seasonSince) when.value = 'season';
+    }
+
+    const pick = (id) => {
+      rival = rivals.some((row) => row.id === id) ? id : null;
+      who.value = rivals.find((row) => row.id === rival)?.name ?? '';
+      setAddress();
+      render();
+    };
+
+    async function open({ against = null, reveal = false } = {}) {
+      const scroll = () => {
+        if (reveal) section.scrollIntoView({ behavior: document.documentElement.dataset.motion === 'off' ? 'auto' : 'smooth', block: 'start' });
+      };
+      if (loading) return;
+      if (!duels) {
+        loading = true;
+        more.disabled = true;
+        status.textContent = 'Betöltés…';
+        try {
+          duels = await loadDuels(profile.slug);
+        } catch {
+          status.textContent = 'A párbajok most nem érhetők el, próbáld újra kicsit később.';
+          return;
+        } finally {
+          loading = false;
+          more.disabled = false;
+        }
+        status.textContent = '';
+        if (!duels.length) {
+          duels = null;
+          status.textContent = 'A teljes lista még készül, nézz vissza pár perc múlva.';
+          return;
+        }
+        rivals = group(duels, 'rival').map(({ id, items }) => ({
+          id, name: items[0].opponent.name, key: fold(items[0].opponent.name), note: `${h.formatNumber(items.length)} párbaj`,
+        }));
+        fillPeriods();
+        $('[data-p-log-title]', section).textContent = 'Párbajok';
+        $('[data-p-log]', section).hidden = false;
+      }
+      pick(against);
+      scroll();
+    }
+
+    more.hidden = !(profile.duels > 0);
+    if (profile.duels > 0) more.textContent = `Összes párbaj (${h.formatNumber(profile.duels)})`;
+    more.addEventListener('click', () => {
+      if (duels) drawMore();
+      else open();
+    });
+    result.addEventListener('change', render);
+    when.addEventListener('change', render);
+    // Ellenfél: üresen a leggyakoribbak, gépelésre a névre illők; a kiürített mező újra mindenkit mutat.
+    setupPicker(h, {
+      form: $('[data-p-log-form]', section),
+      box: $('.plog__field--who', section),
+      input: who,
+      found: $('[data-p-log-found]', section),
+      search: (query) => (query ? searchPlayers(rivals, query) : rivals).slice(0, VS_FOUND),
+      onPick: (row) => pick(row.id),
+    });
+    who.addEventListener('input', () => {
+      if (!who.value.trim() && rival) pick(null);
+    });
+    // Másik ellenfélhez elég rákattintani és gépelni.
+    who.addEventListener('focus', () => who.select());
+
+    // Az „Egymás ellen” összevetéséből: a két játékos párbajai.
+    main.addEventListener('cs2hun:duels', (event) => open({ against: event.detail, reveal: true }));
+    const wanted = new URL(location.href).searchParams.get('parbajok') ?? '';
+    if (wanted === 'mind' || SLUG_RE.test(wanted)) open({ against: wanted, reveal: true });
   }
 
   // --- Korábbi szezonok (a bot a lezárt szezonok végeredményét küldi; pl. „Tesztszezon: 1182 ELO, 1. hely / 34”) ----
@@ -563,6 +766,12 @@
       if (pair && pair[0] + pair[1] > 0) parts.push(balanceBar(h, pair[0], pair[1]));
       else if (pair) parts.push(h.el('p', 'pvs__none', 'Még nem párbajoztak egymással ebben a szezonban.'));
       parts.push(table);
+      if (pair && pair[0] + pair[1] > 0) {
+        const duels = h.el('button', 'prival__vs', 'Egymás elleni párbajaik');
+        duels.type = 'button';
+        duels.addEventListener('click', () => main.dispatchEvent(new CustomEvent('cs2hun:duels', { detail: other.slug })));
+        parts.push(duels);
+      }
       result.replaceChildren(...parts);
       result.hidden = false;
     }
@@ -601,73 +810,25 @@
 
     // Kereső: ugyanaz a játékoslista, mint a kezdőoldalon, csak az első kattintáskor töltődik le.
     const form = $('[data-p-vs-form]');
-    const input = $('input', form);
-    const found = $('[data-p-vs-found]');
     let players = null;
-    const close = () => {
-      found.hidden = true;
-      found.replaceChildren();
-    };
-    const choose = (player) => {
-      input.value = player.name;
-      close();
-      compare(player.slug);
-    };
-    const show = () => {
-      const query = fold(input.value);
-      if (!players || !query) {
-        close();
-        return;
-      }
-      const hits = searchPlayers(players.filter((p) => p.slug !== profile.slug), query).slice(0, VS_FOUND);
-      found.replaceChildren(...(hits.length ? hits.map((player) => {
-        const li = h.el('li');
-        const button = h.el('button', '');
-        button.type = 'button';
-        button.append(h.el('span', 'pvs__found-name', player.name), h.el('span', 'pvs__found-elo', `${h.formatNumber(player.elo)} ELO`));
-        button.addEventListener('click', () => choose(player));
-        li.append(button);
-        return li;
-      }) : [h.el('li', 'pvs__found-none', 'Nincs ilyen nevű játékos.')]));
-      found.hidden = false;
-    };
-    const load = async () => {
-      if (players) return;
-      try {
-        players = await loadPlayers(h);
-        show();
-      } catch {
-        status.textContent = 'A játékoslista most nem érhető el, próbáld újra kicsit később.';
-      }
-    };
-    input.addEventListener('focus', () => {
-      load();
-      show();
-    });
-    input.addEventListener('input', () => {
-      if (players) show();
-      else load();
-    });
-    form.addEventListener('submit', (event) => {
-      event.preventDefault();
-      $('button', found)?.click();
-    });
-    form.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape' && !found.hidden) {
-        event.preventDefault();
-        input.focus();
-        close();
-        return;
-      }
-      if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
-      const items = Array.from(found.querySelectorAll('button'));
-      if (!items.length) return;
-      event.preventDefault();
-      const next = items.indexOf(document.activeElement) + (event.key === 'ArrowDown' ? 1 : -1);
-      (items[next] ?? (next < 0 ? input : items[items.length - 1])).focus();
-    });
-    document.addEventListener('click', (event) => {
-      if (!form.contains(event.target)) close();
+    const picker = setupPicker(h, {
+      form,
+      input: $('input', form),
+      found: $('[data-p-vs-found]'),
+      search: (query) => (players && query
+        ? searchPlayers(players.filter((p) => p.slug !== profile.slug), query).slice(0, VS_FOUND)
+          .map((p) => ({ name: p.name, note: `${h.formatNumber(p.elo)} ELO`, slug: p.slug }))
+        : null),
+      onPick: (row) => compare(row.slug),
+      load: async () => {
+        if (players) return;
+        try {
+          players = await loadPlayers(h);
+          picker.show();
+        } catch {
+          status.textContent = 'A játékoslista most nem érhető el, próbáld újra kicsit később.';
+        }
+      },
     });
 
     // Steammel belépve, más profilján: „Velem”.
@@ -682,6 +843,64 @@
     // Elküldött összevetés linkje (?vs=<slug>): azonnal betölt, és odagörget.
     const wanted = new URL(location.href).searchParams.get('vs') ?? '';
     if (SLUG_RE.test(wanted) && wanted !== profile.slug) compare(wanted, { reveal: true });
+  }
+
+  // Névválasztó lista egy szövegmezőhöz (az összevetésnél és a párbajnaplónál): search(query) a találatokat adja
+  // ({ name, note }), vagy null-t, ha nincs mit mutatni. Nyilakkal és Enterrel is használható, Esc bezárja.
+  function setupPicker(h, { form, box = form, input, found, search, onPick, load = null }) {
+    const close = () => {
+      found.hidden = true;
+      found.replaceChildren();
+    };
+    const show = () => {
+      const hits = search(fold(input.value));
+      if (!hits) {
+        close();
+        return;
+      }
+      found.replaceChildren(...(hits.length ? hits.map((row) => {
+        const li = h.el('li');
+        const button = h.el('button', '');
+        button.type = 'button';
+        button.append(h.el('span', 'pvs__found-name', row.name), h.el('span', 'pvs__found-elo', row.note));
+        button.addEventListener('click', () => {
+          input.value = row.name;
+          close();
+          onPick(row);
+        });
+        li.append(button);
+        return li;
+      }) : [h.el('li', 'pvs__found-none', 'Nincs ilyen nevű játékos.')]));
+      found.hidden = false;
+    };
+    const refresh = () => {
+      load?.();
+      show();
+    };
+    input.addEventListener('focus', refresh);
+    input.addEventListener('input', refresh);
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      $('button', found)?.click();
+    });
+    box.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && !found.hidden) {
+        event.preventDefault();
+        input.focus();
+        close();
+        return;
+      }
+      if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+      const items = Array.from(found.querySelectorAll('button'));
+      if (!items.length) return;
+      event.preventDefault();
+      const next = items.indexOf(document.activeElement) + (event.key === 'ArrowDown' ? 1 : -1);
+      (items[next] ?? (next < 0 ? input : items[items.length - 1])).focus();
+    });
+    document.addEventListener('click', (event) => {
+      if (!box.contains(event.target)) close();
+    });
+    return { show };
   }
 
   // --- Megosztás ----------------------------------------------------------------------------------------------------
@@ -955,7 +1174,7 @@
     }
     $('[data-p-index]').hidden = true;
     $('[data-p-body]').hidden = false;
-    const steps = [renderHead, renderStats, renderChart, renderTrack, setupRivals, renderRecent, renderSeasons, setupShare, setupOwn];
+    const steps = [renderHead, renderStats, renderChart, renderTrack, setupRivals, renderRecent, setupLog, renderSeasons, setupShare, setupOwn];
     for (const step of steps) {
       try {
         step(h, profile);

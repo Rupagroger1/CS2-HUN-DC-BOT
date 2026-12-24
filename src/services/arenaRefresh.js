@@ -8,7 +8,7 @@ async function refreshEverywhere(client) {
       await client.arenaServer?.updateCard?.({ force: true });
     }],
     ['weboldal', () => client.websiteSync?.runOnce?.()],
-    ['weboldal-profilok', () => client.arenaWebsite?.profilesOnce?.()],
+    ['weboldal-profilok', () => (client.arenaWebsite?.refreshAll ? client.arenaWebsite.refreshAll() : client.arenaWebsite?.profilesOnce?.())],
   ];
   for (const [label, step] of steps) {
     try {

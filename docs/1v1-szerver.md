@@ -1659,8 +1659,8 @@ egy ellen.
 - **A párbajnaplóból a bot naponta törli a 90 napnál régebbi sorokat** (a tulajdonos döntése, 2026. október;
   `ARENA_DUEL_RETENTION_DAYS`, `0` = nincs törlés, legalább 2 nap). Az első takarítás 10 perccel az indulás után fut, és
   ha volt mit törölni, egy sor jelzi a konzolban. A pontok, a győzelmek és a vereségek az `arena_players` táblában
-  vannak, ezért a törlés nem változtat rajtuk; csak a játékosprofil „legutóbbi párbajok” listája és a napi párlimit
-  használja a naplót, ezeknek elég a friss rész.
+  vannak, ezért a törlés nem változtat rajtuk. A naplót a játékosprofil ELO-görbéje, mérlegei és párbajnaplója használja
+  (a weboldalon annyi látszik, amennyi itt megvan), és a pontozás szabályai, amelyek a pár korábbi párbajait nézik.
 
 ### Egy játékos adatainak törlése (2026. december)
 
@@ -1716,6 +1716,11 @@ Marble Fade, 🥉 M4A4 | Temukau. Minimum párbajszám nincs: egy párbaj után 
   győzelmei közül is eltűnik. Az ellenfelek ELO-ja nem változik, a párbajnapló sorai megmaradnak. Ha összekötötte a
   Discord-fiókját, a bot privátban figyelmezteti (indok, és hogy ha folytatja, kitiltjuk); ha nem, vagy zárva vannak a
   privát üzenetei, a kártya kiírja, hogy nem ment el. Napló: `arena jatekos-nullazas` a #log-ban.
+- **`/admin arena gyanus-parok [játékos]`** (admin; 2026-12-24): ELO-farmolásra utaló jelek a futó szezon párbajaiból
+  (`src/services/arenaFarmSignals.js`). Csak olvas: nem büntet, semmit nem módosít, és a weboldalon nem látszik. A legalább
+  40 közös párbajt játszó párokat nézi; 🔴 erős jel, ami véletlenül alig fordul elő, 🟡 kísérő jel, ami önmagában ártatlan is
+  lehet (kevés játékosnál a párosítás is ugyanazokat hozza össze). **Jelzés, nem bizonyíték**: a pár mellett a párbajaik linkje
+  is ott van a weboldalra, döntés előtt azt kell megnézni. Játékossal megadva az ő összes ellenfele látszik, jel nélkül is.
 - **`/admin arena verseny-felhivas [csatorna] [ping]`** (admin): a bejelentés (`src/services/arenaLaunchAnnouncement.js`,
   a banner `src/assets/event/arena-verseny-banner.png`). Csatorna nélkül csak te látod; csatornával oda megy ki; az
   `@everyone` csak a `ping` bepipálásával (csatorna nélkül a ping hibát ad). Ha a toplistán még van valaki, az előnézet
@@ -1755,7 +1760,7 @@ a Részletesen rész”).
   csatornával oda megy ki, `@everyone` csak a `ping` bepipálásával (csatorna nélkül a ping hibát ad). A **#1v1-szerver**
   csatornába küldött példány lesz a magától frissülő (a korábbi lekerül, a „törölve” jelző megszűnik), és a kártya
   rögtön alá kerül. Máshová küldött példányt a bot **nem** frissít.
-- A fejléckép ugyanaz, mint az oldal megosztási képe (`website/public/img/og-elo-6.jpg`; rajzolás:
+- A fejléckép az oldal megosztási képének (`website/public/img/og-elo-8.jpg`) korábbi, 3D-s logós változata (a rajzolás:
   `node website/scripts/render-og.mjs elo`), a bot példánya `src/assets/arena/elo-guide-banner.jpg`. Új kép után ezt is
   másold át: a csatolmány nevében a kép ujjlenyomata van, így a kint lévő kártya a következő induláskor magától cserél.
 

@@ -48,6 +48,7 @@ const LEVELS = Object.freeze({
   'arena elo-magyarazat': STAFF_LEVELS.ADMIN,
   // Egy játékos nullázása (csalás miatt): admin is (a tulajdonos kérése, 2026-12-21).
   'arena jatekos-nullazas': STAFF_LEVELS.ADMIN,
+  'arena gyanus-parok': STAFF_LEVELS.ADMIN,
   // 'arena elo-nullazas' (mindenkié): főadmin (alapértelmezés).
   weboldal: STAFF_LEVELS.ADMIN,
   parancshasznalat: STAFF_LEVELS.ADMIN,
