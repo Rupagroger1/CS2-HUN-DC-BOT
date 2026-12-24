@@ -851,8 +851,8 @@ class ArenaRatings {
       }
 
       // A pár korábbi párbajai a szezon (vagy a kézi nullázás) óta: 24 órán belül a párkorlát (ARENA_ELO_PAIR_DAILY_LIMIT,
-      // alapból nincs) a számítottakat; a farmolás elleni szabály (arenaSkill.oneSided) 24 órán és 7 napon belül mindet,
-      // és hogy ebből mennyit nyert a mostani győztes; a felzárkózás (arenaSkill.PULL_PAIR_DUELS) a számítottakat 60
+      // alapból nincs) a számítottakat; a farmolás elleni szabály (arenaSkill.pairUnrated) 24 órán és 7 napon belül mindet
+      // és a számítottakat, és hogy ezekből mennyit nyert a mostani győztes; a felzárkózás (arenaSkill.PULL_PAIR_DUELS) a számítottakat 60
       // napon belül.
       const since = this.seasonSince(occurredAt) - 1;
       const dayFrom = Math.max(occurredAt - arenaSkill.ONE_SIDED_WINDOW_MS, since);
@@ -862,21 +862,27 @@ class ArenaRatings {
         `SELECT SUM(CASE WHEN occurred_at > ? THEN 1 ELSE 0 END) AS count,
            SUM(CASE WHEN occurred_at > ? AND rated >= 1 THEN 1 ELSE 0 END) AS rated,
            SUM(CASE WHEN occurred_at > ? AND winner_steam_id64 = ? THEN 1 ELSE 0 END) AS wins,
+           SUM(CASE WHEN occurred_at > ? AND winner_steam_id64 = ? AND rated >= 1 THEN 1 ELSE 0 END) AS ratedWins,
            SUM(CASE WHEN occurred_at > ? THEN 1 ELSE 0 END) AS weekCount,
+           SUM(CASE WHEN occurred_at > ? AND rated >= 1 THEN 1 ELSE 0 END) AS weekRated,
            SUM(CASE WHEN occurred_at > ? AND winner_steam_id64 = ? THEN 1 ELSE 0 END) AS weekWins,
+           SUM(CASE WHEN occurred_at > ? AND winner_steam_id64 = ? AND rated >= 1 THEN 1 ELSE 0 END) AS weekRatedWins,
            SUM(CASE WHEN rated >= 1 THEN 1 ELSE 0 END) AS pullRated
          FROM arena_duels
          WHERE guild_id = ? AND occurred_at > ?
            AND ((winner_steam_id64 = ? AND loser_steam_id64 = ?) OR (winner_steam_id64 = ? AND loser_steam_id64 = ?))`,
-        dayFrom, dayFrom, dayFrom, winner.steamId64, weekFrom, weekFrom, winner.steamId64,
+        dayFrom, dayFrom, dayFrom, winner.steamId64, dayFrom, winner.steamId64,
+        weekFrom, weekFrom, weekFrom, winner.steamId64, weekFrom, winner.steamId64,
         guildId, Math.min(weekFrom, pullFrom),
         winner.steamId64, loser.steamId64, loser.steamId64, winner.steamId64,
       );
       const pairCount = toInt(pair?.rated);
       let unratedReason = null;
       if (this.pairDailyLimit > 0 && pairCount >= this.pairDailyLimit) unratedReason = 'pair-limit';
-      else if (arenaSkill.oneSided(toInt(pair?.count), toInt(pair?.wins))
-        || arenaSkill.oneSided(toInt(pair?.weekCount), toInt(pair?.weekWins))) unratedReason = 'one-sided';
+      else if (arenaSkill.pairUnrated({
+        day: { duels: toInt(pair?.count), wins: toInt(pair?.wins), rated: pairCount, ratedWins: toInt(pair?.ratedWins) },
+        week: { duels: toInt(pair?.weekCount), wins: toInt(pair?.weekWins), rated: toInt(pair?.weekRated), ratedWins: toInt(pair?.weekRatedWins) },
+      })) unratedReason = 'one-sided';
       // ELO 3 (arenaSkill.duelPoints): a két tudásérték (ha még nincs: a mostani ELO-ból és a párbajok számából), a
       // látható ELO és a fejlövés.
       const asPlayer = (row, elo) => ({

@@ -84,8 +84,9 @@ function randomOf(seed) {
     check('más az eredmény, amikor nem számít', rule.favourite === 'x1' && rule.other === 'x2' && keys(rule).includes('rule'), JSON.stringify(rule));
     const swap = review([...honest, ...play('x1', 'x2', 200, {}, (j) => Math.floor(j / 10) % 2 === 0)])[0];
     check('hosszú, felváltott sorozatok', keys(swap).includes('swap') && swap.signals.find((item) => item.key === 'swap').text.includes('10 párbaj'), JSON.stringify(swap));
-    const quick = review([...honest, ...play('x1', 'x2', 120, { gap: 5000 }, () => random() < 0.65)])[0];
-    check('szokatlanul gyors párbajok', keys(quick).includes('quick'), JSON.stringify(quick));
+    // Éles tanulság (2026-12-24): kevés játékosnál a visszavágó mindig gyors, ez önmagában nem lehet jel.
+    const quick = review([...honest, ...play('x1', 'x2', 120, { gap: 5000 }, () => random() < 0.65)]).find((pair) => pair.favourite === 'x1');
+    check('a gyors párbajok nem jelentenek erős jelet', !quick?.signals.some((item) => item.strong), JSON.stringify(quick));
     const only = review([...honest, ...play('x1', 'x2', 200, { loserElo: 0 }, () => random() < 0.7)]).find((pair) => pair.favourite === 'x1');
     check('kísérő jelek: egy ellenféltől jött pontok, 0 ELO-s ellenfél, leginkább egymással játszanak – erős jel nélkül',
       ['feed', 'free', 'volume'].every((key) => keys(only).includes(key)) && only.signals.every((item) => !item.strong), JSON.stringify(only));

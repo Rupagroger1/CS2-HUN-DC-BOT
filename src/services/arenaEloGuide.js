@@ -114,7 +114,7 @@ function buildTexts({ guideUrl = new URL(GUIDE_PATH, DEFAULT_PAGE_URL).toString(
     '**Új ellenfél:** amíg kalibrálódik, főleg az ő értéke mozdul; ha legyőzöd, +0,1 és +1 között kapsz.',
     `**${Math.round(arenaSkill.MISMATCH_SHARE * 100)}% fölött:** kis pont, bónusz és győzelmi sorozat nélkül.`,
     `**Nem számít:** az AFK-párbaj és az egyoldalú pár (24 óra vagy 7 nap alatt ${arenaSkill.ONE_SIDED_DUELS}+ párbaj, `
-      + `${Math.round(arenaSkill.ONE_SIDED_SHARE * 100)}%-ban ugyanaz nyer). 0 alá senki nem megy.`,
+      + `${Math.round(arenaSkill.ONE_SIDED_SHARE * 100)}%-ban ugyanaz nyer; a pontot érőkből ${arenaSkill.COUNTED_DUELS}+, ill. ${arenaSkill.COUNTED_LONG_DUELS}+ párbajnál ${Math.round(arenaSkill.COUNTED_SHARE * 100)}%). 0 alá senki nem megy.`,
     `**Rangvédelem:** csak akkor esel vissza, ha ${RANK_PROTECTION} pontnál többel a határ alá kerülsz. `
       + `Global Elite: ${TIER_LIMITS.at(-1)}.`,
   ].join('\n');

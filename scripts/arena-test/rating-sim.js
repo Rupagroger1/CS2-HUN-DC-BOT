@@ -51,7 +51,8 @@ const elo2 = (() => {
 // egy ellenfél ellen: ennyi ms alatt az első PULL_PAIR_DUELS számított párbajban; 0: mindig).
 // ELO 4 (2026-12-15): a nagy különbségű (≥ 85% esélyű) párbaj is számít, tizedes ponttal (gap: false); 2026-12-09 és 12-15
 // között nem számított (gap: true, csak az összevetéshez).
-const FINAL_RULES = { symmetric: true, longWindow: true, pullWindow: arenaSkill.PULL_PAIR_WINDOW_MS, gap: false };
+// 2026-12-24 óta a pontot érő párbajok aránya is számít (counted: arenaSkill.pairUnrated).
+const FINAL_RULES = { symmetric: true, longWindow: true, pullWindow: arenaSkill.PULL_PAIR_WINDOW_MS, gap: false, counted: true };
 const ELO3_GAP_RULES = { ...FINAL_RULES, gap: true };
 function elo3(rules = FINAL_RULES, name = 'ELO 3') {
   const pairs = new Map();
@@ -71,7 +72,13 @@ function elo3(rules = FINAL_RULES, name = 'ELO 3') {
       const history = (pairs.get(key) ?? []).filter((x) => x.at > now - Math.max(rules.pullWindow, 7 * DAY));
       const day = history.filter((x) => x.at > now - arenaSkill.ONE_SIDED_WINDOW_MS);
       const week = history.filter((x) => x.at > now - arenaSkill.ONE_SIDED_LONG_WINDOW_MS);
-      const oneSidedNow = oneSided(day, w.id) || (rules.longWindow && oneSided(week, w.id));
+      const tally = (list) => {
+        const rated = list.filter((x) => x.rated);
+        return { duels: list.length, wins: list.filter((x) => x.w === w.id).length, rated: rated.length, ratedWins: rated.filter((x) => x.w === w.id).length };
+      };
+      const oneSidedNow = rules.counted
+        ? arenaSkill.pairUnrated({ day: tally(day), week: tally(week) })
+        : oneSided(day, w.id) || (rules.longWindow && oneSided(week, w.id));
       // Túl nagy különbség (valamelyik fél esélye ≥ 85%): ELO 3-ban (gap: true) a tudásérték tanult, a látható ELO nem
       // mozdult; ELO 4-ben (gap: false) ez is számít, a pontozó tizedes pontjával.
       const gap = !oneSidedNow && rules.gap === true && arenaSkill.mismatch({ winner: asPlayer(w), loser: asPlayer(l), now });

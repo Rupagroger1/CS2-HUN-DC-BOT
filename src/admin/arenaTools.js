@@ -320,8 +320,8 @@ async function confirmPlayerReset(interaction, pending) {
 // --- ELO-farmolásra utaló jelek ---
 
 // Ennyi pár fér ki olvashatóan egy kártyára, és ennyi karakter a párokra (a Discord az egész kártyára 4000-et enged).
-const PAIRS_SHOWN = 6;
-const PAIRS_TEXT = 3000;
+const PAIRS_SHOWN = 10;
+const PAIRS_TEXT = 3200;
 const SITE = 'https://cs2hun.hu';
 
 async function suspiciousPairs(interaction, res) {
