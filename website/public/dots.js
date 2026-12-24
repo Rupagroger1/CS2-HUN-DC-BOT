@@ -10,8 +10,6 @@
 //   </section>
 //   data-band: red | paper | green | dark – milyen színű sáv fölött mennek a pontok (több is lehet egy mezőben)
 //   data-count: hány pont legyen (a főoldalon az élő taglétszám: data-field="members"); az élő adat átírhatja
-//   data-dots="none": itt nincsenek pontok (a főoldalon a bot robotja): ahol vannak, ott elhalványulnak, és a következő
-//   ábra helyén tűnnek fel újra, így nem repülnek át a képen
 //   data-dots="columns" data-values="171,174,…": oszlopdiagram, pontosan annyi ponttal, amennyi az értékek összege
 //
 // Teljesítmény: a pontok egyetlen WebGL-hívással rajzolódnak, képkockánként kb. fél ms processzoridővel. A mező csak akkor
@@ -21,7 +19,6 @@
   const root = document.documentElement;
   const still = root.dataset.motion === 'off' || root.dataset.calm === 'on';
   const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
-  const DOTTED = '[data-dots]:not([data-dots="none"])';
   const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
   // --- Színek ----------------------------------------------------------------------------------------------------
@@ -830,15 +827,6 @@
     assign(index, { move = true } = {}) {
       const place = this.places?.[index];
       if (!place || place.w < 8 || place.h < 8) return;
-      if (this.slots[index].dataset.dots === 'none') {
-        this.hidden = true;
-        if (this.frozen) {
-          this.dots.alpha.fill(0);
-          this.dirty = true;
-        }
-        this.wake(true);
-        return;
-      }
       const shape = this.shapeOf(index);
       if (!shape) return;
       const { dots, count } = this;
@@ -883,10 +871,7 @@
         }
         if (!changed && !this.frozen) return;
       }
-      const back = this.hidden;
-      this.hidden = false;
       if (this.frozen) this.snap();
-      else if (back) this.enter(false);
       this.wake(true);
     }
 
@@ -901,10 +886,10 @@
     }
 
     // Az első összeállás: télen hóesésként fentről, máskor a kép közepéből szétrobbanva.
-    enter(snowy = true) {
+    enter() {
       const { dots, count } = this;
       const place = this.places[this.active];
-      const snow = snowy && root.dataset.season === 'xmas' && this.live;
+      const snow = root.dataset.season === 'xmas' && this.live;
       for (let i = 0; i < count; i += 1) {
         if (snow) {
           dots.x[i] = dots.tx[i] + (Math.random() - 0.5) * 160;
@@ -921,9 +906,6 @@
         dots.size[i] = dots.toSize[i];
         dots.tone[i] = dots.toTone[i];
         dots.alpha[i] = 0;
-        dots.vx[i] = 0;
-        dots.vy[i] = 0;
-        dots.loose[i] = 0;
       }
       this.settle = snow;
     }
@@ -1070,13 +1052,6 @@
       const reach = 88;
       let moving = false;
       for (let i = 0; i < count; i += 1) {
-        if (this.hidden) {
-          if (dots.alpha[i] > 0) {
-            dots.alpha[i] = Math.max(0, dots.alpha[i] - dt * 5);
-            moving = true;
-          }
-          continue;
-        }
         if (dots.alpha[i] < 1) {
           dots.alpha[i] = Math.min(1, dots.alpha[i] + dt * 3.2);
           moving = true;
@@ -1254,7 +1229,7 @@
       this.active = this.nearest();
       const intro = this.fresh && !this.frozen;
       this.assign(this.active);
-      if (intro && !this.hidden) this.enter();
+      if (intro) this.enter();
       this.fresh = false;
       this.plan(DUEL.first);
 
@@ -1326,7 +1301,7 @@
         });
       }
       host.addEventListener('pointerdown', (event) => {
-        if (event.button !== 0 || !event.target.closest(DOTTED)) return;
+        if (event.button !== 0 || !event.target.closest('[data-dots]')) return;
         const rect = host.getBoundingClientRect();
         this.blast(event.clientX - rect.left, event.clientY - rect.top);
       }, { passive: true });
@@ -1355,7 +1330,7 @@
       if (spread > 0.2) raf = requestAnimationFrame(draw);
     };
     const show = (event) => {
-      const on = Boolean(event.target.closest?.(DOTTED)) && event.pointerType !== 'touch';
+      const on = Boolean(event.target.closest?.('[data-dots]')) && event.pointerType !== 'touch';
       cross.classList.toggle('is-on', on);
       if (!on) return;
       spread = Math.min(18, spread + Math.hypot(event.clientX - x, event.clientY - y) * 0.12);
@@ -1452,7 +1427,7 @@
 
   function start() {
     document.querySelectorAll('[data-field]').forEach((host) => setupField(host));
-    if (document.querySelector(DOTTED)) setupCrosshair();
+    if (document.querySelector('[data-dots]')) setupCrosshair();
   }
 
   start();
