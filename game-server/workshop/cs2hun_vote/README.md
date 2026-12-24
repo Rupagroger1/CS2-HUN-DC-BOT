@@ -27,7 +27,7 @@ cs2hun_vote/
   panorama/styles/custom_game/cs2hun_vote.css   a kinézete
   panorama/layout/custom_game/cs2hun_hud.xml    a középső panelek és a menü felépítése
   panorama/styles/custom_game/cs2hun_hud.css    a kinézetük
-  panorama/images/custom_game/cs2hun/*.svg      a 18 rang jelvénye, a lapok, jelek és ikonok (84 rajz)
+  panorama/images/custom_game/cs2hun/*.svg      a 18 rang jelvénye, a lapok, jelek és ikonok (90 rajz)
   panorama/images/tournaments/teams/cs2hun.svg  a csapatlogó (a hatszög-jelvény)
   materials/cs2hun/neon_sign.vmat               a neon tábla anyaga (saját fényű, nem átlátszó)
   materials/cs2hun/neon_sign.png                a neon tábla képe (scripts/render-neon-sign.js rajzolja)
@@ -83,7 +83,7 @@ cs2hun_vote/
 
      Mi van benne?
      • Párbaj közben: ki az ellenfeled, az eredmény, az ELO-változás és a ranglépés
-     • Kattintható menü (!menu): fegyverek, skinek, párbajkihívás, statisztika, segítség
+     • Kattintható menü az I billentyűn: játékosok és profiljuk, párbajkihívás, fegyverek, skinek, toplista
      • 18 egyedi rangjelvény
      • Pályaszavazás egy kattintással
      • A CS2 HUN csapatlogója és neon táblája a pályákon
@@ -133,8 +133,8 @@ viszont mindenkinek le kell töltenie, belépéskor, magától.
 1. A módosított fájlok a repóba kerülnek (PR).
 2. Újra `build.bat`, és a `gameinfo.gi` cseréje (Előkészület 3.).
 3. Workshop Tools → cs2hun_vote → Asset Browser → Tools → Workshop Manager → **New**: név, a teljes leírás (a 3. rész szövege), kép
-   (`preview.png`), láthatóság **Nyilvános**. Küldés előtt a **Contents** gomb: 111 fájl kell (3 vxml_c, 3 vcss_c, 102 vsvg_c,
-   vmat_c, vmdl_c, vtex_c). Ha csak a `tournaments/teams/cs2hun.vsvg_c` hiányzik, lásd az Előkészület 3. pontját; a jelvények
+   (`preview.png`), láthatóság **Nyilvános**. Küldés előtt a **Contents** gomb: 98 fájl kell (2 vxml_c, 2 vcss_c, 91 vsvg_c,
+   vmat_c, vmdl_c, vtex_c; a saját TAB-tábláé már nincs benne). Ha csak a `tournaments/teams/cs2hun.vsvg_c` hiányzik, lásd az Előkészület 3. pontját; a jelvények
    (`custom_game/cs2hun`) maguktól is bekerülnek, ahhoz a `gameinfo.gi`-t nem kell átírni. A feltöltés után a Workshop Tools
    bezárása, és az eredeti `gameinfo.gi` vissza a helyére, különben a játék nem enged fel a szerverre.
 4. Az új azonosító a `game-server/configs/vote_panorama.json` `WorkshopId` mezőjébe (PR), és `install-addons`. A régi tétel addig

@@ -270,6 +270,7 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
         SaveWeaponPrefsIfPending();
         // A WeaponPaints születéskori kezelőjét visszaadja (SpawnLook.cs), hogy a CS2HUN nélkül is a régi módon működjön.
         GiveBackSpawnLook();
+        UnloadMenuKey();
         UnloadHud();
     }
 

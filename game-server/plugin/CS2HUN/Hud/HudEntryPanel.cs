@@ -3,7 +3,7 @@
 //
 // Az állapotból következik, nem eseményekből: tizedmásodpercenként megnézzük, kint kell-e lennie (HudEntryTick). Így akkor is
 // megjelenik, ha a panel csak később jöhet létre (a pálya eleje), és a szavazás idejére magától félreáll.
-// A régebbi Workshop-csomagban nincs meg a saját panelje: addig a menü helyén jelenik meg ugyanez a két lehetőség.
+// A régebbi Workshop-csomagban nincs meg a panelje: ott a régi középső doboz és a chat írja ki ugyanezt (AskEntry).
 using CounterStrikeSharp.API.Core;
 using CS2HUN.Arena;
 using CS2HUN.Hud;
@@ -14,7 +14,6 @@ public sealed partial class CS2HUNPlugin
 {
     private sealed class HudEntryState
     {
-        public required string Section { get; init; }
         public required IReadOnlyDictionary<string, EntryPick> Clicks { get; init; }
         public long NextAt;
     }
@@ -23,11 +22,11 @@ public sealed partial class CS2HUNPlugin
     private const long EntryRefreshMs = 1000;
     private readonly AddonCheck _entryAddon = new();
 
-    private bool EntryPanelInAddon() => InAddon(_entryAddon, HudEntryView.Compiled, "belépési választó", "a menü helyén lévő választó");
+    private bool EntryPanelInAddon() => InAddon(_entryAddon, HudEntryView.Compiled, "belépési választó", "a régi középső doboz és a chat");
 
     private void HudEntryTick(CCSPlayerController player, HudSeat seat, long now)
     {
-        var open = _entry.Asks(seat.Owner, now) && !InTeam(player) && _mapVoteSince <= 0 && !_mapEnding && HudFor(player);
+        var open = _entry.Asks(seat.Owner, now) && !InTeam(player) && _mapVoteSince <= 0 && !_mapEnding && HudFor(player) && EntryPanelInAddon();
         if (!open)
         {
             CloseEntry(player);
@@ -37,19 +36,17 @@ public sealed partial class CS2HUNPlugin
         var opens = seat.Entry == null;
         // Egy közben nyitott menü ne maradjon alatta.
         if (opens && seat.Menu != null) DropHudMenu(player, seat);
-        var own = EntryPanelInAddon();
-        var view = HudEntryView.Compose(HudLine, new HudEntryScene(EntryLine().Count, OpenArenas(), _duelOf.Values.Distinct().Count(d => !d.Over)), own);
-        if (seat.Entry is { } old && old.Section != view.Section) SendHud(player, seat.State.Hide(old.Section));
-        seat.Entry = new HudEntryState { Section = view.Section, Clicks = view.Clicks, NextAt = now + EntryRefreshMs };
-        SendHud(player, seat.State.Show(view.Section, view.Part));
+        var view = HudEntryView.Compose(HudLine, new HudEntryScene(EntryLine().Count, OpenArenas(), _duelOf.Values.Distinct().Count(d => !d.Over)));
+        seat.Entry = new HudEntryState { Clicks = view.Clicks, NextAt = now + EntryRefreshMs };
+        SendHud(player, seat.State.Show(HudIds.Entry, view.Part));
         if (opens) CaptureHud(player, true);
     }
 
     private void CloseEntry(CCSPlayerController player)
     {
-        if (KnownSeat(player) is not { Entry: { } entry } seat) return;
+        if (KnownSeat(player) is not { Entry: not null } seat) return;
         seat.Entry = null;
-        SendHud(player, seat.State.Hide(entry.Section));
+        SendHud(player, seat.State.Hide(HudIds.Entry));
         CaptureHud(player, seat.Menu != null);
     }
 

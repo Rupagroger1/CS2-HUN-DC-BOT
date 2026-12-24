@@ -278,8 +278,9 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
     null`, a tulajdonos kérése, 2026-11-07 este: belépéskor csak egy sor legyen, lásd lent); ha valaki visszatenné, a
     telepítő feltöltés előtt piros. Ha egyszer mégis kellene: az üdvözlésben a `{SILVER}`/`{BLUEGREY}` szín kódja maga is
     sortörés (2026-10-30-án ezért esett szét az első sor);
-  - **admin** (CS2-SimpleAdmin a MenuManager, PlayerSettings és AnyBaseLib függőségekkel): `!admin` menü, kirúgás,
-    kitiltás, némítás, pályaváltás. A játékszerver MySQL-adatbázisát használja, magyar idővel; magyar szövegek:
+  - **admin** (CS2-SimpleAdmin a MenuManager, PlayerSettings és AnyBaseLib függőségekkel): kirúgás, kitiltás,
+    némítás, pályaváltás. Az `!admin` 2026-12-24 óta a CS2HUN adminpanelje (`docs/kozepso-panelek.md`, 7. pont); a SimpleAdmin saját
+    menüje `!saadmin` néven a tartalék (`Commands.json`, a telepítő írja). A játékszerver MySQL-adatbázisát használja, magyar idővel; magyar szövegek:
     `game-server/lang/CS2-SimpleAdmin/hu.json`, és a `!adminhelp` magyar súgója: `game-server/configs/admin_help.txt`.
     **Az adminok a Discord-rangból jönnek** (a tulajdonos döntése, 2026-10-30): a saját plugin (CS2HUN, lent) percenként
     lekéri a bottól, ki admin, és a rangja szerint ad jogot. A rangok jogai és a parancsok: `docs/admin-kezikonyv.md`.
@@ -764,7 +765,8 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           veszít, mint máskor;
         - **új középső panelek és kattintható menü** (`Hud/`, 2026-12-23; a tulajdonos: „a középső panelek teljes körű átvizsgálása
           és megújítása”): saját panel a Workshop-csomagból (párbaj, eredmény, ELO, keresés, szünet, ranglépés, pálya végi
-          mérleg, kihívás, üdvözlő) és a `!menu` (fegyverek, skinek, párbaj, statisztika, segítség). Mindenkinél,
+          mérleg, kihívás, üdvözlő) és a menü (`I` billentyű vagy `!menu`; `Menu/`, 2026-12-24: főoldal, játékosok és profiljuk,
+          fegyverek, skinek, segítség, és az adminoknak külön adminpanel). Mindenkinél,
           magától megy (2026-12-24 óta nincs hozzá parancs); tartalékként az alábbi régi kártya marad. Leírás, tartalék, módosítás:
           `docs/kozepso-panelek.md`;
         - **a párbaj kártyája középen** (`ArenaBanner.cs`; a tulajdonos, 2026-11-09, képpel: „ez a dolog jelenleg buggol,
@@ -1100,7 +1102,7 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
           csatlakozás**. Alattuk élő sor: rögtön kap-e ellenfelet vagy hányan várnak, és hány párbaj megy. Amíg nem
           választ, semmi nem teszi be a játékba; a chat kétszer szól neki (15 és 60 mp után).
         - Ugyanezt teszi a `!play` (`!jatek`), a `!spec` (`!nezo`), a CS2 saját csapatválasztója (M: bármelyik csapat =
-          játék) és a `!menu` „Néző” / „Játék” füle. Bármikor át lehet váltani; **párbaj közben kérve a párbaj még
+          játék) és a menü „Nézés” / „Játék” gombja. Bármikor át lehet váltani; **párbaj közben kérve a párbaj még
           lemegy**, és csak utána lesz néző (`!play`: mégis marad).
         - **A néző nem kerülhet a párosításba:** a sorba csak az áll be, aki a „játszik” állapotban van (`JoinArena`,
           `Requeue`), és ha bármi más (admin, plugin, a játék) csapatba tenné, visszakerül nézőnek (`KeepOut`).

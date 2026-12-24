@@ -42,7 +42,7 @@ $Outputs = @(
     "materials\cs2hun\neon_sign.vmat_c",
     "models\cs2hun\neon_sign.vmdl_c"
 )
-# A felületek rajzai (jelvények, lapok, jelek, ikonok): a mappa minden SVG-je (84 darab, scripts/hud/build-images.js készíti).
+# A felületek rajzai (jelvények, lapok, jelek, ikonok): a mappa minden SVG-je (90 darab, scripts/hud/build-images.js készíti).
 $ImageDir = "panorama\images\custom_game\cs2hun"
 $Images = @(Get-ChildItem -LiteralPath (Join-Path $Here $ImageDir) -File -Filter "*.svg" -ErrorAction SilentlyContinue | Sort-Object Name)
 foreach ($image in $Images) {
@@ -133,6 +133,14 @@ foreach ($dir in @((Join-Path $contentDir $ImageDir), (Join-Path $gameDir $Image
     Get-ChildItem -LiteralPath $dir -File | Where-Object { $Images.BaseName -notcontains $_.BaseName } | Remove-Item -Force
 }
 
+# A csomagból kikerült fájlok (2026-12-24: a saját TAB-tábla): egy korábbi fordításból se menjenek fel.
+$Retired = @("panorama\layout\custom_game\cs2hun_tab", "panorama\styles\custom_game\cs2hun_tab")
+foreach ($name in $Retired) {
+    foreach ($path in @((Join-Path $contentDir "$name.xml"), (Join-Path $contentDir "$name.css"), (Join-Path $gameDir "$name.vxml_c"), (Join-Path $gameDir "$name.vcss_c"))) {
+        if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Force }
+    }
+}
+
 $number = 0
 foreach ($source in $Sources) {
     $sourceFile = Join-Path $contentDir $source
@@ -168,7 +176,7 @@ foreach ($junk in @("_bakeresourcecache", "tools_thumbnail_cache.sqlite3")) {
 
 Write-Host ""
 Write-Host "Minden kész. A csomag mappája: $gameDir" -ForegroundColor Green
+Write-Host "A Workshop Manager Contents listájában $($Outputs.Count + $vtex.Count) fájlnak kell lennie."
 Write-Host "Következő lépés (README.md): Steam → Counter-Strike 2 → Indítás → Workshop Tools → a listában a cs2hun_vote →"
-Write-Host "Launch Tools → Asset Browser → Workshop Manager (Tools menü) → a meglévő tétel kijelölése → Update"
-Write-Host "(az első feltöltésnél New)."
+Write-Host "Launch Tools → Asset Browser → Workshop Manager (Tools menü) → New (mindig új tétel, nem a régi frissítése)."
 Write-Host "Előnézeti kép: $(Join-Path $Here 'preview.png')"

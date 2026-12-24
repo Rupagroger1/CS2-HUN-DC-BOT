@@ -45,7 +45,7 @@ internal static class HudViews
     // Ettől a hosszútól említjük az ellenfél sorozatát (a rövidebb megszokott).
     public const int NotableStreak = 3;
 
-    private static string Number(int value) => value.ToString(CultureInfo.InvariantCulture);
+    public static string Number(int value) => value.ToString(CultureInfo.InvariantCulture);
     private static string Record((int Wins, int Losses) record) => $"{Number(record.Wins)}–{Number(record.Losses)}";
     private static string Join(params string?[] parts) => string.Join(" · ", parts.Where(p => !string.IsNullOrWhiteSpace(p)));
 
@@ -109,10 +109,10 @@ internal static class HudViews
 
     // Néző lett: rövid ideig megmondja, hogyan jöhet vissza. A régebbi csomagban nincs szem jel: ott a célkereszt látszik.
     public static HudPart Watching(HudText text) =>
-        State(HudIds.Quiet, "i-search", text("cs2hun.hud_watching")).With("card_hex", "i-watch").Right(text, "", text("cs2hun.hud_watching_sub"));
+        State(HudIds.Quiet, "i-watch", text("cs2hun.hud_watching")).Right(text, "", text("cs2hun.hud_watching_sub"));
 
     public static HudPart WatchNext(HudText text) =>
-        Note("i-search", text("cs2hun.hud_watch_next"), text("cs2hun.hud_watch_next_sub")).With("note_icon", "i-watch");
+        Note("i-watch", text("cs2hun.hud_watch_next"), text("cs2hun.hud_watch_next_sub"));
 
     // Régóta semmit nem csinál a párbajában: még egy mozdulat, és nem kerül szünetre (Arena/DuelWatch.cs).
     public static HudPart StillThere(HudText text) =>
@@ -149,10 +149,11 @@ internal static class HudViews
     public static HudPart Note(string icon, string title, string sub) =>
         new HudPart().Say("note_title", title).Say("note_sub", sub).With("note_icon", icon);
 
-    public static HudPart Hello(HudText text, string name)
+    // key: nála működik az I billentyű (Menu/MenuKey.cs).
+    public static HudPart Hello(HudText text, string name, bool key)
     {
         var part = new HudPart().Say("hello_title", text("cs2hun.hud_hello", name));
-        for (var i = 1; i <= 3; i++) part.Say($"hello_t{i}", text($"cs2hun.hud_hello_{i}"));
+        for (var i = 1; i <= 3; i++) part.Say($"hello_t{i}", text($"cs2hun.hud_hello_{i}", key ? text("cs2hun.hud_menu_key") : "!menu"));
         return part;
     }
 }

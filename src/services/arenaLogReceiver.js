@@ -21,6 +21,8 @@
 //   párbaj kezdete („csak fejlövés” körben nem jár fejlövés-bónusz; az „at” a játékszerver órája, a naplósor alakjában), és { "type": "forfeit", "winner", "loser", "winnerName", "loserName", "id" } – a
 //   párbajból sérülten kilépő játékos vereség, és { "type": "idle", "a", "b", "player", "idle": bool, "at" } – a párbaj (a
 //   kezdete az „at”) egyik játékosa meg sem mozdult (és az előzőben sem): ha ő veszít, a párbaj nem számít (ELO 2, AFK).
+// - POST /cs2-api/<ARENA_LOG_TOKEN>/admin (JSON, ugyanúgy védve): egy művelet a játékbeli adminpanelről, a bot adminnaplójába
+//   (arenaAdminLog.js).
 const http = require('node:http');
 const crypto = require('node:crypto');
 const dns = require('node:dns').promises;
@@ -84,6 +86,7 @@ class ArenaLogReceiver {
     this.presence = options.presence ?? null;
     // Játékosjelentések (/report a játékban): arenaReports.js.
     this.reports = options.reports ?? null;
+    this.adminLog = options.adminLog ?? null;
     // A szerver pályalistája (arenaServer.js: noteRotation): a plugin pályaváltáskor küldi (type: 'maps').
     this.rotation = options.rotation ?? null;
     this.lookup = options.lookup ?? ((host) => dns.lookup(host, { all: true }));
@@ -285,7 +288,8 @@ ArenaLogReceiver.prototype.handleApiPost = async function handleApiPost(req, res
   const slash = rest.indexOf('/');
   const token = slash === -1 ? rest : rest.slice(0, slash);
   const endpoint = slash === -1 ? '' : rest.slice(slash + 1);
-  if (!this.ingest || !this.tokenMatches(token) || (endpoint !== 'duel' && !(endpoint === 'report' && this.reports))) {
+  const known = endpoint === 'duel' || (endpoint === 'report' && this.reports) || (endpoint === 'admin' && this.adminLog);
+  if (!this.ingest || !this.tokenMatches(token) || !known) {
     req.resume();
     this.reply(res, 404, 'Not found');
     return;
@@ -323,6 +327,16 @@ ArenaLogReceiver.prototype.handleApiPost = async function handleApiPost(req, res
     } catch (error) {
       // Nem sikerült elmenteni: a plugin ugyanezzel az azonosítóval újra próbálja.
       console.warn(`1v1 jelentések: egy jelentés mentése nem sikerült: ${error.message}`);
+      this.replyJson(res, 503, { error: 'unavailable' });
+    }
+    return;
+  }
+  if (endpoint === 'admin') {
+    try {
+      const result = await this.adminLog.accept(body);
+      this.replyJson(res, result.status === 'invalid' ? 400 : 200, result);
+    } catch (error) {
+      console.warn(`1v1 adminnapló: egy művelet naplózása nem sikerült: ${error.message}`);
       this.replyJson(res, 503, { error: 'unavailable' });
     }
     return;

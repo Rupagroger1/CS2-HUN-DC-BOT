@@ -141,6 +141,7 @@ ADDON_HASHES="${ADDON_HASHES:-${SCRIPT_DIR}/addons.sha256}"
 STEAM_API="${STEAM_API:-https://api.steampowered.com}"
 SA_DIR="${CSS_DIR}/plugins/CS2-SimpleAdmin"
 SA_CONFIG="${CSS_DIR}/configs/plugins/CS2-SimpleAdmin/CS2-SimpleAdmin.json"
+SA_COMMANDS="${CSS_DIR}/configs/plugins/CS2-SimpleAdmin/Commands.json"
 RTV_DIR="${CSS_DIR}/plugins/RockTheVote"
 # A saját plugin (game-server/plugin/CS2HUN): a munkafolyamat fordítja le (dotnet publish) a PLUGIN_BUILD_DIR mappába.
 CS2HUN_CONFIG="${CSS_DIR}/configs/plugins/CS2HUN/CS2HUN.json"
@@ -1228,6 +1229,15 @@ write_addon_configs() {
     | .OtherSettings = ((.OtherSettings // {}) + {NotifyPenaltiesToAdminOnConnect: false})
     | .MenuConfigs = ((.MenuConfigs // {}) + {MenuType: "dynamic"})' "${WORK}/sa.in.json" > "${WORK}/sa.json"
   write_text "$SA_CONFIG" "${WORK}/sa.json"
+  # Az !admin a CS2HUN adminpaneljéé (Menu/AdminDesk.cs; a tulajdonos kérése, 2026-12-24): a SimpleAdmin saját menüje
+  # !saadmin néven marad meg, tartaléknak (a CS2HUN nyitja meg annál, akinél az új menü nem megy). A többi parancsnév
+  # változatlan: ami ebben a fájlban nincs, azt a SimpleAdmin a gyári nevén veszi fel.
+  echo "Admin menü: !admin a CS2HUN adminpanelje (a SimpleAdmin sajátja: !saadmin)"
+  read_file "$SA_COMMANDS" > "${WORK}/sa.commands.in.json" || true
+  jq -e 'type == "object"' "${WORK}/sa.commands.in.json" > /dev/null 2>&1 || echo '{}' > "${WORK}/sa.commands.in.json"
+  jq '(if has("Commands") then "Commands" else "commands" end) as $key
+    | .[$key] = ((.[$key] // {}) + {css_admin: {aliases: ["css_saadmin"]}})' "${WORK}/sa.commands.in.json" > "${WORK}/sa.commands.json"
+  write_text "$SA_COMMANDS" "${WORK}/sa.commands.json"
   write_text "${SA_DIR}/lang/hu.json" "$sa_hu"
   patch_lang_keys "${SA_DIR}/lang" "$(jq -c '{sa_prefix: .sa_prefix}' "$sa_hu")" hu.json
   # A !adminhelp magyar súgója (a SimpleAdmin a plugin mappájából olvassa; gyárilag egy angol mintaszöveg).

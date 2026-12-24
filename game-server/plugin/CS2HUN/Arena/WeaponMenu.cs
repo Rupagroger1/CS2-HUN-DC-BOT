@@ -23,6 +23,7 @@ using CounterStrikeSharp.API.Modules.Commands;
 using CounterStrikeSharp.API.Modules.Menu;
 using CS2HUN.Arena;
 using CS2HUN.Hud;
+using CS2HUN.Menu;
 using Microsoft.Extensions.Logging;
 
 namespace CS2HUN;
@@ -52,7 +53,7 @@ public sealed partial class CS2HUNPlugin
                 StopDuelCard(player);
                 ArenaSafely(() =>
                 {
-                    if (!TryOpenHudMenu(player, HudPage.Guns)) OpenGunsMenu(player, saved: false);
+                    if (!TryOpenHudMenu(player, MenuPage.Guns)) OpenGunsMenu(player, saved: false);
                 });
             });
         }

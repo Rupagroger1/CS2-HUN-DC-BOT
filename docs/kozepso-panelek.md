@@ -40,7 +40,7 @@ a változást kell elküldeni. A pályaszavazás nálunk már ilyen. Az új pane
 | Párbajkihívás | Hiányzik, csak chat-sor. | Ki hívott ki. | Aki lő, nem olvas chatet: a kihívás lejár. | – | – | **Új panel** (rövid üzenet) |
 | Főmenü | Hiányzik. | Húsznál több parancs van, menü nélkül. | – | – | Aki nem ismeri a parancsokat, nem találja meg a funkciókat. | **Új**: `!menu` |
 | Győzelmi sorozat | Külön panel nem kell. | A mérföldkő a chatben és hanggal szól. | – | – | – | **Nincs külön panel**: a győzelem csempéjén („3 sorban”) és az ellenfél kártyáján látszik |
-| WeaponPaints (`!knife`, `!gloves`, `!agents`) és az admin menüje | Igen. | Más készítők pluginjai. | Saját menüjük. | – | – | 2026-12-24-ig maradt; azóta a kés, a kesztyű és az ügynök is a **Skinek oldal** része (az admin menüje marad) |
+| WeaponPaints (`!knife`, `!gloves`, `!agents`) és az admin menüje | Igen. | Más készítők pluginjai. | Saját menüjük. | – | – | 2026-12-24-ig maradt; azóta a kés, a kesztyű és az ügynök is a **Skinek oldal** része, az adminoknak pedig saját **adminpanel** van a menüben |
 
 ## 3. A közös elvek
 
@@ -73,15 +73,14 @@ a változást kell elküldeni. A pályaszavazás nálunk már ilyen. Az új pane
 | Üdvözlő bal oldalt | egyszer, az első belépéskor | három mondat a szerverről |
 | Pálya végi mérleg | a szavazás alatt (legalább 3 párbaj után) | győzelem, vereség, ELO, legjobb sorozat |
 | Pályaszavazás a jobb szélen | a pálya végén és `!rtv` után | sorok számmal, szavazatsáv és szavazatszám, hátralévő idő, a végén a nyertes |
-| Menü | `!menu` (és `!guns`, `!ws`, `!skins`, `!knife`, `!gloves`, `!agents`) | Fegyverek · Skinek (kés, kesztyű, ügynök is) · Párbaj · Statisztika · Segítség · Néző / Játék |
+| Menü | az **`I` billentyű** vagy `!menu` (és `!guns`, `!ws`, `!skins`, `!knife`, `!gloves`, `!agents`, `!admin`) | Főoldal · Játékosok (profil, kihívás, jelentés) · Fegyverek · Skinek (kés, kesztyű, ügynök is) · Segítség · Admin (csak adminnak) · Nézés / Játék; részletesen: 7. pont |
 
 **A menü és a párbaj.** Aki a menüt nézi, az nem tud mozogni, ezért nem kap közben ellenfelet, és ez nem számít tétlenségnek.
 Párbaj közben kérve a menü a párbaj végén nyílik ki. 90 másodperc kattintás nélkül bezárul.
 
 **A belépési választó** a párbaj kártyájának nagy testvére: a vágás két oldala a két lehetőség, középen a logó. Az állapotból
-következik (`HudEntryPanel.cs`): addig van kint, amíg a játékos nem döntött; a pályaszavazás idejére félreáll. Amíg a szerver
-Workshop-csomagja régebbi (nincs benne az `entry` panel rajza), ugyanez a két gomb a menü helyén jelenik meg, így a funkció a
-csomag feltöltése nélkül is működik. Hogy mi következik a döntésből: `docs/1v1-szerver.md`, „Belépés: játék vagy nézés”.
+következik (`HudEntryPanel.cs`): addig van kint, amíg a játékos nem döntött; a pályaszavazás idejére félreáll. Ha a szerver
+Workshop-csomagja régebbi (nincs benne az `entry` panel rajza), a régi középső doboz és a chat írja ki ugyanezt. Hogy mi következik a döntésből: `docs/1v1-szerver.md`, „Belépés: játék vagy nézés”.
 
 ## 5. A kinézet
 
@@ -137,10 +136,9 @@ a pályaszavazás panelje), a tartalmat a plugin küldi:
 | `game-server/plugin/CS2HUN/Hud/HudIds.cs` | az elemek nevei, ikonok, és mely fájloknak kell a csomagban lenniük |
 | `HudVote.cs` | a pályaszavazás élő része |
 | `HudEntryView.cs`, `HudEntryPanel.cs` | a belépési választó tartalma, és hogy mikor van kint |
-| `HudViews.cs`, `HudMenu.cs` | a panelek és a menü oldalainak tartalma |
+| `HudViews.cs` | a panelek tartalma |
 | `HudState.cs` | mi van kint kinél: csak a változás megy ki |
 | `HudGame.cs` | melyik esemény mit mutat, és meddig |
-| `HudMenuSessions.cs` | a menü megnyitása, kattintások, bezárás |
 | `HudPanels.cs`, `HudGate.cs` | a panel létrehozása és küldése, és hogy mikor jöhet létre |
 
 **Ki látja: mindenki, magától**, minden pályán, a szerver indulásától. 2026-12-24 óta nincs hozzá parancs és mód (a tulajdonos
@@ -162,7 +160,7 @@ kérése; addig a `!panelek be | ki | proba` kapcsolta, a szerveren ott maradt `
 
 **Ellenőrzés a naplóból** (a munkafolyamat `console` művelete, „Új felület” rész): pályánként „a pálya első köre elindult”,
 „létrejött a pályán (…), N játékosnak elküldve”, és ha változik, „N játékosból N kapja a paneleket”. Hogy a játékos
-gépén is megjelent, azt a szerver csak onnan tudja, ha rákattint a menüre (`!menu`); a sor ezt is számolja.
+gépén is megjelent, azt a szerver csak onnan tudja, ha rákattint a menüben valamire; a sor ezt is számolja.
 
 **Tartalék.** A régi középső doboz és a WASD-menük kódja megmaradt, és magától az megy, ha
 - a szerver letöltött Workshop-csomagjában nincs benne az új panel vagy valamelyik rajza (fél percenként újra megnézi, és
@@ -170,7 +168,7 @@ gépén is megjelent, azt a szerver csak onnan tudja, ha rákattint a menüre (`
 - a panel létrehozása vagy küldése ismételten hibázik (pl. egy CS2-frissítés után): az első két hiba után 5 mp múlva újra
   létrehozza, a harmadik után a pálya végéig mindenkinél a régi megy, és a következő pályán újra próbálja.
 
-A `!menu` a régi doboznál is megy: WASD-menüként, ugyanazokkal a pontokkal.
+A `!menu` és az `I` a régi doboznál is megy: rövid WASD-menüként; az `!admin` ott a SimpleAdmin saját menüjét nyitja.
 
 **Chat.** Akinél az új panel megy, ott ezek a chat-sorok elmaradnak, mert a panel ugyanezt mondja: a párbaj ELO-sora, a szünet és
 a visszatérés sora, az üdvözlő három sora, a pálya mérlege (`docs/chat-uzenetek.md`).
@@ -219,3 +217,65 @@ Ezeket a `scripts/hud/check.js` nézi, a CI-ban is.
    (`game-server/workshop/cs2hun_vote/README.md`, „Frissítés”).
 4. **Sorrend, ha új elem kell:** előbb a csomag, utána a plugin. A plugin azt nézi, hogy a fájlok megvannak-e, azt nem, hogy
    egy meglévő fájl régi-e.
+
+## 7. A menü és az adminpanel
+
+2026-12-24, a tulajdonos kérése: „Felejtsünk el minden korábbi, elavult menümegoldást! Egy teljesen új, modern, prémium és
+könnyen használható rendszert szeretnék … egy billentyű megnyomásával is … Kizárólag az adminisztrátorok számára legyen
+elérhető egy külön adminpanel a menün belül.” Az előző, füles menü (`HudMenu.cs`) kódja és rajzai nincsenek meg többé.
+
+**Felépítés.** Egy fiók a képernyő bal szélétől: balra a játékos (jelvény, név, ELO) és az oldalak, jobbra az oldal. Felül a
+címe, a szakaszai (pl. Fegyverek / Kés / Kesztyű / Ügynök), a lapozó és a „vissza”. Egy művelet eredménye pár másodpercig a
+fejléc helyén áll. A jobb felső saroktól a radar, a chat és az élet kijelzője szabad marad.
+
+| Oldal | Mi van rajta |
+|---|---|
+| Főoldal | saját rang, ELO, helyezés, mennyi van a következő rangig · a toplista eleje · hányan vannak fent, hány párbaj megy · ha kihívták: Elfogadom / Nem |
+| Játékosok | mindenki, aki fent van, jelvénnyel, állapottal; innen a **profil**: ELO, helyezés, egymás elleni mérleg, Kihívás, Jelentés (adminnak: az adminlapja) |
+| Fegyverek | mely körökben játszik; zöld pipa = bekapcsolva |
+| Skinek | fegyver, kés, kesztyű, ügynök, lapozható listával |
+| Segítség | a legfontosabb parancsok, és a jelentés |
+| Admin | csak adminnak, lásd lent |
+
+**Az `I` billentyű.** A CS2-ben az `I` gyárilag a `show_loadout_toggle` parancs: a játékos gépén átkapcsol egy kijelzési
+beállítást (a jobb alsó felszereléslista mutatását), játékbeli szerepe nincs, ezért nem ütközik semmivel. A szerver a billentyűt nem látja, de
+tizedmásodpercenként megkérdezi a beállítás értékét (`cl_showloadout`), és ha megváltozott, a játékos lenyomta. A menü bezárása után a
+beállítást visszakapcsolja arra, ami a játékosé volt. A játékosnak nincs vele teendője; aki az `I`-t más parancsra tette át, annál a `!menu` működik.
+
+- A válaszok fogadásához a plugin a motor egyetlen üres függvényét cseréli (`Menu/ClientReplies.cs`), és csak akkor, ha a
+  motorban minden pontosan azon a helyen és néven van, ahogy várja. Ha egy CS2-frissítés ezt megváltoztatja, csak az `I` kapcsol ki, a naplóban
+  „I billentyű: … nem használható” sorral.
+- Ha a szerver épp ennek az indításakor állna le, a következő indításkor kimarad (őrfájl: `menu-key-v1.guard` a plugin
+  mappájában; törlése után újra próbálja).
+- A naplóban percenként, ha változott: „I billentyű: 6 játékosnál figyelve, 6 gépe válaszol”.
+
+**Mikor nyílik.** Aki a menüt nézi, nem kap ellenfelet. Párbaj közben kérve a párbaj végén nyílik ki, pályaszavazás alatt a szavazás után; ugyanaz a gomb visszavonja.
+90 másodperc kattintás nélkül bezárul.
+
+**Az adminpanel.** Fent lévők, Kilépettek, Kitiltások, Némítások, Pályák, Napló. Egy játékos lapján: SteamID, állapot, ELO, ping, mióta van
+fent, eddigi és most érvényes büntetései, és a műveletek: figyelmeztetés, chat / hang / teljes némítás és feloldásuk, kirúgás, kitiltás és
+feloldása, megölés, nézőbe rakás; a Pályák oldalon pályaváltás. Az ok és az idő listából választható, és minden művelet előtt megerősítés jön.
+A rangok és jogok: `docs/admin-kezikonyv.md`.
+
+A jogosultság a szerveren dől el, nem a gombokon:
+
+1. az adminoldal csak annak rajzolódik ki, akinek a szerver szerint van joga; ezt másodpercenként újra megnézi, így egy levett
+   rangnál a panel magától bezárul;
+2. a kattintás csak akkor számít, ha az a gomb épp kint van a játékosnál;
+3. a végrehajtás pillanatában újra ellenőrzi a jogot, a célpont védettségét és az időtartamot; a célpontot a SteamID-je szerint keresi
+   meg, így ha közben kilépett, és más ült a helyére, a művelet nem őt éri;
+4. a műveletet a SimpleAdmin parancsa végzi az admin nevében, és az is ellenőrzi a jogot és a védettséget.
+
+A művelet után a szerver megnézi, tényleg megtörtént-e, és csak akkor írja ki, hogy kész. **Napló:** minden végrehajtott művelet és jog nélküli
+kísérlet a Discord adminnaplójába kerül (ki, kivel, mit, miért, meddig; `src/services/arenaAdminLog.js`), a szerver naplójába név és SteamID nélkül.
+
+| Fájl (`game-server/plugin/CS2HUN/Menu/`) | Mire való |
+|---|---|
+| `MenuModel.cs`, `MenuView.cs`, `MenuTrail.cs` | az oldalak leírása, a kirajzolásuk, és a visszalépés |
+| `MenuPages.cs`, `AdminPages.cs` | mi van egy oldalon |
+| `AdminRules.cs`, `PenaltyRows.cs` | jogok, időtartamok, parancsok; a büntetések sorai |
+| `MenuDesk.cs`, `AdminDesk.cs`, `AdminRecords.cs` | megnyitás és kattintás; adminműveletek; a büntetések olvasása |
+| `MenuKey.cs`, `MenuKeyWatch.cs`, `ClientReplies.cs`, `ReplySlot.cs` | az `I` billentyű |
+
+Az első kettő sor és a jogok a CounterStrikeSharp-tól függetlenek: a `scripts/arena-core-test` minden oldalt, jogot és parancsot kipróbál
+(`MenuScenarios.cs`, `MenuKeyScenarios.cs`).

@@ -151,6 +151,7 @@ const WP_CONFIG = `${CSS_DIR}/configs/plugins/WeaponPaints/WeaponPaints.json`;
 const MMC_CONFIG = `${CSS_DIR}/configs/plugins/MenuManagerCore/MenuManagerCore.json`;
 const CS2MM_CONFIG = `${CSS_DIR}/shared/CS2MenuManager/config.toml`;
 const RTV_LANG = `${CSS_DIR}/plugins/RockTheVote/lang`;
+const SA_COMMANDS = `${CSS_DIR}/configs/plugins/CS2-SimpleAdmin/Commands.json`;
 const SA_LANG = `${CSS_DIR}/plugins/CS2-SimpleAdmin/lang`;
 const ADV_CONFIG = `${CSS_DIR}/configs/plugins/Advertisement/Advertisement.json`;
 const ADMINS = `${CSS_DIR}/configs/admins.json`;
@@ -1153,6 +1154,7 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     // A panelen már felvett admin megmarad.
     panel.addFile(ADMINS, JSON.stringify({ Haver: { identity: '76561190000000001', flags: ['@css/generic'] } }));
     // A szerveren már lévő parancsjog-felülírás (megjegyzéssel, ahogy a CounterStrikeSharp engedi) megmarad.
+    panel.addFile(SA_COMMANDS, '{ "commands": { "css_admin": { "aliases": ["css_admin"] }, "css_kick": { "aliases": ["css_kick", "css_kirug"] } } }');
     panel.addFile(`${CSS_DIR}/configs/admin_overrides.json`, '// kézzel felvett\n{ "css_sajat": { "flags": ["@css/vip"], "check_type": "all", "enabled": true } }\n');
     // Az élő szerveren a régi (abnerfs-féle) szavazó beállítása van fent.
     panel.addFile(`${CSS_DIR}/configs/plugins/RockTheVote/RockTheVote.json`, JSON.stringify({ Version: 9, MapsInCoolDown: 1 }));
@@ -1243,6 +1245,10 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
       ['css_rr', 'css_rg', 'css_restart', 'css_restartgame', 'css_vote'].every((name) => overrides[name]?.flags?.[0] === '@css/changemap' && overrides[name].check_type === 'all')
       && overrides.css_rename?.flags?.[0] === '@css/unban' && overrides.css_prename?.flags?.[0] === '@css/unban' && overrides.css_banip?.flags?.[0] === '@css/permban'
       && overrides.css_sajat?.flags?.[0] === '@css/vip', JSON.stringify(overrides));
+    // Az !admin a CS2HUN adminpaneljéé; a szerveren átnevezett többi parancs marad.
+    const saCommands = JSON.parse(panel.files.get(SA_COMMANDS)?.content ?? '{}').commands ?? {};
+    check('kiegészítők: az !admin a CS2HUN-é, a SimpleAdmin menüje !saadmin, a többi parancsneve változatlan',
+      JSON.stringify(saCommands.css_admin) === '{"aliases":["css_saadmin"]}' && saCommands.css_kick?.aliases?.join() === 'css_kick,css_kirug' && Object.keys(saCommands).length === 2, JSON.stringify(saCommands));
     check('kiegészítők: a !adminhelp magyar súgója a repóból', panel.files.get(`${CSS_DIR}/plugins/CS2-SimpleAdmin/admin_help.txt`)?.content === REPO_FILE('configs', 'admin_help.txt'));
     // A skinek menüje (MenuManagerCore): magyar nyelvi fájl nélkül a nyers kulcsok látszottak (2026-11-07).
     check('kiegészítők: a menük magyar szövegei a repóból (menumanager.*)', panel.files.get(`${CSS_DIR}/plugins/MenuManagerCore/lang/hu.json`)?.content

@@ -1,5 +1,5 @@
 // Az új középső panelek (HUD) a játékban: a CS2 saját paneljével (custom_hud_layout; elrendezés és stílus:
-// workshop/cs2hun_vote/panorama/…/cs2hun_hud, tartalom: HudViews.cs, HudMenu.cs). Leírás: docs/kozepso-panelek.md.
+// workshop/cs2hun_vote/panorama/…/cs2hun_hud, tartalom: HudViews.cs, Menu/). Leírás: docs/kozepso-panelek.md.
 //
 // Mindenkinél, minden pályán, magától megy: nincs hozzá parancs és mód (2026-12-24, a tulajdonos: „alapértelmezetten,
 // automatikusan aktívak”; addig a !panelek be | ki | proba kapcsolta).
@@ -16,6 +16,7 @@ using CounterStrikeSharp.API.Modules.Extensions;
 using CounterStrikeSharp.API.Modules.Timers;
 using CounterStrikeSharp.API.Modules.Utils;
 using CS2HUN.Hud;
+using CS2HUN.Menu;
 using Microsoft.Extensions.Logging;
 
 namespace CS2HUN;
@@ -33,13 +34,13 @@ public sealed partial class CS2HUNPlugin
         public required ulong Owner { get; init; }
         public required HudSlot State { get; init; }
         public Dictionary<string, HudShow> Shows { get; } = new();
-        public HudMenuState? Menu;
+        public MenuSession? Menu;
         // A belépési választó, amíg kint van (HudEntryPanel.cs).
         public HudEntryState? Entry;
         // Kattintható felület van nála nyitva: a kattintások a panelnek mennek.
         public bool Clickable => Menu != null || Entry != null;
         // A párbaj (vagy a szavazás) után nyíló menü oldala.
-        public (HudPage Page, int Defindex)? MenuLater;
+        public MenuPlace? MenuLater;
         // A párbaj eredménye eddig van kint: az ellenfélkeresés megvárja (HudGame.cs).
         public long ResultUntilMs;
         // A legutóbbi párbaj pontja: a ranglépés panelje is kiírja.
@@ -94,6 +95,7 @@ public sealed partial class CS2HUNPlugin
                 var id = ArenaId(player);
                 _hudStreaks.Remove(id);
                 ForgetMenuLooks(id);
+                ForgetMenuKey(id);
             }
             return HookResult.Continue;
         });
@@ -118,6 +120,7 @@ public sealed partial class CS2HUNPlugin
     {
         _hud = null;
         _hudAddon.Forget();
+        _menuAddon.Forget();
         _hudSeats.Clear();
         _hudSlots.Clear();
     }
@@ -159,6 +162,7 @@ public sealed partial class CS2HUNPlugin
     // Percenként megnézi, kihez jut el az új felület, és ha változott, a naplóba írja (a console művelet „Új felület” része).
     private void ReportHud()
     {
+        ReportMenuKey();
         var humans = HumanPlayers().Where(p => p is { IsValid: true, IsHLTV: false }).ToList();
         if (humans.Count == 0) return;
         var panels = _hud is { IsValid: true } ? humans.Count(p => HudFor(p) && _hudSlots.ContainsKey(p.Slot)) : 0;

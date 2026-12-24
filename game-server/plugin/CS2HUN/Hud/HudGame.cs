@@ -170,7 +170,7 @@ public sealed partial class CS2HUNPlugin
             (HudIds.Rank, HudViews.RankUp(text, 10, "+12,4", 664), RankSeconds, RankSeconds),
             (HudIds.Note, HudViews.Note("i-duel", HudLine("cs2hun.hud_invite", "Matyi"), HudLine("cs2hun.hud_invite_sub")), 4f, 4f),
             (HudIds.Tally, HudViews.Tally(text, 14, 6, 48.2, 5), 5f, 5f),
-            (HudIds.Hello, HudViews.Hello(text, name), 6f, 6f),
+            (HudIds.Hello, HudViews.Hello(text, name, MenuKeyWorks(id)), 6f, 6f),
         };
         var at = 0f;
         foreach (var step in steps)

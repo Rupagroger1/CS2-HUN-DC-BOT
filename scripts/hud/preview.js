@@ -80,6 +80,8 @@ function draw(ops) {
 		const flow = prop(el, '--flow');
 		el.style.setProperty('--display', flow ? 'flex' : 'grid');
 		el.style.display = flow ? 'flex' : 'grid';
+		// A tartalom nem szélesíti ki a kötött szélességű elemet (a Panoramában sem).
+		if (!flow) el.style.gridTemplateColumns = 'minmax(0, 100%)';
 		if (flow) el.style.flexDirection = flow.startsWith('right') ? 'row' : 'column';
 		if (flow === 'right-wrap') Object.assign(el.style, { flexWrap: 'wrap', alignContent: 'flex-start' });
 		if (el.dataset.tag === 'Label') el.style.display = 'block';

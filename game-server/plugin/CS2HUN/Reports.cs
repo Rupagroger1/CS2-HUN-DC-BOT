@@ -19,6 +19,7 @@ using CounterStrikeSharp.API.Core;
 using CounterStrikeSharp.API.Modules.Admin;
 using CounterStrikeSharp.API.Modules.Commands;
 using CS2HUN.Hud;
+using CS2HUN.Menu;
 using Microsoft.Extensions.Logging;
 
 namespace CS2HUN;
@@ -179,7 +180,7 @@ public sealed partial class CS2HUNPlugin
     private void OpenReport(CCSPlayerController player)
     {
         if (DraftOf(player.SteamID) is not { } draft) return;
-        if (TryOpenHudMenu(player, draft.Target == null ? HudPage.Report : HudPage.ReportReason)) return;
+        if (TryOpenHudMenu(player, draft.Target == null ? MenuPage.Report : MenuPage.ReportReason)) return;
         // A régi menüben a W/S/E gomb választ: párbaj közben ez vereség lenne.
         if (_duelOf.TryGetValue(ArenaId(player), out var duel) && !duel.Over)
         {

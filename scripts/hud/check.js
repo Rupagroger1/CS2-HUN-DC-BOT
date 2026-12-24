@@ -173,7 +173,8 @@ check('cs2hun_hud.css: a lüktető elemnek nincs áttűnése', hudStyle.all.filt
 // --- A plugin nevei ---------------------------------------------------------------------------------------------------
 const source = fs.readFileSync(path.join(ROOT, 'game-server/plugin/CS2HUN/Hud/HudIds.cs'), 'utf8');
 const constant = (name) => /(?:const (?:int|string) )/.test(source) && new RegExp(`const (?:int|string) ${name} = "?([^";]+)"?;`).exec(source)?.[1];
-check('HudIds.cs: a számok egyeznek az elrendezéssel', [['Groups', build.GROUPS], ['TilesPerGroup', build.TILES_PER_GROUP], ['Rows', build.ROWS], ['HelpRows', build.HELP]]
+check('HudIds.cs: a számok egyeznek az elrendezéssel', [['TileRows', build.TILE_ROWS], ['TilesPerRow', build.TILES_PER_ROW], ['Rows', build.ROWS], ['Segments', build.SEGMENTS],
+	['TopRows', build.TOP], ['FactRows', build.FACTS], ['Acts', build.ACTS], ['HelpRows', build.HELP]]
 	.filter(([name, value]) => Number(constant(name)) !== value).map(([name, value]) => `${name}: ${constant(name)} ≠ ${value}`));
 const sections = ['Card', 'Elo', 'Rank', 'Tally', 'Note', 'Hello', 'Menu', 'Entry'].map(constant);
 check('HudIds.cs: minden panel megvan', sections.filter((id) => !hud.ids.has(id)));
@@ -187,7 +188,8 @@ check('az út a következő rangig: minden lépésnek van stílusa', Array.from(
 // A HUD_SCOREBOARD_VISIBLE-t a játék teszi fel a felületre, amíg a játékos a TAB-ot nyomja.
 // Az AspectRatio… osztályokat szintén a játék teszi fel, a képernyő aránya szerint (a saját felülete is ezeket használja).
 const toggled = new Set(['HUD_SCOREBOARD_VISIBLE', 'AspectRatio4x3', 'AspectRatio16x10', 'shown', 'on', 'link', 'active', 'minus', 'plus', 'breathe', 'ask',
-	'state', 'win', 'loss', 'quiet', 'special', 'record', 'solo', 'no-sub', 'top', 'no-road']);
+	'state', 'win', 'loss', 'quiet', 'special', 'record', 'solo', 'no-sub', 'top', 'no-road',
+	'admin', 'danger', 'main', 'other', 'still', 'tone-owner', 'tone-admin', 'tone-vip']);
 check('cs2hun_hud.css: nincs gazdátlan osztály', [...hudStyle.classes].filter((c) => !hud.classes.has(c) && !toggled.has(c) && !/^([irp]|icon)-/.test(c)));
 check('cs2hun_hud.xml: minden osztálynak van stílusa', [...hud.classes].filter((c) => !hudStyle.classes.has(c)));
 
@@ -234,7 +236,8 @@ for (const [name, style] of [['cs2hun_vote', voteStyle]]) {
 const entrySource = fs.readFileSync(path.join(ROOT, 'game-server/plugin/CS2HUN/Hud/HudEntryView.cs'), 'utf8');
 // Ami nélkül a régebbi csomag is ép: a néző jele helyett ott a szünetelőé látszik.
 const optional = new Set(['mark_watch']);
-const compiled = (text) => new Set([...text.slice(text.indexOf('Compiled ='), text.indexOf('.ToArray()')).matchAll(/"([a-z0-9_]+)"/g)].map((m) => m[1]));
+// A HudIds.cs-ben két lista van: a paneleké és a menüé.
+const compiled = (text) => new Set(text.split(/Compiled =/).slice(1).flatMap((part) => [...part.slice(0, part.indexOf('.ToArray()')).matchAll(/"([a-z0-9_]+)"/g)].map((m) => m[1])));
 for (const [file, text, style] of [['HudIds.cs', source, hudStyle]]) {
 	const known = new Set([...compiled(text), ...(style === hudStyle ? compiled(entrySource) : [])]);
 	const used = [...new Set(ownImages(style))].filter((n) => !/^rank_\d+$/.test(n) && !optional.has(n));
@@ -264,7 +267,7 @@ function checkScenes(name, file, layout, style, classes, skip) {
 	check(`${name} jelenetei: az elrendezés minden azonosítóját használja valami`, [...layout.ids].filter((id) => !used.has(id) && !skip.test(id)));
 }
 const [hudScenes, voteScenes] = process.argv.slice(2);
-if (hudScenes) checkScenes('panelek', hudScenes, hud, hudStyle, toggled, /^(nav_|page_|act_|tile_|row_|group_|entry_(play|watch)$)/);
+if (hudScenes) checkScenes('panelek', hudScenes, hud, hudStyle, toggled, /^(tile_|row_|fact_|do_|help_|seg_|entry_(play|watch)$)/);
 
 // Az rtv_label_N változója rtv_option_N; amelyik sorra senki nem szavazott, annak a sávja nem kap semmit.
 if (voteScenes) checkScenes('pályaszavazás', voteScenes, vote, voteStyle, voteToggled, /^(rtv_label_|rtv_toast|vote_share_)/);

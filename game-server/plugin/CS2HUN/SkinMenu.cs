@@ -19,6 +19,7 @@ using CounterStrikeSharp.API.Modules.Commands;
 using CounterStrikeSharp.API.Modules.Menu;
 using CounterStrikeSharp.API.Modules.Utils;
 using CS2HUN.Hud;
+using CS2HUN.Menu;
 using Microsoft.Extensions.Logging;
 using MySqlConnector;
 
@@ -52,29 +53,29 @@ public sealed partial class CS2HUNPlugin
         }
     }
 
-    private static readonly (HudPage Page, string Command)[] LookCommands =
+    private static readonly (MenuPage Page, string Command)[] LookCommands =
     {
-        (HudPage.Skins, "skins"), (HudPage.Knives, "knife"), (HudPage.Gloves, "gloves"), (HudPage.Agents, "agents"),
+        (MenuPage.Skins, "skins"), (MenuPage.Knives, "knife"), (MenuPage.Gloves, "gloves"), (MenuPage.Agents, "agents"),
     };
 
-    private void OnLookCommand(CCSPlayerController? player, HudPage page)
+    private void OnLookCommand(CCSPlayerController? player, MenuPage page)
     {
         if (player is not { IsValid: true, IsBot: false }) return;
         if (ArenaOn) StopDuelCard(player);
-        if (HudFor(player) && HasLooks(page)) OpenHudMenu(player, page);
+        if (MenuFor(player) && HasLooks(page)) OpenHudMenu(player, page);
         else OpenOldLooks(player, page);
     }
 
     // A WeaponPaints saját menüje (WASD): ahol az új menü nem megy, vagy a tárgylista nem olvasható.
-    private static void OpenOldLooks(CCSPlayerController player, HudPage page) =>
+    private static void OpenOldLooks(CCSPlayerController player, MenuPage page) =>
         player.ExecuteClientCommandFromServer($"css_wp{LookCommands.First(c => c.Page == page).Command}");
 
     // Megvan-e az oldalhoz a WeaponPaints tárgylistája.
-    private bool HasLooks(HudPage page) => page switch
+    private bool HasLooks(MenuPage page) => page switch
     {
-        HudPage.Knives => SkinCatalog.Knives(LoadSkinCatalog()).Count > 0,
-        HudPage.Gloves => LoadGloveCatalog().Count > 0,
-        HudPage.Agents => LoadAgentCatalog().Count > 0,
+        MenuPage.Knives => SkinCatalog.Knives(LoadSkinCatalog()).Count > 0,
+        MenuPage.Gloves => LoadGloveCatalog().Count > 0,
+        MenuPage.Agents => LoadAgentCatalog().Count > 0,
         _ => LoadSkinCatalog().Count > 0,
     };
 
@@ -83,7 +84,7 @@ public sealed partial class CS2HUNPlugin
         if (player is not { IsValid: true, IsBot: false }) return;
         // A párbaj középső kártyája ne írja felül a menüt (ugyanabban a dobozban jelenik meg).
         if (ArenaOn) StopDuelCard(player);
-        if (HudFor(player))
+        if (MenuFor(player))
         {
             ArenaSafely(() => OpenHudSkins(player));
             return;

@@ -1,19 +1,23 @@
 // A középső panelek (HUD) elrendezésének készítője: game-server/workshop/cs2hun_vote/panorama/layout/custom_game/cs2hun_hud.xml
 //
 // A CS2 saját panelje (custom_hud_layout) csak Panel, Label, Image és Button elemet enged, ismétlés (ciklus) nélkül: a menü
-// 18 csempéje és 12 sora ezért itt készül, egy helyről. Módosítás után: node scripts/hud/build-layout.js, utána
+// 18 csempéje és 14 sora ezért itt készül, egy helyről. Módosítás után: node scripts/hud/build-layout.js, utána
 // node scripts/hud/check.js (a kliens szabályai) és node scripts/hud/preview.js (kép).
-// A számok (TILES, ROWS, HELP) egyeznek a plugin HudIds.cs állandóival; ezt a check.js is nézi.
+// A számok (TILES, ROWS, TOP, FACTS …) egyeznek a plugin HudIds.cs állandóival; ezt a check.js is nézi.
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
 
 const OUT = path.join(__dirname, '../../game-server/workshop/cs2hun_vote/panorama/layout/custom_game/cs2hun_hud.xml');
 // Az elrendezés változata (a csomag kibontásakor látszik): minden módosításnál eggyel több.
-const REVISION = 5;
-const GROUPS = 3;
-const TILES_PER_GROUP = 6;
-const ROWS = 12;
+const REVISION = 6;
+const TILE_ROWS = 3;
+const TILES_PER_ROW = 6;
+const ROWS = 14;
+const SEGMENTS = 6;
+const TOP = 8;
+const FACTS = 8;
+const ACTS = 10;
 const HELP = 8;
 
 const out = [];
@@ -56,6 +60,14 @@ const versus = (id, extra, tones, left, right) =>
 			right();
 		});
 		panel(`${id}_hex`, 'versus-hex');
+	});
+
+// Egy lap rugalmas szélességgel: a közepe egyszínű, a jobb vége (both: mindkettő) a vágás. A menü minden gombja ilyen.
+const bar = (cls, both = false) =>
+	panel('', cls ? `bar ${cls}` : 'bar', () => {
+		if (both) panel('', 'bar-start');
+		panel('', 'bar-face');
+		panel('', 'bar-end');
 	});
 
 const track = (fill, size) =>
@@ -153,124 +165,224 @@ panel('', 'hud-root', () => {
 		});
 	});
 
-	line('<!-- A menü (!menu): kattintható. A chat, az élet és a lőszer fölött fér el. -->');
+	line('<!-- A menü (I billentyű, !menu): egy nagy fiók a képernyő bal szélén. Balra a saját adatok és az oldalak, jobbra az oldal. -->');
 	line('<Panel id="menu" class="menu" hittest="true">');
 	depth += 1;
 	panel('', 'menu-box', () => {
-		panel('', 'menu-tabs', () => {
-			panel('', 'menu-brand');
-			for (const key of ['guns', 'skins', 'duel', 'me', 'help', 'pause', 'close']) {
-				button(`nav_${key}`, key === 'close' ? 'tab tab-close' : 'tab', () => {
-					plate('tab-plate');
-					panel('', 'tab-body', () => {
-						panel(key === 'pause' ? 'nav_pause_i' : '', `tab-icon${key === 'pause' ? '' : ` icon-${key}`}`);
-						label(`nav_${key}_t`, 'tab-text');
-					});
-				});
-			}
-		});
-		line('<Panel class="menu-main" hittest="true">');
-		depth += 1;
-		plate('menu-body-plate');
-		panel('', 'page-head', () => {
-			button('page_back', 'button button-small button-back', () => {
-				plate('button-small-plate');
-				panel('', 'button-icon icon-prev');
+		panel('', 'menu-back', () => {
+			panel('', 'back-side');
+			panel('', 'back-main');
+			panel('', 'back-edge', () => {
+				panel('', 'back-cut');
+				panel('', 'back-line');
 			});
-			label('page_title', 'page-title');
-			label('page_sub', 'page-sub');
-			panel('pager', 'pager', () => {
-				button('page_prev', 'button button-small', () => {
-					plate('button-small-plate');
+		});
+		panel('', 'menu-main', () => {
+			panel('', 'page-head', () => {
+				button('page_back', 'button button-back', () => {
+					bar('button-bar', true);
 					panel('', 'button-icon icon-prev');
 				});
-				label('page_no', 'pager-no');
-				button('page_next', 'button button-small', () => {
-					plate('button-small-plate');
-					panel('', 'button-icon icon-next');
+				label('page_title', 'page-title');
+				for (let n = 1; n <= SEGMENTS; n += 1) {
+					button(`seg_${n}`, 'seg', () => {
+						bar('', true);
+						label(`seg_${n}_t`, 'seg-text');
+					});
+				}
+				label('page_sub', 'page-sub');
+				panel('pager', 'pager', () => {
+					button('page_prev', 'button button-turn', () => {
+						bar('button-bar', true);
+						panel('', 'button-icon icon-prev');
+					});
+					label('page_no', 'pager-no');
+					button('page_next', 'button button-turn', () => {
+						bar('button-bar', true);
+						panel('', 'button-icon icon-next');
+					});
+				});
+				for (const n of [2, 1]) {
+					button(`go_${n}`, `button button-go${n === 1 ? ' button-main' : ''}`, () => {
+						bar('button-bar', true);
+						label(`go_${n}_t`, 'button-text');
+					});
+				}
+			});
+			// Válasz arra, amit épp tett: pár másodpercre a fejléc fölött.
+			panel('notice', 'notice', () => {
+				bar('notice-bar');
+				label('notice_t', 'notice-text');
+			});
+			// Egy játékos adatlapja: a saját lapon az út a következő rangig, másén az egymás elleni mérleg.
+			panel('hero', 'page hero', () => {
+				panel('', 'hero-top', () => {
+					panel('hero_badge', 'hero-badge');
+					panel('', 'hero-body', () => {
+						panel('', 'hero-numbers', () => {
+							label('hero_elo', 'hero-elo');
+							label('hero_elo_l', 'hero-unit');
+						});
+						label('hero_place', 'hero-place');
+					});
+				});
+				label('hero_rank', 'hero-rank');
+				panel('', 'hero-road', () => {
+					track('hero_fill', 'track-large');
+					panel('hero_goal', 'hero-goal');
+				});
+				label('hero_next', 'hero-next');
+				panel('', 'hero-versus', () => {
+					label('hero_vs_l', 'hero-vs-label');
+					label('hero_vs', 'hero-vs');
 				});
 			});
-			for (const n of [2, 1]) {
-				button(`act_${n}`, `button button-wide${n === 1 ? ' button-main' : ''}`, () => {
-					plate('button-wide-plate');
-					label(`act_${n}_t`, 'button-text');
-				});
-			}
-		});
-		panel('tiles', 'page', () => {
-			for (let g = 1; g <= GROUPS; g += 1) {
-				panel(`group_${g}`, 'group', () => {
-					label(`group_${g}_t`, 'group-title');
-					for (let t = 1; t <= TILES_PER_GROUP; t += 1) {
-						const n = (g - 1) * TILES_PER_GROUP + t;
-						button(`tile_${n}`, 'tile', () => {
-							plate('tile-off');
-							plate('tile-link');
-							plate('tile-on');
-							plate('tile-hover');
-							panel(`tile_${n}_i`, 'tile-icon');
-							label(`tile_${n}_t`, 'tile-text');
+			panel('top', 'page page-right', () => {
+				for (let n = 1; n <= TOP; n += 1) {
+					panel(`top_${n}`, 'standing', () => {
+						bar('standing-bar');
+						panel('', 'standing-body', () => {
+							label(`top_${n}_n`, 'standing-place');
+							panel(`top_${n}_i`, 'standing-badge');
+							label(`top_${n}_t`, 'standing-name');
+							label(`top_${n}_s`, 'standing-elo');
 						});
-					}
-				});
-			}
-		});
-		panel('rows', 'page', () => {
-			for (let c = 0; c < 2; c += 1) {
-				panel('', 'rows-col', () => {
-					for (let r = 1; r <= ROWS / 2; r += 1) {
-						const n = c * (ROWS / 2) + r;
-						button(`row_${n}`, 'row', () => {
-							plate('row-plate');
-							plate('row-on');
-							plate('row-hover');
-							panel('', 'row-body', () => {
-								panel(`row_${n}_i`, 'row-badge');
-								label(`row_${n}_t`, 'row-text');
-								label(`row_${n}_s`, 'row-side');
+					});
+				}
+			});
+			panel('tiles', 'page page-down', () => {
+				for (let g = 0; g < TILE_ROWS; g += 1) {
+					panel('', 'tile-row', () => {
+						for (let t = 1; t <= TILES_PER_ROW; t += 1) {
+							const n = g * TILES_PER_ROW + t;
+							button(`tile_${n}`, 'tile', () => {
+								panel('', 'tile-plate', () => {
+									panel('', 'tile-face');
+									panel('', 'tile-edge');
+								});
+								panel(`tile_${n}_i`, 'tile-icon');
+								label(`tile_${n}_t`, 'tile-text');
+								panel('', 'tile-mark icon-check');
 							});
-						});
-					}
-				});
-			}
+						}
+					});
+				}
+			});
+			panel('rows', 'page page-columns', () => {
+				for (let c = 0; c < 2; c += 1) {
+					panel('', `column${c === 1 ? ' column-second' : ''}`, () => {
+						for (let r = 1; r <= ROWS / 2; r += 1) {
+							const n = c * (ROWS / 2) + r;
+							button(`row_${n}`, 'row', () => {
+								bar('row-bar');
+								panel('', 'row-body', () => {
+									panel('', 'row-pad');
+									panel(`row_${n}_i`, 'row-badge');
+									label(`row_${n}_t`, 'row-text');
+									label(`row_${n}_s`, 'row-side');
+								});
+							});
+						}
+					});
+				}
+			});
 			label('rows_empty', 'rows-empty');
-		});
-		panel('me', 'page', () => {
-			panel('me_badge', 'me-badge');
-			panel('', 'me-body', () => {
-				label('me_rank', 'me-rank');
-				panel('', 'me-numbers', () => {
-					label('me_elo', 'me-num');
-					label('me_elo_l', 'me-unit');
-					label('me_place', 'me-num me-num-second');
-					label('me_place_l', 'me-unit');
-				});
-				panel('', 'me-road', () => {
-					track('me_fill', 'track-large');
-					panel('me_goal', 'me-goal');
-				});
-				label('me_next', 'me-next');
+			panel('facts', 'page facts', () => {
+				for (let n = 1; n <= FACTS; n += 1) {
+					panel(`fact_${n}`, 'fact', () => {
+						label(`fact_${n}_l`, 'fact-label');
+						label(`fact_${n}_v`, 'fact-value');
+					});
+				}
 			});
-			label('me_foot', 'me-foot');
-		});
-		panel('help', 'page', () => {
-			for (let c = 0; c < 2; c += 1) {
-				panel('', 'rows-col', () => {
-					for (let r = 1; r <= HELP / 2; r += 1) {
-						const n = c * (HELP / 2) + r;
-						panel(`help_${n}`, 'help-row', () => {
-							plate('help-plate');
-							panel('', 'help-body', () => {
-								label(`help_${n}_c`, 'help-cmd');
-								label(`help_${n}_t`, 'help-text');
+			panel('acts', 'page acts', () => {
+				for (let c = 0; c < 2; c += 1) {
+					panel('', 'act-column', () => {
+						for (let r = 1; r <= ACTS / 2; r += 1) {
+							const n = c * (ACTS / 2) + r;
+							button(`do_${n}`, 'act', () => {
+								bar('act-bar');
+								panel('', 'act-body', () => {
+									panel(`do_${n}_i`, 'act-icon');
+									label(`do_${n}_t`, 'act-text');
+								});
 							});
-						});
-					}
+						}
+					});
+				}
+			});
+			panel('help', 'page page-columns', () => {
+				for (let c = 0; c < 2; c += 1) {
+					panel('', `column${c === 1 ? ' column-second' : ''}`, () => {
+						for (let r = 1; r <= HELP / 2; r += 1) {
+							const n = c * (HELP / 2) + r;
+							panel(`help_${n}`, 'help-row', () => {
+								bar('help-bar');
+								panel('', 'help-body', () => {
+									label(`help_${n}_c`, 'help-cmd');
+									label(`help_${n}_t`, 'help-text');
+								});
+							});
+						}
+					});
+				}
+			});
+			panel('confirm', 'page confirm', () => {
+				panel('confirm_i', 'confirm-icon');
+				panel('', 'confirm-body', () => {
+					label('confirm_t', 'confirm-title');
+					label('confirm_1', 'confirm-line');
+					label('confirm_2', 'confirm-line');
+					panel('', 'confirm-buttons', () => {
+						for (const key of ['yes', 'no']) {
+							button(`confirm_${key}`, `button button-wide${key === 'yes' ? ' button-main' : ''}`, () => {
+								bar('button-bar button-bar-wide', true);
+								label(`confirm_${key}_t`, 'button-text');
+							});
+						}
+					});
 				});
-			}
+			});
 		});
-		depth -= 1;
-		line('</Panel>');
+		// Az oldalsáv a lap fölött: a kijelölt oldal vágott vége átnyúlik az oldalra.
+		panel('', 'menu-side', () => {
+			panel('', 'side-list', () => {
+				panel('', 'side-head', () => {
+					panel('side_badge', 'side-badge');
+					panel('', 'side-who', () => {
+						label('side_name', 'side-name');
+						label('side_line', 'side-line');
+					});
+				});
+				for (const key of ['home', 'players', 'guns', 'skins', 'help', 'admin']) {
+					button(`nav_${key}`, `nav${key === 'admin' ? ' nav-admin' : ''}`, () => {
+						bar('nav-bar');
+						panel('', 'nav-body', () => {
+							panel('', `nav-icon icon-${key}`);
+							label(`nav_${key}_t`, 'nav-text');
+							if (key === 'players') label('nav_players_n', 'nav-count');
+						});
+					});
+				}
+			});
+			panel('', 'side-foot', () => {
+				button('side_switch', 'foot', () => {
+					bar('', true);
+					panel('', 'foot-body', () => {
+						panel('side_switch_i', 'foot-icon');
+						label('side_switch_t', 'foot-text');
+					});
+				});
+				button('side_close', 'foot', () => {
+					bar('', true);
+					panel('', 'foot-body', () => {
+						panel('side_close_i', 'foot-icon foot-cross icon-close');
+						panel('side_key', 'foot-key', () => line('<Label class="foot-letter" text="I" hittest="false" />'));
+						label('side_close_t', 'foot-text');
+					});
+				});
+			});
+		});
 	});
 	depth -= 1;
 	line('</Panel>');
@@ -315,7 +427,7 @@ const xml = `<root>
 ${out.join('\n')}
 </root>
 `;
-module.exports = { OUT, REVISION, GROUPS, TILES_PER_GROUP, ROWS, HELP, xml };
+module.exports = { OUT, REVISION, TILE_ROWS, TILES_PER_ROW, ROWS, SEGMENTS, TOP, FACTS, ACTS, HELP, xml };
 if (require.main === module) {
 	fs.writeFileSync(OUT, xml);
 	console.log(`Kész: ${path.relative(process.cwd(), OUT)} (${xml.length} bájt)`);

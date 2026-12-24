@@ -116,7 +116,7 @@ public sealed partial class CS2HUNPlugin
         // Az új panelen ugyanez olvashatóbban, a pálya szélén (Hud/HudGame.cs).
         if (HudFor(player))
         {
-            ShowHud(player, HudIds.Hello, HudViews.Hello(HudLine, NameOf(player)), HelloSeconds);
+            ShowHud(player, HudIds.Hello, HudViews.Hello(HudLine, NameOf(player), MenuKeyWorks(steamId)), HelloSeconds);
             return;
         }
         player.PrintToChat(Msg("cs2hun.welcome", NameOf(player)));

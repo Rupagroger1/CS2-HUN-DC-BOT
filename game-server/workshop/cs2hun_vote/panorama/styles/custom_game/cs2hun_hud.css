@@ -125,13 +125,13 @@
 
 .track-large
 {
-	width: 520px;
+	width: 320px;
 	height: 14px;
 }
 
 .track-large-image
 {
-	width: 520px;
+	width: 320px;
 	height: 14px;
 	background-image: url("s2r://panorama/images/custom_game/cs2hun/track_large.vsvg");
 }
@@ -901,7 +901,12 @@
 }
 
 /* ------------------------------------------------------------------ */
-/* A menü                                                              */
+/* A menü (I billentyű)                                                */
+/*                                                                     */
+/* Egy nagy fiók, ami a képernyő bal széléről csúszik be; a jobb széle  */
+/* maga a vágás. Benne minden gomb kis fiók: a bal vége egyenes, a      */
+/* jobb a vágás. Zöld = bekapcsolva, kiválasztva; fehér = itt vagy;     */
+/* piros = adminpanel.                                                  */
 /* ------------------------------------------------------------------ */
 
 .menu
@@ -916,17 +921,16 @@
 	visibility: visible;
 }
 
-/* A csapatok sora alatt kezdődik, és a chat fölött véget ér (4:3-as képernyőn is). */
+/* A csapatok sora alatt kezdődik, és a chat fölött véget ér. */
 .menu-box
 {
-	width: 1096px;
-	height: 476px;
-	horizontal-align: center;
+	width: 1580px;
+	height: 490px;
+	horizontal-align: left;
 	vertical-align: top;
-	margin-top: 116px;
-	flow-children: down;
+	margin-top: 114px;
 	opacity: 0;
-	transform: translateY( -16px );
+	transform: translateX( -70px );
 	transition-property: opacity, transform;
 	transition-duration: 0.18s;
 	transition-timing-function: ease-out;
@@ -935,77 +939,221 @@
 .menu.shown .menu-box
 {
 	opacity: 1;
-	transform: translateY( 0px );
+	transform: translateX( 0px );
 }
 
-.menu-tabs
+.menu-back
 {
 	width: 100%;
-	height: 54px;
-	margin-bottom: 10px;
+	height: 100%;
 	flow-children: right;
+}
+
+.back-side
+{
+	width: 316px;
+	height: 100%;
+	background-color: #18221dff;
+}
+
+.back-main
+{
+	width: fill-parent-flow( 1.0 );
+	height: 100%;
+	background-color: #0d1411ff;
+}
+
+.back-edge
+{
+	width: 177px;
+	height: 490px;
 	overflow: noclip;
 }
 
-.menu-brand
+.back-cut
 {
-	width: 84px;
-	height: 50px;
-	margin-right: 8px;
-	vertical-align: center;
-	background-image: url("s2r://panorama/images/custom_game/cs2hun/brand.vsvg");
-	background-size: contain;
-	background-repeat: no-repeat;
-}
-
-/* A gomb a két rés közepéig ér, a lapja ferdén túlnyúlik rajta. */
-.tab
-{
-	width: 142px;
-	height: 54px;
-	overflow: noclip;
-}
-
-.tab-plate
-{
-	width: 156px;
-	height: 54px;
-	margin-left: -7px;
-	background-image: url("s2r://panorama/images/custom_game/cs2hun/menu_tab.vsvg");
+	width: 177px;
+	height: 490px;
+	background-image: url("s2r://panorama/images/custom_game/cs2hun/menu_cut.vsvg");
 	background-size: 100% 100%;
-	wash-color: #16201bff;
+	background-repeat: no-repeat;
+	wash-color: #0d1411ff;
+	transform: translateX( -1px );
+}
+
+.back-line
+{
+	width: 183px;
+	height: 490px;
+	background-image: url("s2r://panorama/images/custom_game/cs2hun/menu_line.vsvg");
+	background-size: 100% 100%;
+	background-repeat: no-repeat;
+	wash-color: #eff4f0ff;
+	transform: translateX( -7px );
+	transition-property: wash-color;
+	transition-duration: 0.18s;
+}
+
+.menu.admin .back-line
+{
+	wash-color: #e4384bff;
+}
+
+/* --- Egy lap, aminek a vége a vágás ------------------------------- */
+
+.bar
+{
+	width: 100%;
+	height: 100%;
+	flow-children: right;
+}
+
+.bar-face
+{
+	width: fill-parent-flow( 1.0 );
+	height: 100%;
+	background-color: #1c2721ff;
+	transition-property: background-color;
+	transition-duration: 0.12s;
+}
+
+/* Egy képponttal a közép alá csúsztatva: nagyításnál sem látszik rés. */
+.bar-end
+{
+	width: 17px;
+	height: 100%;
+	background-image: url("s2r://panorama/images/custom_game/cs2hun/cut_end.vsvg");
+	background-size: 100% 100%;
+	background-repeat: no-repeat;
+	wash-color: #1c2721ff;
+	transform: translateX( -1px );
 	transition-property: wash-color;
 	transition-duration: 0.12s;
 }
 
-.tab:hover .tab-plate
+.bar-start
 {
-	wash-color: #30423aff;
+	width: 16px;
+	height: 100%;
+	background-image: url("s2r://panorama/images/custom_game/cs2hun/cut_start.vsvg");
+	background-size: 100% 100%;
+	background-repeat: no-repeat;
+	wash-color: #1c2721ff;
+	transform: translateX( 1px );
+	transition-property: wash-color;
+	transition-duration: 0.12s;
 }
 
-.tab.active .tab-plate
+/* --- Oldalsáv ------------------------------------------------------ */
+
+.menu-side
 {
-	wash-color: #eff4f0ff;
+	width: 333px;
+	height: 100%;
 }
 
-.tab-close:hover .tab-plate
+.side-list
 {
-	wash-color: #c92a3cff;
+	width: 100%;
+	flow-children: down;
 }
 
-.tab-body
+.side-head
 {
-	horizontal-align: center;
-	vertical-align: center;
-	margin-right: 4px;
+	width: 316px;
+	height: 98px;
 	flow-children: right;
 }
 
-.tab-icon
+.side-badge
 {
-	width: 20px;
-	height: 20px;
-	margin-right: 6px;
+	width: 80px;
+	height: 64px;
+	margin-left: 18px;
+	margin-right: 14px;
+	vertical-align: center;
+	background-size: contain;
+	background-position: 50% 50%;
+	background-repeat: no-repeat;
+}
+
+.side-who
+{
+	width: fill-parent-flow( 1.0 );
+	margin-right: 14px;
+	vertical-align: center;
+	flow-children: down;
+}
+
+.side-name
+{
+	width: 100%;
+	font-size: 25px;
+	font-weight: bold;
+	color: #ffffffff;
+	white-space: nowrap;
+	text-overflow: shrink;
+}
+
+.side-line
+{
+	width: 100%;
+	font-size: 20px;
+	color: #a9b7afff;
+	white-space: nowrap;
+	text-overflow: shrink;
+}
+
+.nav
+{
+	width: 333px;
+	height: 48px;
+	margin-bottom: 4px;
+	visibility: collapse;
+}
+
+.nav.shown
+{
+	visibility: visible;
+}
+
+.nav-bar
+{
+	opacity: 0;
+	transition-property: opacity;
+	transition-duration: 0.12s;
+}
+
+.nav:hover .nav-bar
+{
+	opacity: 1;
+}
+
+.nav.active .nav-bar
+{
+	opacity: 1;
+}
+
+.nav .bar-face { background-color: #2a3932ff; }
+.nav .bar-end { wash-color: #2a3932ff; }
+.nav.active .bar-face { background-color: #eff4f0ff; }
+.nav.active .bar-end { wash-color: #eff4f0ff; }
+.nav-admin.active .bar-face { background-color: #d32a3cff; }
+.nav-admin.active .bar-end { wash-color: #d32a3cff; }
+
+.nav-body
+{
+	width: 316px;
+	height: 100%;
+	flow-children: right;
+}
+
+.nav-icon
+{
+	width: 25px;
+	height: 25px;
+	margin-left: 26px;
+	margin-right: 15px;
 	vertical-align: center;
 	background-size: contain;
 	background-position: 50% 50%;
@@ -1015,56 +1163,165 @@
 	transition-duration: 0.12s;
 }
 
-.tab:hover .tab-icon
-{
-	wash-color: #ffffffff;
-}
+.nav:hover .nav-icon { wash-color: #ffffffff; }
+.nav.active .nav-icon { wash-color: #0e1512ff; }
+.nav-admin .nav-icon { wash-color: #ff6473ff; }
+.nav-admin.active .nav-icon { wash-color: #ffffffff; }
 
-.tab.active .tab-icon
+.nav-text
 {
-	wash-color: #17693fff;
-}
-
-.tab-text
-{
+	width: fill-parent-flow( 1.0 );
 	vertical-align: center;
-	font-size: 19px;
+	font-size: 23px;
 	font-weight: bold;
 	color: #dbe4deff;
 	white-space: nowrap;
 }
 
-.tab.active .tab-text
+.nav.active .nav-text { color: #0e1512ff; }
+.nav-admin.active .nav-text { color: #ffffffff; }
+
+.nav-count
 {
+	margin-right: 22px;
+	vertical-align: center;
+	font-size: 21px;
+	color: #a9b7afff;
+	white-space: nowrap;
+}
+
+.nav.active .nav-count { color: #3a4c43ff; }
+
+/* Kihívás vár. */
+.nav-count.ask
+{
+	font-weight: bold;
+	color: #58d493ff;
+}
+
+.nav.active .nav-count.ask { color: #17693fff; }
+
+/* Az oldalsáv alja: nézés vagy játék, és a bezárás. */
+.side-foot
+{
+	width: 316px;
+	height: 44px;
+	vertical-align: bottom;
+	margin-bottom: 20px;
+	flow-children: right;
+}
+
+.foot
+{
+	width: 136px;
+	height: 44px;
+	margin-left: 16px;
+	visibility: collapse;
+}
+
+.foot.shown
+{
+	visibility: visible;
+}
+
+.foot .bar-face { background-color: #2a3932ff; }
+.foot .bar-end { wash-color: #2a3932ff; }
+.foot .bar-start { wash-color: #2a3932ff; }
+.foot:hover .bar-face { background-color: #40564bff; }
+.foot:hover .bar-end { wash-color: #40564bff; }
+.foot:hover .bar-start { wash-color: #40564bff; }
+
+.foot-body
+{
+	horizontal-align: center;
+	vertical-align: center;
+	flow-children: right;
+}
+
+.foot-icon
+{
+	width: 20px;
+	height: 20px;
+	margin-right: 8px;
+	vertical-align: center;
+	background-size: contain;
+	background-position: 50% 50%;
+	background-repeat: no-repeat;
+	wash-color: #a9b7afff;
+}
+
+.foot-cross
+{
+	visibility: collapse;
+}
+
+.foot-cross.shown
+{
+	visibility: visible;
+}
+
+/* A billentyű, ami bezárja. */
+.foot-key
+{
+	width: 24px;
+	height: 24px;
+	margin-right: 8px;
+	vertical-align: center;
+	background-color: #eff4f0ff;
+	visibility: collapse;
+}
+
+.foot-key.shown
+{
+	visibility: visible;
+}
+
+.foot-letter
+{
+	horizontal-align: center;
+	vertical-align: center;
+	line-height: 24px;
+	font-size: 19px;
+	font-weight: bold;
 	color: #0e1512ff;
 }
 
-.menu-main
+.foot-text
 {
-	width: 1096px;
-	height: 412px;
+	vertical-align: center;
+	font-size: 19px;
+	font-weight: bold;
+	color: #ffffffff;
+	white-space: nowrap;
 }
 
-.menu-body-plate { background-image: url("s2r://panorama/images/custom_game/cs2hun/menu_body.vsvg"); }
+/* --- Az oldal ------------------------------------------------------ */
 
-/* A fejléc: vissza, cím (csak ha többet mond a fülnél), egy sor segítség, jobbra a gombok. */
+.menu-main
+{
+	width: 1032px;
+	height: 100%;
+	margin-left: 350px;
+}
+
 .page-head
 {
-	width: 1036px;
+	width: 100%;
 	height: 44px;
-	margin-left: 30px;
-	margin-top: 24px;
+	margin-top: 22px;
 	flow-children: right;
 }
 
 .page-title
 {
-	margin-right: 18px;
+	margin-right: 20px;
 	vertical-align: center;
+	max-width: 640px;
 	font-size: 31px;
 	font-weight: bold;
 	color: #ffffffff;
 	white-space: nowrap;
+	text-overflow: shrink;
 	visibility: collapse;
 }
 
@@ -1076,19 +1333,80 @@
 .page-sub
 {
 	width: fill-parent-flow( 1.0 );
+	margin-right: 16px;
 	vertical-align: center;
-	font-size: 22px;
-	color: #bcc8c1ff;
+	font-size: 21px;
+	color: #a9b7afff;
 	white-space: nowrap;
 	text-overflow: shrink;
 }
 
-/* Amire most válaszolni kell. */
-.page-sub.ask
+/* Válasz arra, amit épp tett (egy művelet eredménye, miért nem lehet): pár másodpercre a fejlécen. */
+.notice
 {
-	font-weight: bold;
-	color: #ffffffff;
+	width: 100%;
+	height: 44px;
+	margin-top: 22px;
+	z-index: 2;
+	visibility: collapse;
+	opacity: 0;
+	transition-property: opacity;
+	transition-duration: 0.14s;
 }
+
+.notice.shown
+{
+	visibility: visible;
+	opacity: 1;
+}
+
+.notice-bar .bar-face { background-color: #eff4f0ff; }
+.notice-bar .bar-end { wash-color: #eff4f0ff; }
+
+.notice-text
+{
+	margin-left: 18px;
+	vertical-align: center;
+	font-size: 24px;
+	font-weight: bold;
+	color: #0e1512ff;
+	white-space: nowrap;
+}
+
+.seg
+{
+	width: 128px;
+	height: 44px;
+	margin-right: -5px;
+	visibility: collapse;
+}
+
+.seg.shown
+{
+	visibility: visible;
+}
+
+.seg:hover .bar-face { background-color: #2f4037ff; }
+.seg:hover .bar-end { wash-color: #2f4037ff; }
+.seg:hover .bar-start { wash-color: #2f4037ff; }
+.seg.active .bar-face { background-color: #eff4f0ff; }
+.seg.active .bar-end { wash-color: #eff4f0ff; }
+.seg.active .bar-start { wash-color: #eff4f0ff; }
+
+.seg-text
+{
+	width: 100px;
+	horizontal-align: center;
+	vertical-align: center;
+	text-align: center;
+	font-size: 20px;
+	font-weight: bold;
+	color: #dbe4deff;
+	white-space: nowrap;
+	text-overflow: shrink;
+}
+
+.seg.active .seg-text { color: #0e1512ff; }
 
 .button
 {
@@ -1101,82 +1419,69 @@
 	visibility: visible;
 }
 
+.button-back
+{
+	width: 64px;
+	margin-right: 16px;
+}
+
+.button-turn
+{
+	width: 60px;
+}
+
+.button-go
+{
+	width: 200px;
+	margin-left: 4px;
+}
+
 .button-wide
 {
-	width: 194px;
-	margin-left: 2px;
+	width: 250px;
+	height: 58px;
+	margin-right: 6px;
 }
 
-.button-small
-{
-	width: 66px;
-	visibility: visible;
-}
+.button-bar .bar-face { background-color: #2a3932ff; }
+.button-bar .bar-end { wash-color: #2a3932ff; }
+.button-bar .bar-start { wash-color: #2a3932ff; }
+.button:hover .bar-face { background-color: #40564bff; }
+.button:hover .bar-end { wash-color: #40564bff; }
+.button:hover .bar-start { wash-color: #40564bff; }
+.button-main .bar-face { background-color: #1f8a50ff; }
+.button-main .bar-end { wash-color: #1f8a50ff; }
+.button-main .bar-start { wash-color: #1f8a50ff; }
+.button-main:hover .bar-face { background-color: #27a863ff; }
+.button-main:hover .bar-end { wash-color: #27a863ff; }
+.button-main:hover .bar-start { wash-color: #27a863ff; }
+.button.danger .bar-face { background-color: #c92a3cff; }
+.button.danger .bar-end { wash-color: #c92a3cff; }
+.button.danger .bar-start { wash-color: #c92a3cff; }
+.button.danger:hover .bar-face { background-color: #e4384bff; }
+.button.danger:hover .bar-end { wash-color: #e4384bff; }
+.button.danger:hover .bar-start { wash-color: #e4384bff; }
 
-.button-small.button-back
-{
-	margin-left: -8px;
-	margin-right: 14px;
-	visibility: collapse;
-}
-
-.button-small.button-back.shown
-{
-	visibility: visible;
-}
-
-.button-wide-plate
-{
-	background-image: url("s2r://panorama/images/custom_game/cs2hun/button_plate.vsvg");
-	wash-color: #2a3932ff;
-	transition-property: wash-color;
-	transition-duration: 0.12s;
-}
-
-.button-small-plate
-{
-	background-image: url("s2r://panorama/images/custom_game/cs2hun/button_small.vsvg");
-	wash-color: #2a3932ff;
-	transition-property: wash-color;
-	transition-duration: 0.12s;
-}
-
-.button:hover .button-wide-plate
-{
-	wash-color: #40564bff;
-}
-
-.button:hover .button-small-plate
-{
-	wash-color: #40564bff;
-}
-
-.button-main .button-wide-plate
-{
-	wash-color: #e3e9e5ff;
-}
-
-.button-main:hover .button-wide-plate
-{
-	wash-color: #ffffffff;
-}
+.button-bar-wide .bar-end { width: 21px; }
+.button-bar-wide .bar-start { width: 21px; }
 
 .button-text
 {
-	width: 150px;
+	width: 158px;
 	horizontal-align: center;
 	vertical-align: center;
 	text-align: center;
-	font-size: 20px;
+	font-size: 21px;
 	font-weight: bold;
 	color: #ffffffff;
 	white-space: nowrap;
 	text-overflow: shrink;
 }
 
-.button-main .button-text
+.button-wide .button-text
 {
-	color: #0e1512ff;
+	width: 200px;
+	font-size: 24px;
 }
 
 .button-icon
@@ -1202,9 +1507,14 @@
 	visibility: visible;
 }
 
+.pager .button
+{
+	visibility: visible;
+}
+
 .pager-no
 {
-	width: 62px;
+	width: 60px;
 	vertical-align: center;
 	text-align: center;
 	font-size: 20px;
@@ -1212,18 +1522,16 @@
 	white-space: nowrap;
 }
 
-/* Az oldalak: lapváltáskor a tartalom jobbról csúszik a helyére. */
+/* Lapváltáskor a tartalom a helyére csúszik. */
 .page
 {
-	width: 1066px;
-	height: 304px;
-	margin-left: 30px;
-	margin-top: 84px;
+	height: 386px;
+	margin-top: 88px;
 	visibility: collapse;
 	opacity: 0;
-	transform: translateX( 18px );
+	transform: translateX( -14px );
 	transition-property: opacity, transform;
-	transition-duration: 0.16s;
+	transition-duration: 0.14s;
 	transition-timing-function: ease-out;
 }
 
@@ -1234,42 +1542,257 @@
 	transform: translateX( 0px );
 }
 
-/* Fegyverek és skinek: soronként egy fajta. */
-#tiles
+.page-down
 {
+	width: 100%;
 	flow-children: down;
 }
 
-.group
+.page-columns
 {
 	width: 100%;
-	height: 92px;
-	margin-bottom: 12px;
 	flow-children: right;
-	overflow: noclip;
-	visibility: collapse;
 }
 
-.group.shown
+.page-right
 {
-	visibility: visible;
+	width: 510px;
+	horizontal-align: right;
+	flow-children: down;
 }
 
-.group-title
+.column
 {
-	width: 126px;
+	width: 510px;
+	flow-children: down;
+}
+
+.column-second
+{
+	margin-left: 12px;
+}
+
+/* Adatlap: a jelvény a főszereplő, mellette a szám, alatta az út a következő rangig. */
+.hero
+{
+	width: 480px;
+	flow-children: down;
+}
+
+.hero-top
+{
+	width: 100%;
+	height: 184px;
+	flow-children: right;
+}
+
+.hero-badge
+{
+	width: 220px;
+	height: 176px;
+	margin-right: 26px;
 	vertical-align: center;
-	font-size: 21px;
-	color: #a9b7afff;
+	background-size: contain;
+	background-position: 50% 50%;
+	background-repeat: no-repeat;
+}
+
+.hero-body
+{
+	width: fill-parent-flow( 1.0 );
+	vertical-align: center;
+	flow-children: down;
+}
+
+.hero-rank
+{
+	width: 100%;
+	margin-top: 12px;
+	font-size: 32px;
+	font-weight: bold;
+	color: #f6d67dff;
 	white-space: nowrap;
 	text-overflow: shrink;
 }
 
+.hero-numbers
+{
+	height: 84px;
+	flow-children: right;
+}
+
+.hero-elo
+{
+	vertical-align: bottom;
+	font-size: 72px;
+	font-weight: bold;
+	color: #ffffffff;
+	white-space: nowrap;
+}
+
+.hero-unit
+{
+	margin-left: 10px;
+	margin-bottom: 11px;
+	vertical-align: bottom;
+	font-size: 23px;
+	color: #a9b7afff;
+}
+
+.hero-place
+{
+	font-size: 23px;
+	color: #dbe4deff;
+	white-space: nowrap;
+}
+
+.hero-road
+{
+	width: 100%;
+	height: 84px;
+	margin-top: 10px;
+	flow-children: right;
+}
+
+.hero-road .track
+{
+	margin-right: 18px;
+	vertical-align: center;
+}
+
+.hero-goal
+{
+	width: 100px;
+	height: 80px;
+	vertical-align: center;
+	background-size: contain;
+	background-position: 50% 50%;
+	background-repeat: no-repeat;
+}
+
+.hero-next
+{
+	width: 100%;
+	margin-top: 4px;
+	font-size: 22px;
+	color: #dbe4deff;
+	white-space: nowrap;
+	text-overflow: shrink;
+}
+
+.hero.no-road .hero-road { visibility: collapse; }
+.hero.no-road .hero-next { margin-top: 26px; }
+
+.hero-versus
+{
+	width: 100%;
+	margin-top: 26px;
+	flow-children: down;
+	visibility: collapse;
+}
+
+.hero.other .hero-versus { visibility: visible; }
+.hero.other .hero-next { visibility: collapse; }
+
+.hero-vs
+{
+	font-size: 52px;
+	font-weight: bold;
+	color: #ffffffff;
+	white-space: nowrap;
+}
+
+.hero-vs-label
+{
+	font-size: 23px;
+	color: #a9b7afff;
+	white-space: nowrap;
+}
+
+/* A toplista eleje. */
+.standing
+{
+	width: 100%;
+	height: 42px;
+	margin-bottom: 7px;
+	visibility: collapse;
+}
+
+.standing.shown
+{
+	visibility: visible;
+}
+
+.standing-bar .bar-end { width: 15px; }
+.standing.on .bar-face { background-color: #eff4f0ff; }
+.standing.on .bar-end { wash-color: #eff4f0ff; }
+
+.standing-body
+{
+	width: 100%;
+	height: 100%;
+	flow-children: right;
+}
+
+.standing-place
+{
+	width: 48px;
+	margin-left: 14px;
+	vertical-align: center;
+	font-size: 22px;
+	color: #a9b7afff;
+	white-space: nowrap;
+}
+
+.standing-badge
+{
+	width: 45px;
+	height: 36px;
+	margin-right: 12px;
+	vertical-align: center;
+	background-size: contain;
+	background-position: 50% 50%;
+	background-repeat: no-repeat;
+}
+
+.standing-name
+{
+	width: fill-parent-flow( 1.0 );
+	vertical-align: center;
+	font-size: 23px;
+	font-weight: bold;
+	color: #ffffffff;
+	white-space: nowrap;
+	text-overflow: shrink;
+}
+
+.standing-elo
+{
+	margin-left: 12px;
+	margin-right: 32px;
+	vertical-align: center;
+	font-size: 22px;
+	color: #dbe4deff;
+	white-space: nowrap;
+}
+
+.standing.on .standing-place { color: #3a4c43ff; }
+.standing.on .standing-name { color: #0e1512ff; }
+.standing.on .standing-elo { color: #0e1512ff; }
+
+/* Csempék: a fegyverek és a skinek. */
+.tile-row
+{
+	height: 118px;
+	margin-bottom: 14px;
+	flow-children: right;
+}
+
 .tile
 {
-	width: 149px;
-	height: 92px;
-	overflow: noclip;
+	width: 162px;
+	height: 118px;
+	margin-right: 12px;
 	visibility: collapse;
 }
 
@@ -1278,123 +1801,101 @@
 	visibility: visible;
 }
 
-.tile .plate
+.tile-plate
 {
-	width: 174px;
-	height: 92px;
-	margin-left: -12px;
+	width: 100%;
+	height: 100%;
+	flow-children: right;
 }
 
-.tile-off { background-image: url("s2r://panorama/images/custom_game/cs2hun/tile_off.vsvg"); }
-.tile-link { background-image: url("s2r://panorama/images/custom_game/cs2hun/tile_link.vsvg"); }
-.tile-on { background-image: url("s2r://panorama/images/custom_game/cs2hun/tile_on.vsvg"); }
-.tile-hover { background-image: url("s2r://panorama/images/custom_game/cs2hun/tile_hover.vsvg"); }
-
-.tile-link
+.tile-face
 {
-	opacity: 0;
+	width: fill-parent-flow( 1.0 );
+	height: 100%;
+	background-color: #141c18ff;
+	transition-property: background-color;
+	transition-duration: 0.12s;
 }
 
-.tile-on
+.tile-edge
 {
-	opacity: 0;
-	transition-property: opacity;
-	transition-duration: 0.14s;
+	width: 14px;
+	height: 118px;
+	background-image: url("s2r://panorama/images/custom_game/cs2hun/tile_edge.vsvg");
+	background-size: 100% 100%;
+	background-repeat: no-repeat;
+	wash-color: #141c18ff;
+	transform: translateX( -1px );
+	transition-property: wash-color;
+	transition-duration: 0.12s;
 }
 
-.tile-hover
-{
-	opacity: 0;
-	transition-property: opacity;
-	transition-duration: 0.1s;
-}
-
-.tile.link .tile-link
-{
-	opacity: 1;
-}
-
-.tile.on .tile-on
-{
-	opacity: 1;
-}
-
-.tile:hover .tile-hover
-{
-	opacity: 1;
-}
+.tile:hover .tile-face { background-color: #25332cff; }
+.tile:hover .tile-edge { wash-color: #25332cff; }
+.tile.link .tile-face { background-color: #22302aff; }
+.tile.link .tile-edge { wash-color: #22302aff; }
+.tile.link:hover .tile-face { background-color: #35483fff; }
+.tile.link:hover .tile-edge { wash-color: #35483fff; }
+.tile.on .tile-face { background-color: #22302aff; }
+.tile.on .tile-edge { wash-color: #22302aff; }
+.tile.on:hover .tile-face { background-color: #35483fff; }
+.tile.on:hover .tile-edge { wash-color: #35483fff; }
 
 .tile-icon
 {
-	width: 112px;
-	height: 40px;
-	margin-top: 14px;
-	margin-left: 8px;
+	width: 126px;
+	height: 48px;
+	margin-top: 22px;
 	horizontal-align: center;
 	background-size: contain;
 	background-position: 50% 50%;
 	background-repeat: no-repeat;
-	opacity: 0.38;
+	opacity: 0.32;
 	transition-property: opacity;
-	transition-duration: 0.14s;
+	transition-duration: 0.12s;
 }
+
+.tile.on .tile-icon { opacity: 1; }
+.tile.link .tile-icon { opacity: 1; }
 
 .tile-text
 {
-	width: 114px;
-	margin-top: 59px;
-	margin-right: 22px;
+	width: 138px;
+	margin-top: 82px;
 	horizontal-align: center;
 	text-align: center;
-	font-size: 19px;
+	font-size: 20px;
 	font-weight: bold;
-	color: #8b9a92ff;
+	color: #7f8f86ff;
 	white-space: nowrap;
 	text-overflow: shrink;
 }
 
-.tile.on .tile-icon
+.tile.on .tile-text { color: #ffffffff; }
+.tile.link .tile-text { color: #ffffffff; }
+
+.tile-mark
 {
-	opacity: 1;
+	width: 18px;
+	height: 18px;
+	margin-top: 9px;
+	margin-right: 10px;
+	horizontal-align: right;
+	background-size: contain;
+	background-position: 50% 50%;
+	background-repeat: no-repeat;
+	wash-color: #58d493ff;
+	opacity: 0;
 }
 
-.tile.link .tile-icon
-{
-	opacity: 1;
-}
+.tile.on .tile-mark { opacity: 1; }
 
-.tile.on .tile-text
-{
-	color: #ffffffff;
-}
-
-.tile.link .tile-text
-{
-	color: #ffffffff;
-}
-
-/* Lista két hasábban: skinek, ellenfelek, jelentés. */
-#rows
-{
-	flow-children: right;
-}
-
-#help
-{
-	flow-children: right;
-}
-
-.rows-col
-{
-	width: 522px;
-	flow-children: down;
-}
-
+/* Sorok két hasábban: játékosok, skinek, büntetések. */
 .row
 {
-	width: 514px;
-	height: 44px;
-	margin-bottom: 7px;
+	width: 100%;
+	height: 47px;
+	margin-bottom: 8px;
 	visibility: collapse;
 }
 
@@ -1403,49 +1904,37 @@
 	visibility: visible;
 }
 
-.row-plate { background-image: url("s2r://panorama/images/custom_game/cs2hun/row_plate.vsvg"); }
-.row-on { background-image: url("s2r://panorama/images/custom_game/cs2hun/row_on.vsvg"); }
-.row-hover { background-image: url("s2r://panorama/images/custom_game/cs2hun/row_hover.vsvg"); }
+.row:hover .bar-face { background-color: #2f4037ff; }
+.row:hover .bar-end { wash-color: #2f4037ff; }
+.row.on .bar-face { background-color: #1b7746ff; }
+.row.on .bar-end { wash-color: #1b7746ff; }
+.row.on:hover .bar-face { background-color: #239a5aff; }
+.row.on:hover .bar-end { wash-color: #239a5aff; }
+/* Csak olvasni való sor: rámutatva sem világosodik. */
+.row.still:hover .bar-face { background-color: #1b7746ff; }
+.row.still:hover .bar-end { wash-color: #1b7746ff; }
 
-.row-on
-{
-	opacity: 0;
-	transition-property: opacity;
-	transition-duration: 0.14s;
-}
-
-.row-hover
-{
-	opacity: 0;
-	transition-property: opacity;
-	transition-duration: 0.1s;
-}
-
-.row.on .row-on
-{
-	opacity: 1;
-}
-
-.row:hover .row-hover
-{
-	opacity: 1;
-}
+.row-bar .bar-end { width: 17px; }
 
 .row-body
 {
-	width: 476px;
+	width: 100%;
 	height: 100%;
-	margin-left: 16px;
 	flow-children: right;
 }
 
-/* A játékos rangja; a skinek listáján nincs. */
+.row-pad
+{
+	width: 16px;
+	height: 10px;
+}
+
+/* A játékos rangja vagy a büntetés jele; a skinek listáján nincs. */
 .row-badge
 {
 	width: 45px;
 	height: 36px;
-	margin-left: -4px;
-	margin-right: 10px;
+	margin-right: 12px;
 	vertical-align: center;
 	background-size: contain;
 	background-position: 50% 50%;
@@ -1469,27 +1958,28 @@
 	text-overflow: shrink;
 }
 
+/* A név színe ugyanaz, mint a chaten: tulajdonos, admin, VIP. */
+.row-text.tone-owner { color: #f6d67dff; }
+.row-text.tone-admin { color: #ff8490ff; }
+.row-text.tone-vip { color: #8fc4ffff; }
+
 .row-side
 {
 	margin-left: 12px;
+	margin-right: 34px;
 	vertical-align: center;
-	font-size: 20px;
-	color: #bcc8c1ff;
+	font-size: 21px;
+	color: #a9b7afff;
 	white-space: nowrap;
 }
 
-.row.on .row-side
-{
-	color: #e4f8edff;
-}
+.row.on .row-side { color: #d6f7e5ff; }
 
 .rows-empty
 {
+	margin-top: 94px;
 	font-size: 25px;
 	color: #dbe4deff;
-	ignore-parent-flow: true;
-	horizontal-align: left;
-	margin-top: 8px;
 	visibility: collapse;
 }
 
@@ -1498,125 +1988,124 @@
 	visibility: visible;
 }
 
-/* A saját adatok: a jelvény a főszereplő, mellette a szám és az út a következő rangig. */
-.me-badge
+/* Adatok egymás alatt (adminpanel). */
+.facts
 {
-	width: 300px;
-	height: 240px;
-	margin-top: 10px;
-	background-size: contain;
-	background-position: 50% 50%;
-	background-repeat: no-repeat;
-}
-
-.me-body
-{
-	width: 690px;
-	margin-left: 336px;
-	margin-top: 10px;
+	width: 448px;
 	flow-children: down;
 }
 
-.me-rank
+.fact
 {
 	width: 100%;
-	font-size: 38px;
-	font-weight: bold;
-	color: #f6d67dff;
+	height: 48px;
+	flow-children: right;
+	visibility: collapse;
+}
+
+.fact.shown
+{
+	visibility: visible;
+}
+
+.fact-label
+{
+	width: 134px;
+	vertical-align: center;
+	font-size: 20px;
+	color: #a9b7afff;
 	white-space: nowrap;
 	text-overflow: shrink;
 }
 
-.me-numbers
+.fact-value
 {
-	height: 72px;
-	margin-top: 4px;
-	flow-children: right;
-}
-
-.me-num
-{
-	vertical-align: bottom;
-	font-size: 58px;
+	width: fill-parent-flow( 1.0 );
+	vertical-align: center;
+	font-size: 22px;
 	font-weight: bold;
 	color: #ffffffff;
 	white-space: nowrap;
+	text-overflow: shrink;
 }
 
-.me-num-second
+/* Műveletek. */
+.acts
 {
-	margin-left: 52px;
-}
-
-.me-unit
-{
-	vertical-align: bottom;
-	margin-left: 10px;
-	margin-bottom: 9px;
-	font-size: 23px;
-	color: #a9b7afff;
-	white-space: nowrap;
-}
-
-.me-road
-{
-	width: 100%;
-	height: 72px;
-	margin-top: 8px;
+	horizontal-align: right;
 	flow-children: right;
 }
 
-.me-road .track
+.act-column
 {
-	vertical-align: center;
+	flow-children: down;
 }
 
-.me-goal
+.act
 {
-	width: 90px;
-	height: 72px;
-	margin-left: 18px;
+	width: 270px;
+	height: 60px;
+	margin-left: 12px;
+	margin-bottom: 10px;
+	visibility: collapse;
+}
+
+.act.shown
+{
+	visibility: visible;
+}
+
+.act-bar .bar-end { width: 22px; }
+.act .bar-face { background-color: #22302aff; }
+.act .bar-end { wash-color: #22302aff; }
+.act:hover .bar-face { background-color: #35483fff; }
+.act:hover .bar-end { wash-color: #35483fff; }
+.act.main .bar-face { background-color: #1f8a50ff; }
+.act.main .bar-end { wash-color: #1f8a50ff; }
+.act.main:hover .bar-face { background-color: #27a863ff; }
+.act.main:hover .bar-end { wash-color: #27a863ff; }
+.act.danger .bar-face { background-color: #4a1a22ff; }
+.act.danger .bar-end { wash-color: #4a1a22ff; }
+.act.danger:hover .bar-face { background-color: #c92a3cff; }
+.act.danger:hover .bar-end { wash-color: #c92a3cff; }
+
+.act-body
+{
+	width: 100%;
+	height: 100%;
+	flow-children: right;
+}
+
+.act-icon
+{
+	width: 27px;
+	height: 27px;
+	margin-left: 20px;
+	margin-right: 15px;
+	vertical-align: center;
 	background-size: contain;
 	background-position: 50% 50%;
 	background-repeat: no-repeat;
 }
 
-.me-next
+.act-text
 {
-	width: 100%;
+	width: fill-parent-flow( 1.0 );
+	margin-right: 28px;
+	vertical-align: center;
 	font-size: 23px;
-	color: #eff4f0ff;
+	font-weight: bold;
+	color: #ffffffff;
 	white-space: nowrap;
 	text-overflow: shrink;
-}
-
-.me-foot
-{
-	margin-left: 336px;
-	margin-bottom: 0px;
-	vertical-align: bottom;
-	font-size: 20px;
-	color: #a9b7afff;
-	white-space: nowrap;
-}
-
-/* Az első párbaj előtt és a legfelső rangnál nincs út. */
-.page.no-road .me-road
-{
-	visibility: collapse;
-}
-
-.page.no-road .me-next
-{
-	margin-top: 22px;
 }
 
 /* Segítség: a parancs és amit csinál. */
 .help-row
 {
-	width: 514px;
-	height: 68px;
-	margin-bottom: 9px;
+	width: 100%;
+	height: 86px;
+	margin-bottom: 12px;
 	visibility: collapse;
 }
 
@@ -1625,35 +2114,85 @@
 	visibility: visible;
 }
 
-.help-plate { background-image: url("s2r://panorama/images/custom_game/cs2hun/help_plate.vsvg"); }
+.help-bar .bar-end { width: 31px; }
 
 .help-body
 {
-	width: 460px;
-	height: 100%;
-	margin-left: 20px;
-	flow-children: right;
+	width: 100%;
+	vertical-align: center;
+	flow-children: down;
 }
 
 .help-cmd
 {
-	width: 118px;
-	vertical-align: center;
-	font-size: 25px;
+	margin-left: 22px;
+	font-size: 26px;
 	font-weight: bold;
-	color: #6fe0a5ff;
+	color: #58d493ff;
 	white-space: nowrap;
-	text-overflow: shrink;
 }
 
 .help-text
 {
-	width: fill-parent-flow( 1.0 );
-	vertical-align: center;
+	width: 440px;
+	margin-left: 22px;
 	font-size: 21px;
 	color: #eff4f0ff;
 	white-space: nowrap;
 	text-overflow: shrink;
+}
+
+/* Megerősítés. */
+.confirm
+{
+	width: 100%;
+	flow-children: right;
+}
+
+.confirm-icon
+{
+	width: 124px;
+	height: 124px;
+	margin-top: 26px;
+	margin-left: 18px;
+	margin-right: 54px;
+	background-size: contain;
+	background-position: 50% 50%;
+	background-repeat: no-repeat;
+}
+
+.confirm-body
+{
+	width: fill-parent-flow( 1.0 );
+	margin-top: 20px;
+	flow-children: down;
+}
+
+.confirm-title
+{
+	width: 100%;
+	margin-bottom: 12px;
+	font-size: 36px;
+	font-weight: bold;
+	color: #ffffffff;
+	white-space: nowrap;
+	text-overflow: shrink;
+}
+
+.confirm-line
+{
+	width: 100%;
+	height: 36px;
+	font-size: 25px;
+	color: #dbe4deff;
+	white-space: nowrap;
+	text-overflow: shrink;
+}
+
+.confirm-buttons
+{
+	margin-top: 34px;
+	flow-children: right;
 }
 
 /* ------------------------------------------------------------------ */
@@ -1698,16 +2237,63 @@
 	transform-origin: 0% 0%;
 }
 
-.AspectRatio4x3 .menu-box
-{
-	horizontal-align: left;
-	margin-left: 12px;
-}
+/* A menü jobb széle keskenyebb képernyőn egyenes, csak a sarka vágott: így is az ölések listája mellett ér véget. */
+.AspectRatio16x10 .menu-box { width: 1388px; }
+.AspectRatio16x10 .back-side { width: 296px; }
+.AspectRatio16x10 .back-edge { width: 22px; }
+.AspectRatio16x10 .back-cut { width: 22px; background-image: url("s2r://panorama/images/custom_game/cs2hun/menu_corner.vsvg"); }
+.AspectRatio16x10 .back-line { width: 28px; background-image: url("s2r://panorama/images/custom_game/cs2hun/menu_corner_line.vsvg"); }
+.AspectRatio16x10 .menu-side { width: 313px; }
+.AspectRatio16x10 .side-head { width: 296px; }
+.AspectRatio16x10 .nav { width: 313px; }
+.AspectRatio16x10 .nav-body { width: 296px; }
+.AspectRatio16x10 .side-foot { width: 296px; }
+.AspectRatio16x10 .foot { width: 134px; margin-left: 10px; }
+.AspectRatio16x10 .menu-main { margin-left: 328px; }
 
-.AspectRatio16x10 .menu-box
-{
-	margin-right: 40px;
-}
+.AspectRatio4x3 .menu-box { width: 1104px; }
+.AspectRatio4x3 .back-side { width: 226px; }
+.AspectRatio4x3 .back-edge { width: 22px; }
+.AspectRatio4x3 .back-cut { width: 22px; background-image: url("s2r://panorama/images/custom_game/cs2hun/menu_corner.vsvg"); }
+.AspectRatio4x3 .back-line { width: 28px; background-image: url("s2r://panorama/images/custom_game/cs2hun/menu_corner_line.vsvg"); }
+.AspectRatio4x3 .menu-side { width: 243px; }
+.AspectRatio4x3 .side-head { width: 226px; }
+.AspectRatio4x3 .side-badge { width: 60px; height: 48px; margin-left: 12px; margin-right: 10px; }
+.AspectRatio4x3 .side-who { margin-right: 6px; }
+.AspectRatio4x3 .nav { width: 243px; }
+.AspectRatio4x3 .nav-body { width: 226px; }
+.AspectRatio4x3 .nav-icon { margin-left: 18px; margin-right: 11px; }
+.AspectRatio4x3 .nav-count { margin-right: 14px; }
+.AspectRatio4x3 .side-foot { width: 226px; }
+.AspectRatio4x3 .foot { width: 107px; margin-left: 4px; }
+.AspectRatio4x3 .foot-icon { visibility: collapse; }
+.AspectRatio4x3 .foot-key { margin-right: 5px; width: 20px; }
+.AspectRatio4x3 .foot-text { font-size: 18px; }
+.AspectRatio4x3 .menu-main { width: 830px; margin-left: 254px; }
+.AspectRatio4x3 .seg { width: 104px; margin-right: -6px; }
+.AspectRatio4x3 .seg-text { width: 80px; font-size: 18px; }
+.AspectRatio4x3 .button-turn { width: 54px; }
+.AspectRatio4x3 .pager-no { width: 48px; }
+.AspectRatio4x3 .page-title { max-width: 430px; }
+.AspectRatio4x3 .button-go { width: 170px; }
+.AspectRatio4x3 .button-text { width: 132px; }
+.AspectRatio4x3 .button-wide .button-text { width: 200px; }
+.AspectRatio4x3 .page-right { width: 398px; }
+.AspectRatio4x3 .column { width: 409px; }
+.AspectRatio4x3 .hero { width: 412px; }
+.AspectRatio4x3 .hero-badge { width: 170px; height: 136px; margin-right: 18px; }
+.AspectRatio4x3 .hero-road .track { margin-right: 8px; }
+.AspectRatio4x3 .hero-goal { width: 80px; height: 64px; }
+.AspectRatio4x3 .tile { width: 129px; margin-right: 11px; }
+.AspectRatio4x3 .tile-icon { width: 104px; }
+.AspectRatio4x3 .tile-text { width: 112px; }
+.AspectRatio4x3 .row-side { margin-right: 28px; font-size: 19px; }
+.AspectRatio4x3 .facts { width: 358px; }
+.AspectRatio4x3 .fact-label { width: 104px; }
+.AspectRatio4x3 .act { width: 222px; }
+.AspectRatio4x3 .act-icon { margin-left: 14px; margin-right: 11px; }
+.AspectRatio4x3 .act-text { font-size: 21px; margin-right: 22px; }
+.AspectRatio4x3 .help-text { width: 350px; }
 
 /* ------------------------------------------------------------------ */
 /* A belépési választó: játék vagy nézés                               */
@@ -1919,10 +2505,21 @@
 .icon-close { background-image: url("s2r://panorama/images/custom_game/cs2hun/icon_close.vsvg"); }
 .icon-prev { background-image: url("s2r://panorama/images/custom_game/cs2hun/icon_prev.vsvg"); }
 .icon-next { background-image: url("s2r://panorama/images/custom_game/cs2hun/icon_next.vsvg"); }
-.icon-pause { background-image: url("s2r://panorama/images/custom_game/cs2hun/icon_pause.vsvg"); }
 .icon-play { background-image: url("s2r://panorama/images/custom_game/cs2hun/icon_play.vsvg"); }
-/* A szem az icon-pause és az i-search után áll: a szerver mindkettőt ráadja, hogy a régebbi csomagban is legyen jel. */
 .icon-watch { background-image: url("s2r://panorama/images/custom_game/cs2hun/icon_watch.vsvg"); }
+.icon-home { background-image: url("s2r://panorama/images/custom_game/cs2hun/icon_home.vsvg"); }
+.icon-players { background-image: url("s2r://panorama/images/custom_game/cs2hun/icon_players.vsvg"); }
+.icon-report { background-image: url("s2r://panorama/images/custom_game/cs2hun/icon_report.vsvg"); }
+.icon-admin { background-image: url("s2r://panorama/images/custom_game/cs2hun/icon_admin.vsvg"); }
+.icon-warn { background-image: url("s2r://panorama/images/custom_game/cs2hun/icon_warn.vsvg"); }
+.icon-gag { background-image: url("s2r://panorama/images/custom_game/cs2hun/icon_gag.vsvg"); }
+.icon-mute { background-image: url("s2r://panorama/images/custom_game/cs2hun/icon_mute.vsvg"); }
+.icon-silence { background-image: url("s2r://panorama/images/custom_game/cs2hun/icon_silence.vsvg"); }
+.icon-kick { background-image: url("s2r://panorama/images/custom_game/cs2hun/icon_kick.vsvg"); }
+.icon-ban { background-image: url("s2r://panorama/images/custom_game/cs2hun/icon_ban.vsvg"); }
+.icon-slay { background-image: url("s2r://panorama/images/custom_game/cs2hun/icon_slay.vsvg"); }
+.icon-map { background-image: url("s2r://panorama/images/custom_game/cs2hun/icon_map.vsvg"); }
+.icon-check { background-image: url("s2r://panorama/images/custom_game/cs2hun/icon_check.vsvg"); }
 
 /* Az állapotok jele hatszögben. */
 .i-win { background-image: url("s2r://panorama/images/custom_game/cs2hun/sign_win.vsvg"); }

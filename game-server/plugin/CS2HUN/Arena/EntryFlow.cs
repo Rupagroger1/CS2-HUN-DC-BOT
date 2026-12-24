@@ -137,7 +137,7 @@ public sealed partial class CS2HUNPlugin
         var id = ArenaId(player);
         if (!_duelOf.TryGetValue(id, out var duel) || duel.Over) return false;
         _entry.WatchAfterDuel(id, on: true, NowMs);
-        if (HudFor(player)) ShowHud(player, HudIds.Note, HudViews.Note("i-search", HudLine("cs2hun.hud_watch_next"), HudLine("cs2hun.hud_watch_next_sub")).With("note_icon", "i-watch"), 3.5f);
+        if (HudFor(player)) ShowHud(player, HudIds.Note, HudViews.Note("i-watch", HudLine("cs2hun.hud_watch_next"), HudLine("cs2hun.hud_watch_next_sub")), 3.5f);
         else player.PrintToChat(Msg("cs2hun.entry_watch_next"));
         return true;
     }
@@ -187,9 +187,10 @@ public sealed partial class CS2HUNPlugin
     private void AskEntry(CCSPlayerController player)
     {
         var id = ArenaId(player);
-        var where = !HudFor(player) ? "a régi doboz és a chat" : EntryPanelInAddon() ? "a választó panel" : "a választó a menü helyén";
+        var panel = HudFor(player) && EntryPanelInAddon();
+        var where = panel ? "a választó panel" : "a régi doboz és a chat";
         Logger.LogInformation("CS2HUN: belépés: {Name} néző, amíg nem választ ({Where}).", player.PlayerName, where);
-        if (HudFor(player))
+        if (panel)
         {
             SeatOf(player);
             return;

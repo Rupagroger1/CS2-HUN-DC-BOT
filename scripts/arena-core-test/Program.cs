@@ -22,6 +22,12 @@ void Check(string name, bool ok, string detail = "")
     if (!ok) fails++;
 }
 
+// Csak az I billentyű próbája.
+if (args.Length == 1 && args[0] == "--menu-key")
+{
+    MenuKeyScenarios.Run(Check);
+    return fails == 0 ? 0 : 1;
+}
 // Csak a belépés és a sor próbája (néhány másodperc).
 if (args.Length == 1 && args[0] == "--entry")
 {
@@ -1266,6 +1272,7 @@ ShadowScenarios.Run(Check);
 DuelPointsTextScenarios.Run(Check);
 ChatScenarios.Run(Check);
 ReportScenarios.Run(Check);
+MenuKeyScenarios.Run(Check);
 
 // --- A középső panelek: párbaj, különleges körök, ranglépés (egyedül és a párbaj kártyájával egy panelben), keresés,
 // szünet, és az egymás elleni mérleg (CenterPanelScenarios.cs) ---------------------------------------------------------------
