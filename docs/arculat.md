@@ -79,7 +79,7 @@ a CS2-höz), AK-47 és karambit (nincs köze a bothoz).
   CS2HUN.HU felirat. A felirat jobbra ül, mert balra lent a profilkép, jobbra fent a menügomb takar.
 
 - **A weboldalon** (2026-12-23, a tulajdonos kérésére) mindenhol ez jelöli a botot: a főoldal bot részén és a `/parancsok`
-  fejlécében a pontokból álló „/” mellett (`.botslash`; a főoldalon mozog is), a `/kozosseg#bot` címe előtt, a `/bot` rövid
+  fejlécében (mozog; 2026-12-24 óta a tulajdonos kérésére a pontokból álló „/” nélkül), a `/kozosseg#bot` címe előtt, a `/bot` rövid
   linken, és a `/bot` és a `/parancsok` megosztási képén. A fájlok (`website/public/img/bot/robot*.webp`) a `bot-ikon.png` és a
   feliratos animáció kicsinyített másai. A weboldal és a közösség logója továbbra is a célkereszt: az a CS2 HUN jele, a robot a boté.
 - **A Discordon** a bot kártyái (`/help`, `/támogatás`) a bot élő profilképét mutatják, tehát maguktól követik a cserét.
