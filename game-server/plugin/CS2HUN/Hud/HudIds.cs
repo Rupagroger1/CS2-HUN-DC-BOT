@@ -39,7 +39,9 @@ internal static class HudIds
     public const string Note = "note";
     public const string Hello = "hello";
     public const string Menu = "menu";
-    public static readonly string[] Sections = { Card, Elo, Rank, Tally, Note, Hello, Menu };
+    // A belépési választó (HudEntryView.cs); a régebbi csomagban még nincs meg.
+    public const string Entry = "entry";
+    public static readonly string[] Sections = { Card, Elo, Rank, Tally, Note, Hello, Menu, Entry };
 
     // Az elrendezés ismétlődő elemei (scripts/hud/build-layout.js ugyanezekkel készíti).
     public const int Groups = 3;

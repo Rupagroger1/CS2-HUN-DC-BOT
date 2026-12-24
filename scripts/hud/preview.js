@@ -6,6 +6,7 @@
 //     [--panel cs2hun_vote]   a pályaszavazó panel (--vote-scenes)
 //     [--panel cs2hun_tab]    a játékoslista (--tab-scenes); alatta pirossal a gyári lista helye: ha látszik, a tábla nem takarja el
 //     [--width 1440]          a képernyő szélessége 1080 magasságnál (4:3-as képernyőn 1440, 16:10-esen 1728, 21:9-esen 2560)
+//     [--hover entry_play]    az egérrel ezen az elemen állva
 //     [--zones]               kép nélkül: rálóg-e valamelyik panel a játék saját kijelzőire, minden képarányon (hiba: 1-es kód)
 //
 // A Panorama (a CS2 felülete) elrendezése nem a weboldalaké, ezt itt fordítjuk át: a flow-children sorba vagy oszlopba rak,
@@ -140,7 +141,8 @@ const STOCK = (listed) => `<div style="position:absolute;left:50%;top:50%;width:
 //   A radar és a pénz helye üres (a szerveren mindkettő ki van kapcsolva), de oda sem teszünk semmit, ami párbaj közben látszik.
 const ZONES = [
 	{ name: 'csapatok és idő', left: 0.5, x: -350, y: 0, w: 700, h: 110 },
-	{ name: 'célkereszt környéke', left: 0.5, x: -200, y: 440, w: 400, h: 200, off: ['menu'] },
+	// A belépési választó és a menü idején a játékos nem párbajozik.
+	{ name: 'célkereszt környéke', left: 0.5, x: -200, y: 440, w: 400, h: 200, off: ['menu', 'entry'] },
 	{ name: 'súgó- és folyamatsáv', left: 0.5, x: -320, y: 628, w: 640, h: 254 },
 	{ name: 'élet, lőszer és ölések', left: 0.5, x: -400, y: 882, w: 800, h: 198 },
 	// Két átlagos név a fegyverrel; a pálya végi mérleg idején már senki nem párbajozik.
@@ -201,7 +203,7 @@ function overlaps(zones) {
 	return [...new Set(out)];
 }
 // Az önálló panelek (HudIds.cs: Sections); a szavazásnál az egész egy.
-const SECTIONS = { cs2hun_hud: ['card', 'elo', 'rank', 'tally', 'note', 'hello', 'menu'], cs2hun_vote: ['rtv_vote_dialog'] };
+const SECTIONS = { cs2hun_hud: ['card', 'elo', 'rank', 'tally', 'note', 'hello', 'menu', 'entry'], cs2hun_vote: ['rtv_vote_dialog'] };
 
 module.exports = { css, html, draw, page, overlaps, ZONES, WIDTHS, zoneRect, SECTIONS };
 
@@ -211,7 +213,7 @@ if (require.main === module) {
 	const rest = args;
 	const flag = (name) => (rest.includes(`--${name}`) ? rest[rest.indexOf(`--${name}`) + 1] : null);
 	if (!scenesFile || (!out && !process.argv.includes('--zones'))) {
-		console.error('Használat: node scripts/hud/preview.js <jelenetek.json> <mappa> [--icons mappa] [--font fájl] [--bold fájl] [--only név,név] [--scale 2] [--panel név] [--width 1440] [--zones]');
+		console.error('Használat: node scripts/hud/preview.js <jelenetek.json> <mappa> [--icons mappa] [--font fájl] [--bold fájl] [--only név,név] [--scale 2] [--panel név] [--width 1440] [--hover azonosító] [--zones]');
 		process.exit(1);
 	}
 	(async () => {
@@ -243,6 +245,10 @@ if (require.main === module) {
 			await tab.setContent(page(scene.ops, { icons: flag('icons'), font: flag('font'), bold: flag('bold'), panel: flag('panel') || undefined, width: Number(flag('width')) || undefined, listed: scene.listed }));
 			await tab.evaluate(() => document.fonts.ready);
 			const shrunk = await tab.evaluate(draw, scene.ops);
+			if (flag('hover')) {
+				await tab.hover(`#${flag('hover')}`, { force: true });
+				await tab.waitForTimeout(400);
+			}
 			await tab.screenshot({ path: path.join(out, `${scene.name}.png`) });
 			console.log(scene.name + (shrunk.length ? `  (nem fér ki: ${shrunk.join('; ')})` : ''));
 		}

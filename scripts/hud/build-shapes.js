@@ -101,6 +101,13 @@ FILES.tally_part = plate(206, 92, { ...TONES.dark, from: 'l', facet: false });
 // Ami válaszra vár: a jobb szélhez illeszkedik; az olvasnivaló: a balhoz.
 FILES.note_plate = plate(460, 92, { ...TONES.dark, r: 'flat', from: 'l', edge: '#58d493' });
 FILES.hello_plate = plate(660, 236, { ...TONES.dark, l: 'flat', from: 'r', edge: '#58d493', edgeWidth: 5 });
+// A belépési választó: a kártya nagy testvére. Balra a játék (zöld), jobbra a nézés (sötét), középen a logó hatszöge.
+const ENTRY = [640, 168];
+FILES.entry_play = plate(...ENTRY, { ...TONES.green, from: 'r', edgeWidth: 6 });
+FILES.entry_watch = plate(...ENTRY, { ...TONES.dark, tones: ['#2c3b34', '#1e2924', '#141c18'], from: 'l', edge: '#eff4f0', edgeWidth: 6 });
+FILES.entry_hover_l = outline(...ENTRY, '#dff7ea', { width: 3, body: ['#ffffff', 0.1] });
+FILES.entry_hover_r = outline(...ENTRY, '#eff4f0', { width: 3, body: ['#ffffff', 0.07] });
+FILES.entry_hex = badge(base('#7d8a83', '#1a241f', { width: 4.5 }));
 // Fénycsík: győzelemnél és ranglépésnél egyszer végigfut a lapon.
 const GLINT = SLOPE * 88;
 FILES.glint = svg(120, 88, [[0, 88, 0.05], [18, 74, 0.08], [38, 60, 0.16]].map(([x1, x2, o]) => fill([[x1 + GLINT, 0], [x2 + GLINT, 0], [x2, 88], [x1, 88]], '#ffffff', o)).join(''));
@@ -177,6 +184,18 @@ FILES.sign_search = badge(base('#7d8a83', '#1a241f', STATE) + arms(8, 27, 3.6) +
 const bar = (x, w, top, bottom, color) => fill([[x + SLOPE * (CY - top), top], [x + w + SLOPE * (CY - top), top], [x + w + SLOPE * (CY - bottom), bottom], [x + SLOPE * (CY - bottom), bottom]], color);
 FILES.sign_pause = badge(base('#7d8a83', '#1a241f', STATE) + bar(CX - 17, 14, 27, 69, INK) + bar(CX + 3, 14, 27, 69, INK) + bar(CX - 15, 10, 29, 67, '#e6ece8') + bar(CX + 5, 10, 29, 67, '#b9c5be'));
 FILES.sign_duel = badge(base('#35b872', '#125a37', STATE) + sword(-42, '#dff7ea', LEMON, { scale: 1.02 }) + sword(42, '#dff7ea', LEMON, { scale: 1.02 }));
+// Szem: a néző jele. A két íve egy-egy körszelet.
+const lens = (cx, cy, half, high) => {
+	const d = (half ** 2 - high ** 2) / (2 * high);
+	const [r, a] = [high + d, (Math.asin(d / (high + d)) * 180) / Math.PI];
+	const curve = (from, to, y) => Array.from({ length: 13 }, (_, k) => {
+		const t = ((from + ((to - from) * k) / 12) * Math.PI) / 180;
+		return [cx + r * Math.cos(t), y + r * Math.sin(t)];
+	});
+	return [...curve(180 + a, 360 - a, cy + d), ...curve(a, 180 - a, cy - d)];
+};
+FILES.sign_watch = badge(base('#7d8a83', '#1a241f', STATE) + fill(lens(CX, CY, 31, 20), INK) + fill(lens(CX, CY, 28, 17), '#e6ece8') + fill(cut(lens(CX, CY, 28, 17), true), '#c3cec8')
+	+ fill(hex(12.5), INK) + fill(cut(hex(10.5), false), '#4a5b52') + fill(cut(hex(10.5), true), '#33413a') + fill(hex(3.4, CX - 3.4, CY - 4.4), '#ffffff'));
 FILES.sign_menu = badge(base('#7d8a83', '#1a241f', STATE) + [31, 45, 59].map((y, k) => {
 	const w = [30, 22, 26][k];
 	return fill([[CX - 17 + SLOPE * (CY - y), y], [CX - 17 + w + SLOPE * (CY - y), y], [CX - 17 + w + SLOPE * (CY - y - 7), y + 7], [CX - 17 + SLOPE * (CY - y - 7), y + 7]], k === 0 ? '#58d493' : '#e6ece8');
@@ -220,6 +239,9 @@ FILES.icon_me = icon(...wideHex.map((_, k) => [wideHex[k], wideHex[(k + 1) % 6],
 FILES.icon_help = svg(48, 48, `<path fill="${WHITE}" d="M4 6L44 6L44 34L25 34L14 44L14 34L4 34ZM21 10.5L22.4 23L25.6 23L27 10.5ZM21.4 25.5L21.4 30L26.6 30L26.6 25.5Z" fill-rule="evenodd"/>`);
 const slantBar = (x, w) => [[x + SLOPE * 17, 7], [x + w + SLOPE * 17, 7], [x + w - SLOPE * 17, 41], [x - SLOPE * 17, 41]];
 FILES.icon_pause = icon(slantBar(13, 8), slantBar(27, 8));
+const ring = (outer, inner) => `${[outer, inner].map((points) => `M${points.map(([x, y]) => `${n(x)} ${n(y)}`).join('L')}Z`).join('')}`;
+const eye = (color) => `<path fill="${color}" fill-rule="evenodd" d="${ring(lens(24, 24, 22, 14.5), lens(24, 24, 16.6, 9.8))}"/>${fill(hex(6.6, 24, 24), color)}`;
+FILES.icon_watch = svg(48, 48, eye(WHITE));
 FILES.icon_play = icon([[13, 5], [41, 24], [13, 43]]);
 FILES.icon_close = icon(...[-45, 45].map((deg) => spin([[21, 3], [27, 3], [27, 45], [21, 45]], deg, 24, 24)));
 FILES.icon_prev = icon([[30, 5], [38, 5], [20, 24], [38, 43], [30, 43], [12, 24]]);
@@ -287,6 +309,7 @@ for (const side of ['l', 'r']) {
 	FILES[`plate_me_${side}`] = outline(...ROW, '#eff4f0', { ...ends, width: 3, body: ['#eff4f0', 0.07], stretch: true });
 	FILES[`plate_won_${side}`] = row([[0, '#1a231e'], [0.4, '#1b3a2a'], [1, '#1f8a50']], { cutEdge: '#7df0b3' });
 }
+FILES.mark_watch = svg(48, 48, eye('#bcc8c1'));
 FILES.mark_pause = svg(48, 48, fill(slantBar(13, 8), '#bcc8c1') + fill(slantBar(27, 8), '#bcc8c1'));
 
 module.exports = { FILES };

@@ -96,8 +96,12 @@ public sealed partial class CS2HUNPlugin
             _newcomers.Add(steamId);
             var line = MsgFit(Text("cs2hun.join_first", name), country);
             foreach (var other in HumanPlayers().Where(p => p.SteamID != steamId)) other.PrintToChat(line);
-            // Őt magát köszöntjük, amikor már látja a pályát.
-            After(3f, () => WelcomeNewcomer(steamId));
+            // Őt magát köszöntjük, amikor már látja a pályát; ha még a belépési választó van nála, a döntése után (EntryFlow.cs).
+            After(3f, () =>
+            {
+                if (_entry.Of(steamId) == EntryChoice.Deciding) _welcomeAfterEntry.Add(steamId);
+                else WelcomeNewcomer(steamId);
+            });
             return;
         }
         Server.PrintToChatAll(MsgFit(Text("cs2hun.join", name), country,

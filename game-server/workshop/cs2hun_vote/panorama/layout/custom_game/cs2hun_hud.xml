@@ -4,7 +4,7 @@
 	</styles>
 	<Panel class="hud-root" hittest="false">
 		<!-- Változat: a csomag kibontásakor látszik, melyik van fent. -->
-		<Label class="hud-version" text="cs2hun_hud revision 4" hittest="false" />
+		<Label class="hud-version" text="cs2hun_hud revision 5" hittest="false" />
 		<!-- A párbaj kártyája: bal fele a fegyver vagy az állapot, középen az ellenfél rangja (vagy az állapot jele), jobb fele az ellenfél. -->
 		<Panel id="card" class="versus" hittest="false">
 			<Panel class="half half-l" hittest="false">
@@ -582,6 +582,33 @@
 							</Panel>
 						</Panel>
 					</Panel>
+				</Panel>
+			</Panel>
+		</Panel>
+		<!-- A belépési választó: a párbaj kártyájának nagy testvére, mindkét fele gomb. A hatszög a két gomb határán elnyeli a kattintást. -->
+		<Panel id="entry" class="entry" hittest="true">
+			<Panel class="entry-shade" hittest="false" />
+			<Panel class="entry-box" hittest="false">
+				<Button id="entry_play" class="entry-half entry-l">
+					<Panel class="plate entry-play-plate" hittest="false" />
+					<Panel class="plate entry-hover entry-hover-l" hittest="false" />
+					<Panel class="entry-icon icon-duel" hittest="false" />
+					<Panel class="entry-body" hittest="false">
+						<Label id="entry_play_t" class="entry-title" text="{s:entry_play_t}" hittest="false" />
+						<Label id="entry_play_s" class="entry-sub" text="{s:entry_play_s}" hittest="false" />
+					</Panel>
+				</Button>
+				<Button id="entry_watch" class="entry-half entry-r">
+					<Panel class="plate entry-watch-plate" hittest="false" />
+					<Panel class="plate entry-hover entry-hover-r" hittest="false" />
+					<Panel class="entry-body" hittest="false">
+						<Label id="entry_watch_t" class="entry-title" text="{s:entry_watch_t}" hittest="false" />
+						<Label id="entry_watch_s" class="entry-sub" text="{s:entry_watch_s}" hittest="false" />
+					</Panel>
+					<Panel class="entry-icon icon-watch" hittest="false" />
+				</Button>
+				<Panel class="entry-hex" hittest="true">
+					<Panel class="entry-brand" hittest="false" />
 				</Panel>
 			</Panel>
 		</Panel>

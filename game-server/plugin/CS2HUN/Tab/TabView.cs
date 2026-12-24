@@ -114,6 +114,7 @@ internal static class TabView
             var name = TabText.Fit(player.Name, ChipNameEm - (role != null ? ChipMarkEm : 0) - (rest.Away ? ChipMarkEm : 0));
             cells[rest.Id] = (chip, null);
             part.With(chip, TabIds.Shown).With(chip, "resting", rest.Away).With($"{chip}_away", TabIds.Shown, rest.Away)
+                .With($"{chip}_away", "watching", rest is { Away: true, Paused: false })
                 .With($"{chip}_rank", TabIds.RankClass(player)).Say($"{chip}_name", name).Say($"{chip}_elo", EloOf(player));
             if (role != null) part.With(chip, role).With($"{chip}_role", role);
         }

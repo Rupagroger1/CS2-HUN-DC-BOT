@@ -10,7 +10,8 @@ namespace CS2HUN.Tab;
 // Egy sor: Left / Right a játékos azonosítója (null: üres hely), Winner: a most véget ért párbaj győztese.
 internal sealed record TabRow(int Slot, ulong? Left, ulong? Right, ulong? Winner, bool Ended);
 
-internal sealed record TabRest(ulong Id, bool Away);
+// Paused: a tétlenség miatt szünetel (gombnyomásra visszajön); különben néző.
+internal sealed record TabRest(ulong Id, bool Away, bool Paused = false);
 
 internal sealed class TabRows
 {

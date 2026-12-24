@@ -944,6 +944,12 @@
 	visibility: visible;
 }
 
+/* Néző (a szünetelőé a két sáv). */
+.chip-away.watching
+{
+	background-image: url("s2r://panorama/images/custom_game/cs2hun/mark_watch.vsvg");
+}
+
 .chip-elo
 {
 	margin-left: 8px;

@@ -38,7 +38,8 @@ internal abstract record HudAction
     public sealed record Reported(ulong Player) : HudAction;
     public sealed record Reason(string Id) : HudAction;
     public sealed record Turn(int By) : HudAction;
-    public sealed record Pause : HudAction;
+    // Játékosból néző, nézőből játékos.
+    public sealed record Switch : HudAction;
     public sealed record Close : HudAction;
 }
 
@@ -111,9 +112,11 @@ internal static class HudMenu
             part.With($"nav_{key}", "active", page == active);
             Button($"nav_{key}", new HudAction.Open(page), show: false);
         }
-        part.Say("nav_pause_t", text(screen.Paused ? "cs2hun.hud_nav_resume" : "cs2hun.hud_nav_pause")).With("nav_pause_i", screen.Paused ? "icon-play" : "icon-pause");
+        // A régebbi csomagban nincs szem jel: ott az icon-pause látszik.
+        part.Say("nav_pause_t", text(screen.Paused ? "cs2hun.hud_nav_play" : "cs2hun.hud_nav_watch")).With("nav_pause_i", screen.Paused ? "icon-play" : "icon-pause")
+            .With("nav_pause_i", "icon-watch", !screen.Paused);
         part.Say("nav_close_t", text("cs2hun.hud_nav_close"));
-        Button("nav_pause", new HudAction.Pause(), show: false);
+        Button("nav_pause", new HudAction.Switch(), show: false);
         Button("nav_close", new HudAction.Close(), show: false);
         part.Say("page_title", screen.Title).With("page_title", HudIds.Shown, screen.Title.Length > 0).Say("page_sub", screen.Sub).With("page_sub", "ask", screen.Ask);
         if (screen.Back is { } back) Button("page_back", new HudAction.Open(back));

@@ -1710,6 +1710,204 @@
 }
 
 /* ------------------------------------------------------------------ */
+/* A belépési választó: játék vagy nézés                               */
+/* ------------------------------------------------------------------ */
+
+.entry
+{
+	width: 100%;
+	height: 100%;
+	visibility: collapse;
+}
+
+.entry.shown
+{
+	visibility: visible;
+}
+
+/* A pálya halványabb, amíg választ: a két gomb bármilyen pályán jól olvasható. */
+.entry-shade
+{
+	width: 100%;
+	height: 100%;
+	background-color: #0508078c;
+	opacity: 0;
+	transition-property: opacity;
+	transition-duration: 0.3s;
+	transition-timing-function: ease-out;
+}
+
+.entry.shown .entry-shade
+{
+	opacity: 1;
+}
+
+.entry-box
+{
+	width: 1234px;
+	height: 192px;
+	horizontal-align: center;
+	vertical-align: top;
+	margin-top: 380px;
+	opacity: 0;
+	transition-property: opacity;
+	transition-duration: 0.16s;
+	transition-timing-function: ease-out;
+}
+
+.entry.shown .entry-box
+{
+	opacity: 1;
+}
+
+/* Megjelenéskor a két fél a logó mögül csúszik ki, mint a párbaj kártyáján. */
+.entry-half
+{
+	width: 640px;
+	height: 168px;
+	vertical-align: center;
+	transition-property: transform;
+	transition-duration: 0.3s;
+	transition-timing-function: ease-out;
+}
+
+.entry-l
+{
+	horizontal-align: left;
+	transform: translateX( 110px );
+}
+
+.entry-r
+{
+	horizontal-align: right;
+	transform: translateX( -110px );
+}
+
+.entry.shown .entry-half
+{
+	transform: translateX( 0px );
+}
+
+.entry-play-plate { background-image: url("s2r://panorama/images/custom_game/cs2hun/entry_play.vsvg"); }
+.entry-watch-plate { background-image: url("s2r://panorama/images/custom_game/cs2hun/entry_watch.vsvg"); }
+.entry-hover-l { background-image: url("s2r://panorama/images/custom_game/cs2hun/entry_hover_l.vsvg"); }
+.entry-hover-r { background-image: url("s2r://panorama/images/custom_game/cs2hun/entry_hover_r.vsvg"); }
+
+.entry-hover
+{
+	opacity: 0;
+	transition-property: opacity;
+	transition-duration: 0.12s;
+}
+
+.entry-half:hover .entry-hover
+{
+	opacity: 1;
+}
+
+.entry-icon
+{
+	width: 62px;
+	height: 62px;
+	vertical-align: center;
+	background-size: contain;
+	background-position: 50% 50%;
+	background-repeat: no-repeat;
+}
+
+.entry-l .entry-icon
+{
+	margin-left: 74px;
+}
+
+.entry-r .entry-icon
+{
+	margin-left: 498px;
+	wash-color: #a9b7afff;
+	transition-property: wash-color;
+	transition-duration: 0.12s;
+}
+
+.entry-r:hover .entry-icon
+{
+	wash-color: #ffffffff;
+}
+
+.entry-body
+{
+	width: 348px;
+	vertical-align: center;
+	flow-children: down;
+}
+
+/* A két felirat a logó két oldalán egymás tükörképe. */
+.entry-l .entry-body
+{
+	margin-left: 156px;
+}
+
+.entry-r .entry-body
+{
+	margin-left: 136px;
+}
+
+.entry-l .entry-title
+{
+	text-align: right;
+}
+
+.entry-l .entry-sub
+{
+	text-align: right;
+	color: #d6f7e5ff;
+}
+
+.entry-title
+{
+	width: 100%;
+	font-size: 34px;
+	font-weight: bold;
+	color: #ffffffff;
+	white-space: nowrap;
+	text-overflow: shrink;
+}
+
+.entry-sub
+{
+	width: 100%;
+	margin-top: 2px;
+	font-size: 23px;
+	color: #a9b7afff;
+	white-space: nowrap;
+	text-overflow: shrink;
+}
+
+.entry-hex
+{
+	z-index: 2;
+	width: 240px;
+	height: 192px;
+	horizontal-align: center;
+	vertical-align: center;
+	background-image: url("s2r://panorama/images/custom_game/cs2hun/entry_hex.vsvg");
+	background-size: contain;
+	background-position: 50% 50%;
+	background-repeat: no-repeat;
+}
+
+.entry-brand
+{
+	width: 122px;
+	height: 73px;
+	horizontal-align: center;
+	vertical-align: center;
+	background-image: url("s2r://panorama/images/custom_game/cs2hun/brand.vsvg");
+	background-size: contain;
+	background-position: 50% 50%;
+	background-repeat: no-repeat;
+}
+
+/* ------------------------------------------------------------------ */
 /* Képek                                                               */
 /* ------------------------------------------------------------------ */
 
@@ -1723,6 +1921,8 @@
 .icon-next { background-image: url("s2r://panorama/images/custom_game/cs2hun/icon_next.vsvg"); }
 .icon-pause { background-image: url("s2r://panorama/images/custom_game/cs2hun/icon_pause.vsvg"); }
 .icon-play { background-image: url("s2r://panorama/images/custom_game/cs2hun/icon_play.vsvg"); }
+/* A szem az icon-pause és az i-search után áll: a szerver mindkettőt ráadja, hogy a régebbi csomagban is legyen jel. */
+.icon-watch { background-image: url("s2r://panorama/images/custom_game/cs2hun/icon_watch.vsvg"); }
 
 /* Az állapotok jele hatszögben. */
 .i-win { background-image: url("s2r://panorama/images/custom_game/cs2hun/sign_win.vsvg"); }
@@ -1732,6 +1932,7 @@
 .i-pause { background-image: url("s2r://panorama/images/custom_game/cs2hun/sign_pause.vsvg"); }
 .i-duel { background-image: url("s2r://panorama/images/custom_game/cs2hun/sign_duel.vsvg"); }
 .i-menu { background-image: url("s2r://panorama/images/custom_game/cs2hun/sign_menu.vsvg"); }
+.i-watch { background-image: url("s2r://panorama/images/custom_game/cs2hun/sign_watch.vsvg"); }
 .r-new { background-image: url("s2r://panorama/images/custom_game/cs2hun/rank_new.vsvg"); }
 .r-bot { background-image: url("s2r://panorama/images/custom_game/cs2hun/rank_bot.vsvg"); }
 

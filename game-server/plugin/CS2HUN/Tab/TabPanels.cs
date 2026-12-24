@@ -254,6 +254,7 @@ public sealed partial class CS2HUNPlugin
         present = present.OrderBy(id => _matchmaker.SinceOf(id) ?? now).ThenBy(id => id).ToList();
         var duels = _duelOf.Values.Distinct().Where(d => !d.Over).Select(d => (d.Slot, d.A, d.B));
         var (rows, resting) = _tabRows.Arrange(duels, _holderSlot, present, away, now);
+        resting = resting.Select(r => r with { Paused = _idleBreak.ContainsKey(r.Id) }).ToList();
         return new TabScene(rows, resting, known, known.Values.Count(p => !p.Bot), known.Count, TabMinutesLeft(now));
     }
 

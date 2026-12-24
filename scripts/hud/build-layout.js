@@ -10,7 +10,7 @@ const path = require('node:path');
 
 const OUT = path.join(__dirname, '../../game-server/workshop/cs2hun_vote/panorama/layout/custom_game/cs2hun_hud.xml');
 // Az elrendezés változata (a csomag kibontásakor látszik): minden módosításnál eggyel több.
-const REVISION = 4;
+const REVISION = 5;
 const GROUPS = 3;
 const TILES_PER_GROUP = 6;
 const ROWS = 12;
@@ -269,6 +269,38 @@ panel('', 'hud-root', () => {
 				});
 			}
 		});
+		depth -= 1;
+		line('</Panel>');
+	});
+	depth -= 1;
+	line('</Panel>');
+
+	line('<!-- A belépési választó: a párbaj kártyájának nagy testvére, mindkét fele gomb. A hatszög a két gomb határán elnyeli a kattintást. -->');
+	line('<Panel id="entry" class="entry" hittest="true">');
+	depth += 1;
+	panel('', 'entry-shade');
+	panel('', 'entry-box', () => {
+		button('entry_play', 'entry-half entry-l', () => {
+			plate('entry-play-plate');
+			plate('entry-hover entry-hover-l');
+			panel('', 'entry-icon icon-duel');
+			panel('', 'entry-body', () => {
+				label('entry_play_t', 'entry-title');
+				label('entry_play_s', 'entry-sub');
+			});
+		});
+		button('entry_watch', 'entry-half entry-r', () => {
+			plate('entry-watch-plate');
+			plate('entry-hover entry-hover-r');
+			panel('', 'entry-body', () => {
+				label('entry_watch_t', 'entry-title');
+				label('entry_watch_s', 'entry-sub');
+			});
+			panel('', 'entry-icon icon-watch');
+		});
+		line('<Panel class="entry-hex" hittest="true">');
+		depth += 1;
+		panel('', 'entry-brand');
 		depth -= 1;
 		line('</Panel>');
 	});

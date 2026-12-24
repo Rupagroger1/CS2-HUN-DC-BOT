@@ -210,7 +210,7 @@ internal sealed class Matchmaker
 
     // A várakozó emberek legjobb összpárosítása (a várakozás sorrendjében érkeznek; a pár régebben váró tagja elöl), a
     // régebben várakozók párjai elöl. Elsőbbség szerint: (1) a lehető legtöbb pár; (2) akinek már elsőbbsége van
-    // (PriorityWaitMs), az kapjon párt; (3) a pontszámok (Score) négyzetösszege a legkisebb. Részhalmazonkénti dinamikus
+    // (PriorityWaitMs), az kapjon párt, és ha valakinek mégis ki kell maradnia, ne a legrégebben váró legyen (LeftOutWeight); (3) a pontszámok (Score) négyzetösszege a legkisebb. Részhalmazonkénti dinamikus
     // programozás (legfeljebb 2^12 állapot), csak a megengedett (Acceptable) párokkal.
     private List<(Waiting A, Waiting B)> BestPairs(List<Waiting> people, long now, bool othersPlaying, IReadOnlyCollection<int>? playingElos)
     {
@@ -227,7 +227,7 @@ internal sealed class Matchmaker
             }
         }
         var full = (1 << n) - 1;
-        // best[mask]: a mask-beli játékosok legjobb párosítása: (párok, elsőbbséggel kimaradók, költség), és a döntés.
+        // best[mask]: a mask-beli játékosok legjobb párosítása: (párok, a kimaradók súlya, költség), és a döntés.
         var pairCount = new int[full + 1];
         var leftOut = new int[full + 1];
         var total = new double[full + 1];
@@ -238,7 +238,7 @@ internal sealed class Matchmaker
             var rest = mask & ~(1 << i);
             // i kimarad.
             var bestPairs = pairCount[rest];
-            var bestLeft = leftOut[rest] + (now - people[i].Since >= PriorityWaitMs ? 1 : 0);
+            var bestLeft = leftOut[rest] + LeftOutWeight(now - people[i].Since);
             var bestCost = total[rest];
             var bestPartner = -1;
             for (var j = i + 1; j < n; j++)
@@ -274,6 +274,12 @@ internal sealed class Matchmaker
         }
         return result;
     }
+
+    // Mennyire „drága”, ha a waitMs óta váró most kimarad: PriorityWaitMs-ig semmi, utána LeftOutStepMs-onként eggyel több.
+    // 2026-12-24 előtt mindenki egyformán számított: páratlan sornál, ha minden aréna foglalt volt, a kimaradót az ELO döntötte
+    // el, így egy eltérő tudású játékos újra és újra kimaradhatott (scripts/arena-core-test, EntryScenarios.cs).
+    public const long LeftOutStepMs = 5000;
+    private static int LeftOutWeight(long waitMs) => waitMs < PriorityWaitMs ? 0 : 1 + (int)Math.Min(1000, (waitMs - PriorityWaitMs) / LeftOutStepMs);
 
     // A pár „ára”: ELO-különbség + a friss ellenfelek büntetése + a közös kör hiánya (kisebb a jobb).
     private int Score(Waiting a, Waiting b) => Math.Abs(a.Elo - b.Elo) + Penalty(a, b.Id) + Penalty(b, a.Id)

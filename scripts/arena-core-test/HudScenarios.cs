@@ -175,7 +175,9 @@ internal static class HudScenarios
         var top = HudMenu.Render(text, HudMenu.Me(text, new HudMe(1300, 17, 1), Thresholds, false)).Part;
         check("statisztika: új játékos és a legfelső rang", fresh.Texts["me_next"].StartsWith("Az első") && fresh.Texts["me_rank"] == "Még nincs rangod" && On(fresh, "me_badge", "r-new")
             && On(fresh, "me", "no-road") && top.Texts["me_next"] == "Ennél nincs feljebb." && On(top, "me", "no-road"), top.Texts["me_next"]);
-        check("menü: szünet közben a gomb „Folytatás”", HudMenu.Render(text, HudMenu.Help(text, true)).Part.Texts["nav_pause_t"] == "Folytatás", "");
+        check("menü: a fül játék közben „Néző”, nézőként és szünetben „Játék”", HudMenu.Render(text, HudMenu.Help(text, true)).Part.Texts["nav_pause_t"] == "Játék"
+            && HudMenu.Render(text, HudMenu.Help(text, false)).Part.Texts["nav_pause_t"] == "Néző" && HudMenu.Render(text, HudMenu.Help(text, false)).Clicks["nav_pause"].Equals(new HudAction.Switch()), "");
+        Entry(check, text);
 
         var report = HudMenu.Render(text, HudMenu.Report(text, new ReportTarget[] { new(2, "Matyi"), new(3, "Zoli", Left: true) }, 2, false, id => id == 2 ? 14 : null));
         check("jelentés: a listában a legutóbbi ellenfél és a kilépett is jelölve", report.Clicks["row_1"].Equals(new HudAction.Reported(2)) && report.Clicks["row_2"].Equals(new HudAction.Reported(3))
@@ -258,6 +260,28 @@ internal static class HudScenarios
             .ToList();
 
     // Minden panel, ahogy a játékos látja (név → panelek).
+    // A belépési választó: a saját paneljén és (régebbi Workshop-csomagnál) a menü helyén ugyanaz a két lehetőség.
+    private static void Entry(Action<string, bool, string> check, HudText text)
+    {
+        var full = new HudEntryScene(3, 0, 13);
+        var own = HudEntryView.Compose(text, full, own: true);
+        var plain = HudEntryView.Compose(text, full, own: false);
+        check("belépő: a saját panel két nagy gombja", own.Section == HudIds.Entry && own.Clicks.Count == 2 && own.Clicks["entry_play"] == EntryPick.Play && own.Clicks["entry_watch"] == EntryPick.Watch, "");
+        check("belépő: a menü helyén ugyanaz a két gomb, a menü fülei nélkül", plain.Section == HudIds.Menu && plain.Clicks.Count == 2 && plain.Clicks["row_1"] == EntryPick.Play && plain.Clicks["row_7"] == EntryPick.Watch
+            && new[] { "guns", "skins", "duel", "me", "help", "pause", "close" }.All(tab => On(plain.Part, $"nav_{tab}", "button")), "");
+        check("belépő: mindkettőn ugyanaz a szöveg", own.Part.Texts["entry_play_t"] == plain.Part.Texts["row_1_t"] && own.Part.Texts["entry_play_s"] == plain.Part.Texts["row_1_s"]
+            && own.Part.Texts["entry_watch_t"] == plain.Part.Texts["row_7_t"] && own.Part.Texts["entry_watch_s"] == plain.Part.Texts["row_7_s"], "");
+        string Play(HudEntryScene scene) => HudEntryView.PlaySub(text, scene);
+        check("belépő: tele arénáknál megmondja, hányan várnak", Play(full).Contains('3') && own.Part.Texts["entry_watch_s"].Contains("13"), Play(full));
+        check("belépő: ha van szabad aréna vagy senki nem vár, nincs sor", Play(new(5, 1, 3)) == Play(new(0, 0, 4)) && !Play(new(5, 1, 3)).Contains('5'), Play(new(5, 1, 3)));
+        check("belépő: ha nem megy párbaj, azt mondja", HudEntryView.WatchSub(text, new(0, 16, 0)) == text("cs2hun.hud_entry_watch_none"), "");
+        var queued = HudViews.Waiting(text, null, false, (2, 5));
+        check("sorban: a kártyán a helye és hogy hányan várnak", queued.Texts["card_title"].StartsWith("2.") && queued.Texts["card_sub"].Contains('5'), $"{queued.Texts["card_title"]} / {queued.Texts["card_sub"]}");
+        // Az új jel mellett a régi is rajta van: a régebbi csomagban az látszik.
+        check("néző: a kártya jele a szem, a régi csomagban a keresésé", On(HudViews.Watching(text), "card_hex", "i-watch") && On(HudViews.Watching(text), "card_hex", "i-search")
+            && On(HudViews.WatchNext(text), "note_icon", "i-watch") && On(HudViews.WatchNext(text), "note_icon", "i-search"), "");
+    }
+
     public static List<(string Name, HudSlot Slot)> Scenes(HudText text)
     {
         var me = new HudMe(868, 13, 7);
@@ -290,6 +314,14 @@ internal static class HudScenarios
         Add("palyavege", (HudIds.Tally, HudViews.Tally(text, 12, 5, 84.3, 6)));
         Add("kihivas", (HudIds.Card, HudViews.Duel(text, human)), (HudIds.Note, HudViews.Note("i-duel", text("cs2hun.hud_invite", "Matyi"), text("cs2hun.hud_invite_sub"))));
         Add("udvozlo", (HudIds.Hello, HudViews.Hello(text, "Matyi")), (HudIds.Card, HudViews.Waiting(text, null, false)));
+        foreach (var (name, scene, own) in new[] { ("belepo", new HudEntryScene(0, 9, 7), true), ("belepo-sor", new HudEntryScene(12, 0, 16), true), ("belepo-regi-csomag", new HudEntryScene(0, 9, 7), false) })
+        {
+            var entry = HudEntryView.Compose(text, scene, own);
+            Add(name, (entry.Section, entry.Part));
+        }
+        Add("sorban", (HudIds.Card, HudViews.Waiting(text, me, false, (2, 5))));
+        Add("nezo", (HudIds.Card, HudViews.Watching(text)));
+        Add("parbaj-utan-nezo", (HudIds.Card, HudViews.Duel(text, human)), (HudIds.Note, HudViews.WatchNext(text)));
         var off = new HashSet<string> { "weapon_ssg08", "weapon_glock", "round_knife" };
         Menu("menu-fegyverek", HudMenu.Guns(text, Categories, c => text($"cs2hun.hud_cat_{c}"), k => ItemName(text, k), IconOf, k => !off.Contains(k), false));
         Menu("menu-skinek", HudMenu.Skins(text, SkinWeapons(), false));

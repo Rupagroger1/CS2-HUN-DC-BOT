@@ -85,6 +85,12 @@ public sealed partial class CS2HUNPlugin
     {
         var seat = SeatOf(player);
         var vote = _mapVoteSince > 0 || _mapEnding;
+        // Előbb eldönti, játszik-e vagy néz (HudEntryPanel.cs): a menü utána nyílik.
+        if (!vote && _entry.Of(ArenaId(player)) == EntryChoice.Deciding)
+        {
+            seat.MenuLater = (page, defindex);
+            return;
+        }
         if (vote || (_duelOf.TryGetValue(ArenaId(player), out var duel) && !duel.Over))
         {
             seat.MenuLater = (page, defindex);
@@ -145,6 +151,7 @@ public sealed partial class CS2HUNPlugin
             SchedulePairing();
             return;
         }
+        if (_entry.Of(seat.Owner) == EntryChoice.Deciding) return;
         if (_duelOf.TryGetValue(seat.Owner, out var duel) && !duel.Over) return;
         OpenHudMenu(player, later.Page, later.Defindex);
     }
@@ -242,6 +249,11 @@ public sealed partial class CS2HUNPlugin
         if (Utilities.GetPlayerFromSlot(slot) is not { IsValid: true, IsBot: false } player || ArenaId(player) != id) return;
         _hudProven.Add(id);
         var seat = SeatOf(player);
+        if (seat.Entry is { } entry)
+        {
+            EntryClicked(player, entry, button);
+            return;
+        }
         // Csak ami épp kint van: a késve megérkező kattintásnak nincs jelentése.
         if (seat.Menu is not { } menu || !menu.Clicks.TryGetValue(button, out var action)) return;
         menu.ClickedAt = NowMs;
@@ -252,9 +264,10 @@ public sealed partial class CS2HUNPlugin
             case HudAction.Close:
                 CloseHudMenu(player);
                 return;
-            case HudAction.Pause:
+            case HudAction.Switch:
                 CloseHudMenu(player);
-                ToggleAfk(player);
+                if (!InTeam(player)) ChoosePlay(player, "a menüben");
+                else if (!WatchAfterThisDuel(player)) ChooseWatch(player, "a menüben");
                 return;
             case HudAction.Run run:
                 // A másik plugin menüje a képernyő közepére rajzol: előbb ez bezárul.
@@ -332,7 +345,7 @@ public sealed partial class CS2HUNPlugin
         {
             ("cs2hun.hud_nav_guns", "css_guns"), ("cs2hun.hud_nav_skins", "css_ws"), ("cs2hun.hud_skins_knife", "css_knife"),
             ("cs2hun.hud_skins_gloves", "css_gloves"), ("cs2hun.hud_nav_me", "css_elo"), ("cs2hun.hud_nav_help", "css_help"),
-            (InTeam(player) ? "cs2hun.hud_nav_pause" : "cs2hun.hud_nav_resume", "css_afk"),
+            InTeam(player) ? ("cs2hun.hud_nav_watch", "css_spec") : ("cs2hun.hud_nav_play", "css_play"),
         })
         {
             menu.AddMenuOption(HudLine(label), (p, _) => Server.NextFrame(() => ArenaSafely(() =>

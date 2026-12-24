@@ -92,10 +92,11 @@ internal static class HudViews
     public static HudPart Draw(HudText text, int seconds) =>
         State(HudIds.Quiet, "i-draw", text("cs2hun.hud_draw")).Right(text, "", text("cs2hun.hud_draw_sub", seconds));
 
-    // alone: már régebb óta nincs kivel játszania.
-    public static HudPart Waiting(HudText text, HudMe? me, bool alone)
+    // alone: már régebb óta nincs kivel játszania. line: minden aréna foglalt, és ő ennyiedik a sorban (EntryQueue).
+    public static HudPart Waiting(HudText text, HudMe? me, bool alone, (int Place, int Waiting)? line = null)
     {
         var part = State(HudIds.Quiet, "i-search", text("cs2hun.hud_waiting")).With("card_hex", "breathe");
+        if (line is { } queue) return part.Right(text, text("cs2hun.hud_queue", queue.Place), text("cs2hun.hud_queue_sub", queue.Waiting));
         if (alone) return part.Right(text, text("cs2hun.hud_waiting_alone"), text("cs2hun.hud_waiting_alone_sub"));
         if (me?.Elo is not int elo) return part.Right(text, "", text("cs2hun.hud_waiting_new"));
         return part.Right(text, me.Tier is int tier ? RankUpBanner.NameOf(tier) : "",
@@ -105,6 +106,13 @@ internal static class HudViews
     // idle: a rendszer tette szünetre (bármelyik gombra visszajön); különben maga kérte (!afk).
     public static HudPart Paused(HudText text, bool idle) =>
         State(HudIds.Quiet, "i-pause", text("cs2hun.hud_paused")).Right(text, "", text(idle ? "cs2hun.hud_paused_idle" : "cs2hun.hud_paused_afk"));
+
+    // Néző lett: rövid ideig megmondja, hogyan jöhet vissza. A régebbi csomagban nincs szem jel: ott a célkereszt látszik.
+    public static HudPart Watching(HudText text) =>
+        State(HudIds.Quiet, "i-search", text("cs2hun.hud_watching")).With("card_hex", "i-watch").Right(text, "", text("cs2hun.hud_watching_sub"));
+
+    public static HudPart WatchNext(HudText text) =>
+        Note("i-search", text("cs2hun.hud_watch_next"), text("cs2hun.hud_watch_next_sub")).With("note_icon", "i-watch");
 
     // Régóta semmit nem csinál a párbajában: még egy mozdulat, és nem kerül szünetre (Arena/DuelWatch.cs).
     public static HudPart StillThere(HudText text) =>

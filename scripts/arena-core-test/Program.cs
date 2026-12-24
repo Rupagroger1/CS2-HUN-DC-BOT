@@ -28,6 +28,13 @@ void Check(string name, bool ok, string detail = "")
     if (!ok) fails++;
 }
 
+// Csak a belépés és a sor próbája (néhány másodperc).
+if (args.Length == 1 && args[0] == "--entry")
+{
+    EntryScenarios.Run(Check);
+    return fails == 0 ? 0 : 1;
+}
+
 // --- Arénakeresés ---------------------------------------------------------------------------------------------------
 // Kamu aréna-pálya: N aréna egymás mellett (2000 egységenként), mindegyikben 1–2 T és 1–2 CT kezdőpont 900 egységre
 // egymással szemben (mint az am_* pályákon).
@@ -1082,6 +1089,9 @@ Check("kés felismerése: alap kések, választott kések, a nevük alapján is;
 
 // --- Tétlen játékos (DuelWatch.cs, ArenaIdle.cs; a tulajdonos kérése, 2026-11-10) ---
 IdleScenarios.Run(Check);
+
+// --- Belépés: játék vagy nézés, és a sor (Arena/EntryDesk.cs) ---
+EntryScenarios.Run(Check);
 Check("szögkülönbség körbefordulva: 359° és 1° között 2°, 350° és 10° között 20°", Math.Abs(IdleInput.AngleDiff(359, 1) - 2) < 0.001
     && Math.Abs(IdleInput.AngleDiff(350, 10) - 20) < 0.001 && Math.Abs(IdleInput.AngleDiff(-179, 179) - 2) < 0.001);
 var arenaDefaults = new ArenaConfig();

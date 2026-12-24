@@ -197,6 +197,10 @@ internal static class TabScenarios
         var rest = TabView.Compose(text, Scene(6, waiting: 1, away: 1));
         check("TAB: a várakozó és a szünetelő alul, a szünetelő jelölve", On(rest.Part, "w1", "shown") && !On(rest.Part, "w1", "resting") && On(rest.Part, "w2", "resting")
             && On(rest.Part, "w2_away", "shown") && On(rest.Part, "waiting", "shown") && rest.Cells[6] == ("w2", null) && rest.Cells[1] == ("a1l", "a1"), "");
+        // Aki maga kérte, hogy nézzen, a szem jelet kapja; akit a tétlenség tett szünetre, a két sávot.
+        var breaks = Scene(6, waiting: 1, away: 1);
+        var paused = TabView.Compose(text, breaks with { Rest = breaks.Rest.Select(r => r with { Paused = true }).ToList() });
+        check("TAB: a néző jele a szem, a szünetelőé a két sáv", On(rest.Part, "w2_away", "watching") && !On(rest.Part, "w1_away", "watching") && !On(paused.Part, "w2_away", "watching") && On(paused.Part, "w2_away", "shown"), "");
         check("TAB: a hátralévő idő csak ha tudjuk, legalább 1 perc", !On(TabView.Compose(text, Scene(2, minutes: null)).Part, "time_box", "shown")
             && TabView.Compose(text, Scene(2, minutes: 0)).Part.Texts["time"] == "1", "");
         check("TAB: a győzelem–vereség mérleg nem látszik", !part.Texts.Values.Any(v => v.Contains('%') || v.Contains("győzelem")), "");

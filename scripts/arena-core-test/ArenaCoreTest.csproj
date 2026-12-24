@@ -21,6 +21,7 @@
     <Compile Include="../../game-server/plugin/CS2HUN/Arena/ShadowRecording.cs" Link="ShadowRecording.cs" />
     <Compile Include="../../game-server/plugin/CS2HUN/Arena/ShadowPilot.cs" Link="ShadowPilot.cs" />
     <Compile Include="../../game-server/plugin/CS2HUN/Arena/ArenaRules.cs" Link="ArenaRules.cs" />
+    <Compile Include="../../game-server/plugin/CS2HUN/Arena/EntryDesk.cs" Link="EntryDesk.cs" />
     <Compile Include="../../game-server/plugin/CS2HUN/RankRevealGate.cs" Link="RankRevealGate.cs" />
     <Compile Include="../../game-server/plugin/CS2HUN/Arena/ArenaConfig.cs" Link="ArenaConfig.cs" />
     <Compile Include="../../game-server/plugin/CS2HUN/Arena/ArenaLoadout.cs" Link="ArenaLoadout.cs" />
@@ -48,6 +49,7 @@
     <Compile Include="../../game-server/plugin/CS2HUN/Hud/HudIds.cs" Link="HudIds.cs" />
     <Compile Include="../../game-server/plugin/CS2HUN/Hud/HudViews.cs" Link="HudViews.cs" />
     <Compile Include="../../game-server/plugin/CS2HUN/Hud/HudMenu.cs" Link="HudMenu.cs" />
+    <Compile Include="../../game-server/plugin/CS2HUN/Hud/HudEntryView.cs" Link="HudEntryView.cs" />
     <Compile Include="../../game-server/plugin/CS2HUN/Hud/HudGate.cs" Link="HudGate.cs" />
     <Compile Include="../../game-server/plugin/CS2HUN/Arena/MatchStartRules.cs" Link="MatchStartRules.cs" />
     <Compile Include="../../game-server/plugin/CS2HUN/Hud/HudVote.cs" Link="HudVote.cs" />
