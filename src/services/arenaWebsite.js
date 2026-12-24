@@ -16,6 +16,10 @@
 //    kedvenc fegyver és a játékidő is (arenaSiteStats.js, arenaPresence.js). 2026-12-22 óta (a tulajdonos kérése) az
 //    ellenfelek elleni mérleg is (rivals; arenaRatings.getRivals): csak azok, akiknek van profiljuk, így a rejtett tag és
 //    a törölt játékos nincs benne.
+// 2b. Párbajnapló (/api/arena/duels; a tulajdonos kérése, 2026-12-24): a profilon a teljes elérhető mérkőzéstörténet
+//    visszakereshető. Játékosonként és (UTC-)naponként egy csomag megy fel (packDuels), és csak az, amelyik változott; a
+//    teljes szinkronkor minden nap újra elkészül, és a weboldal eldobja, ami a bot naplójában már nincs meg. Ha nem sikerül,
+//    a profilok akkor is felmennek, a napló a következő körben pótolja (duelsDue).
 // 1b. Az élő adat aréna-részében (2026-12-07): roster – kik vannak most az arénákban (a plugin 3 mp-enkénti jelzéséből,
 //    SteamID szerint; az aréna száma az A2S-lekérdezés pontszámából, név szerint párosítva), és activity – a párbajok
 //    száma az elmúlt órában és 24 órában. A név ugyanúgy, mint a toplistán (rejtett tagnál „Rejtett tag”).
@@ -53,6 +57,10 @@ const REQUEST_TIMEOUT_MS = 15_000;
 const WARN_AFTER_FAILURES = 5;
 const USER_AGENT = 'CS2HUN-Bot (arena-website)';
 const UNNAMED = 'Névtelen játékos';
+// A párbajnapló: ennyi karakternyi csomag megy egy kérésben (a weboldal 512 KB-ot fogad), és ennyivel az utolsó feltöltés
+// előttől nézzük újra a naplót (a párbaj ideje a játékszerveré, a feltöltésé a boté).
+const DUELS_CHUNK_CHARS = 200_000;
+const DUELS_OVERLAP_MS = 60 * 60_000;
 
 function originOf(url) {
   try {
@@ -71,6 +79,32 @@ function dailyHistory(points) {
   for (const point of rest) byDay.set(Math.floor(point.at / DAY_MS), point);
   const closes = [...byDay.values()].sort((a, b) => a.at - b.at);
   return [first, ...closes].slice(-(HISTORY_DAYS + 1)).map((point) => [point.at, point.elo]);
+}
+
+// Egy játékos egy napjának párbajai tömören: { o: [[név, slug | null], …], w: [fegyver, …], d: [[másodperc a nap kezdetétől,
+// 1 = győzelem + 2 = fejlövés, ellenfél sorszáma, fegyver sorszáma (-1: ismeretlen), pont | null (nem számított)], …] }.
+// A pont előjel nélküli: vereségnél ennyit veszített. Kibontása: website/public/duel-log.js (unpack).
+function packDuels(duels, opponentOf) {
+  const days = new Map();
+  for (const duel of duels) {
+    const day = Math.floor(duel.occurredAt / DAY_MS);
+    if (!days.has(day)) days.set(day, { o: [], w: [], d: [], opponents: new Map() });
+    const pack = days.get(day);
+    if (!pack.opponents.has(duel.opponentId)) {
+      const who = opponentOf(duel.opponentId);
+      pack.opponents.set(duel.opponentId, pack.o.push([who.name, who.slug]) - 1);
+    }
+    let weapon = duel.weapon ? pack.w.indexOf(duel.weapon) : -1;
+    if (duel.weapon && weapon < 0) weapon = pack.w.push(duel.weapon) - 1;
+    pack.d.push([
+      Math.floor((duel.occurredAt - day * DAY_MS) / 1000),
+      (duel.won ? 1 : 0) + (duel.headshot ? 2 : 0),
+      pack.opponents.get(duel.opponentId),
+      weapon,
+      duel.rated ? duel.change : null,
+    ]);
+  }
+  return [...days].map(([day, { o, w, d }]) => ({ day, log: { o, w, d } }));
 }
 
 const hashOf = (value) => crypto.createHash('sha1').update(String(value)).digest('hex').slice(0, 8);
@@ -107,6 +141,12 @@ class ArenaWebsiteSync {
     // slug → a legutóbb feltöltött profil jellemzője (csak a változást küldjük újra) és a kártyához kellő adat.
     this.signatures = new Map();
     this.cardData = new Map();
+    // A párbajnapló: slug → az utolsó sikeres feltöltés ideje, `slug:nap` → a feltöltött csomag lenyomata, és akiké még hátravan.
+    this.duelsAt = new Map();
+    this.duelHashes = new Map();
+    this.duelsDue = new Set();
+    this.lastDuelsFullAt = 0;
+    this.duelsWarned = false;
     this.lastFullAt = 0;
     this.failures = 0;
     this.warned = false;
@@ -433,6 +473,8 @@ class ArenaWebsiteSync {
       recent,
       even: even ? { win: even.win, loss: even.loss, calibrating: even.calibrating } : null,
       season,
+      // A párbajnaplóban a korábbi szezon párbajai is benne lehetnek: innen tudja a weboldal, mi tartozik a mostanihoz.
+      seasonSince: this.ratings.seasonSince?.(now) ?? null,
       seasons,
       rivals,
       updatedAt: now,
@@ -511,6 +553,14 @@ class ArenaWebsiteSync {
     return this.profileInflight;
   }
 
+  // Mindent elölről, a most folyó szinkron után (ELO-nullázás után: a nullázott játékos ellenfeleinek párbajnaplója is
+  // változik, náluk viszont a profil többi része nem).
+  async refreshAll() {
+    await Promise.resolve(this.profileInflight).catch(() => {});
+    this.lastFullAt = 0;
+    return this.profilesOnce();
+  }
+
   async syncProfiles() {
     const guild = this.guild();
     const now = Date.now();
@@ -558,9 +608,108 @@ class ArenaWebsiteSync {
     }
     if (full) this.lastFullAt = now;
 
+    for (const { slug } of changed) this.duelsDue.add(slug);
+    for (const slug of remove) this.forgetDuels(slug);
+    let duels = null;
+    try {
+      duels = await this.syncDuels(guild, entries, { full: full || remove.length > 0, now });
+    } catch (error) {
+      this.noteDuelsFailure(error);
+    }
+
     const uploaded = await this.uploadCards(entries, cards);
     this.noteSuccess();
-    return { full, total: entries.length, pushed: bodies.length, removed: remove.length, cards: uploaded };
+    return { full, total: entries.length, pushed: bodies.length, removed: remove.length, cards: uploaded, duels };
+  }
+
+  // --- 2b. Párbajnapló ----------------------------------------------------------------------------------------------
+
+  forgetDuels(slug) {
+    this.duelsAt.delete(slug);
+    this.duelsDue.delete(slug);
+    for (const key of this.duelHashes.keys()) if (key.startsWith(`${slug}:`)) this.duelHashes.delete(key);
+  }
+
+  // Az ellenfelek neve és linkje a naplóhoz: akinek profilja van, azé a profiljáé; a többieknél, mint a profil „legutóbbi
+  // párbajok” listájában. A who egy szinkronkörben közös, hogy ugyanazt ne kérdezze újra.
+  async describeOpponents(guild, duels, who, cache) {
+    const missing = new Map();
+    for (const { opponentId, opponentName } of duels) {
+      if (who.has(opponentId)) continue;
+      const slug = this.eligible.get(opponentId);
+      if (slug) who.set(opponentId, { name: this.nameById.get(opponentId) ?? UNNAMED, slug });
+      else missing.set(opponentId, opponentName);
+    }
+    if (!missing.size) return;
+    const links = await this.ratings.getLinkedDiscordIds([...missing.keys()]);
+    for (const [id, gameName] of missing) {
+      // eslint-disable-next-line no-await-in-loop
+      const { name } = await this.describePlayer(guild, gameName, links.get(id) ?? null, cache);
+      who.set(id, { name, slug: null });
+    }
+  }
+
+  // A megváltozott játékosok naplója (az utolsó feltöltésük napjától), teljes körben mindenkié elölről. Csak az a nap megy
+  // fel, amelyiknek a tartalma változott.
+  async syncDuels(guild, entries, { full, now }) {
+    if (!this.ratings.getDuelLog) return null;
+    const wholeLog = full || !this.lastDuelsFullAt;
+    // Ha a teljes kör félbeszakad, a következő is teljes.
+    if (wholeLog) this.lastDuelsFullAt = 0;
+    const who = new Map();
+    const names = new Map();
+    let batch = [];
+    let size = 0;
+    let pushed = 0;
+    let oldest = null;
+    const send = async (extra = {}) => {
+      if (batch.length || extra.oldestDay !== undefined) {
+        await this.request('/api/arena/duels', { v: 1, days: batch.map(({ slug, day, log }) => ({ slug, day, log })), ...extra });
+      }
+      for (const { slug, day, hash } of batch) this.duelHashes.set(`${slug}:${day}`, hash);
+      pushed += batch.length;
+      batch = [];
+      size = 0;
+    };
+    const done = [];
+    for (const { slug, player } of entries) {
+      if (!wholeLog && !this.duelsDue.has(slug)) continue;
+      const last = this.duelsAt.get(slug);
+      const since = wholeLog || !last ? 0 : Math.floor((last - DUELS_OVERLAP_MS) / DAY_MS) * DAY_MS;
+      // eslint-disable-next-line no-await-in-loop
+      const duels = await this.ratings.getDuelLog(player.steamId64, since);
+      // eslint-disable-next-line no-await-in-loop
+      await this.describeOpponents(guild, duels, who, names);
+      for (const { day, log } of packDuels(duels, (id) => who.get(id))) {
+        oldest = oldest === null ? day : Math.min(oldest, day);
+        const text = JSON.stringify(log);
+        const hash = hashOf(text);
+        if (this.duelHashes.get(`${slug}:${day}`) === hash) continue;
+        // eslint-disable-next-line no-await-in-loop
+        if (size + text.length > DUELS_CHUNK_CHARS) await send();
+        batch.push({ slug, day, log, hash });
+        size += text.length;
+      }
+      done.push(slug);
+    }
+    // A teljes kör végén a weboldal eldobja a bot naplójából már kiöregedett napokat.
+    await send(wholeLog && oldest !== null ? { oldestDay: oldest } : {});
+    for (const slug of done) {
+      this.duelsAt.set(slug, now);
+      this.duelsDue.delete(slug);
+    }
+    if (wholeLog) this.lastDuelsFullAt = now;
+    this.duelsWarned = false;
+    return { days: pushed, full: wholeLog };
+  }
+
+  // A napló hibája a profilokat nem akasztja meg: egyszer jelezzük, a következő kör pótolja.
+  noteDuelsFailure(error) {
+    if (isDatabaseUnavailableError(error)) return;
+    this.lastError = `párbajnapló: ${error.message}`;
+    if (this.duelsWarned) return;
+    this.duelsWarned = true;
+    console.warn(`Weboldal (párbajnapló): sikertelen, a következő körben újra: ${error.message}`);
   }
 
   async uploadCards(entries, current) {
@@ -636,4 +785,5 @@ module.exports = {
   ArenaWebsiteSync,
   profileSlug,
   dailyHistory,
+  packDuels,
 };

@@ -1390,8 +1390,20 @@ class ArenaRatings {
 
   // A játékos legutóbbi párbajai (a profilhoz), az ellenfél nevével.
   async getRecentDuels(steamId64, limit = 5) {
+    return this.duelsOf(steamId64, { since: this.seasonSince(), limit: Math.max(1, Math.min(20, toInt(limit) || 5)) });
+  }
+
+  // Egy játékos teljes párbajnaplója a megadott időponttól (a weboldal profiljának párbajnaplójához; a tulajdonos kérése,
+  // 2026-12-24): minden, ami az adatbázisban megvan, a korábbi szezoné is. A legújabb elöl.
+  async getDuelLog(steamId64, since = 0) {
+    return this.duelsOf(steamId64, { since: toInt(since) });
+  }
+
+  // Egy játékos párbajai az ő szemszögéből, a legújabb elöl; limit nélkül mind.
+  async duelsOf(steamId64, { since = 0, limit = null } = {}) {
     if (!this.guildId || !steamId64) return [];
     const db = await initDatabase();
+    const id = String(steamId64);
     const rows = await db.all(
       `SELECT d.winner_steam_id64 AS winnerId, d.loser_steam_id64 AS loserId, d.elo_change AS eloChange, d.rated AS rated,
               d.loser_change AS loserChange, d.winner_elo AS winnerElo, d.loser_elo AS loserElo,
@@ -1401,12 +1413,11 @@ class ArenaRatings {
        LEFT JOIN arena_players w ON w.guild_id = d.guild_id AND w.steam_id64 = d.winner_steam_id64
        LEFT JOIN arena_players lo ON lo.guild_id = d.guild_id AND lo.steam_id64 = d.loser_steam_id64
        WHERE d.guild_id = ? AND (d.winner_steam_id64 = ? OR d.loser_steam_id64 = ?) AND d.occurred_at >= ?
-       ORDER BY d.occurred_at DESC, d.id DESC
-       LIMIT ?`,
-      this.guildId, String(steamId64), String(steamId64), this.seasonSince(), Math.max(1, Math.min(20, toInt(limit) || 5)),
+       ORDER BY d.occurred_at DESC, d.id DESC${limit ? ' LIMIT ?' : ''}`,
+      this.guildId, id, id, since, ...(limit ? [limit] : []),
     );
     return rows.map((row) => {
-      const won = String(row.winnerId) === String(steamId64);
+      const won = String(row.winnerId) === id;
       const { gain, loss, bonus } = duelDelta(row);
       return {
         won,

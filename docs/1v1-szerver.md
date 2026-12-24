@@ -1659,8 +1659,8 @@ egy ellen.
 - **A párbajnaplóból a bot naponta törli a 90 napnál régebbi sorokat** (a tulajdonos döntése, 2026. október;
   `ARENA_DUEL_RETENTION_DAYS`, `0` = nincs törlés, legalább 2 nap). Az első takarítás 10 perccel az indulás után fut, és
   ha volt mit törölni, egy sor jelzi a konzolban. A pontok, a győzelmek és a vereségek az `arena_players` táblában
-  vannak, ezért a törlés nem változtat rajtuk; csak a játékosprofil „legutóbbi párbajok” listája és a napi párlimit
-  használja a naplót, ezeknek elég a friss rész.
+  vannak, ezért a törlés nem változtat rajtuk. A naplót a játékosprofil ELO-görbéje, mérlegei és párbajnaplója használja
+  (a weboldalon annyi látszik, amennyi itt megvan), és a pontozás szabályai, amelyek a pár korábbi párbajait nézik.
 
 ### Egy játékos adatainak törlése (2026. december)
 

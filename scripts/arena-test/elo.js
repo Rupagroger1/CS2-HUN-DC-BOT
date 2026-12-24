@@ -1441,6 +1441,10 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
     check('a profil görbéje és legutóbbi párbajai az új szezontól (a régi napló megmarad)', (await s.getRecentDuels(ID.anna, 5)).length === 0
       && (await s.getEloHistory(ID.anna, 0)).length === 0
       && Number((await raw().get('SELECT COUNT(*) AS n FROM arena_duels WHERE guild_id = ?', g)).n) === 12);
+    const wholeLog = await s.getDuelLog(ID.anna);
+    check('a teljes párbajnaplóban (a weboldal profilján) a korábbi szezon párbajai is benne vannak, a legújabb elöl', wholeLog.length === 10
+      && wholeLog.every((duel, index) => index === 0 || duel.occurredAt <= wholeLog[index - 1].occurredAt)
+      && (await s.getDuelLog(ID.anna, wholeLog[3].occurredAt)).length >= 4, JSON.stringify(wholeLog.length));
     check('újra hívva nem fut le még egyszer (újraindítás után sem, nincs újabb mentés)', (await s.ensureSeason()).status === 'idle'
       && (await seasoned().ensureSeason()).status === 'already' && backups.length === 1
       && Number((await raw().get('SELECT COUNT(*) AS n FROM arena_season_results WHERE guild_id = ?', g)).n) === 3);

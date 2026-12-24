@@ -276,6 +276,72 @@ section('Játékoskereső (/api/arena/players)');
   clearCache();
 }
 
+// --- Párbajnapló -------------------------------------------------------------------------------------------------------
+section('Párbajnapló (/api/arena/duels) és a számolása (public/duel-log.js)');
+{
+  const duels = await load('functions/api/arena/duels.js');
+  const upload = (body, extra) => duels.onRequestPost({ request: request('/api/arena/duels', bot(body, extra)), env });
+  const read = async (query) => {
+    const response = await duels.onRequestGet({ request: request(`/api/arena/duels?${query}`), env, waitUntil });
+    await settle();
+    return { ...(await jsonOf(response)), cache: response.headers.get('cache-control') };
+  };
+  const rows = () => Number(env.CARD_DB.raw.prepare("SELECT COUNT(*) AS n FROM site_live WHERE key LIKE 'duels:%'").get().n);
+  const log = (...d) => ({ o: [['Bence', SLUG_B], ['Rejtett tag', null]], w: ['ak47', 'awp'], d });
+  const TODAY = Math.floor(clock / 86_400_000);
+  check('N1 kulcs nélkül 401', (await upload({ v: 1, days: [] }, { authorization: '' })).status === 401);
+  const wrong = [{ slug: 'x', day: TODAY, log: log() }, { slug: SLUG_A, day: 12.5, log: log() }, { slug: SLUG_A, day: TODAY, log: { o: [], w: [] } }, { slug: SLUG_A, day: TODAY }];
+  check('N2 hibás játékos, nap vagy csomag: 400, és semmi nem mentődik', (await Promise.all(wrong.map((day) => upload({ v: 1, days: [day] }))))
+    .every((response) => response.status === 400) && rows() === 0);
+  const saved = await jsonOf(await upload({ v: 1, days: [
+    { slug: SLUG_A, day: TODAY, log: log([79_200, 1, 0, 0, 12.4], [79_100, 2, 1, 1, 3.5], [100, 0, 0, -1, null]) },
+    { slug: SLUG_A, day: TODAY - 1, log: log([82_800, 3, 0, 0, 5]) },
+    { slug: SLUG_B, day: TODAY, log: log([5, 1, 1, 0, 1]) },
+    { slug: '9999999999', day: TODAY, log: log([5, 1, 1, 0, 1]) },
+  ] }));
+  check('N3 feltöltés: minden nap egy sor', saved.status === 200 && saved.data.saved === 4 && rows() === 4, JSON.stringify(saved));
+  clearCache();
+  const got = await read(`slug=${SLUG_A}`);
+  check('N4 a játékos napjai, a legfrissebb elöl, 2 percig gyorsítótárazva', got.status === 200 && got.data.before === null
+    && JSON.stringify(got.data.days.map(([day]) => day)) === JSON.stringify([TODAY, TODAY - 1]) && got.cache === 'public, max-age=120', JSON.stringify(got));
+  check('N5 akinek nincs profilja, annak a naplója sem látszik; hibás kérés: 400', (await read('slug=9999999999')).status === 404
+    && (await read('slug=../x')).status === 400 && (await read(`slug=${SLUG_A}&before=1`)).status === 400);
+  const changedAt = () => env.CARD_DB.raw.prepare('SELECT updated_at AS at FROM site_live WHERE key = ?').get(arenaApi.duelKey(SLUG_A, TODAY - 1)).at;
+  const before = changedAt();
+  advance(1000);
+  await upload({ v: 1, days: [{ slug: SLUG_A, day: TODAY - 1, log: log([82_800, 3, 0, 0, 5]) }] });
+  check('N6 a változatlan napot nem írja újra', changedAt() === before);
+  await upload({ v: 1, days: Array.from({ length: 130 }, (_, i) => ({ slug: SLUG_B, day: TODAY - i, log: log([5, 1, 1, 0, 1]) })) });
+  clearCache();
+  const first = await read(`slug=${SLUG_B}`);
+  const second = await read(`slug=${SLUG_B}&before=${first.data.before}`);
+  check('N7 120 napnál több két részletben, kimaradás és ismétlődés nélkül', first.data.days.length === 120 && second.data.days.length === 10
+    && second.data.before === null && new Set([...first.data.days, ...second.data.days].map(([day]) => day)).size === 130, JSON.stringify([first.data.before, second.data.days?.length]));
+  await upload({ v: 1, days: [], oldestDay: TODAY - 9 });
+  check('N8 a bot naplójából kiöregedett napok törlése', rows() === 10 + 2 + 1, String(rows()));
+  await profiles.onRequestPost({ request: request('/api/arena/profiles', bot({ v: 1, profiles: [], prune: true, ranks: { generatedAt: clock, total: 2, ranks: { [SLUG_A]: 1, [SLUG_B]: 2 } } })), env });
+  check('N9 a teljes szinkron a profil nélküliek naplóját is törli, az élő adat és a helyezések maradnak', rows() === 10 + 2
+    && Boolean(await arenaApi.readLive(env.CARD_DB, 'arena_ranks')) && Boolean(await arenaApi.readLive(env.CARD_DB, 'live')), String(rows()));
+
+  const sandbox = { window: {}, Intl, Date, Number, Math, Array, Map, Object, String };
+  vm.runInNewContext(readFileSync(path.join(root, 'public', 'duel-log.js'), 'utf8'), sandbox);
+  const { unpack, filter, summarize, group } = sandbox.window.cs2hunDuels;
+  const list = unpack(got.data.days);
+  check('N10 kibontás: eredmény, fejlövés, fegyver, pont, ellenfél', JSON.stringify(list.map((d) => [d.won, d.hs, d.weapon, d.change, d.opponent.name, d.opponent.slug]))
+    === JSON.stringify([[true, false, 'ak47', 12.4, 'Bence', SLUG_B], [false, true, 'awp', 3.5, 'Rejtett tag', null], [false, false, null, null, 'Bence', SLUG_B], [true, true, 'ak47', 5, 'Bence', SLUG_B]]),
+  JSON.stringify(list));
+  check('N11 a nap budapesti idő szerint vált (télen 23:00 UTC-kor)', list[2].day === list[3].day && list[0].day === list[2].day
+    && unpack([[TODAY, log([82_799, 1, 0, 0, 1], [82_800, 1, 0, 0, 1])]]).map((d) => d.day).join() === '2026-11-06,2026-11-07', JSON.stringify(list.map((d) => d.day)));
+  check('N12 összesítés: a vereség levonva, a nem számított külön', JSON.stringify(summarize(list)) === JSON.stringify({ count: 4, wins: 2, losses: 2, points: 13.9, off: 1 }),
+    JSON.stringify(summarize(list)));
+  check('N13 szűrés ellenfélre, eredményre, napra, időszakra', filter(list, { rival: SLUG_B }).length === 3 && filter(list, { result: 'win' }).length === 2
+    && filter(list, { result: 'loss' }).length === 2 && filter(list, { result: 'off' }).length === 1 && filter(list, { day: '2026-11-05' }).length === 0
+    && filter(list, { since: list[1].at }).length === 2 && filter(list, { until: list[1].at }).length === 2 && filter(list).length === 4);
+  check('N14 az ellenfelek a párbajok száma szerint', JSON.stringify(group(list, 'rival').map((g) => [g.id, g.items.length])) === JSON.stringify([[SLUG_B, 3], ['~Rejtett tag', 1]]));
+  check('N15 hibás csomagnál a jó sorok megmaradnak', unpack([[TODAY, null], [TODAY, { o: [], w: [], d: [[1, 1, 5, 0, 1]] }], [TODAY, log([1, 1, 0, 0, 1])]]).length === 1 && unpack(null).length === 0);
+  clearCache();
+}
+
 // --- Megosztási kép ----------------------------------------------------------------------------------------------------
 // --- Az ellenfelek elleni mérleg (rivals) és a különleges nevek -------------------------------------------------------
 section('Egymás elleni mérleg a profilban, és „$” a nevekben');
@@ -497,6 +563,9 @@ section('Egy játékos adatainak törlése (/api/arena/erase)');
       .run(`h-${steamid}`, steamid, 'Név', null, clock, clock + 86_400_000);
     db.raw.prepare('INSERT INTO arena_profiles (slug, steamid, body, updated_at) VALUES (?, ?, ?, ?)').run(slug, steamid, '{}', clock);
     db.raw.prepare('INSERT INTO arena_cards (slug, version, image, updated_at) VALUES (?, ?, ?, ?)').run(slug, 'v1', 'kep', clock);
+    for (const day of [20_800, 20_801]) {
+      db.raw.prepare('INSERT INTO site_live (key, body, updated_at) VALUES (?, ?, ?)').run(arenaApi.duelKey(slug, day), '{"o":[],"w":[],"d":[]}', clock);
+    }
     db.raw.prepare('INSERT INTO card_requests (request_id, steamid, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?)')
       .run(`r-${steamid}`, steamid, 'sent', clock, clock);
     db.raw.prepare(`INSERT INTO steam_link_sessions (code_hash, user_id, discord_name, status, steamid, created_at, updated_at, expires_at)
@@ -504,6 +573,7 @@ section('Egy játékos adatainak törlése (/api/arena/erase)');
   }
   const count = (table, steamid) => Number(db.raw.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE steamid = ?`).get(steamid).n);
   const cardCount = (slug) => Number(db.raw.prepare('SELECT COUNT(*) AS n FROM arena_cards WHERE slug = ?').get(slug).n);
+  const duelCount = (slug) => Number(db.raw.prepare('SELECT COUNT(*) AS n FROM site_live WHERE key LIKE ?').get(`duels:${slug}:%`).n);
   const send = (body, extra) => erase.onRequestPost({ request: request('/api/arena/erase', bot(body, extra)), env });
 
   const noAuth = await erase.onRequestPost({ request: request('/api/arena/erase', { method: 'POST', body: JSON.stringify({ v: 1, steamid: ERASED }) }), env });
@@ -514,12 +584,12 @@ section('Egy játékos adatainak törlése (/api/arena/erase)');
   check('E3 érvénytelen SteamID: 400', bad.status === 400 && bad.data.error === 'invalid_request', JSON.stringify(bad));
   const ok = await jsonOf(await send({ v: 1, steamid: ERASED }));
   check('E4 sikeres törlés, a számok egyenként', ok.status === 200 && ok.data.ok
-    && JSON.stringify(ok.data.removed) === JSON.stringify({ selections: 1, sessions: 1, profiles: 1, cards: 1, cardRequests: 1, linkSessions: 1 }),
+    && JSON.stringify(ok.data.removed) === JSON.stringify({ selections: 1, sessions: 1, profiles: 1, cards: 1, duels: 2, cardRequests: 1, linkSessions: 1 }),
   JSON.stringify(ok));
   const tables = ['skin_selections', 'skin_sessions', 'arena_profiles', 'card_requests', 'steam_link_sessions'];
-  check('E5 a törölt játékosnak sehol nincs sora (kép sem)', tables.every((table) => count(table, ERASED) === 0) && cardCount(SLUG_E) === 0,
+  check('E5 a törölt játékosnak sehol nincs sora (kép sem)', tables.every((table) => count(table, ERASED) === 0) && cardCount(SLUG_E) === 0 && duelCount(SLUG_E) === 0,
     tables.map((table) => `${table}=${count(table, ERASED)}`).join(', '));
-  check('E6 a másik játékos minden sora megvan', tables.every((table) => count(table, KEPT) === 1) && cardCount(SLUG_K) === 1,
+  check('E6 a másik játékos minden sora megvan', tables.every((table) => count(table, KEPT) === 1) && cardCount(SLUG_K) === 1 && duelCount(SLUG_K) === 2,
     tables.map((table) => `${table}=${count(table, KEPT)}`).join(', '));
   const again = await jsonOf(await send({ v: 1, steamid: ERASED }));
   check('E7 másodszor: rendben, nincs mit törölni', again.status === 200 && Object.values(again.data.removed).every((n) => n === 0), JSON.stringify(again));
