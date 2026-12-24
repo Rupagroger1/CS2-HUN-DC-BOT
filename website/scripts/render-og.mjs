@@ -22,29 +22,39 @@ import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const publicDir = path.resolve(here, '..', 'public');
 const splitFile = path.join(here, 'og-split.html');
+const logo1v1 = path.resolve(here, '..', '..', 'assets', 'branding', '1v1', '1v1-logo-szeles.png');
 // Oldal → kép fájlneve (public/img). A kulcsok az og-split.html PAGES táblázatának kulcsai. Új kinézetnél a számot növeld, és
 // írd át az oldal og:image címkéit is.
 const PAGES = {
-  home: 'og-13.jpg',
-  kozosseg: 'og-kozosseg-5.jpg',
-  '1v1': 'og-1v1-8.jpg',
-  biztonsag: 'og-biztonsag-7.jpg',
-  parancsok: 'og-parancsok-9.jpg',
-  csapattars: 'og-csapattars-7.jpg',
-  toplista: 'og-toplista-7.jpg',
-  tamogatas: 'og-tamogatas-5.jpg',
-  skins: 'og-skins-8.jpg',
-  elo: 'og-elo-8.jpg',
+  home: 'og-14.jpg',
+  kozosseg: 'og-kozosseg-6.jpg',
+  '1v1': 'og-1v1-9.jpg',
+  biztonsag: 'og-biztonsag-8.jpg',
+  parancsok: 'og-parancsok-10.jpg',
+  csapattars: 'og-csapattars-8.jpg',
+  toplista: 'og-toplista-8.jpg',
+  tamogatas: 'og-tamogatas-6.jpg',
+  skins: 'og-skins-9.jpg',
+  elo: 'og-elo-9.jpg',
   // A Közösség oldal részeinek rövid linkjei (scripts/build-shortlinks.mjs)
-  rolunk: 'og-rolunk-8.jpg',
-  miert: 'og-miert-7.jpg',
-  modok: 'og-modok-7.jpg',
-  bot: 'og-bot-9.jpg',
-  'heti-toplista': 'og-heti-toplista-7.jpg',
-  szabalyzat: 'og-szabalyzat-7.jpg',
-  gyik: 'og-gyik-7.jpg',
+  rolunk: 'og-rolunk-9.jpg',
+  miert: 'og-miert-8.jpg',
+  modok: 'og-modok-8.jpg',
+  bot: 'og-bot-10.jpg',
+  'heti-toplista': 'og-heti-toplista-8.jpg',
+  szabalyzat: 'og-szabalyzat-8.jpg',
+  gyik: 'og-gyik-8.jpg',
+  // A bot Discordra kitett ELO-magyarázatának fejléce (src/services/arenaEloGuide.js); nem a weboldalra kerül. A bot a kép
+  // ujjlenyomatát nézi, ezért a neve állandó.
+  'elo-kartya': 'elo-guide-banner.jpg',
+  // A Discord-meghívó háttere (a tulajdonos tölti fel); ez sem a weboldalra kerül.
+  meghivo: 'meghivo-hatter.jpg',
 };
 const outDir = process.env.OG_OUT ? path.resolve(process.env.OG_OUT) : path.join(publicDir, 'img');
+const repo = (...parts) => path.resolve(here, '..', '..', ...parts);
+// A nem a weboldalra szánt képek mappája és mérete.
+const OTHER_DIRS = { 'elo-kartya': repo('src', 'assets', 'arena'), meghivo: repo('assets', 'branding', 'pajzs') };
+const SIZES = { meghivo: [1920, 1080] };
 fs.mkdirSync(outDir, { recursive: true });
 const only = process.argv.slice(2);
 const unknown = only.filter((id) => !PAGES[id]);
@@ -75,7 +85,7 @@ const types = {
 // Minimális statikus szerver: a sablon a /og-split.html címen, a betűk és a képek a public mappából.
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
-  const special = { '/og-split.html': splitFile };
+  const special = { '/og-split.html': splitFile, '/1v1-logo.png': logo1v1 };
   const file = special[url.pathname] ?? path.join(publicDir, decodeURIComponent(url.pathname));
   if ((!Object.values(special).includes(file) && !file.startsWith(publicDir + path.sep)) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
     res.writeHead(404);
@@ -94,17 +104,18 @@ try {
   for (const [id, entry] of Object.entries(PAGES)) {
     if (only.length && !only.includes(id)) continue;
     const file = entry;
-    const output = path.join(outDir, file);
-    const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: SCALE });
+    const [width, height] = SIZES[id] ?? [WIDTH, HEIGHT];
+    const output = path.join((!process.env.OG_OUT && OTHER_DIRS[id]) || outDir, file);
+    const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: SCALE });
     await page.goto(`http://127.0.0.1:${port}/og-split.html?page=${encodeURIComponent(id)}`, { waitUntil: 'load' });
     await page.waitForFunction(() => window.__ready || window.__error, null, { timeout: 60_000 });
     const error = await page.evaluate(() => window.__error);
     if (error) throw new Error(`${id}: ${error}`);
     const broken = await page.evaluate(() => [...document.images].filter((img) => !img.naturalWidth).map((img) => img.src));
     if (broken.length) throw new Error(`Nem töltődött be: ${broken.join(', ')}`);
-    const shot = await page.screenshot({ type: 'png', clip: { x: 0, y: 0, width: WIDTH, height: HEIGHT } });
+    const shot = await page.screenshot({ type: 'png', clip: { x: 0, y: 0, width, height } });
     await sharp(shot)
-      .resize(WIDTH * SCALE, HEIGHT * SCALE, { kernel: 'lanczos3' })
+      .resize(width * SCALE, height * SCALE, { kernel: 'lanczos3' })
       .jpeg({ quality: 92, chromaSubsampling: '4:4:4', mozjpeg: true })
       .toFile(output);
     console.log('Kész:', output, `(${Math.round(fs.statSync(output).size / 1024)} KB)`);

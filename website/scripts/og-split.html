@@ -28,22 +28,16 @@
     .og__bar {
       display: flex;
       align-items: center;
-      gap: 18px;
       padding: 0 60px;
-      font: 800 32px/1 var(--display);
-      letter-spacing: -0.01em;
-      color: var(--text);
     }
 
     .og__bar img {
-      width: 48px;
-      height: 48px;
+      height: 66px;
     }
 
     .og__bar span {
       margin-left: auto;
       font: 500 25px/1 var(--body);
-      letter-spacing: 0;
       color: var(--mute);
     }
 
@@ -87,6 +81,13 @@
       letter-spacing: -0.02em;
     }
 
+    .og__logo {
+      position: absolute;
+      left: -4px;
+      top: 0;
+      height: 100px;
+    }
+
     /* Csak a bot robotja, pontok nélkül (mint a /parancsok fejlécében). */
     .og__robot {
       position: absolute;
@@ -117,6 +118,26 @@
       text-shadow: 0 0 10px var(--bg), 0 0 10px var(--bg), 0 0 18px var(--bg);
     }
 
+    .og[data-page="meghivo"] {
+      width: 1920px;
+      height: 1080px;
+      grid-template-rows: 1fr;
+    }
+
+    .og[data-page="meghivo"] :is(.og__bar, .og__copy) {
+      display: none;
+    }
+
+    .og[data-page="meghivo"] .og__band {
+      display: block;
+      padding: 0;
+    }
+
+    .og[data-page="meghivo"] .slot {
+      position: absolute;
+      inset: 40px 80px;
+    }
+
     .og[data-page="home"] p {
       margin: auto 0 0;
       max-width: 330px;
@@ -126,7 +147,7 @@
 </head>
 <body>
   <div class="og" id="og">
-    <div class="og__bar"><img src="/img/logo-96.png" alt="">CS2 HUN<span>cs2hun.hu</span></div>
+    <div class="og__bar"><img src="/img/logo.svg" alt=""><span>cs2hun.hu</span></div>
     <div class="og__band" id="band">
       <div class="og__copy"><h1 id="title"></h1><p id="sub"></p></div>
       <div class="slot" id="slot"></div>
@@ -146,12 +167,16 @@
       tamogatas: { band: 'red', title: 'Támogatás', sub: 'Patreon, egyszeri összeg vagy skin', dots: 'heart' },
       skins: { band: 'green', title: 'Skinválasztó', sub: 'Kés, kesztyű és fegyverskinek az 1v1 Arénában', dots: 'knife', count: 2600, mark: true },
       elo: { band: 'green', title: 'Az ELO-\nrendszer', sub: 'Esély, pontok, bónuszok és rangok', dots: 'curve', mark: true },
+      // A bot Discordra kitett ELO-magyarázatának fejléce: ugyanez, a szerver 3D-s logójával (a weboldalon nincs).
+      'elo-kartya': { band: 'green', title: 'Az ELO-\nrendszer', sub: 'Esély, pontok, bónuszok és rangok', dots: 'curve', logo: '/1v1-logo.png' },
       rolunk: { band: 'dark', title: 'Rólunk', sub: 'Magyar CS2-közösség 2023 óta', dots: 'logo' },
       miert: { band: 'red', title: 'Miért itt?', sub: 'Csapattársak, hírek, rangok, saját hangszobák', dots: 'chat' },
       modok: { band: 'red', title: 'Játékmódok', sub: 'Premier, Versengő, Szárnysegéd, Roham, Faceit', dots: 'text', text: '5v5' },
       bot: { band: 'paper', title: 'CS2 HUN bot', sub: 'Csapatkeresés, szintek, kredit, CS2-hírek', robot: true },
       'heti-toplista': { band: 'red', title: 'Heti toplista', sub: 'A hét legaktívabb tagjai. Hétfőnként újraindul.', dots: 'podium' },
       szabalyzat: { band: 'paper', title: 'Szabályzat', sub: 'A Discord-szerver szabályai', dots: 'text', text: '§' },
+      // A Discord-meghívó háttere (1920×1080): csak a pontokból álló térkép, mert középen a meghívókártya van.
+      meghivo: { band: 'dark', title: '', sub: '', dots: 'hungary' },
       gyik: { band: 'red', title: 'Gyakori\nkérdések', sub: 'A közösségről, a botról és az 1v1 Arénáról', dots: 'text', text: '?' },
     };
     const id = new URLSearchParams(location.search).get('page') || 'home';
@@ -159,7 +184,7 @@
     if (!page) throw new Error('Ismeretlen oldal: ' + id);
     const at = (name) => document.getElementById(name);
     at('og').dataset.page = id;
-    Object.assign(at('band').dataset, { band: page.band, field: id === 'home' ? 'members' : '', count: String(page.count ?? 1300) });
+    Object.assign(at('band').dataset, { band: page.band, field: page.dots === 'hungary' ? 'members' : '', count: String(page.count ?? 1300) });
     at('title').style.whiteSpace = 'pre';
     at('title').textContent = page.title;
     at('sub').textContent = page.sub;
@@ -167,9 +192,10 @@
     else at('band').removeAttribute('data-field');
     if (page.robot) at('slot').innerHTML = '<img class="og__robot" src="/img/bot/robot.webp" alt="">';
     if (page.mark) at('title').insertAdjacentHTML('beforebegin', '<span class="og__mark">1v1 Aréna</span>');
+    if (page.logo) at('title').insertAdjacentHTML('beforebegin', `<img class="og__logo" src="${page.logo}" alt="">`);
     if (page.text) at('slot').dataset.text = page.text;
     // A főoldal térképén kb. annyi pont van, ahány tag; a képen szám nem szerepel, ezért a napi eltérés nem számít.
-    if (id === 'home') {
+    if (page.dots === 'hungary') {
       const crowd = { stale: false, data: { stats: { members: 6400, online: 2300, voiceNow: 28 } } };
       window.cs2hun = { stats: crowd };
     }

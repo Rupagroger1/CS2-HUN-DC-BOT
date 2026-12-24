@@ -178,7 +178,7 @@ export function renderProfilePage(template, { slug, profile, rank = null, total 
   const title = `${name} – ${formatThousands(elo)} ELO · CS2 HUN | 1v1 Aréna`;
   const description = `${name} a CS2 HUN | 1v1 Aréna szerveren: ${formatThousands(elo)} ELO, ${place}. ELO-görbe és a legutóbbi párbajok.`;
   const url = `${ORIGIN}/jatekos/${slug}`;
-  const image = cardVersion ? `${ORIGIN}/og/jatekos/${slug}.jpg?v=${encodeURIComponent(cardVersion)}` : `${ORIGIN}/img/og-1v1-8.jpg`;
+  const image = cardVersion ? `${ORIGIN}/og/jatekos/${slug}.jpg?v=${encodeURIComponent(cardVersion)}` : `${ORIGIN}/img/og-1v1-9.jpg`;
   const alt = `${name} profilkártyája – CS2 HUN | 1v1 Aréna`;
   const data = { ...profile, slug, rank, total, card: cardVersion };
   // A csere mindenhol függvény: szövegként a névben álló „$&”, „$'” vagy „$$” különleges jel lenne, és elrontaná a lapot.

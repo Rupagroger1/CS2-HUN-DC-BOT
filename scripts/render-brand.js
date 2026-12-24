@@ -1,12 +1,14 @@
-// A 2026. decemberi arculat képei egy helyről (a logó: scripts/brand/crosshair.js, a paletta: scripts/brand/brand.js):
+// A 2026. decemberi arculat képei egy helyről (a logó, a pajzs-H: scripts/brand/crest.js, a paletta: scripts/brand/brand.js):
 //   node scripts/render-brand.js [cél …]
 // Cél nélkül mindet elkészíti. A célok:
 //   panels         – a panelek fejlécei (1920×425) a src/assets/panels/ mappába: ticket-banner.png,
 //                    rangvalaszto-banner.png, szabalyzat-banner.png (ezeket küldi a bot a ticket-, a rangválasztó- és
 //                    a szabályzatpanel tetején; a src/ alatt vannak, mert a telepítés csak azt viszi fel)
 //   server-banner  – a Discord-szerver bannere (1920×1080, 16:9): assets/branding/server-banner.png
-//   web            – a weboldal ikonjai: website/public/img/favicon-64.png, logo-96.png és apple-touch-icon.png
-// A szerverikont, a bannereket és a logófájlokat (a célkereszt, 2026-12-21) a scripts/render-crosshair.js rajzolja,
+//   web            – a weboldal logója és ikonjai (website/public/img/): logo.svg (jel és felirat), logo-jel.svg (csak a jel),
+//                    favicon-64.png és apple-touch-icon.png
+//   logo           – ugyanez a logó letölthető, nagy fájlokban: assets/branding/pajzs/ (SVG és PNG)
+// A szerverikon, a bannerek és a korábbi logó (célkereszt) rajzolója a scripts/render-crosshair.js,
 // a bot profilképét (robotfej, 2026-12-22) a scripts/render-bot-robot.py.
 //
 // Fejlesztői gépen futtatandó, nem a szerveren. A kimenet determinisztikus.
@@ -17,11 +19,12 @@
 // (ügynök, logó) nincs rajta.
 const path = require('node:path');
 const fs = require('node:fs');
-const { createCanvas, Path2D } = require('@napi-rs/canvas');
+const { createCanvas, loadImage, Path2D } = require('@napi-rs/canvas');
 const { ASSET_DIR, COLORS, SLANT, roundRect, registerFonts } = require('./brand/brand');
-const { drawCrosshair, CROSS_REACH } = require('./brand/crosshair');
+const { drawCrest, logoSvg, markSvg, LOGO_BOX, MARK_BOX } = require('./brand/crest');
 
 const WEB_IMG = path.join(__dirname, '..', 'website', 'public', 'img');
+const WEB_BG = '#0b110e'; // a weboldal háttere (styles.css: --bg)
 // A bot által küldött képek a src/ alá kerülnek: a telepítés csak a src/ mappát viszi fel a szerverre.
 const PANEL_DIR = path.join(__dirname, '..', 'src', 'assets', 'panels');
 
@@ -32,7 +35,7 @@ const PANELS = {
 };
 
 // A panelek jobb oldalán a tulajdonos kérésére (2026-12-21) nem a logó, hanem a panel témájának ikonja áll, a logó
-// stílusában: tömör, egyszerű formák a zászló színeiben, vékony fekete körvonallal (mint a célkereszt). Mindegyik a
+// stílusában: tömör, egyszerű formák a zászló színeiben, vékony fekete körvonallal (mint a korábbi célkereszt). Mindegyik a
 // (cx, cy) középpel, kb. 300×300-as helyen.
 const INK = '#0b0b0e';
 const LINE = '#aab2c0';
@@ -146,12 +149,6 @@ function drawRank(ctx, cx, cy) {
 }
 
 const PANEL_ICONS = { book: drawBook, ticket: drawTicket, rank: drawRank };
-
-// A logó (a trikolór célkereszt, 2026-12-21 óta; addig a térdelő lövész volt) a (cx, cy) középpel, a szárak vége a
-// középtől reach pixelre. opts: a drawCrosshair beállításai (colors, outline).
-function markAt(ctx, cx, cy, reach, opts = {}) {
-  drawCrosshair(ctx, cx, cy, (512 * reach) / CROSS_REACH, opts);
-}
 
 const saira = (size) => `900 ${size}px "Saira Condensed"`;
 const inter = (weight, size) => `${weight} ${size}px "Inter"`;
@@ -392,19 +389,34 @@ function renderServerBanner() {
   return canvas;
 }
 
-// Kis ikon a weboldalnak: lekerekített sötét négyzet, benne a célkereszt (szinte kitölti, hogy kicsiben is olvasható legyen).
-function renderWebIcon(size, { rounded = true } = {}) {
+// Kis ikon a weboldalnak: az oldal hátterének színében (lekerekített) négyzet, benne a jel. A böngészőfülnek azért kell a
+// sötét alap, mert világos fülön a pajzs fehér sávja eltűnne.
+function renderWebIcon(size, { rounded = true, fill = 0.8 } = {}) {
   const canvas = createCanvas(size, size);
   const ctx = canvas.getContext('2d');
+  ctx.fillStyle = WEB_BG;
   if (rounded) {
-    roundRect(ctx, 0, 0, size, size, size * 0.22);
-    ctx.fillStyle = COLORS.panel;
+    roundRect(ctx, 0, 0, size, size, size * 0.2);
     ctx.fill();
   } else {
-    ctx.fillStyle = COLORS.panel;
     ctx.fillRect(0, 0, size, size);
   }
-  markAt(ctx, size / 2, size / 2, size * 0.42, { outline: null });
+  drawCrest(ctx, Path2D, size / 2, size / 2, size * fill);
+  return canvas;
+}
+
+function writeText(file, content) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, content);
+  console.log(`Kész: ${path.relative(process.cwd(), file)} (${content.length} bájt)`);
+}
+
+// SVG → átlátszó hátterű PNG a megadott magassággal.
+async function rasterize(svg, box, height) {
+  const width = Math.round((height * box.width) / box.height);
+  const image = await loadImage(Buffer.from(svg.replace('<svg ', `<svg width="${width}" height="${height}" `)));
+  const canvas = createCanvas(width, height);
+  canvas.getContext('2d').drawImage(image, 0, 0, width, height);
   return canvas;
 }
 
@@ -421,14 +433,30 @@ const TARGETS = {
   },
   'server-banner': () => write(path.join(ASSET_DIR, 'branding', 'server-banner.png'), renderServerBanner()),
   web: () => {
-    write(path.join(WEB_IMG, 'favicon-64.png'), renderWebIcon(64));
-    write(path.join(WEB_IMG, 'logo-96.png'), renderWebIcon(96));
+    writeText(path.join(WEB_IMG, 'logo.svg'), logoSvg());
+    writeText(path.join(WEB_IMG, 'logo-jel.svg'), markSvg());
+    write(path.join(WEB_IMG, 'favicon-64.png'), renderWebIcon(64, { fill: 0.84 }));
     // Az Apple-ikonnál a lekerekítést a rendszer adja, ezért teli négyzet.
-    write(path.join(WEB_IMG, 'apple-touch-icon.png'), renderWebIcon(180, { rounded: false }));
+    write(path.join(WEB_IMG, 'apple-touch-icon.png'), renderWebIcon(180, { rounded: false, fill: 0.7 }));
+  },
+  logo: async () => {
+    const dir = path.join(ASSET_DIR, 'branding', 'pajzs');
+    const files = {
+      logo: [logoSvg(), LOGO_BOX],
+      'logo-vilagos-hatterre': [logoSvg({ word: WEB_BG }), LOGO_BOX],
+      'logo-feher': [logoSvg({ mono: '#ffffff' }), LOGO_BOX],
+      jel: [markSvg(), MARK_BOX],
+      'jel-feher': [markSvg({ mono: '#ffffff' }), MARK_BOX],
+    };
+    for (const [name, [svg, box]] of Object.entries(files)) {
+      writeText(path.join(dir, `${name}.svg`), svg);
+      write(path.join(dir, `${name}.png`), await rasterize(svg, box, 800));
+    }
+    write(path.join(dir, 'ikon.png'), renderWebIcon(1024, { rounded: false, fill: 0.7 }));
   },
 };
 
-(function main() {
+(async function main() {
   registerFonts();
   const wanted = process.argv.slice(2);
   const unknown = wanted.filter((name) => !TARGETS[name]);
@@ -436,5 +464,5 @@ const TARGETS = {
     console.error(`Ismeretlen cél: ${unknown.join(', ')}. Lehetséges: ${Object.keys(TARGETS).join(', ')}`);
     process.exit(1);
   }
-  for (const name of wanted.length ? wanted : Object.keys(TARGETS)) TARGETS[name]();
+  for (const name of wanted.length ? wanted : Object.keys(TARGETS)) await TARGETS[name]();
 })();

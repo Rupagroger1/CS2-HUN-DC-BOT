@@ -1,6 +1,6 @@
 /* CS2 HUN – a weboldal közös stílusa (2026-12-21, teljes megújítás).
 
-   Az arculat a logóból jön: a célkereszt három színe a három projekt. Piros a Közösség, fehér a bot, zöld az 1v1 Aréna.
+   Az arculat a logóból jön: a pajzs három színe a három projekt. Piros a Közösség, fehér a bot, zöld az 1v1 Aréna.
    Minden oldal fejléce a projektje színét viseli (data-band), így a színről látszik, hol jár a látogató. A főoldal a
    hármat egymás alá teszi: görgetve a magyar zászló.
 
@@ -317,23 +317,13 @@ strong {
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
-  gap: 11px;
 }
 
+/* A logó (jel és felirat egy SVG-ben): scripts/brand/crest.js, elkészítés: node scripts/render-brand.js web */
 .brand__logo {
-  width: 32px;
-  height: 32px;
-  border-radius: 6px;
-}
-
-.brand__name {
-  font: 800 17px/1 var(--display);
-  letter-spacing: -0.01em;
-  white-space: nowrap;
-}
-
-.brand__name b {
-  font-weight: inherit;
+  display: block;
+  width: auto;
+  height: 40px;
 }
 
 .nav {
@@ -662,12 +652,8 @@ strong {
     gap: 6px;
   }
 
-  .brand {
-    gap: 8px;
-  }
-
-  .brand__name {
-    font-size: 15px;
+  .brand__logo {
+    height: 36px;
   }
 
   .topbar__cta {
@@ -676,10 +662,6 @@ strong {
 }
 
 @media (max-width: 380px) {
-  .brand__name {
-    font-size: 14px;
-  }
-
   .topbar__cta {
     gap: 7px;
     padding-inline: 9px;
@@ -687,8 +669,11 @@ strong {
 }
 
 @media (max-width: 359px) {
-  .brand__name {
-    display: none;
+  /* Csak a jel fér ki: a kép jobb oldala (a felirat) levágva. */
+  .brand__logo {
+    width: 34px;
+    object-fit: cover;
+    object-position: 0 50%;
   }
 
   .band .band__title {
