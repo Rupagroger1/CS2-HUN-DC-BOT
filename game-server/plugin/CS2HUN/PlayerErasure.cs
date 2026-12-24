@@ -119,7 +119,6 @@ public sealed partial class CS2HUNPlugin
         {
             parts.Add("!guns-beállítás nem volt");
         }
-        _tabStock.Remove(request.SteamId);
         if (RemoveFromOldTabPrefs(request.SteamId)) parts.Add("régi !tab-beállítás törölve");
         if (_skinApplied.TryRemove(request.SteamId, out _))
         {

@@ -2141,7 +2141,7 @@ console_report() {
 # hibalista ezeket nem mutatja, mert nem hibák. IP-cím és a bot végpontjának kulcsa nélkül. A próba sorai külön: show_probe_lines.
 show_cs2hun_lines() {
   local lines
-  lines="$(grep -F 'CS2HUN:' <<<"$1" | grep -vE 'CS2HUN: (próba|árnyék|új középső panelek|játékoslista|új felület|belépés):' | tail -n 15 || true)"
+  lines="$(grep -F 'CS2HUN:' <<<"$1" | grep -vE 'CS2HUN: (próba|árnyék|új középső panelek|új felület|belépés):' | tail -n 15 || true)"
   echo "--- A CS2HUN plugin legutóbbi sorai"
   if [[ -z "$lines" ]]; then
     echo "  (nincs CS2HUN-sor a mai naplóban)"
@@ -2197,12 +2197,12 @@ show_probe_lines() {
   grep -vF 'próba: állás:' <<<"$lines" | tail -n 400 | mask_secrets | cut -c1-1400 | sed 's/^/  | /'
 }
 
-# A saját felület (középső panelek, TAB) a mai naplóból (2026-12-24, a tulajdonos: „egyetlen játékos sem látja az új
-# tartalmakat”): pályánként elindult-e a kör, létrejött-e a két felület, és hány játékos kapja (Hud/HudPanels.cs, MatchStart.cs).
+# A saját felület (középső panelek) a mai naplóból (2026-12-24, a tulajdonos: „egyetlen játékos sem látja az új
+# tartalmakat”): pályánként elindult-e a kör, létrejött-e a felület, és hány játékos kapja (Hud/HudPanels.cs, MatchStart.cs).
 show_hud_lines() {
   local lines
-  lines="$(grep -E 'CS2HUN: (új középső panelek|játékoslista|új felület|a pálya első köre)' <<<"$1" | tail -n 60 || true)"
-  echo "--- Új felület: panelek és TAB (a mai napló)"
+  lines="$(grep -E 'CS2HUN: (új középső panelek|új felület|a pálya első köre)' <<<"$1" | tail -n 60 || true)"
+  echo "--- Új felület: panelek (a mai napló)"
   if [[ -z "$lines" ]]; then
     echo "  (nincs ilyen sor a mai naplóban)"
     return 0

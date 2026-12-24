@@ -1,5 +1,5 @@
 // A játékbeli felületek közös rajzai a rangjelvényeken kívül (build-ranks.js): a ferde végű lapok, a párbaj állapotjelei, a
-// menü ikonjai, a státuszok és érmek jele. A képeket a build-images.js írja ki; a színek és a jelek a draw.js-ből jönnek.
+// menü ikonjai. A képeket a build-images.js írja ki; a színek és a jelek a draw.js-ből jönnek.
 //
 //   lapok (plate_, slab_…)   a két vége ferde vagy egyenes; a vágásnál világosabb, és ott fut a lap színes éle
 //   jelek (sign_…)           hatszögben: győzelem = ép kard, vereség = a vágásnál kettétört kard, döntetlen = két ellentétes kard,
@@ -248,68 +248,10 @@ FILES.icon_prev = icon([[30, 5], [38, 5], [20, 24], [38, 43], [30, 43], [12, 24]
 FILES.icon_next = icon([[18, 5], [10, 5], [28, 24], [10, 43], [18, 43], [36, 24]]);
 FILES.icon_check = icon([[5, 26], [11, 20], [20, 29], [38, 9], [44, 15], [20, 41]]);
 
-// --- Státuszok és érmek (a nevek mellett) -----------------------------------------------------------------------------
-const gem = (color) => {
-	const [t, m, b] = [32, 42, 70];
-	return fill([[CX - 14, t - 4], [CX + 14, t - 4], [CX + 29, m], [CX, b + 5], [CX - 29, m]], INK)
-		+ fill([[CX - 12, t], [CX - 24, m], [CX - 9, m]], light(color, 0.35)) + fill([[CX - 12, t], [CX - 9, m], [CX, t]], light(color, 0.75))
-		+ fill([[CX, t], [CX - 9, m], [CX + 9, m]], light(color, 0.5)) + fill([[CX, t], [CX + 9, m], [CX + 12, t]], light(color, 0.2))
-		+ fill([[CX + 12, t], [CX + 9, m], [CX + 24, m]], dark(color, 0.1)) + fill([[CX - 24, m], [CX - 9, m], [CX, b]], light(color, 0.1))
-		+ fill([[CX - 9, m], [CX + 9, m], [CX, b]], light(color, 0.32)) + fill([[CX + 9, m], [CX + 24, m], [CX, b]], dark(color, 0.32));
-};
-const flame = [
-	fill('M60 14C64 28 82 34 82 56C82 72 72 82 60 82C48 82 38 72 38 57C38 46 45 41 47 30C52 33 54 38 55 43C59 36 61 26 60 14Z', INK),
-	fill('M61 21C64 32 78 38 78 56C78 70 70 78 60 78C50 78 42 70 42 58C42 48 48 44 50 36C53 40 54.5 45 55 51C60 43 62 32 61 21Z', '#ff7a2e'),
-	fill('M61 21C64 32 78 38 78 56C78 70 70 78 60 78C68 68 68 52 60 42C62 34 62 28 61 21Z', '#e4531c'),
-	fill('M60 48C62 55 69 58 69 67C69 74 65 77 60 77C55 77 51 73 51 67C51 60 58 57 60 48Z', LEMON),
-].join('');
-const signal = [[40, 62, 10], [55, 52, 20], [70, 38, 34]].map(([x, y, h], k) => fill([[x - 2, y - 2], [x + 12, y - 2], [x + 12, y + h + 2], [x - 2, y + h + 2]], INK)
-	+ fill([[x, y], [x + 10, y], [x + 10, y + h], [x, y + h]], k === 0 ? '#ff6473' : '#74505a')).join('');
-FILES.mark_owner = mark(crown(52, 30, LEMON, CRIMSON, { h: 30 }), 0.72);
-FILES.mark_admin = mark(shield(48, 24, 28, '#ff6473') + star(CX, 46, 15, '#ffe3e6', { outline: false }), 0.78);
-FILES.mark_vip = mark(gem('#4bb3f5'), 0.8);
-FILES.mark_streak = mark(flame, 0.68);
-FILES.mark_ping = mark(signal, 0.95);
-// Érem a ranglista első három helyezettjének (a szám felirat, rajta).
-[GOLD, '#c9d5dc', '#c07a45'].forEach((color, k) => { FILES[`medal_${k + 1}`] = mark(fill(hex(24), INK) + rim(21.5, 16.5, metal(color)) + fill(hex(16.5), dark(color, 0.62)), 0.95); });
+// --- Logó és hatszög ---------------------------------------------------------------------------------------------------
 // A szerver logója: a 3D-s 1V1, lapokból rajzolva.
 FILES.brand = require('./logo-1v1.js').brand;
-// Szám mögé: az aréna száma a listán (a saját arénádé világos), a hátralévő idő a szavazáson.
+// Szám mögé: a hátralévő idő a szavazáson.
 FILES.hex_plain = mark(rim(44, 40.5, metal('#5b6761')) + fill(cut(hex(40.5), false), '#1f2a24') + fill(cut(hex(40.5), true), '#151d19'), 0.53);
-FILES.hex_mine = mark(fill(hex(44), '#eff4f0'), 0.53);
-
-// --- A játékoslista lapjai --------------------------------------------------------------------------------------------
-// Egy játékos sora: a belső vége ferde (a két fél között fut a vágás). A képet a stílus nyújtja a sorra.
-const ROW = [560, 72];
-const listed = { stretch: true, facet: true };
-for (const side of ['l', 'r']) {
-	const ends = side === 'l' ? { l: 'flat', r: 'cut' } : { l: 'cut', r: 'flat' };
-	const outer = side === 'l' ? 'l' : 'r';
-	const row = (tones, options = {}) => {
-		// A státusz színe a jelvénynél (a külső szélen) a legerősebb, és a vágás felé halványul.
-		const w = ROW[0];
-		const h = ROW[1];
-		const [x1, x2] = side === 'l' ? [0, w] : [w, 0];
-		const body = [fill(slab(...ROW, ends.l, ends.r), 'url(#a)'),
-			fill(strip(...ROW, ends.l, ends.r, side === 'l' ? 'r' : 'l', 0, 74, 0), WHITE, 0.022), fill(strip(...ROW, ends.l, ends.r, side === 'l' ? 'r' : 'l', 0, 30, 0), WHITE, 0.03)];
-		if (options.texture) body.push(comb(w, h, ends.l, ends.r, side === 'l' ? 'r' : 'l', options.texture, 250));
-		if (options.frame) {
-			const [o, i] = [slab(...ROW, ends.l, ends.r), slab(...ROW, ends.l, ends.r, 1.4)];
-			body.push(o.map((_, k) => fill([o[k], o[(k + 1) % 4], i[(k + 1) % 4], i[k]], options.frame)).join(''));
-		}
-		if (options.edge) body.push(fill(strip(...ROW, ends.l, ends.r, outer, 0, 5, 0), options.edge));
-		if (options.cutEdge) body.push(fill(strip(...ROW, ends.l, ends.r, side === 'l' ? 'r' : 'l', 0, options.cutWidth ?? 3, 0), options.cutEdge));
-		return svg(w, h, body.join(''), fade(x1, x2, tones), ' preserveAspectRatio="none"');
-	};
-	FILES[`plate_plain_${side}`] = row([[0, '#24302a'], [0.55, '#1a231e'], [1, '#18211c']], { cutEdge: '#33423a', cutWidth: 2 });
-	FILES[`plate_owner_${side}`] = row([[0, '#7a5a16'], [0.45, '#3d2f10'], [1, '#231d0f']], { texture: LEMON, frame: '#8a6a22', edge: '#f0c75e', cutEdge: '#f0c75e' });
-	FILES[`plate_admin_${side}`] = row([[0, '#74202e'], [0.45, '#3a161d'], [1, '#221215']], { texture: '#ff8d99', frame: '#7a2632', edge: '#ff6473', cutEdge: '#ff6473' });
-	FILES[`plate_vip_${side}`] = row([[0, '#1b5478'], [0.45, '#14303f'], [1, '#111d22']], { texture: '#9fd8ff', frame: '#27597a', edge: '#6cc3ff', cutEdge: '#6cc3ff' });
-	FILES[`plate_empty_${side}`] = outline(...ROW, '#26302b', { ...ends, stretch: true });
-	FILES[`plate_me_${side}`] = outline(...ROW, '#eff4f0', { ...ends, width: 3, body: ['#eff4f0', 0.07], stretch: true });
-	FILES[`plate_won_${side}`] = row([[0, '#1a231e'], [0.4, '#1b3a2a'], [1, '#1f8a50']], { cutEdge: '#7df0b3' });
-}
-FILES.mark_watch = svg(48, 48, eye('#bcc8c1'));
-FILES.mark_pause = svg(48, 48, fill(slantBar(13, 8), '#bcc8c1') + fill(slantBar(27, 8), '#bcc8c1'));
 
 module.exports = { FILES };

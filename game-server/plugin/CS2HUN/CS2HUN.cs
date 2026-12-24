@@ -251,7 +251,6 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
         LoadInstantArena();
         // Az új középső panelek (Hud/HudPanels.cs).
         LoadHud(hotReload);
-        LoadTab(hotReload);
         LoadBotTakeoverGuard();
         LoadChallengeSync();
         LoadRoleTags();
@@ -272,7 +271,6 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
         // A WeaponPaints születéskori kezelőjét visszaadja (SpawnLook.cs), hogy a CS2HUN nélkül is a régi módon működjön.
         GiveBackSpawnLook();
         UnloadHud();
-        UnloadTab();
     }
 
     private bool HasApi => Config.ApiBase.Length > 0;
@@ -789,6 +787,5 @@ public sealed partial class CS2HUNPlugin : BasePlugin, IPluginConfig<CS2HUNConfi
         caller.PrintToChat(Msg("cs2hun.help_title"));
         foreach (var key in ArenaOn ? InstantCommandHelpKeys : CommandHelpKeys) caller.PrintToChat(Line(key));
         if (ArenaOn && ShadowsForAll) caller.PrintToChat(Line("cs2hun.help.shadow"));
-        if (TabAvailable(caller)) caller.PrintToChat(Line("cs2hun.help.tab"));
     }
 }

@@ -239,6 +239,13 @@ public sealed partial class CS2HUNPlugin
         }
     }
 
+    // Kilépett, vagy a weboldalon választott mást: onnantól megint az számít, amit a WeaponPaints betöltött.
+    private void ForgetMenuLooks(ulong id)
+    {
+        foreach (var key in _hudSkins.Keys.Where(k => k.Player == id).ToList()) _hudSkins.Remove(key);
+        foreach (var key in _hudLooks.Keys.Where(k => k.Player == id).ToList()) _hudLooks.Remove(key);
+    }
+
     // A menüben most választott, különben ami a WeaponPaints szerint rajta van; null: a gyári.
     private string? LookOf(CCSPlayerController player, string what, Func<string?> worn) =>
         _hudLooks.TryGetValue((ArenaId(player), what), out var chosen) ? (chosen.Length > 0 ? chosen : null) : worn();

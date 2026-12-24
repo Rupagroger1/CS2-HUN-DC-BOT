@@ -3,7 +3,6 @@
 // utána scripts/hud/preview.js --panel cs2hun_vote.
 using System.Text.Json;
 using CS2HUN.Hud;
-using CS2HUN.Tab;
 
 internal static class VotePanelScenarios
 {
@@ -49,7 +48,7 @@ internal static class VotePanelScenarios
         var scenes = Shots().Select(shot => new
         {
             name = shot.Name,
-            ops = Rtv(shot).Concat(shot.Ours ? new TabState().Update(HudVote.Compose(text, shot.Scene)) : new List<HudOp>())
+            ops = Rtv(shot).Concat(shot.Ours ? new HudShared().Update(HudVote.Compose(text, shot.Scene)) : new List<HudOp>())
                 .Select(o => new { panel = o.Panel, cls = o.Class, on = o.On, text = o.Text }),
         });
         File.WriteAllText(file, JsonSerializer.Serialize(scenes));
@@ -75,7 +74,7 @@ internal static class VotePanelScenarios
         check("szavazópanel: 7 sorig a rendes, afölött az alacsonyabb sorok", !On(part, HudVote.Dialog, "many")
             && On(HudVote.Compose(text, new VoteScene(Ten, new int[10], 9, 30, 30, false)), HudVote.Dialog, "many"), "");
 
-        var state = new TabState();
+        var state = new HudShared();
         state.Update(part);
         var next = state.Update(HudVote.Compose(text, new VoteScene(Six, new[] { 3, 1, 0, 4, 0, 0 }, 14, 15, 30, false)));
         check("szavazópanel: egy új szavazatnál csak a változás megy ki", next.Count is > 0 and <= 5 && next.All(o => o.Panel is "vote_sub" or "rtv_vote_1" or "vote_share_4"), Show(next));

@@ -4,8 +4,8 @@
 #   1. megkeresi a CS2 telepítését (Steam-könyvtárak), vagy a -Cs2Path paraméterből veszi;
 #   2. a menü forrását (panorama\...) bemásolja ide: <CS2>\content\csgo_addons\cs2hun_vote\panorama\...;
 #   3. a Valve saját fordítójával (game\bin\win64\resourcecompiler.exe) lefordítja:
-#      <CS2>\game\csgo_addons\cs2hun_vote\panorama\layout\custom_game\cs2hun_vote, cs2hun_hud, cs2hun_tab (.vxml_c)
-#      <CS2>\game\csgo_addons\cs2hun_vote\panorama\styles\custom_game\cs2hun_vote, cs2hun_hud, cs2hun_tab (.vcss_c)
+#      <CS2>\game\csgo_addons\cs2hun_vote\panorama\layout\custom_game\cs2hun_vote, cs2hun_hud (.vxml_c)
+#      <CS2>\game\csgo_addons\cs2hun_vote\panorama\styles\custom_game\cs2hun_vote, cs2hun_hud (.vcss_c)
 #      <CS2>\game\csgo_addons\cs2hun_vote\panorama\images\tournaments\teams\cs2hun.vsvg_c (a csapatlogó)
 #      <CS2>\game\csgo_addons\cs2hun_vote\panorama\images\custom_game\cs2hun\*.vsvg_c (a rangok jelvényei, a lista lapjai)
 #      <CS2>\game\csgo_addons\cs2hun_vote\materials\cs2hun\neon_sign.vmat_c (+ a képe, .vtex_c) és
@@ -24,8 +24,6 @@ $Sources = @(
     "panorama\styles\custom_game\cs2hun_vote.css",
     "panorama\layout\custom_game\cs2hun_hud.xml",
     "panorama\styles\custom_game\cs2hun_hud.css",
-    "panorama\layout\custom_game\cs2hun_tab.xml",
-    "panorama\styles\custom_game\cs2hun_tab.css",
     "panorama\images\tournaments\teams\cs2hun.svg",
     "materials\cs2hun\neon_sign.vmat",
     "models\cs2hun\neon_sign.vmdl"
@@ -40,13 +38,11 @@ $Outputs = @(
     "panorama\styles\custom_game\cs2hun_vote.vcss_c",
     "panorama\layout\custom_game\cs2hun_hud.vxml_c",
     "panorama\styles\custom_game\cs2hun_hud.vcss_c",
-    "panorama\layout\custom_game\cs2hun_tab.vxml_c",
-    "panorama\styles\custom_game\cs2hun_tab.vcss_c",
     "panorama\images\tournaments\teams\cs2hun.vsvg_c",
     "materials\cs2hun\neon_sign.vmat_c",
     "models\cs2hun\neon_sign.vmdl_c"
 )
-# A felületek rajzai (jelvények, lapok, jelek, ikonok): a mappa minden SVG-je (101 darab, scripts/hud/build-images.js készíti).
+# A felületek rajzai (jelvények, lapok, jelek, ikonok): a mappa minden SVG-je (84 darab, scripts/hud/build-images.js készíti).
 $ImageDir = "panorama\images\custom_game\cs2hun"
 $Images = @(Get-ChildItem -LiteralPath (Join-Path $Here $ImageDir) -File -Filter "*.svg" -ErrorAction SilentlyContinue | Sort-Object Name)
 foreach ($image in $Images) {

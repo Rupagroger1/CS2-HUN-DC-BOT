@@ -121,3 +121,39 @@ internal sealed class HudSlot
         ops.Add(HudOp.ForText(label, text));
     }
 }
+
+// Egy közös (mindenkinek egyszerre kimenő) tábla állapota: mi ment már ki, és ehhez képest mi változott (a pályaszavazás).
+internal sealed class HudShared
+{
+    private readonly Dictionary<string, string> _texts = new();
+    private readonly Dictionary<(string Panel, string Class), bool> _classes = new();
+
+    // Ami az új tartalomban nincs benne, az kikapcsol; előbb a szöveg, utána a kikapcsolás, a végén a bekapcsolás.
+    public List<HudOp> Update(HudPart part)
+    {
+        var ops = new List<HudOp>();
+        foreach (var (label, value) in part.Texts)
+        {
+            if (_texts.TryGetValue(label, out var now) && now == value) continue;
+            _texts[label] = value;
+            ops.Add(HudOp.ForText(label, value));
+        }
+        foreach (var key in _classes.Where(c => c.Value && !part.Classes.Contains(c.Key)).Select(c => c.Key).ToList())
+        {
+            _classes[key] = false;
+            ops.Add(HudOp.ForClass(key.Panel, key.Class, false));
+        }
+        foreach (var key in part.Classes)
+        {
+            if (_classes.TryGetValue(key, out var on) && on) continue;
+            _classes[key] = true;
+            ops.Add(HudOp.ForClass(key.Panel, key.Class, true));
+        }
+        return ops;
+    }
+
+    // Az új entitásnak: minden, ami most érvényes. all: a kikapcsoltak is (a játékos helyén egy korábbi játékosé maradhatott).
+    public List<HudOp> Everything(bool all = false) =>
+        _texts.Select(t => HudOp.ForText(t.Key, t.Value))
+            .Concat(_classes.Where(c => all || c.Value).OrderBy(c => c.Value).Select(c => HudOp.ForClass(c.Key.Panel, c.Key.Class, c.Value))).ToList();
+}

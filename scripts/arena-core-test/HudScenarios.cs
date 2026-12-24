@@ -261,10 +261,10 @@ internal static class HudScenarios
             .ToList();
 
     // Minden panel, ahogy a játékos látja (név → panelek).
-    // A WeaponPaints valódi tárgylistái a weboldal katalógusából (website/scripts/build-skin-catalog.mjs), a WeaponPaints alakjában.
+    // Valódi tárgynevek (looks.json: a weboldal katalógusának kivonata, website/scripts/build-skin-catalog.mjs), a WeaponPaints alakjában.
     private static (List<SkinChoice> Skins, List<SkinChoice> Gloves, List<AgentChoice> Agents) RealLooks()
     {
-        var path = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "website", "public", "skin-data", "catalog.json"));
+        var path = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "looks.json"));
         var root = JsonDocument.Parse(File.ReadAllText(path)).RootElement;
         // „★ Karambit” → „Karambit (★)”, ahogy a WeaponPaints fájljában áll; a fázisok ott nincsenek a névben.
         string Head(JsonElement item) => item.GetProperty("l").GetString()! is var l && l.StartsWith("★ ") ? $"{l[2..]} (★)" : l;

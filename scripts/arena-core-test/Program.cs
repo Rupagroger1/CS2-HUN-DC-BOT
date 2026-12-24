@@ -8,12 +8,6 @@ if (args.Length == 2 && args[0] == "--hud-scenes")
     HudScenarios.WriteScenes(args[1], Path.Combine("game-server", "plugin", "CS2HUN", "lang"));
     return 0;
 }
-// A saját játékoslista (TAB) jelenetei ugyanígy (preview.js --panel cs2hun_tab).
-if (args.Length == 2 && args[0] == "--tab-scenes")
-{
-    TabScenarios.WriteScenes(args[1], Path.Combine("game-server", "plugin", "CS2HUN", "lang"));
-    return 0;
-}
 // A kattintható pályaszavazás jelenetei (preview.js --panel cs2hun_vote).
 if (args.Length == 2 && args[0] == "--vote-scenes")
 {
@@ -1288,7 +1282,6 @@ ReportScenarios.Run(Check);
     }
     CenterPanelScenarios.Run(Check, langDir!);
     HudScenarios.Run(Check, langDir!);
-    TabScenarios.Run(Check, langDir!);
     VotePanelScenarios.Run(Check, langDir!);
 }
 

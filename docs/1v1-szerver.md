@@ -360,8 +360,9 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
         folytatódott: két külön panel egymás után;
       - és egy sort ír a chatbe (Gold Nova I-től mindenkinek, alatta csak neki). Kikapcsolás: `RankUpEffect: false`. Kipróbálás (root): `!ranglepes [rang 1–17]`.
 
-      2026-12-23 óta a TAB-nak saját kinézete is van, 18 saját rangjelvénnyel: `docs/tab-jatekoslista.md`. Az itt leírtak a
-      gyári listára vonatkoznak: az alatta változatlanul megy, és az látszik, akinél a saját nem érhető el.
+      2026-12-23 és 24 között egy saját TAB-tábla takarta el a gyárit. A tulajdonos visszakérte a gyárit (2026-12-24: „nem
+      lehet megfelelően rákattintani a játékosokra és megnyitni a profiljukat”): a saját panelen a CS2 nem ad profilt, némítást
+      és barátkérést, a gyárin jobb klikk után mindez ott van. A saját tábla ezért teljesen kikerült.
 
       A CS2 a rangokat csak akkor rajzolja ki, ha a szerver „felfedi” őket, és csak 10 győzelemtől.
       - **Felfedés:** amíg valaki nyomva tartja a TAB-ot, a plugin minden képkockán elküldi neki a
@@ -1193,9 +1194,7 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
         a 2026-11-09-i döntés szerint): arany-sárga a tulaj, piros az admin, kék a VIP. A játék chat-üzenetét (SayText2) a
         plugin a kiküldés előtt írja át, csak a nevet: a parancsok és a SimpleAdmin némítása érintetlen;
       - **belépési üzenet:** „Rupa csatlakozott · …”, a név ugyanígy színezve;
-      - **a saját TAB-on** (2026-12-23, `docs/tab-jatekoslista.md`): arany lap koronával a tulaj, piros lap pajzzsal az admin,
-        kék lap gyémánttal a VIP;
-      - **rangjelvény a gyári TAB-on** (`RoleBadges.cs`; a tulajdonos választása, 2026-12-01: „komolyabb, menőbb” jelölés): a
+      - **rangjelvény a TAB-on** (`RoleBadges.cs`; a tulajdonos választása, 2026-12-01: „komolyabb, menőbb” jelölés): a
         név előtti kis kép (a kitett érme helye, `InventoryServices.Rank[5]`) a rang jelvénye lesz – `RoleBadges.Owner`
         (alap 6133, Brigadier General Pin), `Admin` (6110, Guardian Pin), `Vip` (4887, Paris 2023 Diamond Coin); a CS2
         gyűjthető tárgyainak azonosítói (a WeaponPaints `collectibles_hu.json`-ja), 0 = nincs. Képkockánként megtartja

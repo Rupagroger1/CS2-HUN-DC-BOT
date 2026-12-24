@@ -5,7 +5,7 @@ működniük, milyen szerepet töltsenek be … Nem szeretnék egyszerű ráncfe
 paneleket, utána leírja az újakat, a végén azt, hogyan működnek és hogyan kell őket kiadni.
 
 Ugyanezen a napon a tulajdonos második kérésére („valóban prémium, egyedi és professzionális megjelenést”) minden játékbeli
-felület közös designt kapott: a középső panelek, a menü, a TAB és a pályaszavazás is. A kinézet szabályai: 5. pont.
+felület közös designt kapott: a középső panelek, a menü és a pályaszavazás is. A kinézet szabályai: 5. pont.
 
 ## 1. Miért volt mind egyforma: a régi doboz
 
@@ -31,7 +31,7 @@ a változást kell elküldeni. A pályaszavazás nálunk már ilyen. Az új pane
 | Döntetlen (letelt a 60 mp) | Hiányzik. | Semmi nem mondja meg, miért jött másik ellenfél. | – | – | Hibának tűnik. | **Új panel** |
 | Ellenfélkeresés | Igen. | „Ellenfél keresése” mozgó pontokkal: a várakozás üres idő. | Addig van kint, amíg vár. | Rendben. | Nem derül ki, meddig tart és miért. | **Átalakítva**: a saját rang, ELO és helyezés; hosszabb várakozásnál az ok |
 | Szünet (nem mozdult) | Igen. | Elmondja, mit kell tenni. | Csak a gép által indított szünetnél látszik; aki maga írta be, hogy `!afk`, annak semmi nem jelzi. | Rendben. | Az `!afk` után nem tudja, hogyan jön vissza. | **Átalakítva**: mindkét szünetben kint van, a folytatás módjával |
-| Ranglépés | Igen: a legjobb pillanat a szerveren. | Szöveg, rangjelvény nélkül. | A párbaj kártyájával kellett összevonni, mert egyszerre csak egy fér ki. | A rang színe csak a betűn. | A rang nevéből nem derül ki, milyen jelvény jár vele. | **Újraépítve**: külön sáv a rang jelvényével (2026-12-23 óta a sajátunk, ugyanaz, mint a TAB-on: `docs/tab-jatekoslista.md`), a párbaj kártyája mellett |
+| Ranglépés | Igen: a legjobb pillanat a szerveren. | Szöveg, rangjelvény nélkül. | A párbaj kártyájával kellett összevonni, mert egyszerre csak egy fér ki. | A rang színe csak a betűn. | A rang nevéből nem derül ki, milyen jelvény jár vele. | **Újraépítve**: külön sáv a rang jelvényével (2026-12-23 óta a sajátunk, lásd „5. A kinézet”), a párbaj kártyája mellett |
 | `!guns` menü | Igen. | Rendben. | Három szint mélyen, billentyűkkel; közben állsz. | Szöveges lista. | Meg kell tanulni kezelni. | **Átalakítva** a kattintható menü Fegyverek oldalává |
 | `!ws` menü | Igen. | Csak a kézben lévő fegyver. | Hosszú lista, soronként léptetve. | Szöveges lista. | Ugyanaz. | **Átalakítva** a menü Skinek oldalává: bármelyik fegyver, lapozva |
 | Pályaszavazás | Igen. | Rendben. | Kattintható és számmal is megy. | Más színvilág, mint a weboldalé. | Érthető. | **Újraépítve**: élő szavazatsávok, fogyó óra, a nyertes aranyban |
@@ -101,11 +101,17 @@ Lekerekített sarok, árnyék, fénykör nincs.
 Szín csak ezzel a jelentéssel van. A betű a játéké (Stratum2), 18 képpont alatt csak keskeny képernyőn és az érmek számában.
 
 **Mozgás** csak ott van, ahol valami történt: a kártya két fele a hatszög felől nyílik szét, a győzelemnél és a ranglépésnél egy
-fénycsík fut végig a lapon, az ELO és a szavazatok sávja kicsúszik. A TAB-on nincs mozgás: amikor lenyomod, már kész.
+fénycsík fut végig a lapon, az ELO és a szavazatok sávja kicsúszik.
 
 **A rajzok** mind sajátok, kóddal készülnek (`scripts/hud/draw.js` a közös ecset; `build-ranks.js` a 18 rang,
 `build-shapes.js` a lapok, jelek, ikonok, érmek, `logo-1v1.js` a szerver logója). A `node scripts/hud/build-images.js` írja ki őket. Csak a fegyverek ikonja a
 játéké.
+
+**A 18 rang jelvénye** hatszögben, mint a csapatlogó. A család a színéről, a fokozat a jeléről ismerszik meg, szín nélkül is:
+Silver I–IV acél, 1–4 sáv · Silver Elite, Elite Master ezüst, sáv és csillag, a Mesternél szárnyak · Gold Nova I–III arany, 1–3
+csillag · Gold Nova Master csillag babérban · Master Guardian I, II kék, egy és két kard · Master Guardian Elite keresztkard
+babérban · Distinguished Master Guardian pajzs csillaggal · Legendary Eagle, Eagle Master lila turul, a Mesternél korona ·
+Supreme bíbor és arany, korona kardokkal · Global Elite a zászló színeivel, arany csillag.
 
 **A játék kijelzői** (1080 képpont magas képernyőn, a CS2 felületének fájljaiból mérve) a `scripts/hud/preview.js` `ZONES`
 listájában vannak. A `--zones` kapcsoló minden panelt minden képarányon (4:3, 16:10, 16:9, 21:9) hozzájuk mér, és hibát ad, ha
@@ -120,7 +126,7 @@ felirattal, sávok nélkül látszanak.
 ## 6. Működés
 
 **Részei.** Az elrendezés és a stílus a szerver Workshop-csomagjában van (`game-server/workshop/cs2hun_vote`, ugyanabban, mint
-a pályaszavazás panelje és a TAB), a tartalmat a plugin küldi:
+a pályaszavazás panelje), a tartalmat a plugin küldi:
 
 | Fájl | Mire való |
 |---|---|
@@ -146,7 +152,7 @@ kérése; addig a `!panelek be | ki | proba` kapcsolta, a szerveren ott maradt `
 
 **Miért nem látta senki 2026-12-24-én.** Két külön oka volt:
 
-1. *Nem jött létre.* A panel és a TAB a pálya első körére várt. 08:40-től (UTC) a játék egyik pályán sem indított kört, ezért
+1. *Nem jött létre.* A panel a pálya első körére várt. 08:40-től (UTC) a játék egyik pályán sem indított kört, ezért
    egyik sem jött létre, senkinél, és ennek a naplóban nem volt nyoma. A pályaszavazás panelját a RockTheVote hozza létre, az
    nem vár a körre: ezért az ment. A kör azért nem indult, mert a plugin `KeepMatchStarted` része (ami a „Meccs kezdetéig”
    visszaszámlálást tiltja) a pálya legelejétől jelezte a játéknak, hogy a meccs már elindult; ha a pálya bemelegítéssel indult,
@@ -155,7 +161,7 @@ kérése; addig a `!panelek be | ki | proba` kapcsolta, a szerveren ott maradt `
 2. *A játékos gépén a régi csomag maradt* (2026-12-23 este): lásd `game-server/workshop/cs2hun_vote/README.md`, „Frissítés”.
 
 **Ellenőrzés a naplóból** (a munkafolyamat `console` művelete, „Új felület” rész): pályánként „a pálya első köre elindult”,
-„létrejött a pályán (…), N játékosnak elküldve”, és ha változik, „N játékosból N kapja a paneleket, N a TAB-ot”. Hogy a játékos
+„létrejött a pályán (…), N játékosnak elküldve”, és ha változik, „N játékosból N kapja a paneleket”. Hogy a játékos
 gépén is megjelent, azt a szerver csak onnan tudja, ha rákattint a menüre (`!menu`); a sor ezt is számolja.
 
 **Tartalék.** A régi középső doboz és a WASD-menük kódja megmaradt, és magától az megy, ha

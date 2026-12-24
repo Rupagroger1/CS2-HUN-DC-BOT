@@ -53,8 +53,5 @@
     <Compile Include="../../game-server/plugin/CS2HUN/Hud/HudGate.cs" Link="HudGate.cs" />
     <Compile Include="../../game-server/plugin/CS2HUN/Arena/MatchStartRules.cs" Link="MatchStartRules.cs" />
     <Compile Include="../../game-server/plugin/CS2HUN/Hud/HudVote.cs" Link="HudVote.cs" />
-    <Compile Include="../../game-server/plugin/CS2HUN/Tab/TabIds.cs" Link="TabIds.cs" />
-    <Compile Include="../../game-server/plugin/CS2HUN/Tab/TabRows.cs" Link="TabRows.cs" />
-    <Compile Include="../../game-server/plugin/CS2HUN/Tab/TabView.cs" Link="TabView.cs" />
   </ItemGroup>
 </Project>

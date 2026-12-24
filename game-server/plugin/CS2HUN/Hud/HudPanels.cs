@@ -93,8 +93,7 @@ public sealed partial class CS2HUNPlugin
                 _hudSeats.Remove(player.Slot);
                 var id = ArenaId(player);
                 _hudStreaks.Remove(id);
-                foreach (var key in _hudSkins.Keys.Where(k => k.Player == id).ToList()) _hudSkins.Remove(key);
-                foreach (var key in _hudLooks.Keys.Where(k => k.Player == id).ToList()) _hudLooks.Remove(key);
+                ForgetMenuLooks(id);
             }
             return HookResult.Continue;
         });
@@ -163,8 +162,7 @@ public sealed partial class CS2HUNPlugin
         var humans = HumanPlayers().Where(p => p is { IsValid: true, IsHLTV: false }).ToList();
         if (humans.Count == 0) return;
         var panels = _hud is { IsValid: true } ? humans.Count(p => HudFor(p) && _hudSlots.ContainsKey(p.Slot)) : 0;
-        var tabs = _tab is { IsValid: true } ? humans.Count(p => TabFor(p) && _tabSeats.ContainsKey(p.Slot)) : 0;
-        var line = $"{humans.Count} játékosból {panels} kapja a paneleket, {tabs} a TAB-ot; eddig {_hudProven.Count} játékos gépén bizonyított (kattintott a menüben)";
+        var line = $"{humans.Count} játékosból {panels} kapja a paneleket; eddig {_hudProven.Count} játékos gépén bizonyított (kattintott a menüben)";
         if (line == _hudReported) return;
         _hudReported = line;
         Logger.LogInformation("CS2HUN: új felület: {Line}.", line);
@@ -243,9 +241,6 @@ public sealed partial class CS2HUNPlugin
     {
         _hud = null;
         _hudGate.RoundStarted(NowMs);
-        // A saját játékoslista entitása is eltűnt (Tab/TabPanels.cs).
-        _tab = null;
-        _tabGate.RoundStarted(NowMs);
     }
 
     // --- Küldés -------------------------------------------------------------------------------------------------------
