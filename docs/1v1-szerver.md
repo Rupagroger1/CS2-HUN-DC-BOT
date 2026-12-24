@@ -1101,9 +1101,13 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
         - Aki belép, néző, és egy másodperc múlva megjelenik a választó: **Játék indítása** vagy **Nézőként
           csatlakozás**. Alattuk élő sor: rögtön kap-e ellenfelet vagy hányan várnak, és hány párbaj megy. Amíg nem
           választ, semmi nem teszi be a játékba; a chat kétszer szól neki (15 és 60 mp után).
-        - Ugyanezt teszi a `!play` (`!jatek`), a `!spec` (`!nezo`), a CS2 saját csapatválasztója (M: bármelyik csapat =
-          játék) és a menü „Nézés” / „Játék” gombja. Bármikor át lehet váltani; **párbaj közben kérve a párbaj még
-          lemegy**, és csak utána lesz néző (`!play`: mégis marad).
+        - Ugyanezt teszi a `!play` (`!jatek`), a `!spec` (`!nezo`) és a menü „Nézés” / „Játék” gombja. Bármikor át lehet
+          váltani; **párbaj közben kérve a párbaj még lemegy**, és csak utána lesz néző (`!play`: mégis marad).
+        - **A CS2 saját csapatválasztója ki van kapcsolva** (`sv_disable_teamselect_menu 1`, `cs2hun-arena.cfg`), az M sem
+          nyitja ki. Belépéskor a játékos gépe magától kinyitja, és az első este naplója szerint valószínűleg a mi
+          választónk alatt is nyitva maradt: négy belépőből kettő a miénken nézőt nyomott, majd 0,7 és 3 mp múlva a gyárin
+          játékot, egy pedig 68 mp után csak a gyárin döntött. A jobb oldal a gyárin a CT, a miénken a „Nézőként”. Ha a naplóban újra „(csapatválasztó)” áll
+          egy belépő mellett, ez a beállítás nem érvényes.
         - **A néző nem kerülhet a párosításba:** a sorba csak az áll be, aki a „játszik” állapotban van (`JoinArena`,
           `Requeue`), és ha bármi más (admin, plugin, a játék) csapatba tenné, visszakerül nézőnek (`KeepOut`).
         - **A sor:** ha minden aréna foglalt, a várakozó kártyáján látszik, hányadik, és hányan várnak. A felszabaduló
@@ -1127,7 +1131,7 @@ Az árak (2026. október, havonta, USD): Nova 4 GB – 7,99 · Master 6 GB – 1
         teszi. A párbaj vége után a rendszer korábban mindkét felet visszatette a várakozók közé, a csapat nélkülit T-be
         rakva. Csapatot csak az kap, aki maga kéri (2026-12-24 óta az új belépő is: lásd „Belépés: játék vagy nézés”). Aki nézőnek vagy csapat nélkülire vált, kikerül a párosításból (a várakozók közül, a
         párbajából, a megtartott arénájából), és a pályaváltás sem teszi vissza. A `!hide` vége (újra `!hide`) nézőnek
-        tesz: onnan a csapatválasztóval vagy `!play`-jel lehet visszajönni.
+        tesz: onnan `!play`-jel vagy a menüből lehet visszajönni.
       - **„Láthatatlan” játékos** (a tulajdonos jelezte, 2026-11-08): párbaj közben a plugin negyedmásodpercenként
         ellenőrzi a párbajozók testét. Ha más csapatban maradt, mint a játékos, átlátszó, vagy nem normál módon rajzolódik,
         kijavítja, és percenként legfeljebb egyszer a naplóba írja („aréna: … nem látszott volna (…); javítva”).

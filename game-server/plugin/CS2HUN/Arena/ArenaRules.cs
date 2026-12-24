@@ -33,6 +33,10 @@ internal static class ArenaRules
     // Csapatváltáskor: aki nézőnek vagy csapat nélkülire vált (pl. !hide), kikerül a párosításból.
     public static bool LeavesOnTeamChange(int newTeam) => !Playing(newTeam);
 
+    // Akinek a klánjelét (az aréna számát) törölni kell: néző vagy csapat nélküli, és van neki. A most belépőé null, nem üres
+    // szöveg (2026-12-24, az éles naplóban: „aréna-hiba (ClearArenaTag … NullReferenceException”).
+    public static bool ClearsTag(int team, string? tag) => !Playing(team) && !string.IsNullOrEmpty(tag);
+
     // Új belépő: csak akkor kap csapatot magától, ha még csapat nélküli (a belépés utáni 2 mp-ben nem ment nézőnek).
     public static bool AssignOnConnect(int team) => team == NoTeam;
 

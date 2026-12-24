@@ -886,6 +886,8 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
       `${stamp(3)} [INFO] plugin:CS2HUN CS2HUN: belépés: Kamu néző Béla választott: játszik (panel, 4.2 mp a belépése után).`,
       `${stamp(3)} [INFO] plugin:CS2HUN CS2HUN: belépés: most 1 játszik, 0 néző, 1 még választ.`,
       `${stamp(3)} [INFO] plugin:CS2HUN CS2HUN: új felület: 2 játékosból 2 kapja a paneleket; eddig 1 játékos gépén bizonyított (kattintott a menüben).`,
+      `${stamp(3)} [INFO] plugin:CS2HUN CS2HUN: I billentyű: bekapcsolva (a válaszok helye: 40).`,
+      `${stamp(3)} [INFO] plugin:CS2HUN CS2HUN: adminpanel: Chat tiltása, „Spam”, 10 perc: végrehajtva.`,
       // A dupla fegyverelővétel próbája (RoundTest.cs): külön részben, a legutóbbi állással.
       `${stamp(3)} [INFO] plugin:CS2HUN CS2HUN: próba: állás: A: 0 dupla / 5 kiosztás`,
       `${stamp(3)} [INFO] plugin:CS2HUN CS2HUN: próba: 11. kiosztás: M, 1. játékos, győztesként, oldalváltás: nem, AK-47, ping 12 ms, az előző párbaj után 1.02 mp.`,
@@ -931,8 +933,9 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
       /--- Adattörlés \(a mai napló\)\n {2}\| .*CS2HUN: adattörlés \(2026-12-16-1\): adatbázis kész – 16 oszlop átnézve, 59 sor törölve, 4 sor névtelenítve\.\n {2}\| .*wp_player_skins\.steamid: 42 sor törölve\n/.test(out)
       && /--- Skinek: weboldali betöltés \(a mai napló\)\n {2}\| .*CS2HUN: weboldali skinek betöltve: Kamu \(most T\)/.test(out)
       && !/Fegyverkiosztás|Dupla előhúzás|Óra-késés/.test(out), out.slice(-2500));
-    check('napló: a saját felület (első kör, panelek, hány játékos kapja) külön részben',
-      /--- Új felület: panelek \(a mai napló\)\n {2}\| .*a pálya első köre elindult.*\n {2}\| .*új középső panelek: létrejött.*\n {2}\| .*új felület: 2 játékosból 2 kapja a paneleket/.test(out), out.slice(-2500));
+    check('napló: a saját felület (első kör, panelek, hány játékos kapja, I billentyű, adminpanel) külön részben',
+      /--- Új felület: panelek, menü, I billentyű, adminpanel \(a mai napló\)\n {2}\| .*a pálya első köre elindult.*\n {2}\| .*új középső panelek: létrejött.*\n {2}\| .*új felület: 2 játékosból 2 kapja a paneleket.*\n {2}\| .*I billentyű: bekapcsolva.*\n {2}\| .*adminpanel: Chat tiltása.*végrehajtva\./.test(out)
+      && !/billentyű|adminpanel/.test(out.slice(out.indexOf('--- A CS2HUN plugin legutóbbi sorai'), out.indexOf('--- Új felület'))), out.slice(-2500));
     check('napló: a belépési választó külön részben, a játékosok neve nélkül',
       /--- Belépés: játék vagy nézés \(a mai napló\)\n {2}\| .*belépés: \(játékos\) választott: játszik \(panel, 4\.2 mp.*\n {2}\| .*belépés: most 1 játszik, 0 néző, 1 még választ\./.test(out)
       && !out.includes('Béla'), out.slice(-2500));
@@ -1381,7 +1384,9 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     check(`aréna: „k4” mód a CS2HUN beállításában is, a saját aréna cfg-je fent (game/csgo/cfg); a repó módja (${repoArenaMode}) érvényes`,
       ['k4', 'instant'].includes(repoArenaMode) && pluginConfig.Arena?.Mode === 'k4'
       && panel.files.get('/game/csgo/cfg/cs2hun-arena.cfg')?.content === REPO_FILE('configs', 'cs2hun-arena.cfg')
-      && /^mp_ignore_round_win_conditions 1$/m.test(REPO_FILE('configs', 'cs2hun-arena.cfg')) && /Aréna: K4-Arenas/.test(withPlugin.out),
+      && /^mp_ignore_round_win_conditions 1$/m.test(REPO_FILE('configs', 'cs2hun-arena.cfg'))
+      // A gyári csapatválasztó nem nyílhat ki a belépési választó alatt (2026-12-24).
+      && /^sv_disable_teamselect_menu 1$/m.test(REPO_FILE('configs', 'cs2hun-arena.cfg')) && /Aréna: K4-Arenas/.test(withPlugin.out),
       JSON.stringify(pluginConfig.Arena));
     {
       // „instant”: a K4-Arenas és a bot-kiegészítője a plugins/disabled mappába; vissza „k4”-re: onnan vissza.
