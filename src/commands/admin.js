@@ -372,7 +372,7 @@ const data = new SlashCommandBuilder()
   .addSubcommandGroup((group) => group
     .setName('arena')
     .setNameLocalization('hu', 'aréna')
-    .setDescription('Az 1v1 aréna: nyitás, verseny, ELO-nullázás (mindenki vagy egy játékos) és az ELO-magyarázat.')
+    .setDescription('1v1 aréna: versenyfelhívás, ELO-nullázás, feltűnő párok és az ELO-magyarázat.')
     .addSubcommand((sub) => sub
       .setName('verseny-felhivas')
       .setNameLocalization('hu', 'verseny-felhívás')
@@ -393,6 +393,12 @@ const data = new SlashCommandBuilder()
         .setDescription('Privát figyelmeztetés neki, hogy ha folytatja, kitiltjuk (alapból igen).'))
       .addStringOption((option) => option.setName('indok')
         .setDescription('Az indok a figyelmeztetésben és a naplóban (alapból: csalás).').setMaxLength(300)))
+    .addSubcommand((sub) => sub
+      .setName('gyanus-parok')
+      .setNameLocalization('hu', 'gyanús-párok')
+      .setDescription('ELO-farmolásra utaló jelek a párbajokból (jelzés, nem bizonyíték; semmit nem módosít).')
+      .addStringOption((option) => option.setName('jatekos').setNameLocalization('hu', 'játékos')
+        .setDescription('Csak az ő ellenfelei (keress a nevére, a Discord-nevére vagy a SteamID-jére).').setAutocomplete(true)))
     .addSubcommand((sub) => sub
       .setName('elo-magyarazat')
       .setNameLocalization('hu', 'elo-magyarázat')
@@ -462,7 +468,7 @@ async function autocomplete(interaction) {
   const key = commandKey(interaction);
   let choices = [];
   try {
-    if (key === 'arena jatekos-nullazas') choices = await arenaTools.autocomplete(interaction);
+    if (key === 'arena jatekos-nullazas' || key === 'arena gyanus-parok') choices = await arenaTools.autocomplete(interaction);
     else if (key?.startsWith('nyeremenyjatek ')) choices = await giveawayTools.autocomplete(interaction, key);
     else choices = await moderation.autocomplete(interaction, key);
   } catch (error) {

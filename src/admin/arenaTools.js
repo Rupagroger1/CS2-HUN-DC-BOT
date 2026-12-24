@@ -1,8 +1,10 @@
 const crypto = require('node:crypto');
-const { ButtonStyle, MessageFlags } = require('discord.js');
+const { ButtonStyle, MessageFlags, escapeMarkdown } = require('discord.js');
 const launchAnnouncement = require('../services/arenaLaunchAnnouncement');
 const eloGuide = require('../services/arenaEloGuide');
+const { formatPoints } = require('../services/arenaSkill');
 const { refreshEverywhere } = require('../services/arenaRefresh');
+const { MIN_PAIR_DUELS, reviewPairs } = require('../services/arenaFarmSignals');
 const access = require('./access');
 const actions = require('./actions');
 const ui = require('./ui');
@@ -17,6 +19,8 @@ const ui = require('./ui');
 //     2026-12-21, csalás miatt): 0 ELO, 0–0, Silver I, a futó szezon pontot érő párbajai nem számítanak (ArenaRatings.
 //     resetPlayer), megerősítés után. Ha a játékos összekötötte a Discord-fiókját, a bot privátban figyelmezteti.
 //     A játékos a listából választható (név, Discord-név vagy SteamID szerint keres).
+//   - gyanus-parok [játékos]: ELO-farmolásra utaló jelek a futó szezon párbajaiból (services/arenaFarmSignals.js; a tulajdonos
+//     kérése, 2026-12-24). Csak olvas: jelzés, nem bizonyíték, semmit nem módosít.
 
 const CONFIRM_TTL_MS = 5 * 60 * 1000;
 const pendingResets = new Map();
@@ -313,6 +317,68 @@ async function confirmPlayerReset(interaction, pending) {
   }
 }
 
+// --- ELO-farmolásra utaló jelek ---
+
+// Ennyi pár fér ki olvashatóan egy kártyára, és ennyi karakter a párokra (a Discord az egész kártyára 4000-et enged).
+const PAIRS_SHOWN = 6;
+const PAIRS_TEXT = 3000;
+const SITE = 'https://cs2hun.hu';
+
+async function suspiciousPairs(interaction, res) {
+  const { client, guild } = interaction;
+  const ratings = client.arenaRatings;
+  if (!ratings) actions.fail('Az 1v1 aréna ELO-rendszere nem fut.');
+  await res.loading('Párbajok átnézése…');
+  const raw = interaction.options.getString('jatekos');
+  const player = raw ? await resolvePlayer(interaction, ratings, raw) : null;
+  const duels = await ratings.getSeasonDuels();
+  const pairs = reviewPairs(duels, { player });
+
+  const players = new Map((await ratings.listPlayersForAdmin(1000)).map((row) => [row.steamId64, row]));
+  const nameOf = (id) => {
+    const row = players.get(id);
+    return row ? `${escapeMarkdown(ui.clip(playerNames(guild, row).shown, 32))} (${ui.formatNumber(row.elo)} ELO)` : 'Névtelen játékos';
+  };
+  const slugs = client.arenaWebsite?.eligible ?? new Map();
+  const describe = (pair) => {
+    const [one, two] = [slugs.get(pair.favourite), slugs.get(pair.other)];
+    const strong = pair.signals.some((item) => item.strong);
+    const mark = strong ? '🔴' : pair.signals.length ? '🟡' : '⚪';
+    return [
+      `${mark} **${nameOf(pair.favourite)}** – **${nameOf(pair.other)}**`,
+      `${ui.formatNumber(pair.duels)} párbaj, ${pair.wins}–${pair.losses}, az első ${pair.points < 0 ? '−' : '+'}${formatPoints(Math.abs(pair.points))} ELO-t szerzett`
+        + `${one && two ? ` · [párbajok](${SITE}/jatekos/${one}?parbajok=${two})` : ''}`,
+      ...pair.signals.map((item) => `- ${item.text}`),
+    ];
+  };
+  const sections = [];
+  let length = 0;
+  for (const pair of pairs.slice(0, PAIRS_SHOWN)) {
+    const lines = describe(pair);
+    length += lines.join('\n').length;
+    if (length > PAIRS_TEXT) break;
+    sections.push(lines);
+  }
+  const who = player ? nameOf(player) : null;
+  let intro = `${ui.formatNumber(duels.length)} párbaj a futó szezonból. Ezek **jelek, nem bizonyítékok**: kevés játékosnál a párosítás is `
+    + 'ugyanazokat hozza össze. Döntés előtt nézd meg a párbajaikat.';
+  if (!pairs.length) {
+    intro = who
+      ? 'Ebben a szezonban még nem párbajozott.'
+      : `${ui.formatNumber(duels.length)} párbajt néztem át a futó szezonból, feltűnő párt nem találtam (legalább ${MIN_PAIR_DUELS} közös párbajtól nézem).`;
+  }
+  const hidden = pairs.length - sections.length;
+  await res.show(ui.card({
+    color: ui.COLORS.info,
+    title: who ? `🔎 ${who} ellenfelei` : '🔎 Feltűnő párok az 1v1 arénában',
+    intro,
+    sections,
+    footer: pairs.length
+      ? `🔴 erős jel · 🟡 lehet ártatlan is${who ? ' · ⚪ nincs jel' : ''}${hidden > 0 ? ` · még ${hidden} pár${who ? '' : ' (egy játékosra a „játékos” mezővel szűkíthetsz)'}` : ''}`
+      : null,
+  }));
+}
+
 async function handleComponent(interaction) {
   const [, , token, answer] = interaction.customId.split(':');
   const pending = pendingResets.get(token);
@@ -370,6 +436,7 @@ module.exports = {
     'arena elo-nullazas': resetElo,
     'arena elo-magyarazat': eloGuidePost,
     'arena jatekos-nullazas': resetPlayerCommand,
+    'arena gyanus-parok': suspiciousPairs,
   },
   autocomplete,
   handleComponent,

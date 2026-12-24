@@ -1607,8 +1607,8 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
       check('verseny-felhívás: belefér a Components V2 4000 karakteres szöveghatárába', totalText < 4000, String(totalText));
       const commandJson = adminCommand.data.toJSON();
       const arenaGroup = commandJson.options.find((o) => o.name === 'arena');
-      check('/admin arena: a parancs felépíthető, benne a verseny-felhivas, az elo-nullazas, a jatekos-nullazas és az elo-magyarazat',
-        arenaGroup && arenaGroup.options.map((o) => o.name).join(',') === 'verseny-felhivas,elo-nullazas,jatekos-nullazas,elo-magyarazat' && commandJson.options.length <= 25);
+      check('/admin arena: a parancs felépíthető, benne a verseny-felhivas, az elo-nullazas, a jatekos-nullazas, a gyanus-parok és az elo-magyarazat',
+        arenaGroup && arenaGroup.options.map((o) => o.name).join(',') === 'verseny-felhivas,elo-nullazas,jatekos-nullazas,gyanus-parok,elo-magyarazat' && commandJson.options.length <= 25);
 
       const preview = fakeInteraction();
       await arenaTools.handlers['arena verseny-felhivas'](preview, ui.createResponder(preview));

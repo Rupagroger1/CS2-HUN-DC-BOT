@@ -1399,6 +1399,32 @@ class ArenaRatings {
     return this.duelsOf(steamId64, { since: toInt(since) });
   }
 
+  // A futó szezon minden párbaja időrendben, a farmolásra utaló jelek kereséséhez (arenaFarmSignals.js). A törölt játékoséi nem.
+  async getSeasonDuels(now = this.now()) {
+    if (!this.guildId) return [];
+    const db = await initDatabase();
+    const rows = await db.all(
+      `SELECT winner_steam_id64 AS winnerId, loser_steam_id64 AS loserId, elo_change AS eloChange, rated AS rated,
+              loser_change AS loserChange, winner_elo AS winnerElo, loser_elo AS loserElo, occurred_at AS occurredAt
+       FROM arena_duels
+       WHERE guild_id = ? AND occurred_at >= ? AND winner_steam_id64 <> ? AND loser_steam_id64 <> ?
+       ORDER BY occurred_at ASC, id ASC`,
+      this.guildId, this.seasonSince(now), ANONYMOUS_ID, ANONYMOUS_ID,
+    );
+    return rows.map((row) => {
+      const { gain, loss, bonus } = duelDelta(row);
+      return {
+        winnerId: String(row.winnerId),
+        loserId: String(row.loserId),
+        at: toInt(row.occurredAt),
+        rated: toInt(row.rated) >= RATED_YES,
+        gain: gain + bonus,
+        loss,
+        loserElo: toInt(row.loserElo),
+      };
+    });
+  }
+
   // Egy játékos párbajai az ő szemszögéből, a legújabb elöl; limit nélkül mind.
   async duelsOf(steamId64, { since = 0, limit = null } = {}) {
     if (!this.guildId || !steamId64) return [];
