@@ -265,9 +265,9 @@ async function settle(promise) {
       check('a verseny vége (dec. 26. 23:59) után a banner magától lekerül (a csatolmánnyal együtt)', !JSON.stringify(after.components).includes('attachment://')
         && after.files.length === 0 && after.attachments.length === 0 && arena.contestBanner(Date.parse('2026-12-26T23:58:00+01:00')) !== null);
     }
-    const head = top.components?.find((part) => part.type === 9);
-    check('a cím mellett az 1v1 szerver logója (a weboldalról), a /szerver nézetén is', head?.accessory?.media?.url === 'https://cs2hun.hu/img/1v1/logo-512.png'
-      && head.components?.[0]?.content?.startsWith('## CS2 HUN 1V1 ARÉNA') && arena.buildView().embeds[0].toJSON().thumbnail?.url === head.accessory.media.url
+    const head = top.components?.find((part) => part.type === 10);
+    check('a kártyán a cím mellett nincs logó, a /szerver nézetén marad', head?.content?.startsWith('## CS2 HUN 1V1 ARÉNA') && !JSON.stringify(top).includes('logo-512')
+      && arena.buildView().embeds[0].toJSON().thumbnail?.url === 'https://cs2hun.hu/img/1v1/logo-512.png'
       && require('node:fs').existsSync(require('node:path').join(__dirname, '../../website/public/img/1v1/logo-512.png')), JSON.stringify(head).slice(0, 300));
     const playing = cardField(message, 'Most a szerveren') ?? '';
     check('a fent lévők pont szerint, a még csatlakozó (üres nevű) nélkül', /^`1\.` Kovács Bence · \*\*12\*\* pont/.test(playing)

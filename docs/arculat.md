@@ -105,7 +105,8 @@ ellenfél, köztük a fehér V: így a zászló is kiadja magát. Az anyaga és 
   2026-12-24 óta a 3D-s logó állóképként sincs a weboldalon (a tulajdonos kérése: „nagyon nem illik ide”). A főoldal
   aréna-részének címében és az ELO és a skinek megosztási képén az „1v1” a cím betűivel áll, végig fehéren
   (a tulajdonos kérése), a morzsamenükben sima szöveg. A mappában csak a Discordnak szóló `logo-512.png` maradt.
-- **A Discordon** az állapotkártya címe mellett és a `/szerver` 1v1 fülén (`logo-512.png`), és az ELO-magyarázat fejlécképén.
+- **A Discordon** a `/szerver` 1v1 fülén (`logo-512.png`) és az ELO-magyarázat fejlécképén. Az #1v1-aréna állapotkártyáján nincs
+  (2026-12-24, a tulajdonos kérése).
 - **A játékban** a belépési választón és az üdvözlésen: a CS2 felülete itt csak vektoros rajzot fogad biztosan, ezért ott
   ugyanez a felirat lapokból rajzolva van (`scripts/hud/logo-1v1.js` → `brand.svg`). A játékosok a Workshop-csomag következő
   frissítésével kapják meg. Mozogni ott nem tud (a Panorama a szerver panelein csak átlátszóságot animál), és a CS2
