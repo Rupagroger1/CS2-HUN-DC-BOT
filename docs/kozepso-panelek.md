@@ -247,6 +247,9 @@ beállítást visszakapcsolja arra, ami a játékosé volt. A játékosnak nincs
   „I billentyű: … nem használható” sorral.
 - Ha a szerver épp ennek az indításakor állna le, a következő indításkor kimarad (őrfájl: `menu-key-v1.guard` a plugin
   mappájában; törlése után újra próbálja).
+- A motornak ezt a táblázatát más bővítmény is használja: a MultiAddonManager a 16. helyét cseréli ki. Az első éles
+  változat keresése ott megállt, és az `I` kikapcsolva maradt (2026-12-24). Azóta a keresés átlépi az idegen
+  bejegyzéseket; a javítás a valódi motorfájlon, ugyanezzel a cserével kipróbálva.
 - A naplóban percenként, ha változott: „I billentyű: 6 játékosnál figyelve, 6 gépe válaszol”.
 
 **Mikor nyílik.** Aki a menüt nézi, nem kap ellenfelet. Párbaj közben kérve a párbaj végén nyílik ki, pályaszavazás alatt a szavazás után; ugyanaz a gomb visszavonja.

@@ -56,24 +56,28 @@ internal static class MenuKeyScenarios
         check(!Answer("1") && !watch.Restore(now), "I: pályaváltás után az első válasz megint csak kiindulás");
     }
 
-    // Egy utánzott motor: függvénytábla névvel (RTTI), 16 üres függvény, és egy, ami az üzeneteket a tábla helyeihez köti.
+    // Egy utánzott motor: függvénytábla névvel (RTTI), 16 üres függvény, és egy, ami az üzeneteket a tábla helyeihez köti. Mint
+    // élesben (2026-12-24): egy korábbi helyen már más bővítmény függvénye áll (itt a libc-é), és a kötő függvény két olyan
+    // lapon fekszik, amelyek joga eltér (a másodikba egy bővítmény beleírt).
     private static void Engine(Action<bool, string> check)
     {
-        const int page = 0x1000, count = 20, binder = 18, expected = 9;
+        const int page = 0x1000, count = 20, foreign = 3, binder = 18, expected = 9, binderAt = page - 0x100;
         var code = Map(0, 4 * page, 3, 0x22, -1, 0);
         var data = Map(0, page, 3, 0x22, -1, 0);
         var text = new byte[4 * page];
         for (var i = 0; i < count; i++) new byte[] { 0xB8, (byte)(i + 1), 0, 0, 0, 0xC3 }.CopyTo(text, i * 16);
-        Bind(text.AsSpan(binder * 16), Enumerable.Range(0, 16).Select(i => (Slot: i, Id: i == expected ? ReplySlot.RespondCvarValue : 100 + i)).ToList());
+        Bind(text.AsSpan(binderAt), Enumerable.Range(0, 16).Select(i => (Slot: i, Id: i == expected ? ReplySlot.RespondCvarValue : 100 + i)).ToList());
         Marshal.Copy(text, 0, code, text.Length);
         Protect(code, 4 * page, 5);
+        Protect(code + page, page, 7);
 
         const string name = "17CServerSideClient";
         var (label, type, table) = (data + 0x800, data + 0x900, data + 0x110);
         Marshal.Copy(Encoding.ASCII.GetBytes(name + "\0"), 0, label, name.Length + 1);
         Marshal.WriteIntPtr(type + 8, label);
         Marshal.WriteIntPtr(table - 8, type);
-        for (var i = 0; i < count; i++) Marshal.WriteIntPtr(table + i * 8, code + i * 16);
+        for (var i = 0; i < count; i++) Marshal.WriteIntPtr(table + i * 8, code + (i == binder ? binderAt : i * 16));
+        Marshal.WriteIntPtr(table + foreign * 8, NativeLibrary.GetExport(NativeLibrary.Load("libc.so.6"), "getpid"));
         Protect(data, page, 1);
 
         unsafe byte Ask(int slot, nint message) => ((delegate* unmanaged[Cdecl]<nint, nint, byte>)Marshal.ReadIntPtr(table + slot * 8))(0, message);
@@ -103,10 +107,11 @@ internal static class MenuKeyScenarios
 
         // Egy átalakult motor, amelyikben a kötés nem ismerhető fel: semmihez nem nyúl.
         Protect(code, 4 * page, 3);
-        Marshal.Copy(new byte[page], 0, code + binder * 16, page);
+        Marshal.Copy(new byte[page], 0, code + binderAt, page);
         Protect(code, 4 * page, 5);
         var (none, unknown) = ClientReplies.Attach(table);
         check(none == null && unknown.Contains("nem található"), "I: ismeretlen motornál nem köt be semmit");
+        check(unknown.Contains($"{count} függvény, ebből 1 más"), $"I: a napló megmondja, mit látott a táblában ({unknown})");
     }
 
     private static void Bind(Span<byte> code, List<(int Slot, int Id)> bindings)

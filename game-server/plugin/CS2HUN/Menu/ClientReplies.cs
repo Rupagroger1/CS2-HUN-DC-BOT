@@ -69,14 +69,17 @@ internal sealed class ClientReplies : IDisposable
             var home = memory.RegionOf(table);
             if (home == null || memory.Pointer(table - 8) is not { } type || memory.Pointer(type + 8) is not { } label
                 || memory.Text(label, className.Length + 1) != className + "\0") return Drop("a függvénytábla neve más");
+            // A tábla ott ér véget, ahol a bejegyzés már nem függvényre mutat. Az nem a vége, ha egy bejegyzés nem a motor
+            // kódjára mutat: ezt a táblát más bővítmény is használja (a MultiAddonManager a 16. helyet cseréli, 2026-12-24-én
+            // a keresés ott megállt, és az I élesben kikapcsolva maradt). Keresni csak a motor saját függvényeiben érdemes.
             var functions = new List<nint>();
             while (functions.Count < LongestTable && memory.Pointer(table + functions.Count * 8) is { } f
-                && memory.RegionOf(f) is { Execute: true } region && region.Path == home.Path) functions.Add(f);
+                && memory.RegionOf(f) is { Execute: true }) functions.Add(f);
+            var own = functions.Where(f => memory.RegionOf(f)!.Path == home.Path).ToList();
             var code = new byte[CodeWindow];
-            foreach (var function in functions)
+            foreach (var function in own)
             {
-                var region = memory.RegionOf(function)!;
-                var window = code.AsSpan(0, (int)Math.Min(CodeWindow, region.End - function));
+                var window = code.AsSpan(0, (int)Math.Min(CodeWindow, memory.CodeEnd(function) - function));
                 if (!memory.Read(function, window)) continue;
                 if (!ReplySlot.Bindings(window, function).TryGetValue(ReplySlot.RespondCvarValue, out var slot)) continue;
                 if (slot >= functions.Count) return Drop("a válasz helye a táblán kívül esne");
@@ -85,7 +88,7 @@ internal sealed class ClientReplies : IDisposable
                 replies.Dispose();
                 return (null, "a függvénytábla nem írható");
             }
-            return Drop("a motorban nem található a válaszok helye");
+            return Drop($"a motorban nem található a válaszok helye; {functions.Count} függvény, ebből {functions.Count - own.Count} más bővítményé");
         }
         catch (Exception)
         {
@@ -174,6 +177,16 @@ internal sealed class ProcessMemory : IDisposable
     }
 
     public Region? RegionOf(nint address) => _regions.FirstOrDefault(r => (nuint)address >= (nuint)r.Start && (nuint)address < (nuint)r.End);
+
+    // Meddig tart egyben a kód, amiben ez a cím van. Egy fájl kódja több darabban is állhat: ha egy bővítmény átír benne egy
+    // függvényt, annak a lapja más jogot kap, és külön sor lesz.
+    public nint CodeEnd(nint address)
+    {
+        var region = RegionOf(address);
+        var end = region?.End ?? address;
+        while (region != null && RegionOf(end) is { Execute: true } next && next.Path == region.Path) end = next.End;
+        return end;
+    }
 
     public bool Read(nint address, Span<byte> into)
     {
