@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Játékosprofilok – CS2 HUN | 1v1 Aréna</title>
-  <meta name="description" content="A CS2 HUN | 1v1 Aréna játékosainak profilja: ELO, rang, helyezés, ELO-görbe és a legutóbbi párbajok.">
+  <meta name="description" content="A CS2 HUN | 1v1 Aréna játékosainak profilja: ELO, rang, helyezés, ELO-görbe és az összes párbaj.">
   <meta name="robots" content="noindex, follow">
   <meta name="theme-color" content="#0b110e">
   <meta name="color-scheme" content="dark">
@@ -19,7 +19,7 @@
   <meta property="og:locale" content="hu_HU">
   <meta property="og:url" content="https://cs2hun.hu/jatekos">
   <meta property="og:title" content="Játékosprofilok · CS2 HUN | 1v1 Aréna">
-  <meta property="og:description" content="A CS2 HUN | 1v1 Aréna játékosainak profilja: ELO, rang, helyezés, ELO-görbe és a legutóbbi párbajok.">
+  <meta property="og:description" content="A CS2 HUN | 1v1 Aréna játékosainak profilja: ELO, rang, helyezés, ELO-görbe és az összes párbaj.">
   <meta property="og:image" content="https://cs2hun.hu/img/og-1v1-8.jpg">
   <meta property="og:image:type" content="image/jpeg">
   <meta property="og:image:width" content="2400">
@@ -27,7 +27,7 @@
   <meta property="og:image:alt" content="CS2 HUN – 1v1 Aréna, két játékossal és az 1V1 logóval">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Játékosprofilok · CS2 HUN | 1v1 Aréna">
-  <meta name="twitter:description" content="A CS2 HUN | 1v1 Aréna játékosainak profilja: ELO, rang, helyezés, ELO-görbe és a legutóbbi párbajok.">
+  <meta name="twitter:description" content="A CS2 HUN | 1v1 Aréna játékosainak profilja: ELO, rang, helyezés, ELO-görbe és az összes párbaj.">
   <meta name="twitter:image" content="https://cs2hun.hu/img/og-1v1-8.jpg">
   <meta name="twitter:image:alt" content="CS2 HUN – 1v1 Aréna, két játékossal és az 1V1 logóval">
 
@@ -36,11 +36,12 @@
   <script src="/boot.js?v=1f06dfe273"></script>
   <link rel="stylesheet" href="/styles.css?v=2bc34fef51">
   <link rel="stylesheet" href="/arena.css?v=fb25ec7779">
-  <link rel="stylesheet" href="/player.css?v=11b245d029">
+  <link rel="stylesheet" href="/player.css?v=4a2406a0d2">
   <script src="/site.js?v=4501721ab9" defer></script>
   <link rel="prefetch" href="/dots-worker.js?v=4de777d53c" data-dots-worker>
   <script src="/dots.js?v=762a366fa3" defer></script>
-  <script src="/player.js?v=6051436f3c" defer></script>
+  <script src="/duel-log.js?v=8238caa9e5" defer></script>
+  <script src="/player.js?v=d846b85c4a" defer></script>
 </head>
 <body data-tone="green">
   <a class="skip" href="#top">Ugrás a tartalomra</a>
@@ -238,9 +239,38 @@
         </div>
       </section>
 
-      <section class="precent" aria-labelledby="recent-title">
-        <h2 class="ptitle" id="recent-title">Legutóbbi párbajok</h2>
+      <section class="precent" id="parbajok" aria-labelledby="recent-title">
+        <h2 class="ptitle" id="recent-title" data-p-log-title>Legutóbbi párbajok</h2>
+        <!-- Párbajnapló (2026-12-24, a tulajdonos kérése; player.js: setupLog, duel-log.js): az „Összes párbaj” gombra a teljes
+             elérhető mérkőzéstörténet, ellenfél, eredmény és időszak szerint szűrhetően. -->
+        <div class="plog" data-p-log hidden>
+          <form class="plog__form" role="search" data-p-log-form>
+            <div class="plog__field plog__field--who">
+              <label for="log-who">Ellenfél</label>
+              <input class="pvs__input" id="log-who" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="40" placeholder="Bárki">
+              <ul class="pvs__found" data-p-log-found hidden></ul>
+            </div>
+            <div class="plog__field">
+              <label for="log-result">Eredmény</label>
+              <select class="pvs__input" id="log-result">
+                <option value="">Bármi</option>
+                <option value="win">Győzelem</option>
+                <option value="loss">Vereség</option>
+                <option value="off">Nem számított</option>
+              </select>
+            </div>
+            <div class="plog__field">
+              <label for="log-when">Időszak</label>
+              <select class="pvs__input" id="log-when"></select>
+            </div>
+          </form>
+          <dl class="plog__sum" data-p-log-sum aria-live="polite"></dl>
+        </div>
         <ol class="feed" data-p-recent></ol>
+        <div class="plog__more">
+          <button class="btn btn--ghost" type="button" data-p-log-more hidden>Összes párbaj</button>
+          <p class="pvs__status" data-p-log-status role="status"></p>
+        </div>
         <p class="precent__note">A „nem számított” párbajért nem jár pont: a pár túl egyoldalúan játszik egymás ellen (10+ párbajból 80% ugyanazé). <a class="textlink textlink--inline" href="/1v1-elo">Így működik az ELO</a></p>
       </section>
 

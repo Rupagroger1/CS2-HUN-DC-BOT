@@ -4,8 +4,8 @@
 //     remove?: [slug], prune?: true }
 // A ranks a profilok helyezése (egy sor, minden szinkronkor); a body a nyilvános profil (cs2hun.hu/jatekos/<slug>), a
 // steamid csak a saját profil megkereséséhez kell, a weboldal nem mutatja. prune: a ranks-ban nem szereplő profilok
-// (és képeik) törlése – a teljes szinkron végén.
-import { ensureArenaSchema, hasDb, isBot, isSlug, isSteamId, json, readJson } from '../../../lib/arenaApi.js';
+// (képeik és párbajnaplójuk) törlése – a teljes szinkron végén.
+import { DUEL_KEYS, dropDuels, ensureArenaSchema, hasDb, isBot, isSlug, isSteamId, json, readJson } from '../../../lib/arenaApi.js';
 
 const MAX_BYTES = 512 * 1024;
 const MAX_PROFILES = 25;
@@ -53,11 +53,15 @@ export async function onRequestPost({ request, env }) {
     const list = JSON.stringify(remove);
     statements.push(db.prepare('DELETE FROM arena_profiles WHERE slug IN (SELECT value FROM json_each(?1))').bind(list));
     statements.push(db.prepare('DELETE FROM arena_cards WHERE slug IN (SELECT value FROM json_each(?1))').bind(list));
+    statements.push(dropDuels(db, remove));
   }
   if (data.prune === true && ranks !== undefined) {
     const keep = JSON.stringify(Object.keys(ranks.ranks));
     statements.push(db.prepare('DELETE FROM arena_profiles WHERE slug NOT IN (SELECT value FROM json_each(?1))').bind(keep));
     statements.push(db.prepare('DELETE FROM arena_cards WHERE slug NOT IN (SELECT value FROM json_each(?1))').bind(keep));
+    statements.push(db.prepare(
+      `DELETE FROM site_live WHERE ${DUEL_KEYS} AND substr(key, 7, 10) NOT IN (SELECT value FROM json_each(?1))`,
+    ).bind(keep));
   }
   try {
     await ensureArenaSchema(db);
