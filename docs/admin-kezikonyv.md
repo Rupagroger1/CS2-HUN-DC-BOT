@@ -45,8 +45,12 @@ tilthatja ki). Egyforma rangúak egymás ellen igen – ezt ne használd ki.
 - **Idő:** percben. 60 = 1 óra, 1440 = 1 nap, 10080 = 7 nap, 0 = végleges (csak FőAdmintól).
 - **Ok:** mindig írj okot, idézőjelben, ha több szó: `!ban #12 1440 "wallhack – videó: #admin-bizonyítékok"`. A
   játékos látja, és a fellebbezésnél ez alapján döntünk.
-- **Menü:** az `!admin` parancs mindent kattintva is elér (játékos kiválasztása, büntetés, időtartam, ok). Ha nem
-  emlékszel a parancsra, ezt használd.
+- **Adminpanel:** az `I` billentyű (vagy `!menu`) → **Admin**, vagy rögtön az `!admin`. Kattintva elérsz mindent: a fent
+  lévők és a nemrég kilépettek, egy játékos adatai és korábbi büntetései, figyelmeztetés, némítás, kirúgás, kitiltás és a
+  feloldásuk, megölés, nézőbe rakás, pályaváltás. Az okot és az időt listából választod, és minden művelet előtt
+  megerősítést kér. Csak az a gomb látszik, amihez a rangodnak joga van. Párbaj közben megnyitva a párbaj végén jelenik meg.
+- **Napló:** amit az adminpanelen csinálsz, a Discord admin-naplójába kerül (ki, kivel, mit, miért, meddig).
+- Ahol az új panel nem megy, az `!admin` a SimpleAdmin saját menüjét nyitja (közvetlenül: `!saadmin`).
 
 ## 4. Megfigyelés és információ (Próbaidős Admintól)
 
@@ -89,7 +93,7 @@ A kilépett játékost a SteamID64-ével lehet: `!addgag`, `!addmute`, `!addsile
 | `!banip <IP> <perc> <ok>` | FőAdmintól | IP-cím kitiltása (csak visszatérő tiltottnál, több fiókkal) |
 | `!unban <SteamID64 vagy IP> <ok>` | FőAdmintól | kitiltás feloldása (pl. sikeres fellebbezés után) |
 
-Ha ok nélkül vagy idő nélkül írod a `!ban`-t, a szerver menüt nyit az időtartamhoz és az okhoz.
+Ha ok nélkül vagy idő nélkül írod a `!ban`-t, a szerver menüt nyit az időtartamhoz és az okhoz. Kattintva egyszerűbb: adminpanel → a játékos → Kitiltás.
 
 ## 6. Üzenetek
 
@@ -111,8 +115,8 @@ csak a fent lévő adminok látják. Ezt mondd el nekik, ha kérdezik.
 
 - `!map <pálya>` vagy `!wsmap <Workshop-név vagy azonosító>` – pályaváltás. Inkább hagyd a játékosokra (`!rtv`,
   pályaszavazás); csak hibás pályánál vagy üres szervernél válts.
-- `!admin` → **Pályaváltás**: menüből, a Workshop-gyűjtemény pályái közül (a pályaszavazás sorrendjében, „(WS)”
-  jelöléssel), azonnal. A listát az `install-addons` frissíti a gyűjteményből (2026-12-01-ig üres volt).
+- Adminpanel → **Pályák**: a Workshop-gyűjtemény pályái közül (a pályaszavazás sorrendjében), megerősítés után 3
+  másodperccel vált. A listát az `install-addons` frissíti a gyűjteményből (2026-12-01-ig üres volt).
 - `!rr` – a kör (játék) újraindítása · `!vote "Kérdés?" "Igen" "Nem"` – szavazás.
 - `!slay <név>` – megöli; `!slap <név> [sebzés]` – meglöki. Csak indokolt esetben (pl. beragadt játékos), szórakozásból
   soha.
@@ -165,6 +169,6 @@ kör húzása: `!team <név> spec`, ismétlésnél `!kick`.
 - **„Nincs jogod”:** nézd meg a Discordon, hogy összekötötted-e a Steamed (`/párosítás`), és hogy a rangod megvan-e. Várj
   1 percet, vagy lépj ki és be.
 - **A parancs nem talál senkit:** írj hosszabb névrészletet, vagy a számát (`!players` → `!kick #12`).
-- **Nem tudod a pontos parancsot:** `!admin` (menü) vagy `!adminhelp` (súgó).
+- **Nem tudod a pontos parancsot:** `!admin` (adminpanel) vagy `!adminhelp` (súgó).
 
 A szerveren nincs: noclip, godmode és fegyverosztás (nem kell az arénához, és visszaélésre adna lehetőséget).

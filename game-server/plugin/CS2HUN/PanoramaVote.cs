@@ -16,7 +16,6 @@ using CounterStrikeSharp.API.Core;
 using CounterStrikeSharp.API.Modules.Extensions;
 using CounterStrikeSharp.API.Modules.Utils;
 using CS2HUN.Hud;
-using CS2HUN.Tab;
 using Microsoft.Extensions.Logging;
 
 namespace CS2HUN;
@@ -30,7 +29,7 @@ public sealed partial class CS2HUNPlugin
     private bool _panoramaVoteLogged;
     // Az élő panel: melyik entitásnak mi ment már ki, a szavazás sorai és teljes ideje, és kinek engedtük már el az egerét.
     private object? _voteLivePanel;
-    private TabState _voteLiveState = new();
+    private HudShared _voteLiveState = new();
     private IReadOnlyList<string> _voteLiveRows = Array.Empty<string>();
     private IReadOnlyList<int> _voteLiveCounts = Array.Empty<int>();
     private int _voteLiveSeconds;
@@ -51,7 +50,7 @@ public sealed partial class CS2HUNPlugin
     private void ForgetVotePanel()
     {
         _voteLivePanel = null;
-        _voteLiveState = new TabState();
+        _voteLiveState = new HudShared();
         _voteLiveRows = Array.Empty<string>();
         _voteLiveCounts = Array.Empty<int>();
         _voteLiveSeconds = 0;

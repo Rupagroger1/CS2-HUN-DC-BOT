@@ -1,4 +1,4 @@
-# CS2 HUN – középső panelek, játékoslista (TAB), kattintható pályaszavazó menü, csapatlogó és neon tábla (Workshop-csomag)
+# CS2 HUN – középső panelek, kattintható pályaszavazó menü, csapatlogó és neon tábla (Workshop-csomag)
 
 A 1v1 szerver pálya végi és `!rtv`-szavazása ezzel a csomaggal egy egérrel kattintható panel lesz (a WASD-menü
 helyett). A panel kinézete ez a csomag: a játékosok gépére a szerver tölti le (MultiAddonManager), nekik semmit nem
@@ -7,14 +7,15 @@ kell tenniük, és feliratkozniuk sem kell.
 Ugyanebben a csomagban van a szerver logója is (a hatszög-jelvény), a T és a CT csapatlogójaként (lent:
 „Csapatlogó”), és a pályák falán világító neon CS2HUN.HU tábla (lent: „Neon tábla”).
 
-2026-12-23 óta a játék középső paneljei is ebben vannak (párbaj, eredmény, ranglépés, kattintható menü; `cs2hun_hud`): a
+2026-12-23 óta a játék középső paneljei is ebben vannak (párbaj, eredmény, ranglépés, belépési választó, kattintható menü;
+`cs2hun_hud`): a
 tartalmukat a saját plugin küldi, leírás: `docs/kozepso-panelek.md`. Az elrendezésük készített fájl
 (`node scripts/hud/build-layout.js`), kézzel nem írjuk. Amíg a feltöltött csomagban nincsenek benne, a szerveren a régi középső
 doboz megy.
 
-A saját játékoslista (TAB; `cs2hun_tab`) is itt van, a saját rangjelvényekkel (`panorama/images/custom_game/cs2hun`): leírás:
-`docs/tab-jatekoslista.md`. Az elrendezése és a rajzai is készített fájlok (`node scripts/hud/build-tab.js`,
-`node scripts/hud/build-images.js`). Amíg a feltöltött csomagban nincsenek benne, a gyári TAB látszik.
+A saját rangjelvények és rajzok is itt vannak (`panorama/images/custom_game/cs2hun`, `node scripts/hud/build-images.js`). A
+2026-12-23-i változatban volt egy saját játékoslista (TAB, `cs2hun_tab`) is: 2026-12-24 óta a gyári TAB megy, és a csomagban
+sincs benne.
 
 A pályaszavazó fájljai a RockTheVote (M-archand/RockTheVote-CSS, 2.4.0) panorámás menüjén alapulnak, mert a szerver ugyanazt a
 RockTheVote-ot használja, és a panel elemeinek nevét ő adja. A 3. változattól (2026-12-23) csak a nevek az övéi: a felépítés
@@ -26,9 +27,7 @@ cs2hun_vote/
   panorama/styles/custom_game/cs2hun_vote.css   a kinézete
   panorama/layout/custom_game/cs2hun_hud.xml    a középső panelek és a menü felépítése
   panorama/styles/custom_game/cs2hun_hud.css    a kinézetük
-  panorama/layout/custom_game/cs2hun_tab.xml    a játékoslista (TAB) felépítése
-  panorama/styles/custom_game/cs2hun_tab.css    a kinézete
-  panorama/images/custom_game/cs2hun/*.svg      a 18 rang jelvénye, a lapok, jelek és ikonok (101 rajz)
+  panorama/images/custom_game/cs2hun/*.svg      a 18 rang jelvénye, a lapok, jelek és ikonok (90 rajz)
   panorama/images/tournaments/teams/cs2hun.svg  a csapatlogó (a hatszög-jelvény)
   materials/cs2hun/neon_sign.vmat               a neon tábla anyaga (saját fényű, nem átlátszó)
   materials/cs2hun/neon_sign.png                a neon tábla képe (scripts/render-neon-sign.js rajzolja)
@@ -84,8 +83,8 @@ cs2hun_vote/
 
      Mi van benne?
      • Párbaj közben: ki az ellenfeled, az eredmény, az ELO-változás és a ranglépés
-     • Kattintható menü (!menu): fegyverek, skinek, párbajkihívás, statisztika, segítség
-     • Saját játékoslista (TAB), 18 egyedi rangjelvénnyel
+     • Kattintható menü az I billentyűn: játékosok és profiljuk, párbajkihívás, fegyverek, skinek, toplista
+     • 18 egyedi rangjelvény
      • Pályaszavazás egy kattintással
      • A CS2 HUN csapatlogója és neon táblája a pályákon
 
@@ -134,14 +133,15 @@ viszont mindenkinek le kell töltenie, belépéskor, magától.
 1. A módosított fájlok a repóba kerülnek (PR).
 2. Újra `build.bat`, és a `gameinfo.gi` cseréje (Előkészület 3.).
 3. Workshop Tools → cs2hun_vote → Asset Browser → Tools → Workshop Manager → **New**: név, a teljes leírás (a 3. rész szövege), kép
-   (`preview.png`), láthatóság **Nyilvános**. Küldés előtt a **Contents** gomb: 111 fájl kell (3 vxml_c, 3 vcss_c, 102 vsvg_c,
-   vmat_c, vmdl_c, vtex_c). Ha csak a `tournaments/teams/cs2hun.vsvg_c` hiányzik, lásd az Előkészület 3. pontját; a jelvények
+   (`preview.png`), láthatóság **Nyilvános**. Küldés előtt a **Contents** gomb: 98 fájl kell (2 vxml_c, 2 vcss_c, 91 vsvg_c,
+   vmat_c, vmdl_c, vtex_c; a saját TAB-tábláé már nincs benne). Ha csak a `tournaments/teams/cs2hun.vsvg_c` hiányzik, lásd az Előkészület 3. pontját; a jelvények
    (`custom_game/cs2hun`) maguktól is bekerülnek, ahhoz a `gameinfo.gi`-t nem kell átírni. A feltöltés után a Workshop Tools
    bezárása, és az eredeti `gameinfo.gi` vissza a helyére, különben a játék nem enged fel a szerverre.
 4. Az új azonosító a `game-server/configs/vote_panorama.json` `WorkshopId` mezőjébe (PR), és `install-addons`. A régi tétel addig
    maradjon fent. A szerveren a régi csomag fájljai is ott maradnak; a plugin csak a bekapcsoltat nézi (`mm_extra_addons`).
 
 - 2026-12-24: `3862295620`, ugyanazzal a 111 fájllal, mint az addigi `3853404089` (bájtra összevetve).
+- 2026-12-24: `3862456194`: az új menü az adminpanellel, a belépési választó; a saját TAB-tábla kikerült (98 fájl).
 
 A meglévő tétel gombjai a Workshop Managerben (kijelölés után): az **Edit** csak a nevet, a leírást és a képet módosítja, a
 **Re-Upload** a fájlokat cseréli (ott van a **Contents** is). Mindkét ablak a leírásnak csak az elejét tölti vissza, és a

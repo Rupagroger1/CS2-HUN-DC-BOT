@@ -8,12 +8,6 @@ if (args.Length == 2 && args[0] == "--hud-scenes")
     HudScenarios.WriteScenes(args[1], Path.Combine("game-server", "plugin", "CS2HUN", "lang"));
     return 0;
 }
-// A saját játékoslista (TAB) jelenetei ugyanígy (preview.js --panel cs2hun_tab).
-if (args.Length == 2 && args[0] == "--tab-scenes")
-{
-    TabScenarios.WriteScenes(args[1], Path.Combine("game-server", "plugin", "CS2HUN", "lang"));
-    return 0;
-}
 // A kattintható pályaszavazás jelenetei (preview.js --panel cs2hun_vote).
 if (args.Length == 2 && args[0] == "--vote-scenes")
 {
@@ -26,6 +20,19 @@ void Check(string name, bool ok, string detail = "")
 {
     Console.WriteLine(ok ? $"PASS  {name}" : $"FAIL  {name}  -> {detail}");
     if (!ok) fails++;
+}
+
+// Csak az I billentyű próbája.
+if (args.Length == 1 && args[0] == "--menu-key")
+{
+    MenuKeyScenarios.Run(Check);
+    return fails == 0 ? 0 : 1;
+}
+// Csak a belépés és a sor próbája (néhány másodperc).
+if (args.Length == 1 && args[0] == "--entry")
+{
+    EntryScenarios.Run(Check);
+    return fails == 0 ? 0 : 1;
 }
 
 // --- Arénakeresés ---------------------------------------------------------------------------------------------------
@@ -1059,9 +1066,21 @@ var ak = SkinCatalog.ForWeapon(catalog, 7);
 Check("AK-47 a kézben: csak az AK skinjei, egy festék egyszer, a fájl sorrendjében", ak.Select(s => s.Paint).SequenceEqual(new[] { 180, 282 }), string.Join(",", ak.Select(s => s.Paint)));
 Check("a menü címe a fegyver neve (AK-47), a sorokban csak a skin neve", SkinCatalog.WeaponTitle(ak) == "AK-47" && SkinCatalog.ShortName(ak[0].PaintName) == "Tűzkígyó");
 var knife = SkinCatalog.ForWeapon(catalog, 507);
-Check("kés a kézben: a kés típusának (Karambit) skinjei", knife.Count == 1 && SkinCatalog.WeaponTitle(knife) == "★ Karambit" && SkinCatalog.ShortName(knife[0].PaintName) == "Fade");
+Check("kés a kézben: a kés típusának (Karambit) skinjei", knife.Count == 1 && SkinCatalog.WeaponTitle(knife) == "Karambit" && SkinCatalog.ShortName(knife[0].PaintName) == "Fade");
 Check("fegyver, amihez nincs skin: üres lista (a játékos a !skins-t kapja)", SkinCatalog.ForWeapon(catalog, 31).Count == 0);
 Check("nem tömb vagy üres fájl: üres lista", SkinCatalog.Parse("{}").Count == 0 && SkinCatalog.Parse("[]").Count == 0);
+var agentList = SkinCatalog.ParseAgents("""
+[
+  { "team": 2, "image": "x", "model": "null", "agent_name": "Ügynök | Alap" },
+  { "team": 2, "image": "x", "model": "tm_phoenix/tm_phoenix_variantg", "agent_name": "Csúzli | Phoenix" },
+  { "team": "2", "image": "x", "model": "tm_leet/tm_leet_varianti", "agent_name": "„Ozirisz” | Elite Crew" },
+  { "team": 3, "image": "x", "model": "ctm_fbi/ctm_fbi_variantb", "agent_name": "Ava különleges ügynök | FBI" },
+  { "team": 5, "image": "x", "model": "x/y", "agent_name": "Rossz oldal" },
+  { "model": "nincs csapata" }
+]
+""");
+Check("ügynökök: a gyári és a hibás sorok kimaradnak, a név és a csapat külön", agentList.Count == 3 && SkinCatalog.AgentsOf(agentList, 3).Single() is { Name: "Ava különleges ügynök", Faction: "FBI" });
+Check("ügynökök: oldalanként, csapatonként rendezve", SkinCatalog.AgentsOf(agentList, 2).Select(a => a.Name).SequenceEqual(new[] { "„Ozirisz”", "Csúzli" }));
 
 // --- A középső panelek és az egymás elleni mérleg (ArenaBanner.cs, RankUpBanner.cs, HeadToHead.cs; 2026-12-20 megújítva):
 // CenterPanelScenarios.cs (lent, a ranglépéssel együtt). Itt: melyik kör különleges.
@@ -1082,6 +1101,9 @@ Check("kés felismerése: alap kések, választott kések, a nevük alapján is;
 
 // --- Tétlen játékos (DuelWatch.cs, ArenaIdle.cs; a tulajdonos kérése, 2026-11-10) ---
 IdleScenarios.Run(Check);
+
+// --- Belépés: játék vagy nézés, és a sor (Arena/EntryDesk.cs) ---
+EntryScenarios.Run(Check);
 Check("szögkülönbség körbefordulva: 359° és 1° között 2°, 350° és 10° között 20°", Math.Abs(IdleInput.AngleDiff(359, 1) - 2) < 0.001
     && Math.Abs(IdleInput.AngleDiff(350, 10) - 20) < 0.001 && Math.Abs(IdleInput.AngleDiff(-179, 179) - 2) < 0.001);
 var arenaDefaults = new ArenaConfig();
@@ -1250,6 +1272,7 @@ ShadowScenarios.Run(Check);
 DuelPointsTextScenarios.Run(Check);
 ChatScenarios.Run(Check);
 ReportScenarios.Run(Check);
+MenuKeyScenarios.Run(Check);
 
 // --- A középső panelek: párbaj, különleges körök, ranglépés (egyedül és a párbaj kártyájával egy panelben), keresés,
 // szünet, és az egymás elleni mérleg (CenterPanelScenarios.cs) ---------------------------------------------------------------
@@ -1266,7 +1289,6 @@ ReportScenarios.Run(Check);
     }
     CenterPanelScenarios.Run(Check, langDir!);
     HudScenarios.Run(Check, langDir!);
-    TabScenarios.Run(Check, langDir!);
     VotePanelScenarios.Run(Check, langDir!);
 }
 

@@ -151,6 +151,7 @@ const WP_CONFIG = `${CSS_DIR}/configs/plugins/WeaponPaints/WeaponPaints.json`;
 const MMC_CONFIG = `${CSS_DIR}/configs/plugins/MenuManagerCore/MenuManagerCore.json`;
 const CS2MM_CONFIG = `${CSS_DIR}/shared/CS2MenuManager/config.toml`;
 const RTV_LANG = `${CSS_DIR}/plugins/RockTheVote/lang`;
+const SA_COMMANDS = `${CSS_DIR}/configs/plugins/CS2-SimpleAdmin/Commands.json`;
 const SA_LANG = `${CSS_DIR}/plugins/CS2-SimpleAdmin/lang`;
 const ADV_CONFIG = `${CSS_DIR}/configs/plugins/Advertisement/Advertisement.json`;
 const ADMINS = `${CSS_DIR}/configs/admins.json`;
@@ -882,8 +883,9 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
       // A saját felület (Hud/HudPanels.cs, Tab/TabPanels.cs, Arena/MatchStart.cs): külön részben.
       `${stamp(3)} [INFO] plugin:CS2HUN CS2HUN: a pálya első köre elindult (am_kamu, 1 indítás után, GameStartTime 3,2).`,
       `${stamp(3)} [INFO] plugin:CS2HUN CS2HUN: új középső panelek: létrejött a pályán (am_kamu, a kör kezdete után), 2 játékosnak elküldve.`,
-      `${stamp(3)} [INFO] plugin:CS2HUN CS2HUN: játékoslista: létrejött a pályán (am_kamu, a kör kezdete után), 2 játékosnak elküldve.`,
-      `${stamp(3)} [INFO] plugin:CS2HUN CS2HUN: új felület: 2 játékosból 2 kapja a paneleket, 2 a TAB-ot; eddig 1 játékos gépén bizonyított (kattintott a menüben).`,
+      `${stamp(3)} [INFO] plugin:CS2HUN CS2HUN: belépés: Kamu néző Béla választott: játszik (panel, 4.2 mp a belépése után).`,
+      `${stamp(3)} [INFO] plugin:CS2HUN CS2HUN: belépés: most 1 játszik, 0 néző, 1 még választ.`,
+      `${stamp(3)} [INFO] plugin:CS2HUN CS2HUN: új felület: 2 játékosból 2 kapja a paneleket; eddig 1 játékos gépén bizonyított (kattintott a menüben).`,
       // A dupla fegyverelővétel próbája (RoundTest.cs): külön részben, a legutóbbi állással.
       `${stamp(3)} [INFO] plugin:CS2HUN CS2HUN: próba: állás: A: 0 dupla / 5 kiosztás`,
       `${stamp(3)} [INFO] plugin:CS2HUN CS2HUN: próba: 11. kiosztás: M, 1. játékos, győztesként, oldalváltás: nem, AK-47, ping 12 ms, az előző párbaj után 1.02 mp.`,
@@ -929,8 +931,11 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
       /--- Adattörlés \(a mai napló\)\n {2}\| .*CS2HUN: adattörlés \(2026-12-16-1\): adatbázis kész – 16 oszlop átnézve, 59 sor törölve, 4 sor névtelenítve\.\n {2}\| .*wp_player_skins\.steamid: 42 sor törölve\n/.test(out)
       && /--- Skinek: weboldali betöltés \(a mai napló\)\n {2}\| .*CS2HUN: weboldali skinek betöltve: Kamu \(most T\)/.test(out)
       && !/Fegyverkiosztás|Dupla előhúzás|Óra-késés/.test(out), out.slice(-2500));
-    check('napló: a saját felület (első kör, panelek, TAB, hány játékos kapja) külön részben',
-      /--- Új felület: panelek és TAB \(a mai napló\)\n {2}\| .*a pálya első köre elindult.*\n {2}\| .*új középső panelek: létrejött.*\n {2}\| .*játékoslista: létrejött.*\n {2}\| .*új felület: 2 játékosból 2 kapja a paneleket, 2 a TAB-ot/.test(out), out.slice(-2500));
+    check('napló: a saját felület (első kör, panelek, hány játékos kapja) külön részben',
+      /--- Új felület: panelek \(a mai napló\)\n {2}\| .*a pálya első köre elindult.*\n {2}\| .*új középső panelek: létrejött.*\n {2}\| .*új felület: 2 játékosból 2 kapja a paneleket/.test(out), out.slice(-2500));
+    check('napló: a belépési választó külön részben, a játékosok neve nélkül',
+      /--- Belépés: játék vagy nézés \(a mai napló\)\n {2}\| .*belépés: \(játékos\) választott: játszik \(panel, 4\.2 mp.*\n {2}\| .*belépés: most 1 játszik, 0 néző, 1 még választ\./.test(out)
+      && !out.includes('Béla'), out.slice(-2500));
     const probe = out.slice(out.indexOf('--- Dupla fegyverelővétel'));
     check('napló: a dupla fegyverelővétel próbája külön részben, a legutóbbi állással, a hosszú mérés-sor is végig',
       /^--- Dupla fegyverelővétel: próba \(a mai napló\)\n {2}Állás: A: 1 dupla \/ 6 kiosztás\n {2}\| .*11\. kiosztás: M, .*\n {2}\| .*DUPLA a 11\. kiosztásnál: M.*\n {2}\| .*mérés 11 \(M, játék lépése\): .*\| mérés-vége\n/.test(probe)
@@ -1149,6 +1154,7 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     // A panelen már felvett admin megmarad.
     panel.addFile(ADMINS, JSON.stringify({ Haver: { identity: '76561190000000001', flags: ['@css/generic'] } }));
     // A szerveren már lévő parancsjog-felülírás (megjegyzéssel, ahogy a CounterStrikeSharp engedi) megmarad.
+    panel.addFile(SA_COMMANDS, '{ "commands": { "css_admin": { "aliases": ["css_admin"] }, "css_kick": { "aliases": ["css_kick", "css_kirug"] } } }');
     panel.addFile(`${CSS_DIR}/configs/admin_overrides.json`, '// kézzel felvett\n{ "css_sajat": { "flags": ["@css/vip"], "check_type": "all", "enabled": true } }\n');
     // Az élő szerveren a régi (abnerfs-féle) szavazó beállítása van fent.
     panel.addFile(`${CSS_DIR}/configs/plugins/RockTheVote/RockTheVote.json`, JSON.stringify({ Version: 9, MapsInCoolDown: 1 }));
@@ -1239,6 +1245,10 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
       ['css_rr', 'css_rg', 'css_restart', 'css_restartgame', 'css_vote'].every((name) => overrides[name]?.flags?.[0] === '@css/changemap' && overrides[name].check_type === 'all')
       && overrides.css_rename?.flags?.[0] === '@css/unban' && overrides.css_prename?.flags?.[0] === '@css/unban' && overrides.css_banip?.flags?.[0] === '@css/permban'
       && overrides.css_sajat?.flags?.[0] === '@css/vip', JSON.stringify(overrides));
+    // Az !admin a CS2HUN adminpaneljéé; a szerveren átnevezett többi parancs marad.
+    const saCommands = JSON.parse(panel.files.get(SA_COMMANDS)?.content ?? '{}').commands ?? {};
+    check('kiegészítők: az !admin a CS2HUN-é, a SimpleAdmin menüje !saadmin, a többi parancsneve változatlan',
+      JSON.stringify(saCommands.css_admin) === '{"aliases":["css_saadmin"]}' && saCommands.css_kick?.aliases?.join() === 'css_kick,css_kirug' && Object.keys(saCommands).length === 2, JSON.stringify(saCommands));
     check('kiegészítők: a !adminhelp magyar súgója a repóból', panel.files.get(`${CSS_DIR}/plugins/CS2-SimpleAdmin/admin_help.txt`)?.content === REPO_FILE('configs', 'admin_help.txt'));
     // A skinek menüje (MenuManagerCore): magyar nyelvi fájl nélkül a nyers kulcsok látszottak (2026-11-07).
     check('kiegészítők: a menük magyar szövegei a repóból (menumanager.*)', panel.files.get(`${CSS_DIR}/plugins/MenuManagerCore/lang/hu.json`)?.content
@@ -1289,10 +1299,11 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     check('skinek: a beállítás (adatbázis) már a kicsomagolás előtt fent van (a CounterStrikeSharp azonnal betölti a plugint)',
       parseCssJson(panel.wpConfigAtExtract ?? '{}').DatabaseHost === 'db.kamu.hu', String(panel.wpConfigAtExtract).slice(0, 200));
     const wp = parseCssJson(panel.files.get(WP_CONFIG)?.content ?? '{}');
-    check('skinek: a játékszerver adatbázisa, magyar skin-nevek, a weboldal, !skins = a teljes menü (a !ws a CS2HUN-é), nincs !kill',
+    check('skinek: a játékszerver adatbázisa, magyar skin-nevek, a weboldal, a skinek parancsai a CS2HUN-é (a WeaponPaints menüi wp-előtaggal), nincs !kill',
       wp.DatabaseHost === 'db.kamu.hu' && wp.DatabasePort === 3306 && wp.DatabaseName === 's7_arena' && wp.DatabaseUser === 'u7_kamu'
       && wp.DatabasePassword === DB_PASSWORD && wp.SkinsLanguage === 'hu' && wp.Website === 'cs2hun.hu/skins' && wp.ConfigVersion === 10
-      && JSON.stringify(wp.Additional?.CommandSkinSelection) === JSON.stringify(['skins']) && wp.Additional.CommandKillEnabled === false,
+      && ['SkinSelection', 'Knife', 'Glove', 'Agent'].map((key) => wp.Additional?.[`Command${key}`]?.join()).join() === 'wpskins,wpknife,wpgloves,wpagents'
+      && wp.Additional.CommandKillEnabled === false,
       JSON.stringify({ ...wp, DatabasePassword: '…' }));
     const core = JSON.parse(panel.files.get(CORE_JSON).content);
     check('skinek: a CounterStrikeSharp FollowCS2ServerGuidelines kikapcsolva, a többi beállítás marad', core.FollowCS2ServerGuidelines === false
@@ -1512,9 +1523,9 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
         const sources = [...build.matchAll(/^\s*"((?:panorama|materials|models)\\[^"]+\.(?:xml|css|svg|vmat|vmdl|png|smd))"/gm)].map((m) => m[1]);
         check('csapatlogó: a csomagban van (tournaments/teams/cs2hun.svg, 512×512, csak rect és path), és a build.ps1 fordítja',
           /^<svg [^>]*viewBox="0 0 512 512"/.test(logo) && tags[0] === 'svg' && tags.slice(1).every((t) => t === 'rect' || t === 'path')
-          && tags.includes('path') && sources.length === 11 && sources.includes('panorama\\images\\tournaments\\teams\\cs2hun.svg')
-          // A középső panelek (cs2hun_hud) és a játékoslista (cs2hun_tab, 2026-12-23) is; a szabályaikat a scripts/hud/check.js nézi.
-          && ['cs2hun_hud', 'cs2hun_tab'].every((name) => sources.includes(`panorama\\layout\\custom_game\\${name}.xml`) && sources.includes(`panorama\\styles\\custom_game\\${name}.css`))
+          && tags.includes('path') && sources.length === 9 && sources.includes('panorama\\images\\tournaments\\teams\\cs2hun.svg')
+          // A középső panelek (cs2hun_hud) is; a szabályaikat a scripts/hud/check.js nézi.
+          && ['cs2hun_hud'].every((name) => sources.includes(`panorama\\layout\\custom_game\\${name}.xml`) && sources.includes(`panorama\\styles\\custom_game\\${name}.css`))
           // A felületek rajzait a mappából veszi: pontosan azok vannak benne, amiket a scripts/hud/build-images.js készít.
           && build.includes('$ImageDir = "panorama\\images\\custom_game\\cs2hun"') && drawn.join() === expected.join()
           && sources.every((s) => fs.existsSync(path.join(pkg, ...s.split('\\'))))

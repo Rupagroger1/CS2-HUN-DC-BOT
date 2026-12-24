@@ -707,6 +707,46 @@ function arenaAdminCard(entry, context) {
   };
 }
 
+// Az adminpanel műveletei az 1v1 szerveren (arenaAdminLog.js).
+const ARENA_DEEDS = {
+  warn: { title: '⚠️ Figyelmeztetés', color: COLORS.warn },
+  gag: { title: '💬 Chat letiltva', color: COLORS.sanction },
+  mute: { title: '🔇 Hang némítva', color: COLORS.sanction },
+  silence: { title: '🔕 Teljes némítás', color: COLORS.sanction },
+  kick: { title: '👢 Kirúgás', color: COLORS.sanction },
+  ban: { title: '🔨 Kitiltás', color: COLORS.sanction },
+  slay: { title: '💀 Megölés', color: COLORS.sanction },
+  spectate: { title: '👁️ Nézőbe rakás', color: COLORS.server },
+  unban: { title: '🔓 Kitiltás feloldva', color: COLORS.lifted },
+  ungag: { title: '💬 Chat engedélyezve', color: COLORS.lifted },
+  unmute: { title: '🔊 Hang engedélyezve', color: COLORS.lifted },
+  unsilence: { title: '🔔 Némítás feloldva', color: COLORS.lifted },
+  map: { title: '🗺️ Pályaváltás', color: COLORS.server },
+};
+
+function arenaDeedCard(entry) {
+  const meta = entry.metadata ?? {};
+  const deed = ARENA_DEEDS[meta.deed] ?? { title: '🎮 Adminművelet', color: COLORS.server };
+  const denied = meta.outcome === 'denied';
+  const player = (name, id) => (id ? [plainText(name, 64), steamProfileLink(id)].filter(Boolean).join(' · ') : null);
+  return {
+    color: denied ? COLORS.general : deed.color,
+    title: `${deed.title} az 1v1 szerveren${denied ? ' (elutasítva)' : ''}`,
+    details: [
+      line('Játékos', player(meta.playerName, meta.playerId)),
+      line('Új pálya', plainText(meta.newMap, 64)),
+      line('Ok', plainText(meta.reason, 120)),
+      line('Időtartam', Number.isInteger(meta.minutes) ? (meta.minutes === 0 ? 'végleges' : formatSpan(meta.minutes * 60_000)) : null),
+      line(denied ? 'Megpróbálta' : 'Admin', player(meta.adminName, meta.adminId)),
+      line('Pálya', meta.deed === 'map' ? null : plainText(meta.map, 64)),
+    ],
+    flags: [
+      denied ? '⛔ Nem volt hozzá joga, ezért nem történt semmi.' : null,
+      meta.outcome === 'unsure' ? '❔ A művelet elment, de a szerver nem tudta igazolni, hogy megtörtént.' : null,
+    ],
+  };
+}
+
 function buildSpec(entry, context) {
   const action = entry.action;
   if (action.startsWith('message_')) return messageCard(entry, context);
@@ -716,6 +756,7 @@ function buildSpec(entry, context) {
   if (action.startsWith('role_')) return roleCard(entry, context);
   if (action === 'admin_command') return adminCard(entry, context);
   if (action === 'arena_admin') return arenaAdminCard(entry, context);
+  if (action === 'arena_deed') return arenaDeedCard(entry);
   return null;
 }
 

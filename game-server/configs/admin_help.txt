@@ -1,6 +1,6 @@
 {Green}[ CS2-HUN · ADMIN SÚGÓ ]{Default} A jogod a Discord-rangodból jön (a /párosítás-sal összekötött Steam-fiókodra).
 {Lime}Mindenkinek (Próbaidős Admintól):{Default}
-- !admin – admin menü (minden művelet kattintva is)
+- !admin vagy az I billentyű → Admin – adminpanel (minden művelet kattintva is)
 - !players – a fent lévők listája · !who <név> – adatai és büntetései
 - !warn <név> <ok> – figyelmeztetés · !warns <név> – a figyelmeztetései
 - !kick <név> <ok> – kirúgás (vissza tud jönni)

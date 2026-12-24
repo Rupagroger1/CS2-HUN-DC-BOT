@@ -313,6 +313,7 @@ public sealed partial class CS2HUNPlugin
     {
         foreach (var steamId in steamIds)
         {
+            ForgetMenuLooks(steamId);
             var player = HumanPlayers().FirstOrDefault(p => p.SteamID == steamId);
             if (player == null) continue;
             if (ArenaOn && WeaponPaintsBridge.LoadPlayer(player) is { } load)

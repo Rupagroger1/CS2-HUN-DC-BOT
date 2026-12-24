@@ -5,13 +5,15 @@
 //   esemény                       panel    meddig
 //   a párbaj kezdete              card     InfoSeconds (különleges kör: +1 mp), legfeljebb a párbaj végéig
 //   a párbaj vége                 card     ResultSeconds, vagy a következő párbaj kártyájáig
-//   nincs ellenfél                card     amíg vár
+//   nincs ellenfél                card     amíg vár (ha minden aréna foglalt: a helye a sorban)
+//   néző lett                     card     WatchingSeconds (Arena/EntryFlow.cs)
 //   szünet                        card     amíg nézőként szünetel
 //   az előző párbaj pontja        elo      PointsSeconds (a bot 1–2 mp múlva küldi: ekkor már a következő párbaj megy)
 //   ranglépés                     rank     RankSeconds
 //   a pálya vége                  tally    TallySeconds
 //   kihívás                       note     NoteSeconds
-//   az első belépés               hello    HelloSeconds
+//   az első belépés               hello    HelloSeconds, a választás után
+//   belépés                       entry    amíg nem választ (HudEntryPanel.cs)
 using CounterStrikeSharp.API.Core;
 using CS2HUN.Arena;
 using CS2HUN.Hud;
@@ -78,26 +80,32 @@ public sealed partial class CS2HUNPlugin
         }
     }
 
-    // Nincs ellenfél. Az előző párbaj eredményét megvárja; WaitingLongMs után a szövege megmondja, miért tart sokáig.
-    private void ShowHudWaiting(CCSPlayerController player, ulong id)
+    // Nincs ellenfél. Az előző párbaj eredményét megvárja; WaitingLongMs után a szövege megmondja, miért tart sokáig. Ha minden
+    // aréna foglalt, azt mutatja, hányadik a sorban. Másodpercenként megnézi, és csak akkor küldi újra, ha változott (shown).
+    private void ShowHudWaiting(CCSPlayerController player, ulong id, string? shown = null)
     {
         if (_mapVoteSince > 0 || _mapEnding || _matchmaker.SinceOf(id) is not long since) return;
-        void Again(long ms) => AfterThisMap(ms / 1000f, () => ArenaSafely(() =>
+        void Again(long ms, string? what) => AfterThisMap(ms / 1000f, () => ArenaSafely(() =>
         {
             // Csak ugyanez a várakozás (egy újabbnak saját sora van).
-            if (player.IsValid && ArenaId(player) == id && _matchmaker.SinceOf(id) == since && HudFor(player)) ShowHudWaiting(player, id);
+            if (player.IsValid && ArenaId(player) == id && _matchmaker.SinceOf(id) == since && HudFor(player)) ShowHudWaiting(player, id, what);
         }));
         var now = NowMs;
         var result = SeatOf(player).ResultUntilMs - now;
         if (result > 0)
         {
-            Again(result + 50);
+            Again(result + 50, shown);
             return;
         }
+        var line = EntryQueue.PlaceOf(id, EntryLine(), OpenArenas());
         var alone = now - since >= WaitingLongMs && _duelOf.Values.Any(d => !d.Over);
-        ShowHud(player, HudIds.Card, HudViews.Waiting(HudLine, HudMeOf(id), alone), WhileValid,
-            () => _mapVoteSince <= 0 && !_mapEnding && (_matchmaker.Contains(id) || (_duelOf.TryGetValue(id, out var duel) && !duel.Placed)));
-        if (!alone) Again(Math.Max(1000, since + WaitingLongMs - now + 50));
+        var state = line is { } queue ? $"sor {queue.Place}/{queue.Waiting}" : alone ? "egyedül" : "keres";
+        if (state != shown)
+        {
+            ShowHud(player, HudIds.Card, HudViews.Waiting(HudLine, HudMeOf(id), alone, line), WhileValid,
+                () => _mapVoteSince <= 0 && !_mapEnding && (_matchmaker.Contains(id) || (_duelOf.TryGetValue(id, out var duel) && !duel.Placed)));
+        }
+        Again(1000, state);
     }
 
     // idle: a tétlenség miatt (gombnyomásra visszajön); különben ő kérte (!afk).
@@ -162,7 +170,7 @@ public sealed partial class CS2HUNPlugin
             (HudIds.Rank, HudViews.RankUp(text, 10, "+12,4", 664), RankSeconds, RankSeconds),
             (HudIds.Note, HudViews.Note("i-duel", HudLine("cs2hun.hud_invite", "Matyi"), HudLine("cs2hun.hud_invite_sub")), 4f, 4f),
             (HudIds.Tally, HudViews.Tally(text, 14, 6, 48.2, 5), 5f, 5f),
-            (HudIds.Hello, HudViews.Hello(text, name), 6f, 6f),
+            (HudIds.Hello, HudViews.Hello(text, name, MenuKeyWorks(id)), 6f, 6f),
         };
         var at = 0f;
         foreach (var step in steps)

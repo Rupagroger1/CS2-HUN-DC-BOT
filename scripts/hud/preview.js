@@ -4,8 +4,8 @@
 //   dotnet run --project scripts/arena-core-test -c Release -- --hud-scenes /tmp/jelenetek.json
 //   node scripts/hud/preview.js /tmp/jelenetek.json /tmp/kepek [--icons mappa] [--font fájl.woff2] [--only név,név]
 //     [--panel cs2hun_vote]   a pályaszavazó panel (--vote-scenes)
-//     [--panel cs2hun_tab]    a játékoslista (--tab-scenes); alatta pirossal a gyári lista helye: ha látszik, a tábla nem takarja el
 //     [--width 1440]          a képernyő szélessége 1080 magasságnál (4:3-as képernyőn 1440, 16:10-esen 1728, 21:9-esen 2560)
+//     [--hover entry_play]    az egérrel ezen az elemen állva
 //     [--zones]               kép nélkül: rálóg-e valamelyik panel a játék saját kijelzőire, minden képarányon (hiba: 1-es kód)
 //
 // A Panorama (a CS2 felülete) elrendezése nem a weboldalaké, ezt itt fordítjuk át: a flow-children sorba vagy oszlopba rak,
@@ -80,6 +80,8 @@ function draw(ops) {
 		const flow = prop(el, '--flow');
 		el.style.setProperty('--display', flow ? 'flex' : 'grid');
 		el.style.display = flow ? 'flex' : 'grid';
+		// A tartalom nem szélesíti ki a kötött szélességű elemet (a Panoramában sem).
+		if (!flow) el.style.gridTemplateColumns = 'minmax(0, 100%)';
 		if (flow) el.style.flexDirection = flow.startsWith('right') ? 'row' : 'column';
 		if (flow === 'right-wrap') Object.assign(el.style, { flexWrap: 'wrap', alignContent: 'flex-start' });
 		if (el.dataset.tag === 'Label') el.style.display = 'block';
@@ -113,8 +115,6 @@ function draw(ops) {
 		while (el.scrollWidth > el.clientWidth && size > 8) el.style.fontSize = `${(size -= 0.5)}px`;
 		if (size < from) shrunk.push(`${el.id}: ${from} → ${size}px`);
 	}
-	// A tábla (cs2hun_tab) neveit a szerver vágja méretre: ha itt is levágódik, a becslése kevés.
-	for (const el of all.filter((e) => prop(e, '--cut') && e.offsetParent && e.scrollWidth > e.clientWidth)) shrunk.push(`${el.id}: levágva „${el.textContent}”`);
 	return shrunk;
 }
 
@@ -132,15 +132,14 @@ const CHROME = `
 	.cross { position: absolute; top: 530px; width: 20px; height: 20px;
 		background: linear-gradient(#58d493,#58d493) 50% 0/2px 7px no-repeat, linear-gradient(#58d493,#58d493) 50% 100%/2px 7px no-repeat,
 			linear-gradient(#58d493,#58d493) 0 50%/7px 2px no-repeat, linear-gradient(#58d493,#58d493) 100% 50%/7px 2px no-repeat; }`;
-// A gyári lista helye a saját alatt (cs2hun_tab): 970 képpont széles, a magassága a játékosok számával nő.
-const STOCK = (listed) => `<div style="position:absolute;left:50%;top:50%;width:970px;height:${Math.min(1080, 125 + 2 * Math.max(130, 14 * listed + 20) + 48)}px;transform:translate(-50%,calc(-50% + 30px));background:#f0f"></div>`;
 
 // A játék saját kijelzőinek helye 1080 képpont magas képernyőn (a CS2 felületének fájljaiból mérve, 2026-12-23). A szélességük a
 // képaránytól nem függ, csak az, hogy melyik szélhez igazodnak. on: mely paneleknél számít (alapból mindnél).
 //   A radar és a pénz helye üres (a szerveren mindkettő ki van kapcsolva), de oda sem teszünk semmit, ami párbaj közben látszik.
 const ZONES = [
 	{ name: 'csapatok és idő', left: 0.5, x: -350, y: 0, w: 700, h: 110 },
-	{ name: 'célkereszt környéke', left: 0.5, x: -200, y: 440, w: 400, h: 200, off: ['menu'] },
+	// A belépési választó és a menü idején a játékos nem párbajozik.
+	{ name: 'célkereszt környéke', left: 0.5, x: -200, y: 440, w: 400, h: 200, off: ['menu', 'entry'] },
 	{ name: 'súgó- és folyamatsáv', left: 0.5, x: -320, y: 628, w: 640, h: 254 },
 	{ name: 'élet, lőszer és ölések', left: 0.5, x: -400, y: 882, w: 800, h: 198 },
 	// Két átlagos név a fegyverrel; a pálya végi mérleg idején már senki nem párbajozik.
@@ -170,7 +169,7 @@ function page(ops, options) {
 	// Több fájl vesszővel (pl. latin és latin-ext külön): amelyikben megvan a betű, abból rajzolja.
 	const faces = [['font', 400], ['bold', 700]].flatMap(([name, weight]) => (options[name]?.split(',') || []).map((file, i) =>
 		`@font-face { font-family: HudFont${i}; src: url(data:font/woff2;base64,${fs.readFileSync(file).toString('base64')}); font-weight: ${weight}; }`)).join('\n');
-	return `<!doctype html><meta charset="utf-8"><style>${faces}${CHROME}${css(options.icons, options.panel)}</style><div id="stage" class="${options.panel === 'cs2hun_tab' ? 'HUD_SCOREBOARD_VISIBLE' : ''} ${RATIO[options.width || 1920] ?? ''}" style="width:${options.width || 1920}px">${GAME(options.width || 1920)}${options.listed ? STOCK(options.listed) : ''}${html(fs.readFileSync(layoutFile(options.panel || 'cs2hun_hud'), 'utf8'))}</div>`;
+	return `<!doctype html><meta charset="utf-8"><style>${faces}${CHROME}${css(options.icons, options.panel)}</style><div id="stage" class="${RATIO[options.width || 1920] ?? ''}" style="width:${options.width || 1920}px">${GAME(options.width || 1920)}${html(fs.readFileSync(layoutFile(options.panel || 'cs2hun_hud'), 'utf8'))}</div>`;
 }
 
 // Mely panelek lógnak rá a játék kijelzőire. A látható rész a rajz: a lapok, a jelek és a feliratok együtt (a gyűjtőelemek nem).
@@ -201,7 +200,7 @@ function overlaps(zones) {
 	return [...new Set(out)];
 }
 // Az önálló panelek (HudIds.cs: Sections); a szavazásnál az egész egy.
-const SECTIONS = { cs2hun_hud: ['card', 'elo', 'rank', 'tally', 'note', 'hello', 'menu'], cs2hun_vote: ['rtv_vote_dialog'] };
+const SECTIONS = { cs2hun_hud: ['card', 'elo', 'rank', 'tally', 'note', 'hello', 'menu', 'entry'], cs2hun_vote: ['rtv_vote_dialog'] };
 
 module.exports = { css, html, draw, page, overlaps, ZONES, WIDTHS, zoneRect, SECTIONS };
 
@@ -211,7 +210,7 @@ if (require.main === module) {
 	const rest = args;
 	const flag = (name) => (rest.includes(`--${name}`) ? rest[rest.indexOf(`--${name}`) + 1] : null);
 	if (!scenesFile || (!out && !process.argv.includes('--zones'))) {
-		console.error('Használat: node scripts/hud/preview.js <jelenetek.json> <mappa> [--icons mappa] [--font fájl] [--bold fájl] [--only név,név] [--scale 2] [--panel név] [--width 1440] [--zones]');
+		console.error('Használat: node scripts/hud/preview.js <jelenetek.json> <mappa> [--icons mappa] [--font fájl] [--bold fájl] [--only név,név] [--scale 2] [--panel név] [--width 1440] [--hover azonosító] [--zones]');
 		process.exit(1);
 	}
 	(async () => {
@@ -243,6 +242,10 @@ if (require.main === module) {
 			await tab.setContent(page(scene.ops, { icons: flag('icons'), font: flag('font'), bold: flag('bold'), panel: flag('panel') || undefined, width: Number(flag('width')) || undefined, listed: scene.listed }));
 			await tab.evaluate(() => document.fonts.ready);
 			const shrunk = await tab.evaluate(draw, scene.ops);
+			if (flag('hover')) {
+				await tab.hover(`#${flag('hover')}`, { force: true });
+				await tab.waitForTimeout(400);
+			}
 			await tab.screenshot({ path: path.join(out, `${scene.name}.png`) });
 			console.log(scene.name + (shrunk.length ? `  (nem fér ki: ${shrunk.join('; ')})` : ''));
 		}

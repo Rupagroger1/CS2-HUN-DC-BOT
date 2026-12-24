@@ -58,6 +58,10 @@ public sealed class ArenaConfig
     // bármilyen bevitel nulláról indítja. 0 = kikapcsolva.
     [JsonPropertyName("AfkSeconds")] public int AfkSeconds { get; set; } = 30;
 
+    // Belépéskor a játékos választ: játszik vagy néz (2026-12-24, a tulajdonos: „ne kerüljön automatikusan azonnal játékba”;
+    // Arena/EntryDesk.cs). false = mindenki rögtön a várakozók közé kerül, mint addig.
+    [JsonPropertyName("AskOnJoin")] public bool AskOnJoin { get; set; } = true;
+
     // Feladás (2026-11-10, a tulajdonos kérése): aki párbaj közben, már sérülten kilép, nézőnek megy vagy megöli magát,
     // vereséget kap az ELO-ban (a bot rögzíti). false = kikapcsolva.
     [JsonPropertyName("ForfeitCounts")] public bool ForfeitCounts { get; set; } = true;

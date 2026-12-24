@@ -13,7 +13,7 @@ jelenteni az esetet, amelyről az adminok automatikus Discord-értesítést kapn
 | `/report név leírás` | az ok után a leírással együtt megy el |
 
 - Ugyanez: `/jelent`, `/jelentes`, `/jelentés`, és mindegyik `!`-lel is. A beírt sor nem jelenik meg a chatben, így a jelentett
-  játékos nem látja. A `!menu` Segítség oldalán gomb is van hozzá.
+  játékos nem látja. A menüben (`I`) a Segítség oldalon és minden játékos profilján gomb is van hozzá.
 - Okok: csalás, sértő viselkedés, más szabályszegés, egyéb probléma. Az „egyéb” oknál leírás nélkül a szerver megkérdezi, mi
   történt: a játékos következő chatsora a leírás (a többiek nem látják). 45 másodperc után leírás nélkül megy el.
 - Párbaj közben beírva a választó a párbaj végén nyílik ki, és amíg nyitva van, a játékos nem kap ellenfelet.

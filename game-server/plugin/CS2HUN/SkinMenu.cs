@@ -7,7 +7,9 @@
 // - A választás a WeaponPaints adatbázisába kerül, mindkét oldalra (T és CT: a saját aréna párbajonként oldalt cserél), és
 //   a WeaponPaints azonnal felteszi (egyetlen wp_refresh, WeaponPaintsBridge.cs; a fegyver tárában lévő lőszer megmarad).
 //   „Alap” = gyári kinézet.
-// - A teljes, fegyverenkénti menü a WeaponPaints !skins parancsa marad (a telepítő a !ws-t és a !skin-t ide irányítja).
+// - !knife, !gloves, !agents, !skins (a tulajdonos kérése, 2026-12-24: „A kés skin kiválasztásánál még a régi menü jön
+//   vissza”): akinél az új kattintható menü megy, annál abban nyílnak (Hud/HudMenu.cs). A WeaponPaints saját WASD-menüi
+//   tartaléknak maradnak, wp-előtaggal (css_wpknife …): a telepítő így írja a beállításába.
 // A MenuManager felületét futás közben keresi meg (a szerveren fent van; a repóba nem kerül idegen bináris).
 using System.Reflection;
 using CounterStrikeSharp.API;
@@ -15,6 +17,9 @@ using CounterStrikeSharp.API.Core;
 using CounterStrikeSharp.API.Core.Capabilities;
 using CounterStrikeSharp.API.Modules.Commands;
 using CounterStrikeSharp.API.Modules.Menu;
+using CounterStrikeSharp.API.Modules.Utils;
+using CS2HUN.Hud;
+using CS2HUN.Menu;
 using Microsoft.Extensions.Logging;
 using MySqlConnector;
 
@@ -23,6 +28,8 @@ namespace CS2HUN;
 public sealed partial class CS2HUNPlugin
 {
     private List<SkinChoice>? _skinCatalog;
+    private List<SkinChoice>? _gloveCatalog;
+    private List<AgentChoice>? _agentCatalog;
     private object? _menuApi;
     private MethodInfo? _menuApiNewMenu;
     private MethodInfo? _menuApiHasOpened;
@@ -40,14 +47,44 @@ public sealed partial class CS2HUNPlugin
         {
             AddCommand($"css_{name}", "A kézben lévő fegyver skinjei (a többi: !skins)", OnSkinMenuCommand);
         }
+        foreach (var (page, command) in LookCommands)
+        {
+            AddCommand($"css_{command}", "Skinek menüje", (player, _) => ArenaSafely(() => OnLookCommand(player, page)));
+        }
     }
+
+    private static readonly (MenuPage Page, string Command)[] LookCommands =
+    {
+        (MenuPage.Skins, "skins"), (MenuPage.Knives, "knife"), (MenuPage.Gloves, "gloves"), (MenuPage.Agents, "agents"),
+    };
+
+    private void OnLookCommand(CCSPlayerController? player, MenuPage page)
+    {
+        if (player is not { IsValid: true, IsBot: false }) return;
+        if (ArenaOn) StopDuelCard(player);
+        if (MenuFor(player) && HasLooks(page)) OpenHudMenu(player, page);
+        else OpenOldLooks(player, page);
+    }
+
+    // A WeaponPaints saját menüje (WASD): ahol az új menü nem megy, vagy a tárgylista nem olvasható.
+    private static void OpenOldLooks(CCSPlayerController player, MenuPage page) =>
+        player.ExecuteClientCommandFromServer($"css_wp{LookCommands.First(c => c.Page == page).Command}");
+
+    // Megvan-e az oldalhoz a WeaponPaints tárgylistája.
+    private bool HasLooks(MenuPage page) => page switch
+    {
+        MenuPage.Knives => SkinCatalog.Knives(LoadSkinCatalog()).Count > 0,
+        MenuPage.Gloves => LoadGloveCatalog().Count > 0,
+        MenuPage.Agents => LoadAgentCatalog().Count > 0,
+        _ => LoadSkinCatalog().Count > 0,
+    };
 
     private void OnSkinMenuCommand(CCSPlayerController? player, CommandInfo info)
     {
         if (player is not { IsValid: true, IsBot: false }) return;
         // A párbaj középső kártyája ne írja felül a menüt (ugyanabban a dobozban jelenik meg).
         if (ArenaOn) StopDuelCard(player);
-        if (HudFor(player))
+        if (MenuFor(player))
         {
             ArenaSafely(() => OpenHudSkins(player));
             return;
@@ -71,9 +108,8 @@ public sealed partial class CS2HUNPlugin
             var menu = NewSkinMenu(Localizer["cs2hun.skin_menu_title", SkinCatalog.WeaponTitle(skins)]);
             var basic = Localizer["cs2hun.skin_default"].Value;
             menu.AddMenuOption(basic, (p, _) => ChooseSkin(p, defindex, 0, basic));
-            foreach (var skin in skins)
+            foreach (var (skin, label) in skins.Zip(SkinCatalog.Labels(skins)))
             {
-                var label = SkinCatalog.ShortName(skin.PaintName);
                 menu.AddMenuOption(label, (p, _) => ChooseSkin(p, defindex, skin.Paint, label));
             }
             try
@@ -94,10 +130,16 @@ public sealed partial class CS2HUNPlugin
         }
     }
 
-    // A WeaponPaints skinlistája (a beállításában megadott nyelven, különben magyarul vagy angolul); egyszer olvassa be.
-    private List<SkinChoice> LoadSkinCatalog()
+    // A WeaponPaints tárgylistái (a beállításában megadott nyelven, különben magyarul vagy angolul); egyszer olvassa be.
+    private List<SkinChoice> LoadSkinCatalog() => (_skinCatalog ??= ReadItemCatalog("skins", SkinCatalog.Parse)) ?? new();
+
+    private List<SkinChoice> LoadGloveCatalog() => (_gloveCatalog ??= ReadItemCatalog("gloves", SkinCatalog.Parse)) ?? new();
+
+    private List<AgentChoice> LoadAgentCatalog() => (_agentCatalog ??= ReadItemCatalog("agents", SkinCatalog.ParseAgents)) ?? new();
+
+    // null: most nincs meg vagy üres (a következő kérésre újra megnézi).
+    private List<T>? ReadItemCatalog<T>(string name, Func<string, List<T>> parse)
     {
-        if (_skinCatalog is { Count: > 0 }) return _skinCatalog;
         var dataDir = Path.GetFullPath(Path.Combine(ModuleDirectory, "..", "WeaponPaints", "data"));
         var languages = new List<string>();
         try
@@ -123,20 +165,20 @@ public sealed partial class CS2HUNPlugin
         languages.AddRange(new[] { "hu", "en" });
         foreach (var language in languages.Distinct())
         {
-            var path = Path.Combine(dataDir, $"skins_{language}.json");
+            var path = Path.Combine(dataDir, $"{name}_{language}.json");
             if (!File.Exists(path)) continue;
             try
             {
-                _skinCatalog = SkinCatalog.Parse(File.ReadAllText(path));
-                Logger.LogInformation("CS2HUN: skinmenü: {Count} skin ({File}).", _skinCatalog.Count, Path.GetFileName(path));
-                return _skinCatalog;
+                var list = parse(File.ReadAllText(path));
+                Logger.LogInformation("CS2HUN: skinmenü: {Count} tárgy ({File}).", list.Count, Path.GetFileName(path));
+                if (list.Count > 0) return list;
             }
             catch (Exception)
             {
                 Logger.LogWarning("CS2HUN: skinmenü: a {File} nem olvasható.", Path.GetFileName(path));
             }
         }
-        return new List<SkinChoice>();
+        return null;
     }
 
     // A WeaponPaints menüje (MenuManager, „menu:nfcore”, mindig a WASD-menü), ha fent van; különben a CounterStrikeSharp
@@ -226,6 +268,50 @@ public sealed partial class CS2HUNPlugin
     // Hamis, ha most nem menthető. quiet: chat-sor nélkül (az új menü maga mutatja, mi van kiválasztva).
     private bool ChooseSkin(CCSPlayerController player, int defindex, int paint, string label, bool quiet = false)
     {
+        if (!SaveLook(player, (database, id) => WriteWeaponSkin(database, id, defindex, paint),
+            paint == 0 ? slot => WeaponPaintsBridge.ForgetSkin(slot, defindex) : null)) return false;
+        // Ha gyorsan többet is kipróbál, csak az utolsóról jön sor.
+        if (!quiet) TellSettled(player, "skin", 1.2f, _ => Msg("cs2hun.skin_selected", ChatText.Name(label, 48)));
+        return true;
+    }
+
+    // Kés: mindkét oldalra („weapon_knife” = gyári).
+    private bool ChooseKnife(CCSPlayerController player, string weapon) =>
+        SaveBothSides(player, new SkinSide { Knife = weapon });
+
+    // Kesztyű a festésével, mindkét oldalra (0 = gyári).
+    private bool ChooseGlove(CCSPlayerController player, int defindex, int paint) =>
+        SaveBothSides(player, new SkinSide
+        {
+            Glove = defindex,
+            Skins = defindex == 0 ? null : new Dictionary<string, SkinEntry> { [defindex.ToString()] = new() { Paint = paint, Wear = 0.01 } },
+        });
+
+    // Ügynök az egyik oldalra (null = gyári).
+    private bool ChooseAgent(CCSPlayerController player, int team, string? model)
+    {
+        var side = new SkinSide { Agent = model ?? "" };
+        return SaveLook(player, (database, id) => WriteLoadout(database, id, team == 2 ? new SkinLoadout { T = side } : new SkinLoadout { CT = side }),
+            model == null ? slot => WeaponPaintsBridge.ForgetAgent(slot, (CsTeam)team) : null);
+    }
+
+    private bool SaveBothSides(CCSPlayerController player, SkinSide side) =>
+        SaveLook(player, (database, id) => WriteLoadout(database, id, new SkinLoadout { T = side, CT = side }));
+
+    // Egy játékos menüben kért mentései, sorban egymás után: ha gyorsan többet is kipróbál, az utolsó marad az adatbázisban,
+    // és csak az utolsó után kér frissítést. Forget: amit a WeaponPaints memóriájából ki kell venni (a betöltés csak hozzáad).
+    private sealed class LookSaves
+    {
+        public Task Last = Task.CompletedTask;
+        public int Asked;
+        public readonly List<Action<int>> Forget = new();
+    }
+
+    private readonly Dictionary<ulong, LookSaves> _lookSaves = new();
+
+    // Hamis, ha most nem menthető (nincs adatbázis).
+    private bool SaveLook(CCSPlayerController player, Func<string, string, Task> write, Action<int>? forget = null)
+    {
         if (!player.IsValid) return false;
         var database = _skinDatabase ?? ReadSkinDatabase();
         if (database == null)
@@ -235,20 +321,27 @@ public sealed partial class CS2HUNPlugin
         }
         var steamId = player.SteamID;
         UsedFeature(player, "ws");
-        // Ha gyorsan többet is kipróbál, csak az utolsóról jön sor.
-        if (!quiet) TellSettled(player, "skin", 1.2f, _ => Msg("cs2hun.skin_selected", ChatText.Name(label, 48)));
-        Task.Run(async () =>
+        if (!_lookSaves.TryGetValue(steamId, out var saves)) saves = _lookSaves[steamId] = new LookSaves();
+        if (forget != null) saves.Forget.Add(forget);
+        var number = ++saves.Asked;
+        var before = saves.Last;
+        saves.Last = Task.Run(async () =>
         {
+            await before;
             try
             {
-                await WriteWeaponSkin(database, steamId.ToString(), defindex, paint);
+                await write(database, steamId.ToString());
             }
             catch (Exception)
             {
-                Server.NextFrame(() => Logger.LogWarning("CS2HUN: skinmenü: a skin mentése nem sikerült (adatbázis)."));
-                return;
+                Server.NextFrame(() => Logger.LogWarning("CS2HUN: skinmenü: a választás mentése nem sikerült (adatbázis)."));
             }
-            Server.NextFrame(() => RefreshChosenSkin(steamId, defindex, paint));
+            Server.NextFrame(() => ArenaSafely(() =>
+            {
+                if (saves.Asked != number) return;
+                _lookSaves.Remove(steamId);
+                RefreshChosenSkin(steamId, saves.Forget);
+            }));
         });
         return true;
     }
@@ -256,11 +349,11 @@ public sealed partial class CS2HUNPlugin
     // A választott skin a fegyverre, egyetlen cserével (WeaponPaintsBridge.cs): előbb a WeaponPaints memóriájába töltjük,
     // utána egy wp_refresh. Ha a WeaponPaints belseje nem érhető el: a régi mód (a WeaponPaints a háttérben tölt be, és
     // rögtön újraadja a fegyvert, még a régivel; a második kérésre már az újjal).
-    private void RefreshChosenSkin(ulong steamId, int defindex, int paint)
+    private void RefreshChosenSkin(ulong steamId, IReadOnlyList<Action<int>> forget)
     {
         var player = HumanPlayers().FirstOrDefault(p => p.SteamID == steamId);
         if (player == null) return;
-        if (paint == 0) WeaponPaintsBridge.ForgetSkin(player.Slot, defindex);
+        foreach (var drop in forget) drop(player.Slot);
         var load = WeaponPaintsBridge.LoadPlayer(player);
         if (load == null)
         {
@@ -280,7 +373,10 @@ public sealed partial class CS2HUNPlugin
             }
             Server.NextFrame(() =>
             {
-                if (paint == 0 && HumanPlayers().FirstOrDefault(p => p.SteamID == steamId) is { } again) WeaponPaintsBridge.ForgetSkin(again.Slot, defindex);
+                if (HumanPlayers().FirstOrDefault(p => p.SteamID == steamId) is { } again)
+                {
+                    foreach (var drop in forget) drop(again.Slot);
+                }
                 Server.ExecuteCommand($"wp_refresh {steamId}");
             });
         });

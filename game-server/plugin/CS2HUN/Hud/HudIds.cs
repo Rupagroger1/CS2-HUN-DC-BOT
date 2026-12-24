@@ -9,7 +9,7 @@ namespace CS2HUN.Hud;
 internal static class HudIds
 {
     public const string Layout = "panorama/layout/custom_game/cs2hun_hud.xml";
-    // A csomagban ezek vannak lefordítva. Ha bármelyik hiányzik, a játékosnál nem jelenne meg semmi, vagy (régi csomagnál) lap
+    // A csomagban ezek vannak lefordítva (a menü és a belépési választó rajzai nélkül: MenuCompiled, HudEntryView.Compiled). Ha bármelyik hiányzik, a játékosnál nem jelenne meg semmi, vagy (régi csomagnál) lap
     // nélküli feliratok lebegnének; olyankor a régi középső doboz megy.
     public static readonly string[] Compiled = new[]
         {
@@ -19,15 +19,21 @@ internal static class HudIds
         .Concat(Enumerable.Range(0, 18).Select(tier => $"rank_{tier.ToString("00", CultureInfo.InvariantCulture)}")
             .Concat(new[]
             {
-                "brand", "button_plate", "button_small", "glint", "half_l_dark", "half_l_gold", "half_l_green", "half_l_quiet", "half_l_red",
-                "half_r_dark", "half_r_gold", "hello_plate", "help_plate", "icon_close", "icon_duel", "icon_guns", "icon_help", "icon_me",
-                "icon_next", "icon_pause", "icon_play", "icon_prev", "icon_skins", "menu_body", "menu_tab", "note_plate", "rank_bot", "rank_new",
-                "row_hover", "row_on", "row_plate", "sign_draw", "sign_duel", "sign_loss", "sign_menu", "sign_pause", "sign_search", "sign_win",
-                "tally_head", "tally_part", "thin_l_green", "thin_l_red", "thin_r", "tile_hover", "tile_link", "tile_off", "tile_on", "track_large",
-                "track_small",
+                "brand", "glint", "half_l_dark", "half_l_gold", "half_l_green", "half_l_quiet", "half_l_red", "half_r_dark", "half_r_gold", "hello_plate",
+                "icon_duel", "icon_guns", "icon_me", "note_plate", "rank_bot", "rank_new", "sign_draw", "sign_duel", "sign_loss", "sign_menu", "sign_pause",
+                "sign_search", "sign_win", "tally_head", "tally_part", "thin_l_green", "thin_l_red", "thin_r", "track_small",
             })
             .Select(image => $"panorama/images/custom_game/cs2hun/{image}.vsvg_c"))
         .ToArray();
+
+    // Az új menü saját rajzai. Külön lista: a régebbi csomagban még nincsenek benne, ott a többi panel ettől még megy.
+    public static readonly string[] MenuCompiled = new[]
+        {
+            "cut_end", "cut_start", "icon_admin", "icon_ban", "icon_check", "icon_close", "icon_gag", "icon_help", "icon_home", "icon_kick", "icon_map", "icon_mute",
+            "icon_next", "icon_play", "icon_players", "icon_prev", "icon_report", "icon_silence", "icon_skins", "icon_slay", "icon_warn", "icon_watch",
+            "menu_corner", "menu_corner_line", "menu_cut", "menu_line", "tile_edge", "track_large",
+        }
+        .Select(image => $"panorama/images/custom_game/cs2hun/{image}.vsvg_c").ToArray();
 
     public const string Shown = "shown";
 
@@ -39,12 +45,18 @@ internal static class HudIds
     public const string Note = "note";
     public const string Hello = "hello";
     public const string Menu = "menu";
-    public static readonly string[] Sections = { Card, Elo, Rank, Tally, Note, Hello, Menu };
+    // A belépési választó (HudEntryView.cs); a régebbi csomagban még nincs meg.
+    public const string Entry = "entry";
+    public static readonly string[] Sections = { Card, Elo, Rank, Tally, Note, Hello, Menu, Entry };
 
     // Az elrendezés ismétlődő elemei (scripts/hud/build-layout.js ugyanezekkel készíti).
-    public const int Groups = 3;
-    public const int TilesPerGroup = 6;
-    public const int Rows = 12;
+    public const int TileRows = 3;
+    public const int TilesPerRow = 6;
+    public const int Rows = 14;
+    public const int Segments = 6;
+    public const int TopRows = 8;
+    public const int FactRows = 8;
+    public const int Acts = 10;
     public const int HelpRows = 8;
 
     // Ennyi lépésből áll az út a következő rangig (.p-1 … .p-20 a stílusban).

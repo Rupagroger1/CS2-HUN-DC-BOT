@@ -87,6 +87,7 @@ const { LEADERBOARD_BUTTON_ID: EVENT_LEADERBOARD_BUTTON_ID } = require('./comman
 const { ArenaWebsiteSync } = require('./services/arenaWebsite');
 const { ArenaPresence } = require('./services/arenaPresence');
 const { ArenaReports } = require('./services/arenaReports');
+const { ArenaAdminLog } = require('./services/arenaAdminLog');
 const { ArenaSiteStats } = require('./services/arenaSiteStats');
 const { ArenaStreakRewards, ArenaWeeklyKings } = require('./services/arenaStreaks');
 const { withHungarianNames } = require('./services/commandLocales');
@@ -1492,6 +1493,8 @@ const arenaLogReceiver = new ArenaLogReceiver({
   challenges: arenaChallenges,
   presence: arenaPresence,
   reports: arenaReports,
+  // A játékbeli adminpanel műveletei a bot adminnaplójába.
+  adminLog: new ArenaAdminLog(client, { guildId: process.env.GUILD_ID ?? null }),
 });
 const arenaServer = new ArenaServerService(client, {
   ratings: arenaRatings,

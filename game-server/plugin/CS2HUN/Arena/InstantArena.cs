@@ -184,16 +184,13 @@ public sealed partial class CS2HUNPlugin
                 @event.Reason, @event.Message ?? "", ArenaPlayers().Count()));
             return HookResult.Continue;
         });
+        // Belépés: az ember előbb választ, játszik vagy néz (EntryFlow.cs); a bot rögtön a várakozók közé.
+        LoadEntry();
         RegisterEventHandler<EventPlayerConnectFull>((@event, _) =>
         {
-            var player = @event.Userid;
-            if (player is { IsValid: true, IsHLTV: false })
-            {
-                After(2.0f, () => ArenaSafely(() =>
-                {
-                    if (!KeepsIdleBreak(player)) JoinArena(player, assignTeam: player.IsValid && ArenaRules.AssignOnConnect((int)player.Team));
-                }));
-            }
+            if (@event.Userid is not { IsValid: true, IsHLTV: false } player) return HookResult.Continue;
+            if (player.IsBot) After(2.0f, () => ArenaSafely(() => JoinArena(player, assignTeam: player.IsValid && ArenaRules.AssignOnConnect((int)player.Team))));
+            else ArenaSafely(() => EnterServer(player));
             return HookResult.Continue;
         });
         RegisterEventHandler<EventPlayerDisconnect>((@event, _) =>
@@ -204,6 +201,8 @@ public sealed partial class CS2HUNPlugin
                 ArenaSafely(() => ShadowLeft(ArenaId(player)));
                 _scoreArena.Remove(ArenaId(player));
                 ForgetSpawnLook(ArenaId(player));
+                _joinWhenBuilt.Remove(ArenaId(player));
+                _welcomeAfterEntry.Remove(player.SteamID);
             }
             return HookResult.Continue;
         });
@@ -227,6 +226,7 @@ public sealed partial class CS2HUNPlugin
             }
             else
             {
+                Server.NextFrame(() => ArenaSafely(() => KeepOut(player)));
                 After(0.5f, () => ArenaSafely(() => JoinArena(player)));
             }
             return HookResult.Continue;
@@ -337,6 +337,7 @@ public sealed partial class CS2HUNPlugin
     private void ResetArena()
     {
         _arenaList = new List<ArenaSpots>();
+        _joinWhenBuilt.Clear();
         _matchmaker.Clear();
         _duelOf.Clear();
         _arenaHolder.Clear();
@@ -395,6 +396,12 @@ public sealed partial class CS2HUNPlugin
         PlaceBranding();
         // Aki már fent van (pl. újratöltés), a várakozók közé.
         foreach (var player in ArenaPlayers()) JoinArena(player);
+        // És aki közben kért játékot.
+        foreach (var early in _joinWhenBuilt.ToList())
+        {
+            if (ArenaPlayer(early) is { } player) JoinArena(player, assignTeam: true, "a pálya elkészült");
+        }
+        _joinWhenBuilt.Clear();
     }
 
     // A rendszerben játszók: emberek és botok (a botok a páratlan létszámhoz), nézők nélkül.
@@ -419,11 +426,25 @@ public sealed partial class CS2HUNPlugin
 
     private int ArenaMmr(ulong id) => _stats.TryGetValue(id, out var stats) ? stats.Mmr ?? stats.Elo ?? ArenaMmrDefault : ArenaMmrDefault;
 
-    // A várakozók közé. Csapatot (T) csak az kap, aki most lépett be (és még nem választott nézőt), vagy maga kért csapatot
+    // A várakozók közé. Ember csak akkor, ha játékot kért (EntryDesk.cs). Csapatot (T) csak az kap, aki most kérte
     // (assignTeam): a néző és a csapat nélküli játékos (pl. az admin !hide után) a párbaj végén nem kerül vissza magától.
     private void JoinArena(CCSPlayerController player, bool assignTeam = false, string how = "csapatba került")
     {
-        if (!player.IsValid || _arenaList.Count == 0) return;
+        if (!player.IsValid) return;
+        if (!player.IsBot)
+        {
+            var me = ArenaId(player);
+            if (!_entry.MayPlay(me)) return;
+            // A párbaja közben kérte, hogy utána nézhessen.
+            if (_entry.WatchesNext(me) && !_duelOf.ContainsKey(me))
+            {
+                ChooseWatch(player, "a párbaja után");
+                return;
+            }
+            // A pálya arénái még nem készek: a BuildArenas veszi fel.
+            if (_arenaList.Count == 0 && assignTeam) _joinWhenBuilt.Add(me);
+        }
+        if (_arenaList.Count == 0) return;
         // Pályaváltás után még szünetel (DuelWatch.cs): magától nem kerül be, csak ha ő kéri.
         if (!assignTeam && _idleBreak.TryGetValue(ArenaId(player), out var rest) && rest.WaitingForMap) return;
         switch (ArenaRules.Join((int)player.Team, assignTeam))
@@ -465,7 +486,7 @@ public sealed partial class CS2HUNPlugin
     {
         if (!player.IsValid || _arenaList.Count == 0 || !InTeam(player)) return;
         var id = ArenaId(player);
-        if (_duelOf.ContainsKey(id) || _matchmaker.Contains(id)) return;
+        if (_duelOf.ContainsKey(id) || _matchmaker.Contains(id) || (!player.IsBot && !_entry.MayPlay(id))) return;
         _matchmaker.Enqueue(id, ArenaMmr(id), null, since, bot: player.IsBot, recent: RecentOpponents(id));
     }
 
@@ -502,11 +523,17 @@ public sealed partial class CS2HUNPlugin
     {
         if (player is not { IsValid: true } || !ArenaOn) return HookResult.Continue;
         var target = info.ArgCount >= 2 && int.TryParse(info.GetArg(1), out var team) ? team : -1;
+        // A belépő gépe a betöltéskor magától is küldhet csapatválasztást: az nem az ő döntése (EntryDesk.SettleMs).
+        if (_entry.Settling(ArenaId(player), NowMs)) return HookResult.Handled;
         if (target == (int)CsTeam.Spectator)
         {
-            // Nézőnek menni (szünet) mindig lehet: kikerül a párosításból.
-            ArenaSafely(() => LeaveArena(ArenaId(player)));
-            return HookResult.Continue;
+            // Nézőnek menni mindig lehet; párbaj közben a párbaj végén (EntryFlow.cs). A csapatot a plugin váltja.
+            ArenaSafely(() =>
+            {
+                if (_entry.Of(ArenaId(player)) == EntryChoice.Watching && !InTeam(player)) return;
+                if (!WatchAfterThisDuel(player)) ChooseWatch(player, "csapatválasztó");
+            });
+            return HookResult.Handled;
         }
         if (player.Team is CsTeam.Terrorist or CsTeam.CounterTerrorist) return HookResult.Handled;
         // Tétlenség miatt szünetelt az előző pályán, és még tölt: marad a szüneten (IdleBreak.WaitingForMap).
@@ -515,15 +542,16 @@ public sealed partial class CS2HUNPlugin
             Logger.LogInformation("CS2HUN: aréna: {Name} csapatválasztása a pálya betöltésekor nem hozza vissza a szünetről.", player.PlayerName);
             return HookResult.Handled;
         }
-        // Nézőből / csapat nélkül: beléphet (maga kérte), és a várakozók közé kerül.
-        EndIdleBreak(player, "csapatválasztó");
-        After(0.5f, () => ArenaSafely(() => JoinArena(player, assignTeam: true)));
-        return HookResult.Continue;
+        // Nézőből / csapat nélkül: beléphet (maga kérte), és a várakozók közé kerül. Hogy melyik oldalra, azt a párbaj dönti el.
+        ArenaSafely(() => ChoosePlay(player, "csapatválasztó"));
+        return HookResult.Handled;
     }
 
     private void ArenaTick()
     {
-        if (!MapReady || _arenaList.Count == 0) return;
+        if (!MapReady) return;
+        EntryDeskTick(NowMs);
+        if (_arenaList.Count == 0) return;
         CheckMapTime();
         if (_mapEnding || _mapVoteSince > 0) return;
         var now = NowMs;
@@ -703,6 +731,7 @@ public sealed partial class CS2HUNPlugin
         if (now < _arenaReportAt) return;
         _arenaReportAt = now + 60_000;
         ReportHud();
+        ReportEntry();
         var players = ArenaPlayers().ToList();
         if (players.Count == 0 && _duelsStarted == 0) return;
         Logger.LogInformation("CS2HUN: aréna az utolsó percben: {Duels} párbaj indult, {Decals} folttörlés, {Rescued} kimentés a kezdődobozból, {Commence} kimaradt újraindítás; most {Active} párbaj, {Waiting} várakozó, {Players} játékos ({Bots} bot, bot_quota {Quota}), {Arenas} aréna (ebből {Used} különbözőben indult párbaj), {KnifeFixes} késről fegyverre váltás, {Repaired} javított párbajkezdés, {Late} párbajnál kesztyű miatt később jövő fegyver, {Rested} győztes keze pihent az új fegyver előtt (legrövidebb {RestMin} ms), {RestMissed} nem; várakozás a sorban (emberek, a halál utáni {Respawn:0.0} mp nélkül): {Waits} párosítás, átlag {WaitAvg:0.0} mp, leghosszabb {WaitMax:0.0} mp, {Target:0} mp fölött {WaitsOverTarget}, {Limit:0} mp fölött {WaitsLong}; visszavágó {Rematches} ({ThirdInRow} harmadszor egymás után, {HumanDuels} emberi párbajból); pálya: {Map}.",
@@ -1346,7 +1375,7 @@ public sealed partial class CS2HUNPlugin
         Logger.LogWarning("CS2HUN: aréna: {Name} nem látszott volna ({Problems}); javítva.", player.PlayerName, string.Join(", ", problems));
     }
 
-    // !afk: szünet. Nézőnek megy (a párbajnak vége, az ellenfél újat kap); újra beírva visszajön a várakozók közé.
+    // !afk: szünet. Rögtön nézőnek megy (a párbajnak vége, az ellenfél újat kap); újra beírva visszajön a várakozók közé.
     private void OnArenaAfk(CCSPlayerController? player, CommandInfo info)
     {
         if (player is { IsValid: true, IsBot: false }) ArenaSafely(() => ToggleAfk(player));
@@ -1355,15 +1384,18 @@ public sealed partial class CS2HUNPlugin
     // Az új panel a szünet végéig kint van, és utána az ellenfélkeresés jön: ott a chat-sor elmarad.
     private void ToggleAfk(CCSPlayerController player)
     {
-        if (ArenaRules.Playing((int)player.Team))
+        if (InTeam(player) || _entry.Of(ArenaId(player)) == EntryChoice.Deciding)
         {
-            player.ChangeTeam(CsTeam.Spectator);
+            // A pályaváltás után is szünetel, amíg vissza nem jön.
+            _entry.Watch(ArenaId(player), NowMs);
+            CloseEntry(player);
+            ToSpectators(player);
             if (HudFor(player)) After(0.1f, () => ArenaSafely(() => ShowHudPaused(player, idle: false)));
             else player.PrintToChat(Msg("cs2hun.arena_afk_on"));
         }
         else
         {
-            JoinArena(player, assignTeam: true, "!afk");
+            ChoosePlay(player, "!afk");
             if (!HudFor(player)) player.PrintToChat(Msg("cs2hun.arena_afk_off"));
         }
     }
@@ -1412,8 +1444,6 @@ public sealed partial class CS2HUNPlugin
         _duelOf.Remove(duel.B);
         // Az új paneleken az eredmény is látszik (Hud/HudGame.cs).
         ArenaSafely(() => ShowHudResult(duel, winner, end));
-        // A saját játékoslistán a pár még látszik egy pillanatig, a győztes zölden (Tab/TabRows.cs).
-        if (duel.Placed) _tabRows.NoteEnd(duel.Slot, duel.A, duel.B, winner, NowMs);
         // A győztes (döntetlennél az egyik fél) az arénában vár: amíg el nem megy, az aréna az övé.
         var holder = winner ?? duel.A;
         if (ArenaPlayer(holder) is { PawnIsAlive: true })

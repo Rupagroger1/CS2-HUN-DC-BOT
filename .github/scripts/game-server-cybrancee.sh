@@ -141,6 +141,7 @@ ADDON_HASHES="${ADDON_HASHES:-${SCRIPT_DIR}/addons.sha256}"
 STEAM_API="${STEAM_API:-https://api.steampowered.com}"
 SA_DIR="${CSS_DIR}/plugins/CS2-SimpleAdmin"
 SA_CONFIG="${CSS_DIR}/configs/plugins/CS2-SimpleAdmin/CS2-SimpleAdmin.json"
+SA_COMMANDS="${CSS_DIR}/configs/plugins/CS2-SimpleAdmin/Commands.json"
 RTV_DIR="${CSS_DIR}/plugins/RockTheVote"
 # A saját plugin (game-server/plugin/CS2HUN): a munkafolyamat fordítja le (dotnet publish) a PLUGIN_BUILD_DIR mappába.
 CS2HUN_CONFIG="${CSS_DIR}/configs/plugins/CS2HUN/CS2HUN.json"
@@ -1228,6 +1229,15 @@ write_addon_configs() {
     | .OtherSettings = ((.OtherSettings // {}) + {NotifyPenaltiesToAdminOnConnect: false})
     | .MenuConfigs = ((.MenuConfigs // {}) + {MenuType: "dynamic"})' "${WORK}/sa.in.json" > "${WORK}/sa.json"
   write_text "$SA_CONFIG" "${WORK}/sa.json"
+  # Az !admin a CS2HUN adminpaneljéé (Menu/AdminDesk.cs; a tulajdonos kérése, 2026-12-24): a SimpleAdmin saját menüje
+  # !saadmin néven marad meg, tartaléknak (a CS2HUN nyitja meg annál, akinél az új menü nem megy). A többi parancsnév
+  # változatlan: ami ebben a fájlban nincs, azt a SimpleAdmin a gyári nevén veszi fel.
+  echo "Admin menü: !admin a CS2HUN adminpanelje (a SimpleAdmin sajátja: !saadmin)"
+  read_file "$SA_COMMANDS" > "${WORK}/sa.commands.in.json" || true
+  jq -e 'type == "object"' "${WORK}/sa.commands.in.json" > /dev/null 2>&1 || echo '{}' > "${WORK}/sa.commands.in.json"
+  jq '(if has("Commands") then "Commands" else "commands" end) as $key
+    | .[$key] = ((.[$key] // {}) + {css_admin: {aliases: ["css_saadmin"]}})' "${WORK}/sa.commands.in.json" > "${WORK}/sa.commands.json"
+  write_text "$SA_COMMANDS" "${WORK}/sa.commands.json"
   write_text "${SA_DIR}/lang/hu.json" "$sa_hu"
   patch_lang_keys "${SA_DIR}/lang" "$(jq -c '{sa_prefix: .sa_prefix}' "$sa_hu")" hu.json
   # A !adminhelp magyar súgója (a SimpleAdmin a plugin mappájából olvassa; gyárilag egy angol mintaszöveg).
@@ -1246,7 +1256,7 @@ write_addon_configs() {
 # hibát dobna („You need to setup Database credentials”; élesben így volt 2026-10-28-án, az újraindítás után rendben).
 write_weaponpaints_config() {
   local content
-  echo "Skinek (WeaponPaints): !ws, !knife, !gloves, !agents; skin-nevek: ${WP_LANGUAGE}; weboldal: ${WP_WEBSITE}"
+  echo "Skinek: !ws, !skins, !knife, !gloves, !agents a CS2HUN menüjében (a WeaponPaints sajátja: !wpskins, !wpknife, !wpgloves, !wpagents); skin-nevek: ${WP_LANGUAGE}; weboldal: ${WP_WEBSITE}"
   echo "CounterStrikeSharp: FollowCS2ServerGuidelines = false (a skinekhez kell; a Valve szabályaival ütközik, a tulajdonos vállalta)"
   [[ "$DRY_RUN" == "true" ]] && return 0
   content="$(read_file "$WP_CONFIG" | grep -vE '^[[:space:]]*//' || true)"
@@ -1254,17 +1264,22 @@ write_weaponpaints_config() {
   if ! jq -e 'type == "object"' "${WORK}/wp.in.json" > /dev/null 2>&1; then
     echo '{"ConfigVersion": 10}' > "${WORK}/wp.in.json"
   fi
+  # Ha a WeaponPaints egy újabb kiadása átnevezi ezeket a beállításokat, a régi menü is megnyílna az új mellett.
+  content="$(jq -r '(.Additional // {}) | if length > 0 then (["CommandSkinSelection", "CommandKnife", "CommandGlove", "CommandAgent"] - keys | join(", ")) else "" end' "${WORK}/wp.in.json")"
+  if [[ -n "$content" ]]; then echo "::warning::A WeaponPaints beállításában nincs ilyen: ${content}. A !knife, !gloves, !agents két menüt is nyithat."; fi
   DB_HOST="$DB_HOST" DB_PORT="$DB_PORT" DB_NAME="$DB_NAME" DB_USER="$DB_USER" DB_PASS="$DB_PASS" \
     jq --arg web "$WP_WEBSITE" --arg lang "$WP_LANGUAGE" '
     .DatabaseHost = env.DB_HOST | .DatabasePort = (env.DB_PORT | tonumber) | .DatabaseName = env.DB_NAME
     | .DatabaseUser = env.DB_USER | .DatabasePassword = env.DB_PASS
     | .SkinsLanguage = $lang | .Website = $web
     | .Additional = ((.Additional // {}) + {
-        CommandSkinSelection: ["skins"], CommandSkin: ["wsinfo", "skininfo"], CommandKillEnabled: false
+        CommandSkinSelection: ["wpskins"], CommandKnife: ["wpknife"], CommandGlove: ["wpgloves"], CommandAgent: ["wpagents"],
+        CommandSkin: ["wsinfo", "skininfo"], CommandKillEnabled: false
       })
     | .MenuType = "dynamic"' "${WORK}/wp.in.json" > "${WORK}/wp.json"
-  # A !ws és a !skin a CS2HUN-é (a kézben lévő fegyver skinjei, SkinMenu.cs; a tulajdonos kérése, 2026-11-08); a
-  # WeaponPaints teljes, fegyverenkénti menüje a !skins.
+  # A !ws, !skin, !skins, !knife, !gloves és !agents a CS2HUN-é (SkinMenu.cs): az új kattintható menüben nyílnak (a
+  # tulajdonos kérése, 2026-12-24). A WeaponPaints saját WASD-menüi a tartalék, wp-előtaggal: a CS2HUN nyitja meg őket
+  # annál, akinél az új menü nem megy.
   write_text "$WP_CONFIG" "${WORK}/wp.json"
   content="$(read_file "$CORE_CONFIG")"
   if [[ -n "$content" ]] && jq '.FollowCS2ServerGuidelines = false' <<<"$content" > "${WORK}/core.json" 2>/dev/null; then
@@ -2113,6 +2128,7 @@ console_report() {
     if grep -q '^::warning::' <<<"$out"; then new_css=1; fi
     show_cs2hun_lines "$content"
     show_hud_lines "$content"
+    show_entry_lines "$content"
     show_brand_lines "$content"
     show_erasure_lines "$content"
     show_skin_lines "$content"
@@ -2135,7 +2151,7 @@ console_report() {
 # hibalista ezeket nem mutatja, mert nem hibák. IP-cím és a bot végpontjának kulcsa nélkül. A próba sorai külön: show_probe_lines.
 show_cs2hun_lines() {
   local lines
-  lines="$(grep -F 'CS2HUN:' <<<"$1" | grep -vE 'CS2HUN: (próba|árnyék|új középső panelek|játékoslista|új felület):' | tail -n 15 || true)"
+  lines="$(grep -F 'CS2HUN:' <<<"$1" | grep -vE 'CS2HUN: (próba|árnyék|új középső panelek|új felület|belépés):' | tail -n 15 || true)"
   echo "--- A CS2HUN plugin legutóbbi sorai"
   if [[ -z "$lines" ]]; then
     echo "  (nincs CS2HUN-sor a mai naplóban)"
@@ -2191,17 +2207,27 @@ show_probe_lines() {
   grep -vF 'próba: állás:' <<<"$lines" | tail -n 400 | mask_secrets | cut -c1-1400 | sed 's/^/  | /'
 }
 
-# A saját felület (középső panelek, TAB) a mai naplóból (2026-12-24, a tulajdonos: „egyetlen játékos sem látja az új
-# tartalmakat”): pályánként elindult-e a kör, létrejött-e a két felület, és hány játékos kapja (Hud/HudPanels.cs, MatchStart.cs).
+# A saját felület (középső panelek) a mai naplóból (2026-12-24, a tulajdonos: „egyetlen játékos sem látja az új
+# tartalmakat”): pályánként elindult-e a kör, létrejött-e a felület, és hány játékos kapja (Hud/HudPanels.cs, MatchStart.cs).
 show_hud_lines() {
   local lines
-  lines="$(grep -E 'CS2HUN: (új középső panelek|játékoslista|új felület|a pálya első köre)' <<<"$1" | tail -n 60 || true)"
-  echo "--- Új felület: panelek és TAB (a mai napló)"
+  lines="$(grep -E 'CS2HUN: (új középső panelek|új felület|a pálya első köre)' <<<"$1" | tail -n 60 || true)"
+  echo "--- Új felület: panelek (a mai napló)"
   if [[ -z "$lines" ]]; then
     echo "  (nincs ilyen sor a mai naplóban)"
     return 0
   fi
   mask_secrets <<<"$lines" | cut -c1-400 | sed 's/^/  | /'
+}
+
+# A belépési választó a mai naplóból (2026-12-24, Arena/EntryFlow.cs): ki mit választott, mivel (panel, chat, csapatválasztó),
+# mennyi idő után, és ragadt-e valaki a választónál. A játékosok neve nélkül: a futás naplója nyilvános.
+show_entry_lines() {
+  local lines
+  lines="$(grep -F 'CS2HUN: belépés: ' <<<"$1" | tail -n 60 || true)"
+  [[ -n "$lines" ]] || return 0
+  echo "--- Belépés: játék vagy nézés (a mai napló)"
+  sed -E 's/(CS2HUN: belépés: ).+ (választott:|váltott:|nem kért játékot|nincs csapatban|néző, amíg)/\1(játékos) \2/' <<<"$lines" | mask_secrets | cut -c1-300 | sed 's/^/  | /'
 }
 
 # Az árnyék a mai naplóból (Arena/Shadow.cs): félóránként egy összesítő; párbajonként csak a zárt próba és az önellenőrzés ír.

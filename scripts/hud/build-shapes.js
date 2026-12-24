@@ -1,5 +1,5 @@
 // A játékbeli felületek közös rajzai a rangjelvényeken kívül (build-ranks.js): a ferde végű lapok, a párbaj állapotjelei, a
-// menü ikonjai, a státuszok és érmek jele. A képeket a build-images.js írja ki; a színek és a jelek a draw.js-ből jönnek.
+// menü ikonjai. A képeket a build-images.js írja ki; a színek és a jelek a draw.js-ből jönnek.
 //
 //   lapok (plate_, slab_…)   a két vége ferde vagy egyenes; a vágásnál világosabb, és ott fut a lap színes éle
 //   jelek (sign_…)           hatszögben: győzelem = ép kard, vereség = a vágásnál kettétört kard, döntetlen = két ellentétes kard,
@@ -101,36 +101,37 @@ FILES.tally_part = plate(206, 92, { ...TONES.dark, from: 'l', facet: false });
 // Ami válaszra vár: a jobb szélhez illeszkedik; az olvasnivaló: a balhoz.
 FILES.note_plate = plate(460, 92, { ...TONES.dark, r: 'flat', from: 'l', edge: '#58d493' });
 FILES.hello_plate = plate(660, 236, { ...TONES.dark, l: 'flat', from: 'r', edge: '#58d493', edgeWidth: 5 });
+// A belépési választó: a kártya nagy testvére. Balra a játék (zöld), jobbra a nézés (sötét), középen a logó hatszöge.
+const ENTRY = [640, 168];
+FILES.entry_play = plate(...ENTRY, { ...TONES.green, from: 'r', edgeWidth: 6 });
+FILES.entry_watch = plate(...ENTRY, { ...TONES.dark, tones: ['#2c3b34', '#1e2924', '#141c18'], from: 'l', edge: '#eff4f0', edgeWidth: 6 });
+FILES.entry_hover_l = outline(...ENTRY, '#dff7ea', { width: 3, body: ['#ffffff', 0.1] });
+FILES.entry_hover_r = outline(...ENTRY, '#eff4f0', { width: 3, body: ['#ffffff', 0.07] });
+FILES.entry_hex = badge(base('#7d8a83', '#1a241f', { width: 4.5 }));
 // Fénycsík: győzelemnél és ranglépésnél egyszer végigfut a lapon.
 const GLINT = SLOPE * 88;
 FILES.glint = svg(120, 88, [[0, 88, 0.05], [18, 74, 0.08], [38, 60, 0.16]].map(([x1, x2, o]) => fill([[x1 + GLINT, 0], [x2 + GLINT, 0], [x2, 88], [x1, 88]], '#ffffff', o)).join(''));
 
 // --- A menü -----------------------------------------------------------------------------------------------------------
-// A fülek és a gombok fehér lapok (a stílus festi); az oldal lapjának jobb alsó sarka a vágással levágva.
-FILES.menu_tab = blank(160, 54);
-const BODY = [1096, 412];
-const corner = (t) => {
-	const [w, h] = BODY;
-	const c = 72;
-	return [[t, t], [w - t, t], [w - t, h - c], [w - t - SLOPE * c, h - t], [t, h - t]];
-};
-// A lapon két széles, alig látható ferde sáv: ugyanaz a pengeszerű fény, mint a kártyákon.
-FILES.menu_body = svg(...BODY, fill(corner(0), '#050807', 0.5) + fill(corner(2), 'url(#a)', 0.975)
-	+ fill([[620, 2], [900, 2], [900 - SLOPE * 408, 410], [620 - SLOPE * 408, 410]], '#ffffff', 0.012) + fill([[900, 2], [1094, 2], [1094, 340], [1094 - SLOPE * 70, 410], [900 - SLOPE * 408, 410]], '#ffffff', 0.024),
-fade(0, BODY[0], [[0, '#0f1613'], [0.6, '#121b17'], [1, '#17211c']]));
-FILES.tile_on = plate(174, 92, { tones: ['#239a5a', '#1b7746', '#135433'], edge: '#7df0b3', edgeWidth: 3 });
-FILES.tile_link = plate(174, 92, { tones: ['#2a3932', '#212d27', '#1a241f'] });
-FILES.tile_off = outline(174, 92, '#2f3d36', { body: ['#0c1210', 0.7] });
-FILES.tile_hover = outline(174, 92, '#eff4f0', { width: 2.5, body: ['#ffffff', 0.09] });
-FILES.row_plate = plate(514, 44, { tones: ['#25332c', '#1d2822', '#1d2822'], l: 'flat', facet: false });
-FILES.row_on = plate(514, 44, { tones: ['#239a5a', '#1b7746', '#1b7746'], l: 'flat', edge: '#7df0b3', edgeWidth: 3, facet: false });
-FILES.row_hover = outline(514, 44, '#eff4f0', { l: 'flat', body: ['#ffffff', 0.08] });
-FILES.help_plate = plate(514, 68, { tones: ['#25332c', '#1d2822', '#1d2822'], l: 'flat', facet: false });
-FILES.button_plate = blank(194, 44);
-FILES.button_small = blank(66, 44);
+// A menü lapjai rugalmasak (a képernyő arányától függ a szélességük): egyszínű közép, és a két végén a vágás háromszöge.
+// Minden rajz fehér, a stílus festi. A háromszögek minden méretben ugyanazok, mert a vágás dőlése állandó.
+FILES.cut_end = svg(26, 72, fill([[0, 0], [26, 0], [0, 72]], '#ffffff'));
+FILES.cut_start = svg(26, 72, fill([[26, 0], [26, 72], [0, 72]], '#ffffff'));
+// A nagy lap jobb vége: széles képernyőn a teljes magasságú vágás, keskenyebben csak a sarka.
+const TALL = 490;
+const DEEP = 177;
+FILES.menu_cut = svg(DEEP, TALL, fill([[0, 0], [DEEP, 0], [0, TALL]], '#ffffff'));
+// Az él hat képponttal a lap széle elől indul, hogy a sarkoknál is végig egyforma vastag legyen.
+const EDGE = 6;
+FILES.menu_line = svg(DEEP + EDGE, TALL, fill([[DEEP + EDGE - 5, 0], [DEEP + EDGE, 0], [EDGE, TALL], [EDGE - 5, TALL]], '#ffffff'));
+const TRIM = [22, 60];
+FILES.menu_corner = svg(TRIM[0], TALL, fill([[0, 0], [TRIM[0], 0], [TRIM[0], TALL - TRIM[1]], [0, TALL]], '#ffffff'));
+FILES.menu_corner_line = svg(TRIM[0] + EDGE, TALL, fill([[TRIM[0] + EDGE - 4, 0], [TRIM[0] + EDGE, 0], [TRIM[0] + EDGE, TALL - TRIM[1]], [EDGE, TALL], [EDGE - 4, TALL], [TRIM[0] + EDGE - 4, TALL - TRIM[1] - 1]], '#ffffff'));
+// A csempe jobb széle levágott sarokkal.
+FILES.tile_edge = svg(14, 118, fill([[0, 0], [14, 0], [14, 80], [0, 118]], '#ffffff'));
 // Haladás a következő rangig: a sáv is ferde végű; a kitöltés ugyanekkora, és balról csúszik be.
 FILES.track_small = blank(96, 12);
-FILES.track_large = blank(520, 14);
+FILES.track_large = blank(320, 14);
 
 // --- Pályaszavazás ----------------------------------------------------------------------------------------------------
 const VOTE = [520, 50];
@@ -177,6 +178,18 @@ FILES.sign_search = badge(base('#7d8a83', '#1a241f', STATE) + arms(8, 27, 3.6) +
 const bar = (x, w, top, bottom, color) => fill([[x + SLOPE * (CY - top), top], [x + w + SLOPE * (CY - top), top], [x + w + SLOPE * (CY - bottom), bottom], [x + SLOPE * (CY - bottom), bottom]], color);
 FILES.sign_pause = badge(base('#7d8a83', '#1a241f', STATE) + bar(CX - 17, 14, 27, 69, INK) + bar(CX + 3, 14, 27, 69, INK) + bar(CX - 15, 10, 29, 67, '#e6ece8') + bar(CX + 5, 10, 29, 67, '#b9c5be'));
 FILES.sign_duel = badge(base('#35b872', '#125a37', STATE) + sword(-42, '#dff7ea', LEMON, { scale: 1.02 }) + sword(42, '#dff7ea', LEMON, { scale: 1.02 }));
+// Szem: a néző jele. A két íve egy-egy körszelet.
+const lens = (cx, cy, half, high) => {
+	const d = (half ** 2 - high ** 2) / (2 * high);
+	const [r, a] = [high + d, (Math.asin(d / (high + d)) * 180) / Math.PI];
+	const curve = (from, to, y) => Array.from({ length: 13 }, (_, k) => {
+		const t = ((from + ((to - from) * k) / 12) * Math.PI) / 180;
+		return [cx + r * Math.cos(t), y + r * Math.sin(t)];
+	});
+	return [...curve(180 + a, 360 - a, cy + d), ...curve(a, 180 - a, cy - d)];
+};
+FILES.sign_watch = badge(base('#7d8a83', '#1a241f', STATE) + fill(lens(CX, CY, 31, 20), INK) + fill(lens(CX, CY, 28, 17), '#e6ece8') + fill(cut(lens(CX, CY, 28, 17), true), '#c3cec8')
+	+ fill(hex(12.5), INK) + fill(cut(hex(10.5), false), '#4a5b52') + fill(cut(hex(10.5), true), '#33413a') + fill(hex(3.4, CX - 3.4, CY - 4.4), '#ffffff'));
 FILES.sign_menu = badge(base('#7d8a83', '#1a241f', STATE) + [31, 45, 59].map((y, k) => {
 	const w = [30, 22, 26][k];
 	return fill([[CX - 17 + SLOPE * (CY - y), y], [CX - 17 + w + SLOPE * (CY - y), y], [CX - 17 + w + SLOPE * (CY - y - 7), y + 7], [CX - 17 + SLOPE * (CY - y - 7), y + 7]], k === 0 ? '#58d493' : '#e6ece8');
@@ -218,75 +231,39 @@ FILES.icon_me = icon(...wideHex.map((_, k) => [wideHex[k], wideHex[(k + 1) % 6],
 	...[15, 24.5].map((y) => [[13.5, y + 8], [24, y], [34.5, y + 8], [34.5, y + 13.5], [24, y + 5.5], [13.5, y + 13.5]]));
 // Beszédbuborék felkiáltójellel: a segítség a chatparancsokat sorolja fel.
 FILES.icon_help = svg(48, 48, `<path fill="${WHITE}" d="M4 6L44 6L44 34L25 34L14 44L14 34L4 34ZM21 10.5L22.4 23L25.6 23L27 10.5ZM21.4 25.5L21.4 30L26.6 30L26.6 25.5Z" fill-rule="evenodd"/>`);
-const slantBar = (x, w) => [[x + SLOPE * 17, 7], [x + w + SLOPE * 17, 7], [x + w - SLOPE * 17, 41], [x - SLOPE * 17, 41]];
-FILES.icon_pause = icon(slantBar(13, 8), slantBar(27, 8));
+const ring = (outer, inner) => `${[outer, inner].map((points) => `M${points.map(([x, y]) => `${n(x)} ${n(y)}`).join('L')}Z`).join('')}`;
+const eye = (color) => `<path fill="${color}" fill-rule="evenodd" d="${ring(lens(24, 24, 22, 14.5), lens(24, 24, 16.6, 9.8))}"/>${fill(hex(6.6, 24, 24), color)}`;
+FILES.icon_watch = svg(48, 48, eye(WHITE));
 FILES.icon_play = icon([[13, 5], [41, 24], [13, 43]]);
 FILES.icon_close = icon(...[-45, 45].map((deg) => spin([[21, 3], [27, 3], [27, 45], [21, 45]], deg, 24, 24)));
 FILES.icon_prev = icon([[30, 5], [38, 5], [20, 24], [38, 43], [30, 43], [12, 24]]);
 FILES.icon_next = icon([[18, 5], [10, 5], [28, 24], [10, 43], [18, 43], [36, 24]]);
+// A menü oldalai és az adminpanel műveletei.
+const holed = (outer, ...holes) => svg(48, 48, `<path fill="${WHITE}" fill-rule="evenodd" d="${ring(outer, holes[0])}${holes.slice(1).map((h) => ring(h, h).slice(0, ring(h, h).length / 2)).join('')}"/>`);
+// Áthúzás: a jel fölött ferde sáv, körülötte réssel.
+const slash = (shapes) => icon(...shapes, [[7, 4], [11, 1], [43, 43], [39, 46]]);
+const bust = (cx, cy, r, wide, foot) => [arc(cx, cy, r, 0, 360, 16), [[cx - wide, foot], [cx - wide, cy + r + 9], [cx - wide + 5, cy + r + 3], [cx + wide - 5, cy + r + 3], [cx + wide, cy + r + 9], [cx + wide, foot]]];
+FILES.icon_home = icon([[24, 4], [46, 23], [40, 23], [40, 43], [28.5, 43], [28.5, 30], [19.5, 30], [19.5, 43], [8, 43], [8, 23], [2, 23]]);
+FILES.icon_players = icon(...bust(17, 15, 8, 14, 42), arc(35, 17, 6, 0, 360, 14), [[34, 42], [34, 33], [31.5, 27.5], [41, 27.5], [46, 33], [46, 42]]);
+FILES.icon_report = icon([[7, 4], [12, 4], [12, 45], [7, 45]], [[15, 6], [43, 6], [36, 16.5], [43, 27], [15, 27]]);
+FILES.icon_admin = holed([[24, 2], [43, 9], [43, 25], [36, 37], [24, 46], [12, 37], [5, 25], [5, 9]], [[24, 11], [27.6, 19.6], [37, 20.4], [30, 26.4], [32, 35.6], [24, 30.8], [16, 35.6], [18, 26.4], [11, 20.4], [20.4, 19.6]]);
+FILES.icon_warn = holed([[24, 3], [47, 44], [1, 44]], [[21, 17], [27, 17], [25.8, 31], [22.2, 31]], [[21.4, 34], [26.6, 34], [26.6, 39], [21.4, 39]]);
+const cross = (cx, cy, r, w) => [[cx - r, cy - r + w], [cx - r + w, cy - r], [cx, cy - w], [cx + r - w, cy - r], [cx + r, cy - r + w], [cx + w, cy], [cx + r, cy + r - w], [cx + r - w, cy + r], [cx, cy + w], [cx - r + w, cy + r], [cx - r, cy + r - w], [cx - w, cy]];
+FILES.icon_gag = holed([[4, 5], [44, 5], [44, 34], [25, 34], [14, 44], [14, 34], [4, 34]], cross(24, 19.5, 9.5, 3.6));
+FILES.icon_mute = slash([[...arc(24, 11, 7, 180, 360, 10), [31, 23], [31, 25], [17, 7]], [[17, 15], [27.5, 29.6], [17, 24]], [[21.4, 37], [26.6, 37], [26.6, 42], [33, 42], [33, 46], [15, 46], [15, 42], [21.4, 42]],
+	[[10, 20], [14, 20], [14, 25], [18, 31], [24, 33.6], [30, 33.2], [32.6, 36.8], [24, 38], [15.5, 34.6], [10, 27]], [[34, 20], [38, 20], [38, 27], [35.6, 31.4], [33, 27.8], [34, 25]]]);
+FILES.icon_silence = holed([[7, 21], [12, 21], [12, 15], [16, 7], [24, 3], [32, 7], [36, 15], [36, 21], [41, 21], [41, 45], [7, 45]], [[17.5, 21], [17.5, 15.6], [20, 11], [24, 9], [28, 11], [30.5, 15.6], [30.5, 21]], [[21.5, 28], [26.5, 28], [26.5, 38], [21.5, 38]]);
+FILES.icon_kick = icon([[5, 4], [27, 4], [27, 14], [22, 14], [22, 9], [10, 9], [10, 39], [22, 39], [22, 34], [27, 34], [27, 44], [5, 44]], [[17, 21], [33, 21], [33, 13], [46, 24], [33, 35], [33, 27], [17, 27]]);
+const wideRing = [hex(22, 24, 24), hex(16, 24, 24)];
+FILES.icon_ban = icon(...wideRing[0].map((_, k) => [wideRing[0][k], wideRing[0][(k + 1) % 6], wideRing[1][(k + 1) % 6], wideRing[1][k]]), [[13, 16.5], [17, 12.5], [35, 31.5], [31, 35.5]]);
+FILES.icon_slay = svg(48, 48, `<path fill="${WHITE}" fill-rule="evenodd" d="${ring([...arc(24, 21, 18, 160, 380, 18), [38, 33], [34, 35], [34, 44], [14, 44], [14, 35], [10, 33]], arc(17, 23, 5, 0, 360, 12))}${ring(arc(31, 23, 5, 0, 360, 12), [[24, 28], [27, 34], [21, 34]])}"/>`);
+FILES.icon_map = icon([[3, 9], [15, 4], [15, 39], [3, 44]], [[18, 4], [30, 9], [30, 44], [18, 39]], [[33, 9], [45, 4], [45, 39], [33, 44]]);
 FILES.icon_check = icon([[5, 26], [11, 20], [20, 29], [38, 9], [44, 15], [20, 41]]);
 
-// --- Státuszok és érmek (a nevek mellett) -----------------------------------------------------------------------------
-const gem = (color) => {
-	const [t, m, b] = [32, 42, 70];
-	return fill([[CX - 14, t - 4], [CX + 14, t - 4], [CX + 29, m], [CX, b + 5], [CX - 29, m]], INK)
-		+ fill([[CX - 12, t], [CX - 24, m], [CX - 9, m]], light(color, 0.35)) + fill([[CX - 12, t], [CX - 9, m], [CX, t]], light(color, 0.75))
-		+ fill([[CX, t], [CX - 9, m], [CX + 9, m]], light(color, 0.5)) + fill([[CX, t], [CX + 9, m], [CX + 12, t]], light(color, 0.2))
-		+ fill([[CX + 12, t], [CX + 9, m], [CX + 24, m]], dark(color, 0.1)) + fill([[CX - 24, m], [CX - 9, m], [CX, b]], light(color, 0.1))
-		+ fill([[CX - 9, m], [CX + 9, m], [CX, b]], light(color, 0.32)) + fill([[CX + 9, m], [CX + 24, m], [CX, b]], dark(color, 0.32));
-};
-const flame = [
-	fill('M60 14C64 28 82 34 82 56C82 72 72 82 60 82C48 82 38 72 38 57C38 46 45 41 47 30C52 33 54 38 55 43C59 36 61 26 60 14Z', INK),
-	fill('M61 21C64 32 78 38 78 56C78 70 70 78 60 78C50 78 42 70 42 58C42 48 48 44 50 36C53 40 54.5 45 55 51C60 43 62 32 61 21Z', '#ff7a2e'),
-	fill('M61 21C64 32 78 38 78 56C78 70 70 78 60 78C68 68 68 52 60 42C62 34 62 28 61 21Z', '#e4531c'),
-	fill('M60 48C62 55 69 58 69 67C69 74 65 77 60 77C55 77 51 73 51 67C51 60 58 57 60 48Z', LEMON),
-].join('');
-const signal = [[40, 62, 10], [55, 52, 20], [70, 38, 34]].map(([x, y, h], k) => fill([[x - 2, y - 2], [x + 12, y - 2], [x + 12, y + h + 2], [x - 2, y + h + 2]], INK)
-	+ fill([[x, y], [x + 10, y], [x + 10, y + h], [x, y + h]], k === 0 ? '#ff6473' : '#74505a')).join('');
-FILES.mark_owner = mark(crown(52, 30, LEMON, CRIMSON, { h: 30 }), 0.72);
-FILES.mark_admin = mark(shield(48, 24, 28, '#ff6473') + star(CX, 46, 15, '#ffe3e6', { outline: false }), 0.78);
-FILES.mark_vip = mark(gem('#4bb3f5'), 0.8);
-FILES.mark_streak = mark(flame, 0.68);
-FILES.mark_ping = mark(signal, 0.95);
-// Érem a ranglista első három helyezettjének (a szám felirat, rajta).
-[GOLD, '#c9d5dc', '#c07a45'].forEach((color, k) => { FILES[`medal_${k + 1}`] = mark(fill(hex(24), INK) + rim(21.5, 16.5, metal(color)) + fill(hex(16.5), dark(color, 0.62)), 0.95); });
+// --- Logó és hatszög ---------------------------------------------------------------------------------------------------
 // A szerver logója: a 3D-s 1V1, lapokból rajzolva.
 FILES.brand = require('./logo-1v1.js').brand;
-// Szám mögé: az aréna száma a listán (a saját arénádé világos), a hátralévő idő a szavazáson.
+// Szám mögé: a hátralévő idő a szavazáson.
 FILES.hex_plain = mark(rim(44, 40.5, metal('#5b6761')) + fill(cut(hex(40.5), false), '#1f2a24') + fill(cut(hex(40.5), true), '#151d19'), 0.53);
-FILES.hex_mine = mark(fill(hex(44), '#eff4f0'), 0.53);
-
-// --- A játékoslista lapjai --------------------------------------------------------------------------------------------
-// Egy játékos sora: a belső vége ferde (a két fél között fut a vágás). A képet a stílus nyújtja a sorra.
-const ROW = [560, 72];
-const listed = { stretch: true, facet: true };
-for (const side of ['l', 'r']) {
-	const ends = side === 'l' ? { l: 'flat', r: 'cut' } : { l: 'cut', r: 'flat' };
-	const outer = side === 'l' ? 'l' : 'r';
-	const row = (tones, options = {}) => {
-		// A státusz színe a jelvénynél (a külső szélen) a legerősebb, és a vágás felé halványul.
-		const w = ROW[0];
-		const h = ROW[1];
-		const [x1, x2] = side === 'l' ? [0, w] : [w, 0];
-		const body = [fill(slab(...ROW, ends.l, ends.r), 'url(#a)'),
-			fill(strip(...ROW, ends.l, ends.r, side === 'l' ? 'r' : 'l', 0, 74, 0), WHITE, 0.022), fill(strip(...ROW, ends.l, ends.r, side === 'l' ? 'r' : 'l', 0, 30, 0), WHITE, 0.03)];
-		if (options.texture) body.push(comb(w, h, ends.l, ends.r, side === 'l' ? 'r' : 'l', options.texture, 250));
-		if (options.frame) {
-			const [o, i] = [slab(...ROW, ends.l, ends.r), slab(...ROW, ends.l, ends.r, 1.4)];
-			body.push(o.map((_, k) => fill([o[k], o[(k + 1) % 4], i[(k + 1) % 4], i[k]], options.frame)).join(''));
-		}
-		if (options.edge) body.push(fill(strip(...ROW, ends.l, ends.r, outer, 0, 5, 0), options.edge));
-		if (options.cutEdge) body.push(fill(strip(...ROW, ends.l, ends.r, side === 'l' ? 'r' : 'l', 0, options.cutWidth ?? 3, 0), options.cutEdge));
-		return svg(w, h, body.join(''), fade(x1, x2, tones), ' preserveAspectRatio="none"');
-	};
-	FILES[`plate_plain_${side}`] = row([[0, '#24302a'], [0.55, '#1a231e'], [1, '#18211c']], { cutEdge: '#33423a', cutWidth: 2 });
-	FILES[`plate_owner_${side}`] = row([[0, '#7a5a16'], [0.45, '#3d2f10'], [1, '#231d0f']], { texture: LEMON, frame: '#8a6a22', edge: '#f0c75e', cutEdge: '#f0c75e' });
-	FILES[`plate_admin_${side}`] = row([[0, '#74202e'], [0.45, '#3a161d'], [1, '#221215']], { texture: '#ff8d99', frame: '#7a2632', edge: '#ff6473', cutEdge: '#ff6473' });
-	FILES[`plate_vip_${side}`] = row([[0, '#1b5478'], [0.45, '#14303f'], [1, '#111d22']], { texture: '#9fd8ff', frame: '#27597a', edge: '#6cc3ff', cutEdge: '#6cc3ff' });
-	FILES[`plate_empty_${side}`] = outline(...ROW, '#26302b', { ...ends, stretch: true });
-	FILES[`plate_me_${side}`] = outline(...ROW, '#eff4f0', { ...ends, width: 3, body: ['#eff4f0', 0.07], stretch: true });
-	FILES[`plate_won_${side}`] = row([[0, '#1a231e'], [0.4, '#1b3a2a'], [1, '#1f8a50']], { cutEdge: '#7df0b3' });
-}
-FILES.mark_pause = svg(48, 48, fill(slantBar(13, 8), '#bcc8c1') + fill(slantBar(27, 8), '#bcc8c1'));
 
 module.exports = { FILES };

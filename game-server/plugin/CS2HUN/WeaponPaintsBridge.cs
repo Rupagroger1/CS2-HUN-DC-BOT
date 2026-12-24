@@ -165,7 +165,10 @@ internal static class WeaponPaintsBridge
 
     // A játékos ügynökmodellje a WeaponPaints szerint az adott oldalon, ahogy a WeaponPaints beállítaná
     // („agents/models/….vmdl”, GivePlayerAgent); null: nincs (a játék adja a modellt).
-    public static string? WantedAgent(int slot, CsTeam team)
+    public static string? WantedAgent(int slot, CsTeam team) => AgentOf(slot, team) is { } model ? $"agents/models/{model}.vmdl" : null;
+
+    // Ugyanez, ahogy az adatbázisban áll („tm_phoenix/tm_phoenix_variantg”).
+    public static string? AgentOf(int slot, CsTeam team)
     {
         try
         {
@@ -173,7 +176,36 @@ internal static class WeaponPaintsBridge
             var type = agents.GetType();
             // (string? CT, string? T): futás közben Item1 = CT, Item2 = T.
             var model = type.GetField(team == CsTeam.CounterTerrorist ? "Item1" : "Item2")?.GetValue(agents) as string;
-            return string.IsNullOrEmpty(model) ? null : $"agents/models/{model}.vmdl";
+            return string.IsNullOrEmpty(model) ? null : model;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    // Az ügynök kikerül a WeaponPaints memóriájából az adott oldalon („Gyári ügynök”): a betöltés az üreset nem írja felül.
+    public static void ForgetAgent(int slot, CsTeam team)
+    {
+        try
+        {
+            if (MainType()?.GetField("GPlayersAgent", Any)?.GetValue(null) is not IDictionary players || players[slot] is not { } agents) return;
+            agents.GetType().GetField(team == CsTeam.CounterTerrorist ? "Item1" : "Item2")?.SetValue(agents, null);
+            players[slot] = agents;
+        }
+        catch (Exception)
+        {
+            // Csak a memória: újracsatlakozáskor úgyis újratölt.
+        }
+    }
+
+    // A játékos kése a WeaponPaints memóriájából („weapon_knife_karambit”); null: gyári, vagy most nem olvasható.
+    public static string? KnifeOf(int slot)
+    {
+        try
+        {
+            if (MainType()?.GetField("GPlayersKnife", Any)?.GetValue(null) is not IDictionary players || players[slot] is not IDictionary teams) return null;
+            return teams.Values.OfType<string>().FirstOrDefault(knife => knife.Length > 0 && knife != SkinCatalog.DefaultKnife);
         }
         catch (Exception)
         {
