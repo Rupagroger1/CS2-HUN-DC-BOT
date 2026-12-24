@@ -474,7 +474,9 @@ async function autocomplete(interaction) {
   } catch (error) {
     if (!isIgnorable(error)) console.warn(`/admin ${key} autocomplete hiba: ${error.message}`);
   }
-  await interaction.respond((choices ?? []).slice(0, 25)).catch(() => {});
+  await interaction.respond((choices ?? []).slice(0, 25)).catch((error) => {
+    console.warn(`/admin ${key}: a választólista nem ment el: ${error.message}`);
+  });
 }
 
 function isAdminComponent(customId) {

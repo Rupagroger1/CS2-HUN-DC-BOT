@@ -163,16 +163,47 @@ function matchesQuery(guild, player, query) {
 function choiceLabel(guild, player) {
   const { shown, game } = playerNames(guild, player);
   const alias = game && game !== shown ? ` (játékban: ${game})` : '';
-  return ui.clip(`${player.position}. ${shown}${alias} – ${player.elo} ELO, ${player.wins}–${player.losses}`, 100);
+  const label = `${player.position}. ${shown}${alias} – ${player.elo} ELO, ${player.wins}–${player.losses}`;
+  // A díszes betűk és az emojik két kódegységből állnak: ha a vágás kettészeli őket, a Discord az EGÉSZ listát elutasítja
+  // („Beállítások betöltése sikertelen”). A fél karakter ezért kimarad.
+  return ui.clip(label, 100).replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '');
+}
+
+// A választólistára a Discord 3 másodpercet vár. Ha az adatbázis lassú vagy hibázik, a legutóbbi ismert listát adjuk.
+const CHOICES_WAIT_MS = 1_500;
+const CHOICES_FIRST_WAIT_MS = 2_300; // amíg nincs korábbi lista
+const lastPlayers = new WeakMap();
+
+async function playersForChoices(ratings) {
+  const cached = lastPlayers.get(ratings) ?? null;
+  const fresh = ratings.listPlayersForAdmin().then((players) => {
+    lastPlayers.set(ratings, players);
+    return players;
+  });
+  let timer;
+  const late = new Promise((resolve) => { timer = setTimeout(resolve, cached ? CHOICES_WAIT_MS : CHOICES_FIRST_WAIT_MS, cached); });
+  try {
+    const players = await Promise.race([fresh, late]);
+    if (!players) console.warn('1v1 játékoskereső: az adatbázis nem válaszolt időben.');
+    return players ?? [];
+  } catch (error) {
+    if (!cached) throw error;
+    console.warn(`1v1 játékoskereső: ${error.message}; a korábbi listát adom.`);
+    return cached;
+  } finally {
+    clearTimeout(timer);
+    fresh.catch(() => {});
+  }
 }
 
 async function autocomplete(interaction) {
   const ratings = interaction.client.arenaRatings;
   if (!ratings) return [];
   const query = String(interaction.options.getFocused() ?? '').trim();
-  const players = await ratings.listPlayersForAdmin();
+  const players = await playersForChoices(ratings);
+  const seen = new Set(); // egy Steam-fiók két Discord-fiókhoz kötve is csak egyszer
   return players
-    .filter((player) => matchesQuery(interaction.guild, player, query))
+    .filter((player) => matchesQuery(interaction.guild, player, query) && !seen.has(player.steamId64) && seen.add(player.steamId64))
     .slice(0, 25)
     .map((player) => ({ name: choiceLabel(interaction.guild, player), value: player.steamId64 }));
 }
