@@ -5,6 +5,7 @@
 // már szavazott, áll (nem mozoghat), amíg el nem dől, hol megy tovább a játék: új pálya nyert → a pályaváltásig; a
 // „Maradjon ez a pálya” nyert → az aréna indul, mindenki mozoghat. A szavazás állapotát a RockTheVote-ból olvassuk
 // (MapVoteState.cs); ha nem olvasható, csak a pálya idejének végén áll meg az aréna, fagyasztás nélkül (mint eddig).
+// A szavazás ideje 2026-12-24 óta 15 mp (a tulajdonos kérése; game-server/configs/menu_controls.json, MapVoteSeconds).
 // A pályaváltás: a RockTheVote a szavazás vége után 3 mp-cel vált (az !rtv után külön várakozás nélkül: a telepítő
 // Rtv.MapChangeDelay 0-t ír), ennyi idő alatt mindenki látja a panelen és a chatben, melyik pálya nyert.
 // Ha a pálya ideje lejárt, de a RockTheVote nem indít szavazást (2026-12-14: órákon át ugyanaz a pálya ment újra, „nem

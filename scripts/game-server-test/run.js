@@ -1258,8 +1258,8 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
     // („panorama”) menü a csomag fájljával, üresen WASD-menü (a két esetet külön is nézi a szavazómenü-próba lent).
     const repoPanorama = JSON.parse(REPO_FILE('configs', 'vote_panorama.json'));
     const panoramaOn = Boolean(repoPanorama.WorkshopId);
-    check(`menük: a pálya végi szavazás ${panoramaOn ? 'kattintható (panorama) menü' : 'WASD-menü'}, a többi szavazómenü WASD, a szavazás 30 mp; a skinek és az admin menüje is mindig WASD-menü`,
-      rtvConfig.EndOfMapVote?.MenuType === (panoramaOn ? 'panorama' : 'WasdMenu') && rtvConfig.EndOfMapVote.VoteDuration === 30 && rtvConfig.Rtv.MapVoteDuration === 30
+    check(`menük: a pálya végi szavazás ${panoramaOn ? 'kattintható (panorama) menü' : 'WASD-menü'}, a többi szavazómenü WASD, a szavazás 15 mp; a skinek és az admin menüje is mindig WASD-menü`,
+      rtvConfig.EndOfMapVote?.MenuType === (panoramaOn ? 'panorama' : 'WasdMenu') && rtvConfig.EndOfMapVote.VoteDuration === 15 && rtvConfig.Rtv.MapVoteDuration === 15
       && (panoramaOn ? rtvConfig.PanoramaMenu?.AddonName === repoPanorama.Layout && rtvConfig.PanoramaMenu.EnableClickVoting === true : rtvConfig.PanoramaMenu === undefined)
       && rtvConfig.Nominate.MenuType === 'WasdMenu' && rtvConfig.Votemap?.MenuType === 'WasdMenu' && rtvConfig.MapChooser?.MenuType === 'WasdMenu'
       && parseCssJson(panel.files.get(WP_CONFIG).content).MenuType === 'dynamic' && sa.MenuConfigs?.MenuType === 'dynamic', JSON.stringify({ rtv: rtvConfig, sa: sa.MenuConfigs }));
