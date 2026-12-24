@@ -879,6 +879,11 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
       // Egy játékos adatainak törlése (PlayerErasure.cs) és a weboldali skinek betöltése: külön részben, szó szerint.
       `${stamp(3)} [INFO] plugin:CS2HUN CS2HUN: adattörlés (2026-12-16-1): adatbázis kész – 16 oszlop átnézve, 59 sor törölve, 4 sor névtelenítve.`,
       `${stamp(3)} [INFO] plugin:CS2HUN CS2HUN: adattörlés (2026-12-16-1):   s70004_arena.wp_player_skins.steamid: 42 sor törölve`,
+      // A saját felület (Hud/HudPanels.cs, Tab/TabPanels.cs, Arena/MatchStart.cs): külön részben.
+      `${stamp(3)} [INFO] plugin:CS2HUN CS2HUN: a pálya első köre elindult (am_kamu, 1 indítás után, GameStartTime 3,2).`,
+      `${stamp(3)} [INFO] plugin:CS2HUN CS2HUN: új középső panelek: létrejött a pályán (am_kamu, a kör kezdete után), 2 játékosnak elküldve.`,
+      `${stamp(3)} [INFO] plugin:CS2HUN CS2HUN: játékoslista: létrejött a pályán (am_kamu, a kör kezdete után), 2 játékosnak elküldve.`,
+      `${stamp(3)} [INFO] plugin:CS2HUN CS2HUN: új felület: 2 játékosból 2 kapja a paneleket, 2 a TAB-ot; eddig 1 játékos gépén bizonyított (kattintott a menüben).`,
       // A dupla fegyverelővétel próbája (RoundTest.cs): külön részben, a legutóbbi állással.
       `${stamp(3)} [INFO] plugin:CS2HUN CS2HUN: próba: állás: A: 0 dupla / 5 kiosztás`,
       `${stamp(3)} [INFO] plugin:CS2HUN CS2HUN: próba: 11. kiosztás: M, 1. játékos, győztesként, oldalváltás: nem, AK-47, ping 12 ms, az előző párbaj után 1.02 mp.`,
@@ -924,6 +929,8 @@ function runScript(panel, { action, dryRun = false, key = KEY, value = '', env: 
       /--- Adattörlés \(a mai napló\)\n {2}\| .*CS2HUN: adattörlés \(2026-12-16-1\): adatbázis kész – 16 oszlop átnézve, 59 sor törölve, 4 sor névtelenítve\.\n {2}\| .*wp_player_skins\.steamid: 42 sor törölve\n/.test(out)
       && /--- Skinek: weboldali betöltés \(a mai napló\)\n {2}\| .*CS2HUN: weboldali skinek betöltve: Kamu \(most T\)/.test(out)
       && !/Fegyverkiosztás|Dupla előhúzás|Óra-késés/.test(out), out.slice(-2500));
+    check('napló: a saját felület (első kör, panelek, TAB, hány játékos kapja) külön részben',
+      /--- Új felület: panelek és TAB \(a mai napló\)\n {2}\| .*a pálya első köre elindult.*\n {2}\| .*új középső panelek: létrejött.*\n {2}\| .*játékoslista: létrejött.*\n {2}\| .*új felület: 2 játékosból 2 kapja a paneleket, 2 a TAB-ot/.test(out), out.slice(-2500));
     const probe = out.slice(out.indexOf('--- Dupla fegyverelővétel'));
     check('napló: a dupla fegyverelővétel próbája külön részben, a legutóbbi állással, a hosszú mérés-sor is végig',
       /^--- Dupla fegyverelővétel: próba \(a mai napló\)\n {2}Állás: A: 1 dupla \/ 6 kiosztás\n {2}\| .*11\. kiosztás: M, .*\n {2}\| .*DUPLA a 11\. kiosztásnál: M.*\n {2}\| .*mérés 11 \(M, játék lépése\): .*\| mérés-vége\n/.test(probe)

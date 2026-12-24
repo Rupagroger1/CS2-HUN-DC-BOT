@@ -2112,6 +2112,7 @@ console_report() {
     summary "- $(head -n 1 <<<"$out")"
     if grep -q '^::warning::' <<<"$out"; then new_css=1; fi
     show_cs2hun_lines "$content"
+    show_hud_lines "$content"
     show_brand_lines "$content"
     show_erasure_lines "$content"
     show_skin_lines "$content"
@@ -2134,7 +2135,7 @@ console_report() {
 # hibalista ezeket nem mutatja, mert nem hibák. IP-cím és a bot végpontjának kulcsa nélkül. A próba sorai külön: show_probe_lines.
 show_cs2hun_lines() {
   local lines
-  lines="$(grep -F 'CS2HUN:' <<<"$1" | grep -vE 'CS2HUN: (próba|árnyék):' | tail -n 15 || true)"
+  lines="$(grep -F 'CS2HUN:' <<<"$1" | grep -vE 'CS2HUN: (próba|árnyék|új középső panelek|játékoslista|új felület):' | tail -n 15 || true)"
   echo "--- A CS2HUN plugin legutóbbi sorai"
   if [[ -z "$lines" ]]; then
     echo "  (nincs CS2HUN-sor a mai naplóban)"
@@ -2188,6 +2189,19 @@ show_probe_lines() {
   echo "--- Dupla fegyverelővétel: próba (a mai napló)"
   echo "  Állás: $(sed -nE 's/.*CS2HUN: próba: állás: //p' <<<"$lines" | tail -n 1 | grep . || echo 'még nincs (10 kiosztásonként és minden jelzésnél)')"
   grep -vF 'próba: állás:' <<<"$lines" | tail -n 400 | mask_secrets | cut -c1-1400 | sed 's/^/  | /'
+}
+
+# A saját felület (középső panelek, TAB) a mai naplóból (2026-12-24, a tulajdonos: „egyetlen játékos sem látja az új
+# tartalmakat”): pályánként elindult-e a kör, létrejött-e a két felület, és hány játékos kapja (Hud/HudPanels.cs, MatchStart.cs).
+show_hud_lines() {
+  local lines
+  lines="$(grep -E 'CS2HUN: (új középső panelek|játékoslista|új felület|a pálya első köre)' <<<"$1" | tail -n 60 || true)"
+  echo "--- Új felület: panelek és TAB (a mai napló)"
+  if [[ -z "$lines" ]]; then
+    echo "  (nincs ilyen sor a mai naplóban)"
+    return 0
+  fi
+  mask_secrets <<<"$lines" | cut -c1-400 | sed 's/^/  | /'
 }
 
 # Az árnyék a mai naplóból (Arena/Shadow.cs): félóránként egy összesítő; párbajonként csak a zárt próba és az önellenőrzés ír.

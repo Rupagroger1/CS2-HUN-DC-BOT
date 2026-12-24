@@ -240,6 +240,7 @@ public sealed partial class CS2HUNPlugin
     {
         if (_hud is not { IsValid: true } hud || hud.Handle != layout) return;
         if (Utilities.GetPlayerFromSlot(slot) is not { IsValid: true, IsBot: false } player || ArenaId(player) != id) return;
+        _hudProven.Add(id);
         var seat = SeatOf(player);
         // Csak ami épp kint van: a késve megérkező kattintásnak nincs jelentése.
         if (seat.Menu is not { } menu || !menu.Clicks.TryGetValue(button, out var action)) return;

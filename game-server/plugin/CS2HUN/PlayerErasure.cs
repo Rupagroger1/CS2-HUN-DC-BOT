@@ -6,7 +6,7 @@
 // Itt, a plugin betöltésekor (a kérések: PlayerErasureRules.Requests; a kész kérések: player-erasure.json):
 // 1. A CounterStrikeSharp admins.json-jából a játékos bejegyzései (a repóból is kikerült, a telepítő így nem írja vissza),
 //    és a memóriából a jogai (AdminManager.RemovePlayerAdminData).
-// 2. A !guns- és a !tab-beállítása (weapon-prefs.json, tab-prefs.json) és a weboldali skinek átvitelének nyoma (skin-sync.json).
+// 2. A !guns-beállítása (weapon-prefs.json), a régi !tab-beállítása (tab-prefs.json) és a weboldali skinek átvitelének nyoma (skin-sync.json).
 // 3. A játékszerver adatbázisa (a WeaponPaints beállításából, az elérhető összes adatbázisban; a háttérben): minden tábla,
 //    amelynek egy „steam” nevű oszlopában a játékos szerepel (WeaponPaints skinek, kés, kesztyű, ügynök, zene, kitűző;
 //    SimpleAdmin IP-napló, büntetések; PlayerSettings; a régi K4-Arenas beállítások): a sor törlődik. Az „admin” nevű
@@ -119,11 +119,8 @@ public sealed partial class CS2HUNPlugin
         {
             parts.Add("!guns-beállítás nem volt");
         }
-        if (_tabStock.Remove(request.SteamId))
-        {
-            SaveTabPrefs();
-            parts.Add("!tab-beállítás törölve");
-        }
+        _tabStock.Remove(request.SteamId);
+        if (RemoveFromOldTabPrefs(request.SteamId)) parts.Add("régi !tab-beállítás törölve");
         if (_skinApplied.TryRemove(request.SteamId, out _))
         {
             SaveSkinState();
@@ -141,6 +138,24 @@ public sealed partial class CS2HUNPlugin
         var summary = string.Join(", ", parts);
         Logger.LogInformation("CS2HUN: adattörlés ({Id}): {Summary}.", request.Id, summary);
         return summary;
+    }
+
+    // 2026-12-24-ig a !tab választása mentődött (tab-prefs.json); azóta nem használjuk, de a szerveren ott maradhatott.
+    private bool RemoveFromOldTabPrefs(ulong steamId)
+    {
+        var path = Path.Combine(ModuleDirectory, "tab-prefs.json");
+        try
+        {
+            if (!File.Exists(path)) return false;
+            var saved = JsonSerializer.Deserialize<HashSet<ulong>>(File.ReadAllText(path));
+            if (saved == null || !saved.Remove(steamId)) return false;
+            File.WriteAllText(path, JsonSerializer.Serialize(saved));
+            return true;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
     }
 
     // A skin-szinkron állapotfájljából csak a játékos sora (a többieké marad). true: volt mit kivenni.

@@ -196,10 +196,34 @@ internal static class HudScenarios
 
     private static void Rules(Action<string, bool, string> check)
     {
-        check("mód: próba alatt csak a root admin látja, „be” mindenki, „ki” senki", HudRules.Shows(HudMode.Trial, () => true) && !HudRules.Shows(HudMode.Trial, () => false)
-            && HudRules.Shows(HudMode.On, () => false) && !HudRules.Shows(HudMode.Off, () => true), "");
-        check("mód: a mentett szó visszaolvasható, ismeretlen szó nem vált", Enum.GetValues<HudMode>().All(m => HudRules.Parse(HudRules.NameOf(m)) == m)
-            && HudRules.Parse("Próba") == HudMode.Trial && HudRules.Parse("akármi") == null && HudRules.Parse(null) == null, "");
+        // 2026-12-24: a játék egész nap nem indított kört, és a panelek meg a TAB erre vártak: senkinél nem jöttek létre.
+        var gate = new HudGate();
+        check("felület: pálya nélkül nem jön létre", !gate.Ready(0) && !gate.Ready(long.MaxValue - 1), "");
+        gate.MapStarted(1000);
+        check("felület: ha a pályán nem indul kör, akkor is létrejön", !gate.Ready(1000 + HudGate.NoRoundWaitMs - 1) && gate.Ready(1000 + HudGate.NoRoundWaitMs) && !gate.RoundSeen, "");
+        gate.MapStarted(0);
+        gate.RoundStarted(3000);
+        check("felület: a kör kezdete után rögtön (nem várja ki a kör nélküli időt)", !gate.Ready(3000) && gate.Ready(3000 + HudGate.AfterRoundMs) && gate.RoundSeen, "");
+        gate.Created(4000);
+        check("felület: ha létrejött és eltűnt, nem próbálja minden ütemben újra", !gate.Ready(4001) && gate.Ready(4000 + HudGate.AgainMs), "");
+        gate.Failed(5000);
+        check("felület: egy hiba után újra létrejön", !gate.Broken && !gate.Ready(5001) && gate.Ready(5000 + HudGate.RetryMs), "");
+        for (var i = 1; i < HudGate.MaxFailures; i++) gate.Failed(6000);
+        check("felület: ismétlődő hibánál a pálya végéig a régi megy", gate.Broken && !gate.Ready(long.MaxValue - 1), "");
+        gate.MapEnded();
+        check("felület: két pálya között nem jön létre", !gate.Broken && !gate.Ready(long.MaxValue - 1), "");
+        gate.MapStarted(10_000);
+        check("felület: a következő pályán újra megy", gate.Ready(10_000 + HudGate.NoRoundWaitMs), "");
+        var late = new HudGate();
+        late.Reloaded(500);
+        check("felület: a pálya közben betöltött pluginnál rögtön", late.Ready(500), "");
+
+        check("első kör: ha nem indult el, a plugin indítja", MatchStartRules.Next(0, false, 0) == MatchStartStep.Restart && MatchStartRules.Next(0, false, 2) == MatchStartStep.Restart, "");
+        check("első kör: ha elindult, nincs teendő", MatchStartRules.Next(3.5f, false, 0) == MatchStartStep.Started && MatchStartRules.Next(3.5f, true, 9) == MatchStartStep.Started, "");
+        check("első kör: a bemelegítés végét és a játékszabályt megvárja", MatchStartRules.Next(0, true, 0) == MatchStartStep.Wait && MatchStartRules.Next(null, false, 0) == MatchStartStep.Wait, "");
+        check("első kör: néhány próba után nem próbálja tovább", MatchStartRules.Next(0, false, MatchStartRules.MaxAttempts) == MatchStartStep.GiveUp && MatchStartRules.Next(null, false, 5) == MatchStartStep.GiveUp, "");
+        check("„Meccs kezdetéig”: csak a már elindult meccset védjük (előtte ettől nem indult el a kör)",
+            !MatchStartRules.KeepStarted(0, false) && MatchStartRules.KeepStarted(12, false) && !MatchStartRules.KeepStarted(12, true), "");
         var invites = new DuelInvites();
         invites.Send(1, 2, 0);
         check("kihívás: a menü tudja, ki hívta ki", invites.InviterOf(2, 1000) == 1 && invites.InviterOf(1, 1000) == null && invites.InviterOf(2, DuelInvites.InviteMs + 1) == null, "");

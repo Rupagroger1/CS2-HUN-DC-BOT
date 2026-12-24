@@ -38,7 +38,7 @@ ki még egyszer (`ChatRepeatGuard` a `ChatFilter.cs`-ben). Ez számol is, és 15
 „CS2HUN: chat, utolsó 15 perc: 84 sor ment ki, ismétlődő nem volt.” Ha volt, figyelmeztetésként azt is, melyik szöveg az
 (nevek nélkül). A munkafolyamat `console` művelete mutatja.
 
-**Az új középső paneleknél** (`docs/kozepso-panelek.md`, `!panelek`) az 1. elv szerint ezek a sorok elmaradnak annál, akinél a panel
+**Az új középső paneleknél** (`docs/kozepso-panelek.md`) az 1. elv szerint ezek a sorok elmaradnak annál, akinél a panel
 megy, mert ott már látszik: „Győzelem X ellen · …” és „Vereség X ellen · …” (ELO-csík; nyitott menü alatt a chat-sor jön), a
 szünet és a visszatérés sora, az első belépő üdvözlője, „Ezen a pályán: …”. Akinél a régi doboz megy, ott minden marad.
 

@@ -191,8 +191,8 @@ internal static class ChatScenarios
     };
 
     // Ezek nem chatsorok (menük, a képernyő közepe, TAB, konzol, belépéskor elutasító ablak), vagy csak szavak egy sorhoz.
-    // (hud_: az új középső panelek és a menü szövege; csak a !panelek válasza chatsor.)
-    private static bool NotChat(string key) => (key.StartsWith("hud_") && !key.StartsWith("hud_state_"))
+    // (hud_: az új középső panelek és a menü szövege.)
+    private static bool NotChat(string key) => key.StartsWith("hud_")
         || key is "tab_title" or "tab_kd" or "tab_elo" or "tab_players" or "tab_minutes" or "tab_ping" or "tab_new" or "tab_bot" or "tab_shadow" || key is "prefix" or "vote_numbers_console" or "reserved_full" or "skin_menu_title" or "skin_default"
         || new[] { "duel_card_", "guns_title", "guns_cat", "guns_all", "guns_weapon", "guns_back", "guns_reset", "guns_item", "role_", "arena_special",
             "arena_waiting", "arena_tag", "arena_idle_eyebrow", "arena_idle_title", "arena_idle_hint", "rankup_header", "bonus_", "report_reason_" }.Any(key.StartsWith);
