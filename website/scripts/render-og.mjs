@@ -39,7 +39,7 @@ const PAGES = {
   rolunk: 'og-rolunk-8.jpg',
   miert: 'og-miert-7.jpg',
   modok: 'og-modok-7.jpg',
-  bot: 'og-bot-8.jpg',
+  bot: 'og-bot-9.jpg',
   'heti-toplista': 'og-heti-toplista-7.jpg',
   szabalyzat: 'og-szabalyzat-7.jpg',
   gyik: 'og-gyik-7.jpg',

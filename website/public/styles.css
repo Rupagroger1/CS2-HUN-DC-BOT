@@ -969,22 +969,14 @@ html[data-calm="on"] .slot {
   cursor: auto;
 }
 
-/* A bot ábrája: a pontokból álló „/” mellett a bot robotja. A doboz ugyanúgy (arányosan, középen) fér a helyére, mint a rajz
-   a dots.js-ben (SHAPES.bot, 380×260), ezért a kettő minden méretben együtt marad. */
-.botslash {
+/* A bot robotja az ábra helyén; a pontok mögötte gyűlnek össze (dots.js: SHAPES.bot, ugyanígy középre igazítva). */
+.slot__robot {
   position: absolute;
   inset: 0;
-  display: grid;
-  place-items: center;
-  container-type: size;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
   pointer-events: none;
-}
-
-.botslash__robot {
-  --u: min(100cqw / 380, 100cqh / 260);
-  width: calc(var(--u) * 222);
-  height: auto;
-  transform: translate(calc(var(--u) * 78), calc(var(--u) * 20));
 }
 
 /* Az „1v1” jel a címben: a cím betűivel, a két ellenfél (az 1-esek) a sáv sötét színével, köztük a fehér v – ugyanaz a
