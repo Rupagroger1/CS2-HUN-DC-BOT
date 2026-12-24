@@ -133,13 +133,15 @@ viszont mindenkinek le kell töltenie, belépéskor, magától.
 
 1. A módosított fájlok a repóba kerülnek (PR).
 2. Újra `build.bat`, és a `gameinfo.gi` cseréje (Előkészület 3.).
-3. Workshop Tools → cs2hun_vote → Asset Browser → Tools → Workshop Manager → **New**: név, a teljes leírás (`leiras.txt`), kép
+3. Workshop Tools → cs2hun_vote → Asset Browser → Tools → Workshop Manager → **New**: név, a teljes leírás (a 3. rész szövege), kép
    (`preview.png`), láthatóság **Nyilvános**. Küldés előtt a **Contents** gomb: 111 fájl kell (3 vxml_c, 3 vcss_c, 102 vsvg_c,
    vmat_c, vmdl_c, vtex_c). Ha csak a `tournaments/teams/cs2hun.vsvg_c` hiányzik, lásd az Előkészület 3. pontját; a jelvények
    (`custom_game/cs2hun`) maguktól is bekerülnek, ahhoz a `gameinfo.gi`-t nem kell átírni. A feltöltés után a Workshop Tools
    bezárása, és az eredeti `gameinfo.gi` vissza a helyére, különben a játék nem enged fel a szerverre.
 4. Az új azonosító a `game-server/configs/vote_panorama.json` `WorkshopId` mezőjébe (PR), és `install-addons`. A régi tétel addig
-   maradjon fent.
+   maradjon fent. A szerveren a régi csomag fájljai is ott maradnak; a plugin csak a bekapcsoltat nézi (`mm_extra_addons`).
+
+- 2026-12-24: `3862295620`, ugyanazzal a 111 fájllal, mint az addigi `3853404089` (bájtra összevetve).
 
 A meglévő tétel gombjai a Workshop Managerben (kijelölés után): az **Edit** csak a nevet, a leírást és a képet módosítja, a
 **Re-Upload** a fájlokat cseréli (ott van a **Contents** is). Mindkét ablak a leírásnak csak az elejét tölti vissza, és a

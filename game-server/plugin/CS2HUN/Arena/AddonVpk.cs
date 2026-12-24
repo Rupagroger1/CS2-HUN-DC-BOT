@@ -6,6 +6,7 @@
 // A jegyzék: kiterjesztés\0, alatta mappák\0, alattuk fájlnevek\0 + 18 bájt (CRC 4, előtöltött bájtok száma 2, archívum 2,
 // eltolás 4, hossz 4, lezáró 2) + az előtöltött bájtok; minden szint végén egy üres név. A gyökérmappa neve „ ” (szóköz).
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace CS2HUN.Arena;
 
@@ -22,6 +23,13 @@ internal static class AddonVpk
         var start = version switch { 1 => 12, 2 => 28, _ => -1 };
         if (start < 0 || tree > 256 * 1024 * 1024) return 0;
         return start + (int)tree;
+    }
+
+    // A bekapcsolt Workshop-csomagok azonosítói a MultiAddonManager beállítófájljából (mm_extra_addons "123,456").
+    public static IReadOnlyList<string> MountedIds(string config)
+    {
+        var line = Regex.Matches(config, @"^[ \t]*mm_extra_addons[ \t]+""?([0-9, \t]*)", RegexOptions.Multiline).LastOrDefault();
+        return line == null ? [] : line.Groups[1].Value.Split([',', ' ', '\t'], StringSplitOptions.RemoveEmptyEntries).Distinct().ToList();
     }
 
     // Igaz, ha a jegyzékben megvan a fájl (pl. „models/cs2hun/neon_sign.vmdl_c”).
