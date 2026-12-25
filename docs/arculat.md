@@ -28,11 +28,13 @@ sávja, a fehéren fekete, csiszolt fémből a C – katona – S**.
   minden mozdulat az egész képet kitölti. A Discord a listában csak ráhúzott egérnél játssza le, addig az első kockát mutatja:
   az pontosan a kész logó. A weboldalra ez nem kerül ki.
 - **Animált szerverbanner hozzá** (a tulajdonos kérése: „egy ehhez illő nagyon király animált banner”):
-  `assets/branding/logo/banner-mozgo.gif` (960×540, 4 mp, 9 MB, végtelen kör), `python scripts/render-banner-mozgo.py`. Ugyanaz a
-  jelenet szélesben: hullámzó selyemzászló előtt balról a katona céloz, elalszik a fény, és a három lövése sorra felgyújtja a
-  zászló sávjait, közben izzó fémként becsapódik a CS2, a HUN és a .HU, majd a helyükön kihűlnek. A fém betűket a Blender
-  számolja, a selymet a szkript. **A Discord vágásához igazodik:** a csatornalista tetején a 63–490. sor látszik (960×540-es
-  rácson), a szerver neve a 115–170. sorra kerül, ezért a puska a 243., a felirat a 320–428. sorban van. Ezt is csak ráhúzott
+  `assets/branding/logo/banner-mozgo.gif` (960×540, 4 mp, 9 MB, végtelen kör), `python scripts/render-banner-mozgo.py`. Az
+  ikon katonája ide lő be: hullámzó selyemzászló előtt elalszik a fény, majd balról, az ikon felől három nyomjelző lövedék jön,
+  a találatok sorra felgyújtják a zászló sávjait, közben izzó fémként becsapódik a CS2, a HUN és a .HU, és a helyükön kihűlnek.
+  **Katona nincs a banneren:** az első változaton rajta volt, de nagyban a tulajdonos szerint „nagyon látszik, hogy AI által
+  létrehozott karakter”, és az ikonon úgyis ott áll mellette. A fém betűket a Blender számolja, a selymet a szkript. **A Discord
+  vágásához igazodik:** a csatornalista tetején a 63–490. sor látszik (960×540-es rácson), a szerver neve a 115–170. sorra kerül,
+  ezért a felirat kb. a 225–362. sorban van, a zöld sáv pedig már a 388.-nál kezdődik, hogy jól látszódjon. Ezt is csak ráhúzott
   egérnél játssza le a Discord, az első kocka ezért a kész kép. A 10 MB-os korlát miatt a selyem minden második kockán lép, és a
   GIF-et a `gifsicle` tömöríti. A két mozgó kép közös része a `scripts/brand/mozgo.py`.
 

@@ -1,9 +1,10 @@
-"""A mozgó logóhoz illő animált szerverbanner (2026-12-25): ugyanaz a jelenet, mint a szerverikonon, szélesben.
+"""A mozgó logóhoz illő animált szerverbanner (2026-12-25): az ikon katonája ide lő be.
 
-Hullámzó selyemzászló előtt balról a katona céloz. Elalszik a fény, és a három lövése sorra felgyújtja a zászló sávjait (piros,
-fehér, zöld), közben izzó fémként becsapódik a CS2, a HUN és a .HU, majd a helyükön kihűlnek. Az első kocka a kész kép: a Discord
-csak ráhúzott egérnél játssza le, addig ezt mutatja. A csatornalista tetején a 63-490. sor látszik, és a szerver neve a 115-170.
-sorra kerül, ezért minden lényeges ez alatt van. Leírás: docs/arculat.md.
+Hullámzó selyemzászló előtt a CS2HUN.HU felirat, fémből. Katona nincs rajta: a Discordban az ikon közvetlenül a banner bal oldalán
+van, ezért a lövések onnan, balról érkeznek. Elalszik a fény, és a három találat sorra felgyújtja a zászló sávjait (piros, fehér,
+zöld), közben izzó fémként becsapódik a CS2, a HUN és a .HU, majd a helyükön kihűlnek. Az első kocka a kész kép: a Discord csak
+ráhúzott egérnél játssza le, addig ezt mutatja. A csatornalista tetején a 63-490. sor látszik, és a szerver neve a 115-170. sorra
+kerül, ezért a felirat ez alatt van, és a zászló sávjai is a látható részhez igazodnak. Leírás: docs/arculat.md.
 
 Futtatás (Python: numpy, scipy, Pillow és bpy, lásd scripts/render-banner-3d.py; mellé a gifsicle program: apt install gifsicle,
 enélkül a fájl kb. 17 MB, a Discord pedig csak 10 MB-ig fogadja el), kb. két perc:
@@ -27,7 +28,7 @@ from PIL import Image
 from scipy import ndimage as nd
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'brand'))
-from mozgo import FOLDER, WARM, casing, cutout, flame, gif, layers, place, put, ramp  # noqa: E402
+from mozgo import FOLDER, WARM, gif, place, ramp  # noqa: E402
 
 option = lambda name, default: next((a[len(name) + 3:] for a in sys.argv[1:] if a.startswith(f'--{name}=')), default)
 
@@ -38,10 +39,9 @@ SHOTS = (12, 21, 30)            # a három lövés: piros + CS2, fehér + HUN, z
 LAND = 2                        # ennyi kockával a lövés után csapódik be a felirat
 COOL = 26                       # ennyi kocka alatt hűl ki
 SHINE = (64, 84)                # a fénycsík
-STRIPES = (198, 442)            # a zászló sávjainak határa
+STRIPES = (200, 388)            # a zászló sávjainak határa
 COLORS = np.array([[205, 16, 44], [238, 238, 236], [20, 106, 60]], np.float32)
-MUZZLE, AIM, CLOSE = (727, 391), (403, 243), 1.595      # a cső vége a logón és a banneren, a katona nagyítása
-TEXT, BASE = (268, 936), 428    # a felirat két széle és az alja
+TEXT, BASE = (52, 908), 362    # a felirat két széle és az alja
 WORDS = ('CS2', 'HUN', '.HU')
 YY, XX = np.mgrid[0:H, 0:W].astype(np.float32)
 # a selyem hullámai: irány (x, y), hány kör fut le egy ismétlés alatt, magasság, kezdet
@@ -79,12 +79,13 @@ def render_letters(folder):
     scene.camera = camera
     camera.data.type, camera.data.ortho_scale, camera.data.clip_end = 'ORTHO', W, 3000
     camera.location = (W / 2, H / 2, 900)
-    cx = sum(TEXT) / 2
+    cx, lift = sum(TEXT) / 2, 428 - BASE
+    lamp = lambda x, y, z, tx, ty, size, color, power, high=None: b3.area((x, y + lift, z), (tx, ty + lift, 0), size, color, power, high)
     lights = {
-        'studio': [b3.area((cx, 640, 420), (cx, 150, 0), 1100, (1, .98, .95), 9e6, 160), b3.area((-160, 260, 300), (cx, 150, 0), 90, (.85, .92, 1), 2.6e6, 500),
-                   b3.area((cx, -260, 500), (cx, 150, 0), 1200, (.8, .88, 1), 7e5, 200)],
-        'tuz': [b3.area((410, 330, 90), (520, 170, 0), 70, (1, .55, .2), 2.4e6), b3.area((560, 340, 120), (720, 170, 0), 90, (1, .55, .2), 2e6)],
-        'hideg': [b3.area((cx + 300, 700, -160), (cx, 200, 0), 900, (.7, .85, 1), 1.2e7, 200)],
+        'studio': [lamp(cx, 640, 420, cx, 150, 1300, (1, .98, .95), 1.1e7, 160), lamp(-260, 260, 300, cx, 150, 90, (.85, .92, 1), 3.4e6, 500),
+                   lamp(cx, -260, 500, cx, 150, 1400, (.8, .88, 1), 8e5, 200)],
+        'tuz': [lamp(x, 330, 110, x + 60, 170, 90, (1, .55, .2), 2.2e6) for x in (120, 420, 720)],
+        'hideg': [lamp(cx, 700, -160, cx, 200, 1200, (.7, .85, 1), 1.5e7, 200)],
     }
     for i, (obj, _) in enumerate(words):
         for other, _ in words:
@@ -117,8 +118,8 @@ def load_letters(folder):
 
 # --- A selyemzászló --------------------------------------------------------------------------------------------------------
 
-def silk(f):
-    """A hullámzó selyem az f. kockánál: (fény, csillogás, a torkolattűz fénye, a sávok függőleges eltolása). Tökéletesen ismétlődik."""
+def silk(f, source):
+    """A hullámzó selyem az f. kockánál: (fény, csillogás, a source pontban lévő villanás fénye, a sávok függőleges eltolása). Tökéletesen ismétlődik."""
     p = 2 * math.pi * f / FRAMES
     u = GX + .055 * np.sin(6.283 * (1.1 * GY + .3 * GX) - p) + .03 * np.sin(6.283 * (.7 * GX - 1.6 * GY) + p + 1)
     v = GY + .045 * np.sin(6.283 * (.9 * GX + .5 * GY) - p + 2)
@@ -136,7 +137,7 @@ def silk(f):
     light = np.clip(np.tensordot(key, normal, 1), 0, 1) / key[2]
     fold = np.clip(1 + 2.6 * (height - nd.gaussian_filter(height, 14)), .7, 1.2)      # a redők mélye sötétebb
     gloss = np.clip(np.tensordot(half, normal, 1), 0, 1) ** 34
-    dx, dy = (AIM[0] + 70) / H - GX, AIM[1] / H - GY
+    dx, dy = source[0] / H - GX, source[1] / H - GY
     far = np.sqrt(dx * dx + dy * dy + .05)
     fire = np.clip(normal[0] * dx + normal[1] * dy + normal[2] * .22, 0, None) / far / (1 + (far / .52) ** 2)
     big = lambda a: nd.zoom(a.astype(np.float32), 2, order=1, mode='nearest', grid_mode=True)
@@ -158,7 +159,7 @@ def cloth(f, state):
         since = f - SHOTS[i]
         if since >= 0:                              # a lövés balról jobbra gyújtja fel a sávot
             q = min(1, (since + .4) / 6)
-            edge = AIM[0] - 520 + 1500 * (1 - (1 - q) ** 1.7) - XX + .5 * (YY - 320)
+            edge = 1400 * (1 - (1 - q) ** 1.7) - XX + .5 * (YY - 320)
             gone = np.clip(.5 - edge / 90, 0, 1)
             blaze = np.exp(-(np.clip(edge, 0, None) / 210) ** 2) * (edge > -40) * (1 - q)
             lit = lit * (1 + 1.1 * blaze)[..., None] + (blaze * (.4 + .6 * light) * 70)[..., None] * WARM / 255
@@ -192,8 +193,8 @@ def spark_field(canvas, f):
             continue
         rng = np.random.default_rng(20 + i)
         x0, y0, x1, y1 = LETTERS[i]['box']
-        for j in range(46):
-            ember = j >= 34
+        for j in range(60):
+            ember = j >= 46
             x, y = rng.uniform(x0, x1), rng.choice((y0 + 10, y1 - 10))
             angle, speed, life = rng.uniform(0, 6.283), rng.uniform(9, 34), rng.uniform(5, 12)
             if ember:
@@ -233,32 +234,30 @@ def scene(f, state):
             k = (np.hypot(XX - cx, (YY - cy) * 1.2) - 52 * t - 30) / 52
             canvas *= (1 + .26 * math.exp(-.16 * t) * np.exp(-k * k) * np.sin(1.9 * k))[..., None]
 
-    # a katona: minden lövésnél hátrarúg
-    kick = min(1, since * 2 + .5) * math.exp(-.42 * since) if since < 20 else 0
-    turn = math.radians(-3.2) * kick
-    c, s = math.cos(turn) * CLOSE, math.sin(turn) * CLOSE
-    px, py = 470, 640
-    bx, by = AIM[0] + CLOSE * (px - MUZZLE[0]) - 20 * kick, AIM[1] + CLOSE * (py - MUZZLE[1]) + 3 * quake
-    tx, ty = bx - (c * px - s * py), by - (s * px + c * py)
-    cut, body = place(SOLDIER, 'body', CLOSE, tx, ty, turn, (W, H))
-    light = place(SOLDIER, 'light', CLOSE, tx, ty, turn, (W, H))[1]
-    shadow(canvas, cut, body[..., 3], 16, 20, 13, .62 * (1 - .8 * gloom))
-    metal = body[..., :3] * 255
-    metal = metal * (1.22 - .45 * gloom) + light[..., 3:4] * (22 + 150 * gloom) * np.array([.86, .95, 1], np.float32) + light[..., 2:3] * gloom * np.array([80, 98, 116], np.float32)
-    if flash:
-        near = np.exp(-((XX[cut] - AIM[0]) ** 2 + (YY[cut] - AIM[1]) ** 2) / (2 * 210 ** 2))[..., None]
-        metal = metal + flash * (.05 * light[..., :1] + .55 * light[..., 1:2] + 1.0 * light[..., 2:3]) * (.25 + .85 * near) * WARM
-    canvas[cut] = canvas[cut] * (1 - body[..., 3:]) + metal * body[..., 3:]
-
-    # a torkolattűz és a hüvelyek
-    if since < 3:
-        sprite = FLAMES[SHOTS.index(int(round(f - since)))][int(since)]
-        ex, ey = c * MUZZLE[0] - s * MUZZLE[1] + tx, s * MUZZLE[0] + c * MUZZLE[1] + ty
-        halo = np.exp(-(((XX - ex - 90) / 190) ** 2 + ((YY - ey) / 120) ** 2))[..., None] * (.8, .5, .2)[int(since)]
-        canvas += (255 - np.minimum(canvas, 255)) * halo * WARM / 255
-        put(canvas, sprite, ex - 66, ey - sprite[0].shape[0] / 2)
+    # a nyomjelző lövedékek balról, az ikon felől jönnek
     for i, shot in enumerate(SHOTS):
-        casing(canvas, f - shot, i, FPS, AIM, .55)
+        t = f - shot + 3
+        if 0 <= t < 3.6:
+            cx, cy = LETTERS[i]['center']
+            head = -60 + (cx + 60) * min(1, t / 3)
+            behind = head - XX
+            trail = np.exp(-np.clip(behind, 0, None) / 210) * np.clip(behind / 40 + 1, 0, 1) * np.clip(3.6 - t, 0, 1)
+            thin = np.exp(-((YY - cy) / 3.4) ** 2) * trail
+            wide = np.exp(-((YY - cy) / 26) ** 2) * trail
+            canvas += wide[..., None] * np.array([190, 84, 18], np.float32)
+            canvas = canvas * (1 - thin[..., None]) + np.array([255, 236, 178], np.float32) * thin[..., None]
+
+    # a találat villanása: izzó mag, vízszintes fénycsóva és rövid sugarak
+    if flash > .08:
+        shot = max(i for i, s in enumerate(SHOTS) if f >= s)
+        cx, cy = LETTERS[shot]['center']
+        dx, dy = XX - cx, YY - cy
+        far, angle = np.hypot(dx, dy), np.arctan2(dy, dx)
+        rays = np.clip(np.cos(angle * 7 + shot) * .6 + np.cos(angle * 12 + 2 * shot) * .4, 0, 1) ** 2
+        burst = np.exp(-(far / 84) ** 2) + .8 * np.exp(-far / 105) * rays + .85 * np.exp(-(dy / 7) ** 2 - (dx / 330) ** 2) + .55 * np.exp(-(far / 210) ** 2)
+        burst = np.clip(burst * flash * 1.25, 0, 1)
+        hot = np.stack([np.interp(burst, (0, .4, .8, 1), v) for v in ((255, 255, 255, 255), (96, 150, 214, 246), (20, 48, 130, 214))], -1)
+        canvas = canvas * (1 - burst[..., None]) + hot * burst[..., None]
 
     # a felirat: minden lövésre egy szó csapódik be a néző felől, izzó fémként, és a helyén hűl ki
     for i, part in enumerate(LETTERS):
@@ -310,16 +309,15 @@ def scene(f, state):
         for part in LETTERS:
             cut, light = place(part, 'light', 1, 0, 0, 0, (W, H))
             canvas[cut] += beam[cut][..., None] * (52 * light[..., :1] + 250 * light[..., 1:2])
-        cut, light = place(SOLDIER, 'light', CLOSE, tx, ty, turn, (W, H))
-        canvas[cut] += beam[cut][..., None] * (22 * light[..., :1] + 190 * light[..., 1:2])
     return canvas * FRAME
 
 
 def render(frame):
     frame %= FRAMES
-    state = silk(frame - frame % 2)                 # a selyem lassú: elég minden második kockán lépnie, így feleakkora a fájl
+    near = max((i for i, s in enumerate(SHOTS) if frame >= s), default=0)
+    state = silk(frame - frame % 2, LETTERS[near]['center'])                 # a selyem lassú: elég minden második kockán lépnie, így feleakkora a fájl
     shot = any(s <= frame < s + 5 for s in SHOTS)
-    steps = 1 if frame == 0 else 16 if any(s <= frame < s + LAND for s in SHOTS) else 8 if shot else 3 if frame < SHOTS[-1] + 14 else 2 if SHINE[0] <= frame < SHINE[1] else 1
+    steps = 1 if frame == 0 else 16 if any(s <= frame < s + LAND for s in SHOTS) else 8 if shot or any(s - 3 <= frame < s for s in SHOTS) else 3 if frame < SHOTS[-1] + 14 else 2 if SHINE[0] <= frame < SHINE[1] else 1
     canvas = sum(scene(frame + .8 * j / steps, state) for j in range(steps)) / steps
     grain = np.random.default_rng(1).uniform(-GRAIN, GRAIN, (H, W, 1))     # álló szemcse: 255 színnel is simák az átmenetek
     return Image.fromarray(np.clip(canvas + grain + .5, 0, 255).astype(np.uint8))
@@ -347,8 +345,7 @@ if __name__ == '__main__':
         os.makedirs(letters, exist_ok=True)
         if not os.path.exists(os.path.join(letters, 'helyek.txt')):
             subprocess.run([sys.executable, os.path.abspath(__file__), f'--betuk-keszul={letters}'], check=True, stdout=subprocess.DEVNULL)
-        LETTERS, SOLDIER = load_letters(letters), cutout(layers(2)[2][1])
-        FLAMES = [[flame(n, 5 + 7 * i + j) for j, n in enumerate((290, 220, 110))] for i in range(3)]
+        LETTERS = load_letters(letters)
         target = folder if only else tmp
         with Pool(os.cpu_count()) as pool:
             pool.map(save, [(f, os.path.join(target, f'{f:03}.png')) for f in only or range(FRAMES)], chunksize=1)
