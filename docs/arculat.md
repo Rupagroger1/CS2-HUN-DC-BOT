@@ -27,6 +27,14 @@ sávja, a fehéren fekete, csiszolt fémből a C – katona – S**.
   elvetette: „valami olyan kell, ami kicsiben is látványosan jól látszik”. A szerverlistában az ikon 48 képpontos, ezért itt
   minden mozdulat az egész képet kitölti. A Discord a listában csak ráhúzott egérnél játssza le, addig az első kockát mutatja:
   az pontosan a kész logó. A weboldalra ez nem kerül ki.
+- **Animált szerverbanner hozzá** (a tulajdonos kérése: „egy ehhez illő nagyon király animált banner”):
+  `assets/branding/logo/banner-mozgo.gif` (960×540, 4 mp, 9 MB, végtelen kör), `python scripts/render-banner-mozgo.py`. Ugyanaz a
+  jelenet szélesben: hullámzó selyemzászló előtt balról a katona céloz, elalszik a fény, és a három lövése sorra felgyújtja a
+  zászló sávjait, közben izzó fémként becsapódik a CS2, a HUN és a .HU, majd a helyükön kihűlnek. A fém betűket a Blender
+  számolja, a selymet a szkript. **A Discord vágásához igazodik:** a csatornalista tetején a 63–490. sor látszik (960×540-es
+  rácson), a szerver neve a 115–170. sorra kerül, ezért a puska a 243., a felirat a 320–428. sorban van. Ezt is csak ráhúzott
+  egérnél játssza le a Discord, az első kocka ezért a kész kép. A 10 MB-os korlát miatt a selyem minden második kockán lép, és a
+  GIF-et a `gifsicle` tömöríti. A két mozgó kép közös része a `scripts/brand/mozgo.py`.
 
 Így készült: Higgsfield, `nano_banana_3` (2k, 1:1), a szerverikon a mintakép. A kérés lényege: „Premium 3D redesign of the reference
 icon, keeping its idea and layout exactly: a square Hungarian flag, the letters and the soldier are solid black polished metal
@@ -293,6 +301,7 @@ Minden kép a fejlesztői gépen (vagy itt, a felhőben) készül, nem a szerver
 | **A logó** a weboldalon: fejléc, favicon, Apple-ikon | `website/public/img/logo.webp`, `apple-touch-icon.png`, `website/public/favicon.png` | `node scripts/render-brand.js web` |
 | **A logó** letölthető fájlokban: 1024×1024 (szerverikonnak is) és 2048×2048 | `assets/branding/logo/logo.png`, `logo-nagy.jpg` | kész rajz, nem készül szkriptből (lásd fent) |
 | **A logó mozgó változata** a Discord-szerverikonnak (512×512, 4 mp) | `assets/branding/logo/logo-mozgo.gif` | `python scripts/render-logo-mozgo.py` |
+| **Animált szerverbanner** a mozgó logóhoz (960×540, 4 mp) | `assets/branding/logo/banner-mozgo.gif` | `python scripts/render-banner-mozgo.py` (Blender: `pip install bpy`, és `gifsicle`) |
 | **A meghívó háttere** (3840×2160): a weboldal pontokból álló Magyarország-térképe, felirat nélkül | `assets/branding/logo/meghivo-hatter.jpg` | `node website/scripts/render-og.mjs meghivo` |
 | A weboldal megosztási képei (a márkasorban a logó) | `website/public/img/og-*.jpg` | `node website/scripts/render-og.mjs` (lásd `website/README.md`) |
 
@@ -303,14 +312,15 @@ ujjlenyomatát a panel tartalmához számolja, így új kép után a következő
 
 Ezeket a bot nem tudja (vagy nem szabad neki) beállítani, a tulajdonos teszi fel:
 
-1. **Szerverikon:** Szerverbeállítások → Szerverprofil → Ikon: `assets/branding/zaszlos/szerverikon.gif` (boost nélkül a
-   `szerverikon.png`). Karácsonykor a `assets/branding/winter/` egyik `ikon-*.gif`-je is feltehető. A korábbiak: tulipánkés
+1. **Szerverikon:** Szerverbeállítások → Szerverprofil → Ikon: `assets/branding/logo/logo-mozgo.gif` (boost nélkül a `logo.png`).
+   A korábbi zászlós ikon: `assets/branding/zaszlos/szerverikon.gif` (`szerverikon.png`). Karácsonykor a `assets/branding/winter/` egyik `ikon-*.gif`-je is feltehető. A korábbiak: tulipánkés
    (`tulipan/discord/szerver-ikon-animalt.gif`), célkereszt (`celkereszt/ikon.gif`), lövész (`cs2hun-logo.gif`), a régi
    zászlós (`zaszlos/ikon-lobogo.gif`, `ikon-sotet.gif`).
 2. **Szerverprofil bannere:** Szerverbeállítások → Szerverprofil → Banner: `assets/branding/tulipan/discord/szerver-banner.png`
    (állókép, a tulajdonos kérésére nem animált). Ez látszik a felfedezésben, a szerverkártyán, a profilkártyán és a
    csevegésbe küldött meghívón.
-3. **Szerverbanner a csatornalista tetején** (2. szintű boost kell hozzá): ugyanez a kép. Karácsonykor
+3. **Szerverbanner a csatornalista tetején** (animálva 3. szintű boost kell hozzá): `assets/branding/logo/banner-mozgo.gif`, a mozgó
+   logó párja. A korábbi állókép (2. szintű boost) ugyanaz, mint a szerverprofilé. Karácsonykor
    `assets/branding/winter/banner-tel.png`, animálva a `banner-tel.gif` (3. szintű boost kell hozzá).
 4. **Szerver meghívó háttér:** Szerverbeállítások → Áttekintés → meghívó háttér: `assets/branding/logo/meghivo-hatter.jpg`
    (ide ne a bannert tegyük: a felirata a meghívókártya mögé esne).
