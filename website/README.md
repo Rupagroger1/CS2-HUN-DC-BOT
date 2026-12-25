@@ -251,7 +251,7 @@ WeaponPaints plugin adja a skineket (`docs/1v1-szerver.md`), a játékban is vá
 ## Keresők és AI-asszisztensek (SEO/GEO)
 
 - **Címek (`<title>`, 2026-12-24)**: elöl az, amit az emberek beírnak („magyar CS2 1v1 szerver”, „magyar CS2 Discord-szerver”,
-  „CS2-csapattárs keresése”), a végén a márka, mindenhol **CS2 HUN** (a „CS2 Hungary” egy másik Discord-szerver neve is).
+  „CS2 csapattárs kereső”), a végén a márka, mindenhol **CS2 HUN** (a „CS2 Hungary” egy másik Discord-szerver neve is).
   A cím legfeljebb kb. 60, a leírás kb. 160 karakter, különben a Google levágja; a JSON-LD `name`/`description` ugyanaz.
   A `sitemap.xml` `lastmod` csak valódi tartalmi változásnál frissül. A szerver címe az `/1v1` HTML-jében is benne van
   (a főoldalon is), hogy JavaScript nélkül is olvasható legyen: ha a cím változik, mindkettőt át kell írni.
