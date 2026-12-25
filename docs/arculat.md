@@ -38,8 +38,8 @@ sávja, a fehéren fekete, csiszolt fémből a C – katona – S**.
   egérnél játssza le a Discord, az első kocka ezért a kész kép. A 10 MB-os korlát miatt a selyem minden második kockán lép, és a
   GIF-et a `gifsicle` tömöríti. A két mozgó kép közös része a `scripts/brand/mozgo.py`.
 - **A meghívó háttere** (állókép, 1920×1080): `assets/branding/logo/meghivo-hatter.png`, `python scripts/render-meghivo-hatter.py`.
-  A banner selyemzászlója és fém betűi, bal oldalt a CS2, jobb oldalt a HUN. A Discord kártyája középen 480×589 képpont (megmérve
-  1920×1080-as és 1366×768-as ablakban), ezért a szavak azon kívül állnak. Mobilon a kártya az egész képernyőt kitölti, ott a háttér nem látszik.
+  A banner selyemzászlója, felirat nélkül (a tulajdonos kérése: „sima zászló legyen”). A Discord kártyája középen 480×589 képpont.
+  Mobilon a kártya az egész képernyőt kitölti, ott a háttér nem látszik.
 
 Így készült: Higgsfield, `nano_banana_3` (2k, 1:1), a szerverikon a mintakép. A kérés lényege: „Premium 3D redesign of the reference
 icon, keeping its idea and layout exactly: a square Hungarian flag, the letters and the soldier are solid black polished metal
@@ -307,7 +307,7 @@ Minden kép a fejlesztői gépen (vagy itt, a felhőben) készül, nem a szerver
 | **A logó** letölthető fájlokban: 1024×1024 (szerverikonnak is) és 2048×2048 | `assets/branding/logo/logo.png`, `logo-nagy.jpg` | kész rajz, nem készül szkriptből (lásd fent) |
 | **A logó mozgó változata** a Discord-szerverikonnak (512×512, 4 mp) | `assets/branding/logo/logo-mozgo.gif` | `python scripts/render-logo-mozgo.py` |
 | **Animált szerverbanner** a mozgó logóhoz (960×540, 4 mp) | `assets/branding/logo/banner-mozgo.gif` | `python scripts/render-banner-mozgo.py` (Blender: `pip install bpy`, és `gifsicle`) |
-| **A meghívó háttere** (1920×1080): selyemzászló, a kártya két oldalán CS2 és HUN | `assets/branding/logo/meghivo-hatter.png` | `python scripts/render-meghivo-hatter.py` |
+| **A meghívó háttere** (1920×1080): sima selyemzászló, felirat nélkül | `assets/branding/logo/meghivo-hatter.png` | `python scripts/render-meghivo-hatter.py` |
 | A meghívó korábbi háttere (3840×2160): a weboldal pontokból álló Magyarország-térképe, felirat nélkül | `assets/branding/logo/meghivo-hatter.jpg` | `node website/scripts/render-og.mjs meghivo` |
 | A weboldal megosztási képei (a márkasorban a logó) | `website/public/img/og-*.jpg` | `node website/scripts/render-og.mjs` (lásd `website/README.md`) |
 
