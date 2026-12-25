@@ -38,16 +38,22 @@ async function listBackups(backupDir) {
     .sort((a, b) => b.time - a.time);
 }
 
-async function resolveBackup(backupDir, wanted) {
+// Előbb a helyi mentések között keres; ami ott nincs (például új tárhelyen), azt a külső tárolóból tölti le.
+async function resolveBackup(backupDir, wanted, offsite = null) {
   const backups = await listBackups(backupDir);
   if (['legutobbi', 'legutóbbi', 'latest'].includes(wanted.toLowerCase())) {
-    if (!backups.length) throw new Error('még nincs egyetlen mentés sem');
-    return path.join(backupDir, backups[0].name);
+    if (backups.length) return path.join(backupDir, backups[0].name);
+    const remote = offsite?.enabled ? (await offsite.list())[0] : null;
+    if (!remote) throw new Error('még nincs egyetlen mentés sem');
+    return offsite.download(remote.name, backupDir);
   }
   // Csak a mentések mappájában lévő, mentés nevű fájl adható meg, útvonal nem.
-  const found = backups.find((entry) => entry.name === wanted || entry.name === `db-backup-${wanted}.json.gz`);
-  if (!found) throw new Error(`nincs ilyen mentés: ${wanted}`);
-  return path.join(backupDir, found.name);
+  const matches = (entry) => entry.name === wanted || entry.name === `db-backup-${wanted}.json.gz`;
+  const found = backups.find(matches);
+  if (found) return path.join(backupDir, found.name);
+  const remote = offsite?.enabled ? (await offsite.list()).find(matches) : null;
+  if (!remote) throw new Error(`nincs ilyen mentés: ${wanted}`);
+  return offsite.download(remote.name, backupDir);
 }
 
 // A visszaállítandó táblák és oszlopok. Csak ismert tábla és a mostani adatbázisban létező oszlop kerülhet az SQL-be.
@@ -136,7 +142,7 @@ const describe = (plan) => plan
 
 // Induláskor, a Discord-belépés előtt. Hibát nem dob: visszaállítás nélkül is elindul a bot, a mostani adatokkal.
 // Eredmény: 'none' | 'list' | 'preview' | 'done' | 'repeated' | 'failed'.
-async function runRequestedRestore({ env = process.env, backupDir, backupService, log = console } = {}) {
+async function runRequestedRestore({ env = process.env, backupDir, backupService, offsite = null, log = console } = {}) {
   const markerPath = path.join(backupDir, MARKER);
   const wanted = String(env.DATABASE_RESTORE ?? '').trim();
   if (!wanted) {
@@ -146,8 +152,14 @@ async function runRequestedRestore({ env = process.env, backupDir, backupService
   try {
     const wantedTables = parseList(env.DATABASE_RESTORE_TABLES);
     if (wanted.toLowerCase() === 'lista') {
-      const names = (await listBackups(backupDir)).map((entry) => `  ${/\d{8}-\d{6}/.exec(entry.name)[0]}  (${HUNGARIAN_TIME.format(entry.time)}, magyar idő)`);
-      log.log(`Visszaállítás: ${names.length} mentés van:\n${names.join('\n')}`);
+      const line = (entry) => `  ${/\d{8}-\d{6}/.exec(entry.name)[0]}  (${HUNGARIAN_TIME.format(entry.time)}, magyar idő)`;
+      const local = await listBackups(backupDir);
+      log.log(`Visszaállítás: ${local.length} mentés van:\n${local.map(line).join('\n')}`);
+      if (offsite?.enabled) {
+        const known = new Set(local.map((entry) => entry.name));
+        const remote = (await offsite.list()).filter((entry) => !known.has(entry.name));
+        log.log(`Visszaállítás: további ${remote.length} mentés csak a külső tárolóban:\n${remote.map(line).join('\n')}`);
+      }
       return 'list';
     }
     const confirmed = isYes(env.DATABASE_RESTORE_CONFIRM);
@@ -159,7 +171,7 @@ async function runRequestedRestore({ env = process.env, backupDir, backupService
       return 'repeated';
     }
 
-    const file = await resolveBackup(backupDir, wanted);
+    const file = await resolveBackup(backupDir, wanted, offsite);
     const { data } = await readBackup(file);
     const db = await initDatabase();
     const plan = await planRestore(db, data, wantedTables);

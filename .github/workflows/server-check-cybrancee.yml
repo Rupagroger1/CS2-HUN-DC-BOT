@@ -34,3 +34,15 @@ jobs:
           PANEL_API_KEY: ${{ secrets.PANEL_API_KEY }}
           MODE: check
         run: .github/scripts/deploy-cybrancee.sh
+
+      # Életjel a Healthchecks.io-nak: akkor is kiderül, ha a GitHub nem indítja el az ütemezett futást. A cím a repó
+      # secretje; nélküle a lépés nem csinál semmit (docs/kulso-szolgaltatasok.md).
+      - name: Életjel
+        if: always()
+        env:
+          HEALTHCHECK_URL: ${{ secrets.HEALTHCHECK_SERVER_CHECK_URL }}
+          RESULT: ${{ job.status == 'success' && '0' || 'fail' }}
+        run: |
+          if [ -n "$HEALTHCHECK_URL" ]; then
+            curl -fsS -m 10 --retry 3 -o /dev/null -X POST "${HEALTHCHECK_URL%/}/${RESULT}" || echo "::warning::Az életjel küldése nem sikerült."
+          fi
