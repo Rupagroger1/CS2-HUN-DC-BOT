@@ -189,4 +189,5 @@ class ArenaAdmins {
 module.exports = {
   ArenaAdmins,
   RANK_LABELS,
+  rankOf,
 };

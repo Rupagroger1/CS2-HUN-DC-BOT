@@ -1696,6 +1696,10 @@ tárgyak maradnak); a közös párbajok névtelenítve maradnak; a Steam-összek
 - Utána a játékos új játékosként kezd: az első párbajától új ELO-sor, előzmények nélkül; egy újraindulás ezt már nem
   törli. Ha újra összeköti a Steam-fiókját (/párosítás), a Discord-rangja szerinti jog (a tulajdonosé is) visszajön.
 - Próba: `node scripts/arena-test/erasure.js` (bot), `node scripts/website-test/arena-site.mjs` (weboldal).
+- **Átkötés egy másik profilra** (`src/services/arenaRelink.js`, 2026-12-25): ha egy tag a Discordjával egy másik Steam-fiókja
+  profilját látja, és a tulajdonos kéri, kérésenként egyszer a másik profil kerül a neve alá. Statisztika nem változik, nem
+  igazolt összekötés lesz belőle. Alapesetben a tag maga váltson: `/párosítás` → „Másik fiók összekötése”.
+  Próba: `node scripts/arena-test/relink.js`.
 
 ### Nyilvános nyitás és decemberi verseny (2026. december)
 
