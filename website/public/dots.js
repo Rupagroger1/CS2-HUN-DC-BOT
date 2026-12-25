@@ -10,8 +10,6 @@
 //   </section>
 //   data-band: red | paper | green | dark – milyen színű sáv fölött mennek a pontok (több is lehet egy mezőben)
 //   data-count: hány pont legyen (a főoldalon az élő taglétszám: data-field="members"); az élő adat átírhatja
-//   data-dots="none": itt nincsenek pontok (a főoldalon a bot robotja): ahol vannak, ott elhalványulnak, és a következő
-//   ábra helyén tűnnek fel újra, így nem repülnek át a képen
 //   data-dots="columns" data-values="171,174,…": oszlopdiagram, pontosan annyi ponttal, amennyi az értékek összege
 //
 // Teljesítmény: a pontok egyetlen WebGL-hívással rajzolódnak, képkockánként kb. fél ms processzoridővel. A mező csak akkor
@@ -21,7 +19,6 @@
   const root = document.documentElement;
   const still = root.dataset.motion === 'off' || root.dataset.calm === 'on';
   const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
-  const DOTTED = '[data-dots]:not([data-dots="none"])';
   const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
   // --- Színek ----------------------------------------------------------------------------------------------------
@@ -57,9 +54,9 @@
 
   // A logó jele (C, katona, S) a szerverikon 512-es rácsán: a scripts/brand/logo-alak.json „pontokhoz” útvonalai.
   const LOGO = {
-    C: 'M206.4 211.0L124.1 211.4L109.3 214.9L96.9 221.7L88.0 230.4L80.8 241.5L65.0 284.9L61.9 296.5L61.2 304.7L62.2 311.7L65.0 317.3L73.3 323.7L86.4 326.8L166.5 327.0L162.0 310.2L159.0 305.2L155.0 301.5L149.7 299.0L144.2 298.1L106.0 298.0L99.8 297.1L96.4 295.0L95.0 291.8L96.9 280.6L107.0 252.1L110.3 246.7L114.3 243.0L123.5 240.1L163.0 240.0L173.9 237.9L181.8 234.2L189.3 228.7Z',
-    S: 'M444.4 211.0L357.8 211.2L344.8 213.9L332.6 220.2L322.2 231.2L314.4 247.5L312.0 262.7L313.1 268.8L315.6 273.9L322.7 279.7L332.0 282.4L383.3 283.3L387.6 286.2L386.9 291.5L383.4 295.7L376.8 297.8L330.5 298.0L319.5 300.1L311.6 303.8L304.1 309.3L287.0 327.0L373.6 326.8L386.6 324.1L398.8 317.8L409.2 306.8L417.0 290.5L419.4 275.3L418.3 269.2L415.7 264.1L408.6 258.3L399.4 255.6L348.0 254.7L343.8 251.8L344.5 246.5L348.0 242.3L354.6 240.2L400.9 240.0L411.9 237.9L419.8 234.2L427.3 228.7Z',
-    soldier: 'M240.0 194.7L230.3 200.2L223.7 209.9L216.0 237.0L211.3 247.5L210.5 247.5L208.0 256.5L208.8 256.5L208.7 257.8L206.6 259.7L202.6 277.4L203.1 279.3L205.2 280.3L204.3 283.1L186.4 318.5L185.5 323.6L186.8 326.4L181.8 344.6L208.5 348.9L209.4 344.6L201.3 335.9L200.2 330.1L220.0 302.0L232.9 277.3L248.1 293.6L252.2 301.1L253.0 307.9L251.2 325.8L253.2 331.3L251.8 349.0L279.5 349.0L280.2 345.8L279.5 344.3L268.5 337.0L265.9 331.5L268.1 327.4L268.7 316.1L274.4 295.7L272.7 287.7L268.9 284.8L251.5 262.2L247.5 259.1L241.0 257.0L241.6 255.0L242.6 255.0L244.7 248.1L247.4 248.8L249.1 247.7L252.6 236.6L252.2 234.6L262.0 223.6L274.9 231.3L278.9 230.2L288.0 221.7L291.5 227.1L299.9 221.5L295.8 214.3L305.7 204.8L308.9 203.4L310.0 200.0L315.5 198.9L315.5 196.3L333.1 196.3L333.8 197.5L340.4 197.5L341.0 190.9L340.3 190.1L333.9 190.1L333.1 191.3L331.3 191.3L329.9 184.1L326.1 184.1L324.4 191.3L315.5 191.3L315.5 189.5L299.5 188.9L298.5 185.9L294.5 185.9L291.5 188.1L267.5 188.5L265.5 191.9L264.4 192.0L266.2 188.6L266.0 186.2L268.2 182.8L267.6 175.2L269.6 175.0L268.8 171.7L270.3 171.3L271.4 166.2L266.6 164.6L265.4 165.9L261.1 163.1L254.5 162.0L246.2 164.2L241.0 170.7L239.6 178.0L240.0 184.6L245.2 184.6L246.1 180.6L246.2 184.7L244.1 193.9ZM260.3 204.1L259.7 202.0L268.9 200.0L263.7 206.8ZM271.0 213.5L275.2 210.9L276.4 208.9L276.4 204.6L274.9 202.3L275.4 199.9L281.7 199.8L283.5 211.3L275.8 217.4ZM292.7 203.6L292.3 199.6L297.0 199.5Z',
+    C: 'M206.44 211.00L124.12 211.43L109.29 214.88L96.91 221.69L88.01 230.37L80.82 241.54L64.98 284.95L61.91 296.46L61.20 304.69L62.23 311.65L65.04 317.34L73.31 323.74L86.38 326.76L166.50 327.00L162.05 310.18L159.03 305.23L155.00 301.48L149.71 299.03L144.20 298.09L106.03 297.99L99.80 297.12L96.41 294.96L95.04 291.84L96.93 280.60L107.04 252.10L110.32 246.71L114.29 243.04L123.54 240.13L162.95 239.98L173.93 237.92L181.81 234.16L189.34 228.72Z',
+    S: 'M444.39 211.00L357.79 211.22L344.80 213.87L332.64 220.24L322.19 231.19L314.39 247.52L312.04 262.71L313.11 268.84L315.65 273.92L322.75 279.74L331.97 282.37L383.35 283.30L387.56 286.17L386.89 291.53L383.42 295.68L376.84 297.76L330.49 298.02L319.51 300.08L311.64 303.84L304.10 309.28L287.00 327.00L373.60 326.78L386.59 324.13L398.75 317.76L409.20 306.81L417.00 290.48L419.36 275.29L418.29 269.16L415.74 264.08L408.65 258.26L399.43 255.63L348.04 254.70L343.83 251.83L344.50 246.47L347.97 242.32L354.56 240.24L400.90 239.98L411.88 237.92L419.76 234.16L427.29 228.72Z',
+    soldier: 'M239.98 194.70L230.33 200.20L223.69 209.85L216.00 237.00L211.30 247.49L210.50 247.50L208.00 256.50L208.82 256.46L208.67 257.77L206.62 259.73L202.56 277.41L203.14 279.32L205.19 280.34L204.32 283.07L186.39 318.52L185.52 323.58L186.84 326.35L181.81 344.63L208.50 348.95L209.44 344.62L201.29 335.94L200.24 330.06L220.00 302.00L232.92 277.26L248.13 293.61L252.15 301.11L253.01 307.86L251.22 325.82L253.24 331.33L251.80 349.00L279.50 349.00L280.22 345.79L279.49 344.26L268.50 337.00L265.92 331.51L268.13 327.43L268.66 316.13L274.36 295.72L272.68 287.73L268.90 284.85L251.50 262.19L247.47 259.07L240.97 257.04L241.64 255.04L242.60 255.00L244.67 248.09L247.44 248.76L249.09 247.74L252.58 236.60L252.19 234.59L262.01 223.57L274.90 231.27L278.93 230.18L287.96 221.66L291.50 227.10L299.90 221.50L295.75 214.25L305.73 204.78L308.94 203.44L310.00 200.03L315.50 198.90L315.50 196.30L333.10 196.30L333.80 197.49L340.41 197.47L341.00 190.90L340.30 190.11L333.90 190.10L333.10 191.30L331.27 191.30L329.90 184.10L326.10 184.10L324.39 191.30L315.50 191.30L315.50 189.50L299.50 188.94L298.50 185.90L294.50 185.90L291.50 188.10L267.50 188.50L265.50 191.95L264.44 191.98L266.20 188.60L266.00 186.20L268.17 182.82L267.62 175.23L269.60 175.00L268.83 171.71L270.27 171.26L271.41 166.22L266.57 164.56L265.44 165.85L261.13 163.06L254.50 162.00L246.20 164.20L240.97 170.72L239.60 178.00L240.00 184.60L245.20 184.60L246.14 180.65L246.18 184.65L244.15 193.89ZM260.30 204.13L259.65 202.05L268.85 200.04L263.66 206.83ZM270.97 213.51L275.23 210.91L276.39 208.91L276.39 204.59L274.91 202.32L275.41 199.93L281.73 199.81L283.54 211.28L275.77 217.42ZM292.75 203.62L292.27 199.63L297.00 199.54Z',
   };
 
   function trace(c, data) {
@@ -832,15 +829,6 @@
     assign(index, { move = true } = {}) {
       const place = this.places?.[index];
       if (!place || place.w < 8 || place.h < 8) return;
-      if (this.slots[index].dataset.dots === 'none') {
-        this.hidden = true;
-        if (this.frozen) {
-          this.dots.alpha.fill(0);
-          this.dirty = true;
-        }
-        this.wake(true);
-        return;
-      }
       const shape = this.shapeOf(index);
       if (!shape) return;
       const { dots, count } = this;
@@ -885,10 +873,7 @@
         }
         if (!changed && !this.frozen) return;
       }
-      const back = this.hidden;
-      this.hidden = false;
       if (this.frozen) this.snap();
-      else if (back) this.enter(false);
       this.wake(true);
     }
 
@@ -903,10 +888,10 @@
     }
 
     // Az első összeállás: télen hóesésként fentről, máskor a kép közepéből szétrobbanva.
-    enter(snowy = true) {
+    enter() {
       const { dots, count } = this;
       const place = this.places[this.active];
-      const snow = snowy && root.dataset.season === 'xmas' && this.live;
+      const snow = root.dataset.season === 'xmas' && this.live;
       for (let i = 0; i < count; i += 1) {
         if (snow) {
           dots.x[i] = dots.tx[i] + (Math.random() - 0.5) * 160;
@@ -923,9 +908,6 @@
         dots.size[i] = dots.toSize[i];
         dots.tone[i] = dots.toTone[i];
         dots.alpha[i] = 0;
-        dots.vx[i] = 0;
-        dots.vy[i] = 0;
-        dots.loose[i] = 0;
       }
       this.settle = snow;
     }
@@ -1072,13 +1054,6 @@
       const reach = 88;
       let moving = false;
       for (let i = 0; i < count; i += 1) {
-        if (this.hidden) {
-          if (dots.alpha[i] > 0) {
-            dots.alpha[i] = Math.max(0, dots.alpha[i] - dt * 5);
-            moving = true;
-          }
-          continue;
-        }
         if (dots.alpha[i] < 1) {
           dots.alpha[i] = Math.min(1, dots.alpha[i] + dt * 3.2);
           moving = true;
@@ -1256,7 +1231,7 @@
       this.active = this.nearest();
       const intro = this.fresh && !this.frozen;
       this.assign(this.active);
-      if (intro && !this.hidden) this.enter();
+      if (intro) this.enter();
       this.fresh = false;
       this.plan(DUEL.first);
 
@@ -1328,7 +1303,7 @@
         });
       }
       host.addEventListener('pointerdown', (event) => {
-        if (event.button !== 0 || !event.target.closest(DOTTED)) return;
+        if (event.button !== 0 || !event.target.closest('[data-dots]')) return;
         const rect = host.getBoundingClientRect();
         this.blast(event.clientX - rect.left, event.clientY - rect.top);
       }, { passive: true });
@@ -1357,7 +1332,7 @@
       if (spread > 0.2) raf = requestAnimationFrame(draw);
     };
     const show = (event) => {
-      const on = Boolean(event.target.closest?.(DOTTED)) && event.pointerType !== 'touch';
+      const on = Boolean(event.target.closest?.('[data-dots]')) && event.pointerType !== 'touch';
       cross.classList.toggle('is-on', on);
       if (!on) return;
       spread = Math.min(18, spread + Math.hypot(event.clientX - x, event.clientY - y) * 0.12);
@@ -1454,7 +1429,7 @@
 
   function start() {
     document.querySelectorAll('[data-field]').forEach((host) => setupField(host));
-    if (document.querySelector(DOTTED)) setupCrosshair();
+    if (document.querySelector('[data-dots]')) setupCrosshair();
   }
 
   start();

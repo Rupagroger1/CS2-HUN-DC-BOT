@@ -120,7 +120,7 @@ megjelenik, az elrendezés nem ugrik (CLS 0–0,01), és betöltés után 5 mp-c
   időben, az előző oldalon látott létszámmal rajzol. Télen a pontok hóesésként érkeznek (`data-season="xmas"`).
 - **Fejezetek** (`.chapter`, a magyar zászló sorrendjében: piros, fehér, zöld): görgetve ugyanezek a pontok rendeződnek át. A
   Közösségnél öt alak, annyi kitöltve, ahányan a legújabb nyitott csapatkeresésben vannak, mellette a hangszobák; a botnál a
-  robot (itt nincsenek pontok: elhalványulnak, és az arénánál tűnnek fel újra; `data-dots="none"`) és a parancsok; az 1v1 Arénánál az AK-47, a toplista első három helye, az elmúlt nap párbajai és a szerver címe.
+  `/profil` kártyája és a parancsok; az 1v1 Arénánál az AK-47, a toplista első három helye, az elmúlt nap párbajai és a szerver címe.
 - **Zárás**: a célkereszt logó, a Discord-gomb, alatta a támogatás sora.
 - A rajzolás a `site.js`-ben (`renderHome`, `renderSquad`) és a `dots.js`-ben; beégetett szám nincs.
 - A felső sáv és a lábléc minden oldalon ugyanaz (a tulajdonos kérése, 2026-12-21).

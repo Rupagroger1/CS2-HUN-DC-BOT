@@ -1,0 +1,7 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(gh api -X PUT repos/rupagroger1/cs2-hun-dc-bot/pulls/*/merge *)"
+    ]
+  }
+}

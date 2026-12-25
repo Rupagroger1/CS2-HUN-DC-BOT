@@ -49,7 +49,7 @@ def place(loop):
 
 def path(shape, tolerance):
     shape = shape.simplify(tolerance)
-    return ''.join('M' + 'L'.join(f'{x:.1f} {y:.1f}' for x, y in list(ring.coords)[:-1]) + 'Z'
+    return ''.join('M' + 'L'.join(f'{x:.2f} {y:.2f}' for x, y in list(ring.coords)[:-1]) + 'Z'
                    for part in getattr(shape, 'geoms', [shape]) for ring in (part.exterior, *part.interiors))
 
 
@@ -60,7 +60,7 @@ def main():
         'betuk': {'felso': LETTERS[0], 'also': LETTERS[1], 'doles': round(math.tan(math.radians(SLANT)), 5)},
         'szelesseg': {ch: round(w * k, 2) for ch, w in WIDTHS.items()},      # a talpvonalon
         'keret': {name: [round(v, 1) for v in shape.bounds] for name, shape in shapes.items()},
-        'utvonal': {name: path(shape, .06) for name, shape in shapes.items()},
+        'utvonal': {name: path(shape, .015) for name, shape in shapes.items()},
         # A weboldal pontokból rajzolt logójához (website/public/dots.js) elég a durvább körvonal.
         'pontokhoz': {name: path(shapes[name], .7) for name in ('C', 'katona', 'S')},
     }
