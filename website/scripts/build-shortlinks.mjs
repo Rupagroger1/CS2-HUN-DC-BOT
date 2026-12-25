@@ -110,7 +110,7 @@ function page(link) {
 </head>
 <body>
   <main class="notfound">
-    <img src="${link.icon ?? '/img/logo.svg'}" alt="" width="${link.iconSize ?? 56}" height="${link.iconSize ?? 56}">
+    <img src="${link.icon ?? '/img/logo.webp'}" alt="" width="${link.iconSize ?? 56}" height="${link.iconSize ?? 56}">
     <h1 class="notfound__title">${esc(link.heading)}</h1>
     <p class="section__sub">Ha nem visz tovább magától, kattints a gombra.</p>
     <a class="btn btn--primary btn--lg" href="${esc(target)}">${esc(link.button)}</a>

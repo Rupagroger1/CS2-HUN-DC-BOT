@@ -5,28 +5,35 @@ három javasolt logóirány közül a **trikolór H**-t választotta. Korábban 
 (kerek célkereszt-logó, zászlós ikon a hivatalos CS-figurával, lángos Discord-banner, narancs ügynökös panelbannerek,
 trikolór „Counter Strike 2” felirat). Az új képeken nincs hivatalos CS2-grafika (ügynök, logó): minden saját rajz.
 
-## A logó: a szerverikon katonája (2026-12-25)
+## A logó: a zászlós C – katona – S, térben (2026-12-25)
 
 A tulajdonos a célkeresztes jelet mindenhol lecseréltette („többet nem szeretném látni ezt a logót sehol sem”), és azt kérte,
-hogy a logó „összefüggésben legyen a jelenlegi Discord-logónkkal is”, betűk nélkül: „legyen csak a karakter”. Ezért a logó **a
-szerverikon katonája egyedül, a magyar zászló három, egyenlő magas sávjával kitöltve**. Saját rajz (`scripts/brand/katona.py`),
-nem a hivatalos CS-figura.
+hogy a logó „összefüggésben legyen a jelenlegi Discord-logónkkal is”. Több irány után a mostani szerverikonját küldte el („ezen az
+irányon menj tovább”), és a térbeli változatot választotta. A logó ezért **a szerverikon képe térben: a magyar zászló három
+sávja, a fehéren fekete, csiszolt fémből a C – katona – S**.
 
-- **`logo.svg`**: a weboldal fejléce és lábléce, a megosztási képek márkasávja.
-- **Ikon** (`favicon.png`, `apple-touch-icon.png`): ugyanez az oldal sötét hátterén. A Google kör alakúra vágja, a rajz azon
-  belül marad.
+- **A kész rajz:** `assets/branding/logo/logo.png` (1024×1024, ez a Discord-szerverikonnak is jó) és `logo-nagy.jpg` (2048×2048).
+  Kézzel nem szerkesztjük; a kisebb méretek ebből készülnek: `node scripts/render-brand.js web` (`scripts/brand/logo.js`).
+- **A weboldalon:** `img/logo.webp` (fejléc, lábléc, a megosztási képek márkasávja, a rövid linkek oldala), `favicon.png`
+  (böngészőfül, Google) és `img/apple-touch-icon.png` (telefon kezdőképernyője).
+- **A betűk magassága kötött** (a tulajdonos kérése: „ahogy az eredeti képen van”): a C és az S a szerverikonon mért helyen és
+  méretben ül, a talpuk a katona talpa fölött van. 512-es rácson: C 54–203 × 210–327, katona 180–340 × 160–349, S 288–453 × 211–328.
+- **Pontokból** (a főoldal végén és a Rólunk megosztási képén) ugyanez a felirat a zászló három sávjával: a
+  `website/public/dots.js` `LOGO` útvonala. Ha a rajz változik, azt is írd át.
 
-Az alakzat: `scripts/brand/logo_alak.py` (Python + shapely) → `scripts/brand/logo-alak.json`; az összeállítás:
-`scripts/brand/logo.js`. A weboldal fájljai: `node scripts/render-brand.js web`, a letölthetők (SVG, PNG, világos háttérre és
-egyszínű fehéren is): `node scripts/render-brand.js logo` → `assets/branding/logo/`. A pontokból rajzolt katona (a főoldal végén, a
-Rólunk megosztási képén) a `website/public/dots.js` `SOLDIER` útvonala (a JSON `pontokhoz` része): ha a rajz változik, azt is írd át.
+Így készült: Higgsfield, `nano_banana_3` (2k, 1:1), a szerverikon a mintakép. A kérés lényege: „Premium 3D redesign of the reference
+icon, keeping its idea and layout exactly: a square Hungarian flag, the letters and the soldier are solid black polished metal
+pieces, like a luxury car badge”; a zászló színei #C8102E és #14663A. Utána helyi képszerkesztéssel kaptak egyenletes színt a
+sávok, és került a C és az S az eredeti helyére (a gép a katona talpával egy vonalba, túl alacsonyra tette őket).
+
+A felépítés a hivatalos Counter-Strike-logót követi (a Valve védjegye), ezért saját márkaként nem védethető le.
 
 **A Google-találat ikonja** a Google saját, tárolt másolata: ikoncsere után napokig vagy hetekig a régit mutatja, és állandó
 ikoncímet kér. Ezért az ikon címe ezután mindig `/favicon.png`, ujjlenyomat nélkül; új ikonnál csak a fájl cserélődik. Gyorsítani
 a Search Console-ban lehet: URL-ellenőrzés → `https://cs2hun.hu/` → Indexelés kérése (ezt csak a tulajdonos tudja).
 
 Elvetett irányok: a „pajzs-H” (2026-12-24-én pár óráig kint volt, a tulajdonosnak nem tetszett, és nem kötődött a Discord-ikonhoz),
-és a katona a feliratban (C, katona, S, 2 HUN: „nem jo”).
+a katona a feliratban (C, katona, S, 2 HUN: „nem jo”), a katona egyedül a zászló színeiben, a holló, a csodaszarvas és a huszárzsinór.
 
 ## Discord-arculat: a tulipánkés (2026-12-21, este)
 
@@ -276,8 +283,8 @@ Minden kép a fejlesztői gépen (vagy itt, a felhőben) készül, nem a szerver
 | A régi, zászlós szerverikon animálva (a fekete C✕S felirat a katonával; hóesés, hármas sorozat): lobogó zászlón, illetve sötét alapon a téli banner ferde, izzó sávjai előtt | `assets/branding/zaszlos/ikon-lobogo.gif`, `ikon-sotet.gif` (+ az első kocka PNG-ben; a forrás a régi ikon: `regi-ikon-512.png`) | `node scripts/render-flag-icon.js` |
 | Discord-szerverbanner (1920×1080; „Penge” CS2HUN.HU felirattal, 2026-12-21) | `assets/branding/server-banner.png` | `node scripts/render-brand.js server-banner` |
 | Ticket-, rangválasztó- és szabályzatpanel fejléce (1920×425, alacsony csík; balra a cím, jobbra a panel ikonja a zászló színeiben: jegy, rangjelzés, nyitott könyv) | `src/assets/panels/*.png` | `node scripts/render-brand.js panels` |
-| **A logó** a weboldalon: a katona, favicon, Apple-ikon | `website/public/img/logo.svg`, `apple-touch-icon.png`, `website/public/favicon.png` | `node scripts/render-brand.js web` |
-| **A logó** letölthető fájlokban: színes, világos háttérre, egyszínű fehér; négyzetes ikon (1024×1024) | `assets/branding/logo/*.svg`, `*.png` | `node scripts/render-brand.js logo` |
+| **A logó** a weboldalon: fejléc, favicon, Apple-ikon | `website/public/img/logo.webp`, `apple-touch-icon.png`, `website/public/favicon.png` | `node scripts/render-brand.js web` |
+| **A logó** letölthető fájlokban: 1024×1024 (szerverikonnak is) és 2048×2048 | `assets/branding/logo/logo.png`, `logo-nagy.jpg` | kész rajz, nem készül szkriptből (lásd fent) |
 | **A meghívó háttere** (3840×2160): a weboldal pontokból álló Magyarország-térképe, felirat nélkül | `assets/branding/logo/meghivo-hatter.jpg` | `node website/scripts/render-og.mjs meghivo` |
 | A weboldal megosztási képei (a márkasorban a logó) | `website/public/img/og-*.jpg` | `node website/scripts/render-og.mjs` (lásd `website/README.md`) |
 

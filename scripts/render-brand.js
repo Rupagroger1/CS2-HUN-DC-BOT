@@ -5,8 +5,8 @@
 //                    rangvalaszto-banner.png, szabalyzat-banner.png (ezeket küldi a bot a ticket-, a rangválasztó- és
 //                    a szabályzatpanel tetején; a src/ alatt vannak, mert a telepítés csak azt viszi fel)
 //   server-banner  – a Discord-szerver bannere (1920×1080, 16:9): assets/branding/server-banner.png
-//   web            – a weboldal logója és ikonjai (website/public/): img/logo.svg, favicon.png és img/apple-touch-icon.png
-//   logo           – ugyanez a logó letölthető, nagy fájlokban: assets/branding/logo/ (SVG és PNG)
+//   web            – a weboldal logója és ikonjai (website/public/): img/logo.webp, favicon.png és img/apple-touch-icon.png,
+//                    az assets/branding/logo/logo.png képből
 // A szerverikon, a bannerek és a korábbi logó (célkereszt) rajzolója a scripts/render-crosshair.js,
 // a bot profilképét (robotfej, 2026-12-22) a scripts/render-bot-robot.py.
 //
@@ -20,7 +20,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 const { createCanvas, loadImage, Path2D } = require('@napi-rs/canvas');
 const { ASSET_DIR, COLORS, SLANT, registerFonts } = require('./brand/brand');
-const { logo, icon, BACKGROUND } = require('./brand/logo');
+const { logo } = require('./brand/logo');
 
 const WEB = path.join(__dirname, '..', 'website', 'public');
 // A bot által küldött képek a src/ alá kerülnek: a telepítés csak a src/ mappát viszi fel a szerverre.
@@ -387,24 +387,9 @@ function renderServerBanner() {
   return canvas;
 }
 
-function writeText(file, content) {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, content);
-  console.log(`Kész: ${path.relative(process.cwd(), file)} (${content.length} bájt)`);
-}
-
-// SVG → átlátszó hátterű PNG a megadott magassággal.
-async function rasterize({ svg, width, height }, outHeight) {
-  const outWidth = Math.round((outHeight * width) / height);
-  const image = await loadImage(Buffer.from(svg.replace('<svg ', `<svg width="${outWidth}" height="${outHeight}" `)));
-  const canvas = createCanvas(outWidth, outHeight);
-  canvas.getContext('2d').drawImage(image, 0, 0, outWidth, outHeight);
-  return canvas;
-}
-
 function write(file, canvas) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  const buf = canvas.toBuffer('image/png');
+  const buf = file.endsWith('.webp') ? canvas.toBuffer('image/webp', 95) : canvas.toBuffer('image/png');
   fs.writeFileSync(file, buf);
   console.log(`Kész: ${path.relative(process.cwd(), file)} (${Math.round(buf.length / 1024)} KB)`);
 }
@@ -415,24 +400,12 @@ const TARGETS = {
   },
   'server-banner': () => write(path.join(ASSET_DIR, 'branding', 'server-banner.png'), renderServerBanner()),
   web: async () => {
-    writeText(path.join(WEB, 'img', 'logo.svg'), logo().svg);
+    // A fejléc és a lábléc 50 képpontos logója, éles kijelzőkre is elég nagyban, lekerekített sarkokkal.
+    write(path.join(WEB, 'img', 'logo.webp'), await logo(256, { radius: 0.22 }));
     // A böngészőfül és a Google ikonja. A címe állandó (/favicon.png, ujjlenyomat nélkül): lásd website/scripts/stamp-assets.mjs.
-    write(path.join(WEB, 'favicon.png'), await rasterize(icon({ radius: 92 }), 192));
+    write(path.join(WEB, 'favicon.png'), await logo(192, { radius: 0.2 }));
     // Az Apple-ikonnál a lekerekítést a rendszer adja, ezért teli négyzet.
-    write(path.join(WEB, 'img', 'apple-touch-icon.png'), await rasterize(icon({ scale: 2 }), 180));
-  },
-  logo: async () => {
-    const dir = path.join(ASSET_DIR, 'branding', 'logo');
-    const files = {
-      logo: logo(),
-      'logo-vilagos-hatterre': logo({ outline: BACKGROUND }),
-      'logo-feher': logo({ mono: '#ffffff' }),
-      ikon: icon({ scale: 2 }),
-    };
-    for (const [name, drawing] of Object.entries(files)) {
-      writeText(path.join(dir, `${name}.svg`), drawing.svg);
-      write(path.join(dir, `${name}.png`), await rasterize(drawing, 1024));
-    }
+    write(path.join(WEB, 'img', 'apple-touch-icon.png'), await logo(180));
   },
 };
 
