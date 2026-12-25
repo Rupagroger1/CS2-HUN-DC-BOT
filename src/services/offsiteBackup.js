@@ -103,7 +103,8 @@ class OffsiteBackup {
             Authorization: `Bearer ${this.token}`,
             'User-Agent': 'cs2hun-bot',
             'X-GitHub-Api-Version': '2022-11-28',
-            ...(body ? { 'Content-Type': 'application/octet-stream' } : {}),
+            // Megadott típus nélkül a fetch text/plain-t küldene, amit a GitHub visszautasít (415).
+            ...(body || json ? { 'Content-Type': body ? 'application/octet-stream' : 'application/json' } : {}),
           },
           signal: AbortSignal.timeout(TIMEOUT_MS),
         });
