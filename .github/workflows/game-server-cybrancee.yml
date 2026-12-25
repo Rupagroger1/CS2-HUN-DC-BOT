@@ -76,7 +76,7 @@ jobs:
     # a legrosszabb esetben ~30 perc; a szokásos futás 1–3 perc.
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           # A szkriptek és a játékszerverre kerülő saját fájlok (game-server/: pl. a magyar nyelvi fájlok).
           sparse-checkout: |
@@ -86,7 +86,7 @@ jobs:
 
       # A saját plugin (game-server/plugin/CS2HUN) fordítása az install-addons-hoz: a szerveren futó CounterStrikeSharp
       # 1.0.378-ra (.NET 10). A szkript a PLUGIN_BUILD_DIR mappából csomagolja a többi plugin mellé.
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         if: inputs.action == 'install-addons'
         with:
           dotnet-version: '10.0.x'
