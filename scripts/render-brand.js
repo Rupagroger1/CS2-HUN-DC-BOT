@@ -5,8 +5,7 @@
 //                    rangvalaszto-banner.png, szabalyzat-banner.png (ezeket küldi a bot a ticket-, a rangválasztó- és
 //                    a szabályzatpanel tetején; a src/ alatt vannak, mert a telepítés csak azt viszi fel)
 //   server-banner  – a Discord-szerver bannere (1920×1080, 16:9): assets/branding/server-banner.png
-//   web            – a weboldal logója és ikonjai (website/public/): img/logo.svg (egy sorban), img/logo-allo.svg (két sorban,
-//                    telefonra), img/logo-jel.svg (a zászlós ikon), favicon.png és img/apple-touch-icon.png
+//   web            – a weboldal logója és ikonjai (website/public/): img/logo.svg, favicon.png és img/apple-touch-icon.png
 //   logo           – ugyanez a logó letölthető, nagy fájlokban: assets/branding/logo/ (SVG és PNG)
 // A szerverikon, a bannerek és a korábbi logó (célkereszt) rajzolója a scripts/render-crosshair.js,
 // a bot profilképét (robotfej, 2026-12-22) a scripts/render-bot-robot.py.
@@ -21,10 +20,9 @@ const path = require('node:path');
 const fs = require('node:fs');
 const { createCanvas, loadImage, Path2D } = require('@napi-rs/canvas');
 const { ASSET_DIR, COLORS, SLANT, registerFonts } = require('./brand/brand');
-const { logo, stacked, sign, icon } = require('./brand/logo');
+const { logo, icon, BACKGROUND } = require('./brand/logo');
 
 const WEB = path.join(__dirname, '..', 'website', 'public');
-const WEB_BG = '#0b110e'; // a weboldal háttere (styles.css: --bg)
 // A bot által küldött képek a src/ alá kerülnek: a telepítés csak a src/ mappát viszi fel a szerverre.
 const PANEL_DIR = path.join(__dirname, '..', 'src', 'assets', 'panels');
 
@@ -418,31 +416,22 @@ const TARGETS = {
   'server-banner': () => write(path.join(ASSET_DIR, 'branding', 'server-banner.png'), renderServerBanner()),
   web: async () => {
     writeText(path.join(WEB, 'img', 'logo.svg'), logo().svg);
-    writeText(path.join(WEB, 'img', 'logo-allo.svg'), stacked().svg);
-    writeText(path.join(WEB, 'img', 'logo-jel.svg'), icon({ radius: 92 }).svg);
-    // A böngészőfül és a Google ikonja: a Google kör alakúra vágja, ezért a jel a körön belül marad. A címe állandó
-    // (/favicon.png, ujjlenyomat nélkül): lásd website/scripts/stamp-assets.mjs.
-    write(path.join(WEB, 'favicon.png'), await rasterize(icon({ radius: 92, scale: 1.16 }), 192));
+    // A böngészőfül és a Google ikonja. A címe állandó (/favicon.png, ujjlenyomat nélkül): lásd website/scripts/stamp-assets.mjs.
+    write(path.join(WEB, 'favicon.png'), await rasterize(icon({ radius: 92 }), 192));
     // Az Apple-ikonnál a lekerekítést a rendszer adja, ezért teli négyzet.
-    write(path.join(WEB, 'img', 'apple-touch-icon.png'), await rasterize(icon(), 180));
+    write(path.join(WEB, 'img', 'apple-touch-icon.png'), await rasterize(icon({ scale: 2 }), 180));
   },
   logo: async () => {
     const dir = path.join(ASSET_DIR, 'branding', 'logo');
-    const light = { text: WEB_BG, outline: WEB_BG };
     const files = {
       logo: logo(),
-      'logo-vilagos-hatterre': logo(light),
+      'logo-vilagos-hatterre': logo({ outline: BACKGROUND }),
       'logo-feher': logo({ mono: '#ffffff' }),
-      'logo-allo': stacked(),
-      'logo-allo-vilagos-hatterre': stacked(light),
-      'logo-allo-feher': stacked({ mono: '#ffffff' }),
-      jel: sign(),
-      'jel-feher': sign({ mono: '#ffffff' }),
-      ikon: icon({ scale: 1 }),
+      ikon: icon({ scale: 2 }),
     };
     for (const [name, drawing] of Object.entries(files)) {
       writeText(path.join(dir, `${name}.svg`), drawing.svg);
-      write(path.join(dir, `${name}.png`), await rasterize(drawing, name === 'ikon' ? 1024 : 800));
+      write(path.join(dir, `${name}.png`), await rasterize(drawing, 1024));
     }
   },
 };

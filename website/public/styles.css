@@ -319,11 +319,11 @@ strong {
   align-items: center;
 }
 
-/* A logó: scripts/brand/logo.js, elkészítés: node scripts/render-brand.js web. 520 px-ig a kétsoros változata (layout.mjs). */
+/* A logó: scripts/brand/logo.js, elkészítés: node scripts/render-brand.js web. */
 .brand__logo {
   display: block;
   width: auto;
-  height: 42px;
+  height: 50px;
 }
 
 .nav {
@@ -665,9 +665,6 @@ strong {
 }
 
 @media (max-width: 359px) {
-  .brand__logo {
-    height: 40px;
-  }
 
   .band .band__title {
     font-size: 29px;
