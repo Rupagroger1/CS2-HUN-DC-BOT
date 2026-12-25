@@ -1,7 +1,8 @@
 # Google Search Console verification file: served at the exact .html URL, without a redirect.
 /googlec605b000efbfd399.html /gsc-verification.txt 200
-# A böngészők és a keresők a /favicon.ico címet is kérik.
-/favicon.ico /img/favicon-64.png 200
+# A böngészők és a keresők a /favicon.ico címet is kérik; a 2026-12-25 előtti ikoncímet a Google még ismeri.
+/favicon.ico /favicon.png 200
+/img/favicon-64.png /favicon.png 200
 # A Community oldal angol címe (a főoldal „Community” iránya): állandó átirányítás a magyar címre.
 /community /kozosseg 301
 # A támogatás (VIP) Patreon-oldala (a tulajdonos döntése, 2026-11-15): a /tamogatas oldal gombjai ide mutatnak, és a

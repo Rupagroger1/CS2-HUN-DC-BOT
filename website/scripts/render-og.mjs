@@ -26,24 +26,24 @@ const logo1v1 = path.resolve(here, '..', '..', 'assets', 'branding', '1v1', '1v1
 // Oldal → kép fájlneve (public/img). A kulcsok az og-split.html PAGES táblázatának kulcsai. Új kinézetnél a számot növeld, és
 // írd át az oldal og:image címkéit is.
 const PAGES = {
-  home: 'og-14.jpg',
-  kozosseg: 'og-kozosseg-6.jpg',
-  '1v1': 'og-1v1-9.jpg',
-  biztonsag: 'og-biztonsag-8.jpg',
-  parancsok: 'og-parancsok-10.jpg',
-  csapattars: 'og-csapattars-8.jpg',
-  toplista: 'og-toplista-8.jpg',
-  tamogatas: 'og-tamogatas-6.jpg',
-  skins: 'og-skins-9.jpg',
-  elo: 'og-elo-9.jpg',
+  home: 'og-15.jpg',
+  kozosseg: 'og-kozosseg-7.jpg',
+  '1v1': 'og-1v1-10.jpg',
+  biztonsag: 'og-biztonsag-9.jpg',
+  parancsok: 'og-parancsok-11.jpg',
+  csapattars: 'og-csapattars-9.jpg',
+  toplista: 'og-toplista-9.jpg',
+  tamogatas: 'og-tamogatas-7.jpg',
+  skins: 'og-skins-10.jpg',
+  elo: 'og-elo-10.jpg',
   // A Közösség oldal részeinek rövid linkjei (scripts/build-shortlinks.mjs)
-  rolunk: 'og-rolunk-9.jpg',
-  miert: 'og-miert-8.jpg',
-  modok: 'og-modok-8.jpg',
-  bot: 'og-bot-10.jpg',
-  'heti-toplista': 'og-heti-toplista-8.jpg',
-  szabalyzat: 'og-szabalyzat-8.jpg',
-  gyik: 'og-gyik-8.jpg',
+  rolunk: 'og-rolunk-10.jpg',
+  miert: 'og-miert-9.jpg',
+  modok: 'og-modok-9.jpg',
+  bot: 'og-bot-11.jpg',
+  'heti-toplista': 'og-heti-toplista-9.jpg',
+  szabalyzat: 'og-szabalyzat-9.jpg',
+  gyik: 'og-gyik-9.jpg',
   // A bot Discordra kitett ELO-magyarázatának fejléce (src/services/arenaEloGuide.js); nem a weboldalra kerül. A bot a kép
   // ujjlenyomatát nézi, ezért a neve állandó.
   'elo-kartya': 'elo-guide-banner.jpg',
@@ -53,7 +53,7 @@ const PAGES = {
 const outDir = process.env.OG_OUT ? path.resolve(process.env.OG_OUT) : path.join(publicDir, 'img');
 const repo = (...parts) => path.resolve(here, '..', '..', ...parts);
 // A nem a weboldalra szánt képek mappája és mérete.
-const OTHER_DIRS = { 'elo-kartya': repo('src', 'assets', 'arena'), meghivo: repo('assets', 'branding', 'pajzs') };
+const OTHER_DIRS = { 'elo-kartya': repo('src', 'assets', 'arena'), meghivo: repo('assets', 'branding', 'logo') };
 const SIZES = { meghivo: [1920, 1080] };
 fs.mkdirSync(outDir, { recursive: true });
 const only = process.argv.slice(2);

@@ -5,26 +5,35 @@ három javasolt logóirány közül a **trikolór H**-t választotta. Korábban 
 (kerek célkereszt-logó, zászlós ikon a hivatalos CS-figurával, lángos Discord-banner, narancs ügynökös panelbannerek,
 trikolór „Counter Strike 2” felirat). Az új képeken nincs hivatalos CS2-grafika (ügynök, logó): minden saját rajz.
 
-## A logó: pajzs-H (2026-12-24)
+## A logó: a zászlós C – katona – S, térben (2026-12-25)
 
-A tulajdonos a célkeresztes jelet mindenhol lecseréltette („többet nem szeretném látni ezt a logót sehol sem”), és a weboldalhoz
-illő, „nagyon profi, prémium hatású, komoly” logót kért. Az új jel **egy középen meghajtott pajzs, amely egyben a HUN „H” betűje**:
+A tulajdonos a célkeresztes jelet mindenhol lecseréltette („többet nem szeretném látni ezt a logót sehol sem”), és azt kérte,
+hogy a logó „összefüggésben legyen a jelenlegi Discord-logónkkal is”. Több irány után a mostani szerverikonját küldte el („ezen az
+irányon menj tovább”), és a térbeli változatot választotta. A logó ezért **a szerverikon képe térben: a magyar zászló három
+sávja, a fehéren fekete, csiszolt fémből a C – katona – S**.
 
-- a három sáv a zászló, fentről lefelé piros, fehér, zöld; a sávok a hajtás felé lejtenek;
-- az alsó bevágás lövedék alakú;
-- a bal fele világosabb, a jobb sötétebb, ettől lemeznek látszik, árnyék és színátmenet nélkül. 16 képpontosan is
-  zászlós pajzsnak olvasható.
+- **A kész rajz:** `assets/branding/logo/logo.png` (1024×1024, ez a Discord-szerverikonnak is jó) és `logo-nagy.jpg` (2048×2048).
+  Kézzel nem szerkesztjük; a kisebb méretek ebből készülnek: `node scripts/render-brand.js web` (`scripts/brand/logo.js`).
+- **A weboldalon:** `img/logo.webp` (fejléc, lábléc, a megosztási képek márkasávja, a rövid linkek oldala), `favicon.png`
+  (böngészőfül, Google) és `img/apple-touch-icon.png` (telefon kezdőképernyője).
+- **A betűk magassága kötött** (a tulajdonos kérése: „ahogy az eredeti képen van”): a C és az S a szerverikonon mért helyen és
+  méretben ül, a talpuk a katona talpa fölött van. 512-es rácson: C 54–203 × 210–327, katona 180–340 × 160–349, S 288–453 × 211–328.
+- **Pontokból** (a főoldal végén és a Rólunk megosztási képén) ugyanez a felirat a zászló három sávjával: a
+  `website/public/dots.js` `LOGO` útvonala. Ha a rajz változik, azt is írd át.
 
-Mellette a felirat két sorban, egy tömbbe zárva: **CS2 / HUN**, a weboldal címbetűjével (Archivo Wide), körvonalként az SVG-ben.
-359 px-nél keskenyebb kijelzőn csak a jel látszik.
+Így készült: Higgsfield, `nano_banana_3` (2k, 1:1), a szerverikon a mintakép. A kérés lényege: „Premium 3D redesign of the reference
+icon, keeping its idea and layout exactly: a square Hungarian flag, the letters and the soldier are solid black polished metal
+pieces, like a luxury car badge”; a zászló színei #C8102E és #14663A. Utána helyi képszerkesztéssel kaptak egyenletes színt a
+sávok, és került a C és az S az eredeti helyére (a gép a katona talpával egy vonalba, túl alacsonyra tette őket).
 
-A rajz és a felirat egy helyen van (`scripts/brand/crest.js`). A weboldal fájljai: `node scripts/render-brand.js web`, a letölthető
-fájlok (SVG, PNG, világos háttérre és egyszínűen is): `node scripts/render-brand.js logo` → `assets/branding/pajzs/`. A pontokból
-rajzolt változat (a főoldal végén, a Rólunk megosztási képén) a `website/public/dots.js` `CREST` útvonalait használja: ha a rajz
-változik, azt is írd át.
+A felépítés a hivatalos Counter-Strike-logót követi (a Valve védjegye), ezért saját márkaként nem védethető le.
 
-Elvetett irányok: ferde trikolór H (2026-12-18-án már volt ilyen), három lövedék zászlóként, C betű három szegmensből, rangsávok
-(a rangválasztó panel ikonja), a „H” a feliratban a jellel helyettesítve (kicsiben nehezen olvasható).
+**A Google-találat ikonja** a Google saját, tárolt másolata: ikoncsere után napokig vagy hetekig a régit mutatja, és állandó
+ikoncímet kér. Ezért az ikon címe ezután mindig `/favicon.png`, ujjlenyomat nélkül; új ikonnál csak a fájl cserélődik. Gyorsítani
+a Search Console-ban lehet: URL-ellenőrzés → `https://cs2hun.hu/` → Indexelés kérése (ezt csak a tulajdonos tudja).
+
+Elvetett irányok: a „pajzs-H” (2026-12-24-én pár óráig kint volt, a tulajdonosnak nem tetszett, és nem kötődött a Discord-ikonhoz),
+a katona a feliratban (C, katona, S, 2 HUN: „nem jo”), a katona egyedül a zászló színeiben, a holló, a csodaszarvas és a huszárzsinór.
 
 ## Discord-arculat: a tulipánkés (2026-12-21, este)
 
@@ -56,7 +65,7 @@ végig rajta, közben a szirmok 2,6 fokot a penge felé hajlanak, majd visszany�
 A rajz egy helyen van (`scripts/brand/tulipan.py`), a 3D-s testek és anyagok a `scripts/brand/dombormu.py`-ban, a jelenetek a
 `scripts/render-tulipan.py`-ban (Blender Cycles, a `bpy` Python-csomagból; a telepítés a fájl elején van leírva, `--proba`
 kapcsolóval pár másodperces próbakép készül). Ez egyelőre a Discord-szerver bannere (az ikonját a zászlós szerverikon váltotta le); a
-weboldalon a pajzs-H van (fent), a célkeresztet 2026-12-24-én mindenhol leváltottuk.
+weboldalon a szerverikon jeléből készült logó van (fent), a célkeresztet 2026-12-24-én mindenhol leváltottuk.
 
 ## A végleges, zászlós szerverikon (2026-12-22)
 
@@ -274,9 +283,9 @@ Minden kép a fejlesztői gépen (vagy itt, a felhőben) készül, nem a szerver
 | A régi, zászlós szerverikon animálva (a fekete C✕S felirat a katonával; hóesés, hármas sorozat): lobogó zászlón, illetve sötét alapon a téli banner ferde, izzó sávjai előtt | `assets/branding/zaszlos/ikon-lobogo.gif`, `ikon-sotet.gif` (+ az első kocka PNG-ben; a forrás a régi ikon: `regi-ikon-512.png`) | `node scripts/render-flag-icon.js` |
 | Discord-szerverbanner (1920×1080; „Penge” CS2HUN.HU felirattal, 2026-12-21) | `assets/branding/server-banner.png` | `node scripts/render-brand.js server-banner` |
 | Ticket-, rangválasztó- és szabályzatpanel fejléce (1920×425, alacsony csík; balra a cím, jobbra a panel ikonja a zászló színeiben: jegy, rangjelzés, nyitott könyv) | `src/assets/panels/*.png` | `node scripts/render-brand.js panels` |
-| **A logó (pajzs-H)** a weboldalon: fejléc és lábléc, a jel magában, favicon, Apple-ikon | `website/public/img/logo.svg`, `logo-jel.svg`, `favicon-64.png`, `apple-touch-icon.png` | `node scripts/render-brand.js web` |
-| **A logó (pajzs-H)** letölthető fájlokban: színes, világos háttérre, egyszínű fehér; a jel magában; négyzetes ikon (1024×1024) | `assets/branding/pajzs/*.svg`, `*.png` | `node scripts/render-brand.js logo` |
-| **A meghívó háttere** (3840×2160): a weboldal pontokból álló Magyarország-térképe, felirat nélkül | `assets/branding/pajzs/meghivo-hatter.jpg` | `node website/scripts/render-og.mjs meghivo` |
+| **A logó** a weboldalon: fejléc, favicon, Apple-ikon | `website/public/img/logo.webp`, `apple-touch-icon.png`, `website/public/favicon.png` | `node scripts/render-brand.js web` |
+| **A logó** letölthető fájlokban: 1024×1024 (szerverikonnak is) és 2048×2048 | `assets/branding/logo/logo.png`, `logo-nagy.jpg` | kész rajz, nem készül szkriptből (lásd fent) |
+| **A meghívó háttere** (3840×2160): a weboldal pontokból álló Magyarország-térképe, felirat nélkül | `assets/branding/logo/meghivo-hatter.jpg` | `node website/scripts/render-og.mjs meghivo` |
 | A weboldal megosztási képei (a márkasorban a logó) | `website/public/img/og-*.jpg` | `node website/scripts/render-og.mjs` (lásd `website/README.md`) |
 
 A panelfejlécek a `src/` alatt vannak, mert a telepítés csak a `src/` mappát viszi fel a szerverre. A bot a kép
@@ -295,7 +304,7 @@ Ezeket a bot nem tudja (vagy nem szabad neki) beállítani, a tulajdonos teszi f
    csevegésbe küldött meghívón.
 3. **Szerverbanner a csatornalista tetején** (2. szintű boost kell hozzá): ugyanez a kép. Karácsonykor
    `assets/branding/winter/banner-tel.png`, animálva a `banner-tel.gif` (3. szintű boost kell hozzá).
-4. **Szerver meghívó háttér:** Szerverbeállítások → Áttekintés → meghívó háttér: `assets/branding/pajzs/meghivo-hatter.jpg`
+4. **Szerver meghívó háttér:** Szerverbeállítások → Áttekintés → meghívó háttér: `assets/branding/logo/meghivo-hatter.jpg`
    (ide ne a bannert tegyük: a felirata a meghívókártya mögé esne).
 5. **Szerverútmutató bannere:** Szerverbeállítások → Bemutatkozás (Szerverútmutató) → Szerverútmutató bannere:
    `assets/branding/celkereszt/utmutato-banner.png`.

@@ -319,11 +319,11 @@ strong {
   align-items: center;
 }
 
-/* A logó (jel és felirat egy SVG-ben): scripts/brand/crest.js, elkészítés: node scripts/render-brand.js web */
+/* A logó: assets/branding/logo/logo.png, a kis méretek: node scripts/render-brand.js web. */
 .brand__logo {
   display: block;
-  width: auto;
-  height: 40px;
+  width: 50px;
+  height: 50px;
 }
 
 .nav {
@@ -652,10 +652,6 @@ strong {
     gap: 6px;
   }
 
-  .brand__logo {
-    height: 36px;
-  }
-
   .topbar__cta {
     padding-inline: 11px;
   }
@@ -669,12 +665,6 @@ strong {
 }
 
 @media (max-width: 359px) {
-  /* Csak a jel fér ki: a kép jobb oldala (a felirat) levágva. */
-  .brand__logo {
-    width: 34px;
-    object-fit: cover;
-    object-position: 0 50%;
-  }
 
   .band .band__title {
     font-size: 29px;

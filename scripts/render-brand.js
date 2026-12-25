@@ -1,13 +1,12 @@
-// A 2026. decemberi arculat képei egy helyről (a logó, a pajzs-H: scripts/brand/crest.js, a paletta: scripts/brand/brand.js):
+// A 2026. decemberi arculat képei egy helyről (a logó: scripts/brand/logo.js, a paletta: scripts/brand/brand.js):
 //   node scripts/render-brand.js [cél …]
 // Cél nélkül mindet elkészíti. A célok:
 //   panels         – a panelek fejlécei (1920×425) a src/assets/panels/ mappába: ticket-banner.png,
 //                    rangvalaszto-banner.png, szabalyzat-banner.png (ezeket küldi a bot a ticket-, a rangválasztó- és
 //                    a szabályzatpanel tetején; a src/ alatt vannak, mert a telepítés csak azt viszi fel)
 //   server-banner  – a Discord-szerver bannere (1920×1080, 16:9): assets/branding/server-banner.png
-//   web            – a weboldal logója és ikonjai (website/public/img/): logo.svg (jel és felirat), logo-jel.svg (csak a jel),
-//                    favicon-64.png és apple-touch-icon.png
-//   logo           – ugyanez a logó letölthető, nagy fájlokban: assets/branding/pajzs/ (SVG és PNG)
+//   web            – a weboldal logója és ikonjai (website/public/): img/logo.webp, favicon.png és img/apple-touch-icon.png,
+//                    az assets/branding/logo/logo.png képből
 // A szerverikon, a bannerek és a korábbi logó (célkereszt) rajzolója a scripts/render-crosshair.js,
 // a bot profilképét (robotfej, 2026-12-22) a scripts/render-bot-robot.py.
 //
@@ -20,11 +19,10 @@
 const path = require('node:path');
 const fs = require('node:fs');
 const { createCanvas, loadImage, Path2D } = require('@napi-rs/canvas');
-const { ASSET_DIR, COLORS, SLANT, roundRect, registerFonts } = require('./brand/brand');
-const { drawCrest, logoSvg, markSvg, LOGO_BOX, MARK_BOX } = require('./brand/crest');
+const { ASSET_DIR, COLORS, SLANT, registerFonts } = require('./brand/brand');
+const { logo } = require('./brand/logo');
 
-const WEB_IMG = path.join(__dirname, '..', 'website', 'public', 'img');
-const WEB_BG = '#0b110e'; // a weboldal háttere (styles.css: --bg)
+const WEB = path.join(__dirname, '..', 'website', 'public');
 // A bot által küldött képek a src/ alá kerülnek: a telepítés csak a src/ mappát viszi fel a szerverre.
 const PANEL_DIR = path.join(__dirname, '..', 'src', 'assets', 'panels');
 
@@ -389,40 +387,9 @@ function renderServerBanner() {
   return canvas;
 }
 
-// Kis ikon a weboldalnak: az oldal hátterének színében (lekerekített) négyzet, benne a jel. A böngészőfülnek azért kell a
-// sötét alap, mert világos fülön a pajzs fehér sávja eltűnne.
-function renderWebIcon(size, { rounded = true, fill = 0.8 } = {}) {
-  const canvas = createCanvas(size, size);
-  const ctx = canvas.getContext('2d');
-  ctx.fillStyle = WEB_BG;
-  if (rounded) {
-    roundRect(ctx, 0, 0, size, size, size * 0.2);
-    ctx.fill();
-  } else {
-    ctx.fillRect(0, 0, size, size);
-  }
-  drawCrest(ctx, Path2D, size / 2, size / 2, size * fill);
-  return canvas;
-}
-
-function writeText(file, content) {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, content);
-  console.log(`Kész: ${path.relative(process.cwd(), file)} (${content.length} bájt)`);
-}
-
-// SVG → átlátszó hátterű PNG a megadott magassággal.
-async function rasterize(svg, box, height) {
-  const width = Math.round((height * box.width) / box.height);
-  const image = await loadImage(Buffer.from(svg.replace('<svg ', `<svg width="${width}" height="${height}" `)));
-  const canvas = createCanvas(width, height);
-  canvas.getContext('2d').drawImage(image, 0, 0, width, height);
-  return canvas;
-}
-
 function write(file, canvas) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  const buf = canvas.toBuffer('image/png');
+  const buf = file.endsWith('.webp') ? canvas.toBuffer('image/webp', 95) : canvas.toBuffer('image/png');
   fs.writeFileSync(file, buf);
   console.log(`Kész: ${path.relative(process.cwd(), file)} (${Math.round(buf.length / 1024)} KB)`);
 }
@@ -432,27 +399,13 @@ const TARGETS = {
     for (const preset of Object.values(PANELS)) write(path.join(PANEL_DIR, preset.output), renderPanel(preset));
   },
   'server-banner': () => write(path.join(ASSET_DIR, 'branding', 'server-banner.png'), renderServerBanner()),
-  web: () => {
-    writeText(path.join(WEB_IMG, 'logo.svg'), logoSvg());
-    writeText(path.join(WEB_IMG, 'logo-jel.svg'), markSvg());
-    write(path.join(WEB_IMG, 'favicon-64.png'), renderWebIcon(64, { fill: 0.84 }));
+  web: async () => {
+    // A fejléc és a lábléc 50 képpontos logója, éles kijelzőkre is elég nagyban, lekerekített sarkokkal.
+    write(path.join(WEB, 'img', 'logo.webp'), await logo(256, { radius: 0.22 }));
+    // A böngészőfül és a Google ikonja. A címe állandó (/favicon.png, ujjlenyomat nélkül): lásd website/scripts/stamp-assets.mjs.
+    write(path.join(WEB, 'favicon.png'), await logo(192, { radius: 0.2 }));
     // Az Apple-ikonnál a lekerekítést a rendszer adja, ezért teli négyzet.
-    write(path.join(WEB_IMG, 'apple-touch-icon.png'), renderWebIcon(180, { rounded: false, fill: 0.7 }));
-  },
-  logo: async () => {
-    const dir = path.join(ASSET_DIR, 'branding', 'pajzs');
-    const files = {
-      logo: [logoSvg(), LOGO_BOX],
-      'logo-vilagos-hatterre': [logoSvg({ word: WEB_BG }), LOGO_BOX],
-      'logo-feher': [logoSvg({ mono: '#ffffff' }), LOGO_BOX],
-      jel: [markSvg(), MARK_BOX],
-      'jel-feher': [markSvg({ mono: '#ffffff' }), MARK_BOX],
-    };
-    for (const [name, [svg, box]] of Object.entries(files)) {
-      writeText(path.join(dir, `${name}.svg`), svg);
-      write(path.join(dir, `${name}.png`), await rasterize(svg, box, 800));
-    }
-    write(path.join(dir, 'ikon.png'), renderWebIcon(1024, { rounded: false, fill: 0.7 }));
+    write(path.join(WEB, 'img', 'apple-touch-icon.png'), await logo(180));
   },
 };
 
