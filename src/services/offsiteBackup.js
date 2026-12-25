@@ -1,20 +1,26 @@
-// Az adatbázis-mentések titkosított másolata a Cloudflare R2-n (S3-as felület), hogy a bot tárhelyének elvesztését is túléljék.
+// Az adatbázis-mentések titkosított másolata egy privát GitHub-repóban, hogy a bot tárhelyének elvesztését is túléljék.
 // Leírás a tulajdonosnak: docs/kulso-szolgaltatasok.md.
 //
-// Beállítások (.env, a Cybrancee-panelen; mind a négy kell):
-//   OFFSITE_BACKUP_URL          https://<fiók>.eu.r2.cloudflarestorage.com/<tároló>
-//   OFFSITE_BACKUP_ACCESS_KEY   Access Key ID
-//   OFFSITE_BACKUP_SECRET_KEY   Secret Access Key
+// Beállítások (.env, a Cybrancee-panelen; mind a kettő kell):
+//   OFFSITE_BACKUP_TOKEN        GitHub-kulcs, csak a mentés-repóhoz, Contents: Read and write joggal
 //   OFFSITE_BACKUP_PASSPHRASE   a titkosítás jelszava (legalább 20 karakter); nélküle a másolat nem nyitható ki
+//   OFFSITE_BACKUP_REPO         csak ha a repó neve nem az alapértelmezett
 //
+// A mentések egy kiadás (release, „mentesek”) csatolt fájljai: így a régiek törölhetők, és a git-előzmény nem nő.
 // A fájl: „CS2HUNB1” + só (16) + nonce (12) + AES-256-GCM titkosított mentés + ellenőrző bélyeg (16). A kulcs scrypt-tel készül a
-// jelszóból. A bot sosem töröl a tárolóból: a régieket a tároló saját életciklus-szabálya törli.
+// jelszóból.
 const crypto = require('node:crypto');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { promisify } = require('node:util');
 const { backupTime } = require('./backupFile');
+const { backupsToKeep } = require('./databaseBackupService');
 
+const DEFAULT_REPO = 'Rupagroger1/cs2-hun-mentes';
+const RELEASE_TAG = 'mentesek';
+const API = 'https://api.github.com';
+const UPLOADS = 'https://uploads.github.com';
+const RECENT_KEPT = 12; // emellett 14 napig napi egy, 8 hétig heti egy, mint a helyi mentéseknél
 const MAGIC = Buffer.from('CS2HUNB1');
 const SALT_BYTES = 16;
 const NONCE_BYTES = 12;
@@ -25,12 +31,11 @@ const SUFFIX = '.enc';
 const MIN_PASSPHRASE = 20;
 const ATTEMPTS = 3;
 const TIMEOUT_MS = 2 * 60_000;
-const MAX_LIST_PAGES = 50;
+const PAGE_SIZE = 100;
+const MAX_LIST_PAGES = 10; // egy kiadásban legfeljebb 1000 fájl lehet
 
 const scrypt = promisify(crypto.scrypt);
 const sha256 = (data) => crypto.createHash('sha256').update(data).digest('hex');
-const hmac = (key, data) => crypto.createHmac('sha256', key).update(data).digest();
-const encode = (text) => encodeURIComponent(text).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
 
 async function encrypt(data, passphrase) {
   const salt = crypto.randomBytes(SALT_BYTES);
@@ -56,69 +61,57 @@ async function decrypt(file, passphrase) {
   }
 }
 
-// AWS Signature Version 4 (az R2 is ezt várja; a régió „auto”). A headers minden eleme bekerül az aláírásba.
-function sign({ method, url, headers, payloadHash, accessKey, secretKey, date, region = 'auto' }) {
-  const stamp = date.toISOString().replace(/[-:]|\.\d{3}/g, '');
-  const scope = `${stamp.slice(0, 8)}/${region}/s3/aws4_request`;
-  const all = { ...headers, host: url.host, 'x-amz-content-sha256': payloadHash, 'x-amz-date': stamp };
-  const names = Object.keys(all).sort();
-  const query = [...url.searchParams].map(([key, value]) => `${encode(key)}=${encode(value)}`).sort().join('&');
-  const canonical = [method, url.pathname, query, ...names.map((name) => `${name}:${all[name]}`), '', names.join(';'), payloadHash].join('\n');
-  const key = ['s3', 'aws4_request'].reduce(hmac, hmac(hmac(`AWS4${secretKey}`, stamp.slice(0, 8)), region));
-  const signature = hmac(key, ['AWS4-HMAC-SHA256', stamp, scope, sha256(canonical)].join('\n')).toString('hex');
-  const { host, ...sent } = all; // a host fejlécet a fetch teszi hozzá
-  return { ...sent, authorization: `AWS4-HMAC-SHA256 Credential=${accessKey}/${scope}, SignedHeaders=${names.join(';')}, Signature=${signature}` };
-}
+const HINTS = {
+  401: 'a kulcs (OFFSITE_BACKUP_TOKEN) hibás vagy lejárt',
+  403: 'a kulcsnak nincs joga hozzá (Contents: Read and write kell)',
+  404: 'a repó nem létezik, vagy a kulcs nem ehhez a repóhoz készült',
+};
 
 class OffsiteBackup {
-  // options: { url, accessKey, secretKey, passphrase, fetch, wait }
+  // options: { token, passphrase, repo, fetch, wait }
   constructor(options = {}) {
-    const given = ['url', 'accessKey', 'secretKey', 'passphrase'].map((name) => String(options[name] ?? '').trim());
-    [, this.accessKey, this.secretKey, this.passphrase] = given;
+    this.token = String(options.token ?? '').trim();
+    this.passphrase = String(options.passphrase ?? '').trim();
+    this.repo = String(options.repo ?? '').trim() || DEFAULT_REPO;
     this.fetch = options.fetch ?? ((...args) => fetch(...args));
     this.wait = options.wait ?? ((ms) => new Promise((resolve) => { setTimeout(resolve, ms); }));
-    this.requested = given.some(Boolean);
-    this.configError = this.requested ? this.checkConfig(given) : null;
+    this.requested = Boolean(this.token || this.passphrase);
+    this.configError = this.requested ? this.checkConfig() : null;
     this.enabled = this.requested && !this.configError;
   }
 
-  checkConfig(given) {
-    if (!given.every(Boolean)) return 'hiányzik egy OFFSITE_BACKUP_… beállítás (mind a négy kell)';
+  checkConfig() {
+    if (!this.token || !this.passphrase) return 'hiányzik az OFFSITE_BACKUP_TOKEN vagy az OFFSITE_BACKUP_PASSPHRASE (mind a kettő kell)';
+    if (/[^\x21-\x7e]/.test(this.token)) return 'az OFFSITE_BACKUP_TOKEN hibás (szóköz vagy ékezet van benne)';
     if (this.passphrase.length < MIN_PASSPHRASE) return `az OFFSITE_BACKUP_PASSPHRASE túl rövid (legalább ${MIN_PASSPHRASE} karakter kell)`;
-    try {
-      this.base = new URL(given[0].replace(/\/+$/, ''));
-    } catch {
-      return 'az OFFSITE_BACKUP_URL nem érvényes cím';
-    }
-    if (this.base.protocol !== 'https:' || !/^\/[a-z0-9-]+$/.test(this.base.pathname)) {
-      return 'az OFFSITE_BACKUP_URL vége a tároló neve legyen (https://….r2.cloudflarestorage.com/tarolo-neve)';
-    }
+    if (!/^[\w.-]+\/[\w.-]+$/.test(this.repo)) return 'az OFFSITE_BACKUP_REPO formája: tulajdonos/repó';
     return null;
   }
 
-  async request(method, { name = '', query = {}, body = null } = {}) {
-    const url = new URL(this.base);
-    if (name) url.pathname += `/${name}`;
-    for (const [key, value] of Object.entries(query)) url.searchParams.set(key, value);
+  // Egy kérés a repóhoz; átmeneti hibánál újrapróbálja. Az allowed állapotkódoknál nem dob hibát.
+  async request(method, route, { base = API, json = null, body = null, accept = 'application/vnd.github+json', allowed = [] } = {}) {
     let lastError;
     for (let attempt = 1; attempt <= ATTEMPTS; attempt += 1) {
       let retry = true;
       try {
         // eslint-disable-next-line no-await-in-loop
-        const response = await this.fetch(url, {
+        const response = await this.fetch(`${base}/repos/${this.repo}${route}`, {
           method,
-          body: body ?? undefined,
-          headers: sign({
-            method, url, headers: {}, payloadHash: sha256(body ?? ''), accessKey: this.accessKey, secretKey: this.secretKey, date: new Date(),
-          }),
+          body: body ?? (json ? JSON.stringify(json) : undefined),
+          headers: {
+            Accept: accept,
+            Authorization: `Bearer ${this.token}`,
+            'User-Agent': 'cs2hun-bot',
+            'X-GitHub-Api-Version': '2022-11-28',
+            ...(body ? { 'Content-Type': 'application/octet-stream' } : {}),
+          },
           signal: AbortSignal.timeout(TIMEOUT_MS),
         });
         // eslint-disable-next-line no-await-in-loop
         const data = Buffer.from(await response.arrayBuffer());
-        if (response.ok) return data;
-        const code = /<Code>(\w+)<\/Code>/.exec(data.toString('utf8', 0, 2000))?.[1];
+        if (response.ok || allowed.includes(response.status)) return { status: response.status, data };
         retry = response.status >= 500 || response.status === 429;
-        throw new Error(`a külső tároló hibát adott: ${response.status}${code ? ` ${code}` : ''}`);
+        throw new Error(`a GitHub hibát adott (${response.status})${HINTS[response.status] ? `: ${HINTS[response.status]}` : ''}`);
       } catch (error) {
         lastError = error;
         if (!retry) break;
@@ -129,36 +122,89 @@ class OffsiteBackup {
     throw lastError;
   }
 
-  // Titkosítva feltölti a mentést. A tartalom lenyomata az aláírás része: sérült feltöltést a tároló visszautasít.
-  async upload(filePath) {
-    const body = await encrypt(await fs.readFile(filePath), this.passphrase);
-    await this.request('PUT', { name: `${path.basename(filePath)}${SUFFIX}`, body });
-    return body.length;
+  async json(method, route, options) {
+    const { status, data } = await this.request(method, route, options);
+    return { status, value: data.length ? JSON.parse(data.toString('utf8')) : null };
   }
 
-  // A tárolóban lévő mentések: [{ name, time }], a legfrissebb elöl.
-  async list() {
+  // A mentéseket tartó kiadás azonosítója. Az első feltöltéskor létrehozza (üres repóba előbb egy README-t tesz).
+  async releaseId({ create = false } = {}) {
+    const found = await this.json('GET', `/releases/tags/${RELEASE_TAG}`, { allowed: [404] });
+    if (found.status !== 404) return found.value.id;
+    if (!create) return null;
+    const release = { json: { tag_name: RELEASE_TAG, name: 'Adatbázis-mentések', body: 'A CS2 HUN bot titkosított mentései. Ne töröld.' } };
+    const first = await this.json('POST', '/releases', { ...release, allowed: [422] });
+    if (first.status !== 422) return first.value.id;
+    const text = '# CS2 HUN – titkosított adatbázis-mentések\n\nA mentések a Releases alatt, a „mentesek” kiadásban vannak.\n';
+    await this.request('PUT', '/contents/README.md', { json: { message: 'Mentés-repó előkészítése', content: Buffer.from(text).toString('base64') }, allowed: [422] });
+    return (await this.json('POST', '/releases', release)).value.id;
+  }
+
+  // A kiadás mentésfájljai: [{ id, name, time, size, digest, ready }], a legfrissebb elöl.
+  async assets(releaseId) {
     const found = [];
-    let after = '';
-    for (let page = 0; page < MAX_LIST_PAGES; page += 1) {
+    for (let page = 1; page <= MAX_LIST_PAGES; page += 1) {
       // eslint-disable-next-line no-await-in-loop
-      const xml = (await this.request('GET', { query: { 'list-type': '2', prefix: 'db-backup-', ...(after ? { 'start-after': after } : {}) } })).toString('utf8');
-      const keys = [...xml.matchAll(/<Key>([^<]+)<\/Key>/g)].map((match) => match[1]);
-      for (const key of keys) {
-        const name = key.endsWith(SUFFIX) ? key.slice(0, -SUFFIX.length) : '';
+      const { value } = await this.json('GET', `/releases/${releaseId}/assets?per_page=${PAGE_SIZE}&page=${page}`);
+      for (const asset of value) {
+        const name = asset.name.endsWith(SUFFIX) ? asset.name.slice(0, -SUFFIX.length) : '';
         const time = backupTime(name);
-        if (time !== null && !name.includes('/')) found.push({ name, time });
+        if (time !== null) found.push({ id: asset.id, name, time, size: asset.size, digest: asset.digest ?? null, ready: asset.state === 'uploaded' });
       }
-      if (!keys.length || !/<IsTruncated>true<\/IsTruncated>/.test(xml)) break;
-      after = keys.at(-1);
+      if (value.length < PAGE_SIZE) break;
     }
     return found.sort((a, b) => b.time - a.time);
   }
 
+  // Titkosítva feltölti a mentést, ellenőrzi, majd törli a már nem kellő régieket.
+  async upload(filePath) {
+    const { value: repo } = await this.json('GET', '');
+    if (repo.private !== true) throw new Error(`a(z) ${this.repo} repó nyilvános, ezért nem töltök fel mentést: állítsd privátra`);
+    const body = await encrypt(await fs.readFile(filePath), this.passphrase);
+    const release = await this.releaseId({ create: true });
+    const name = path.basename(filePath);
+    const stored = (asset) => asset?.ready && asset.size === body.length && (!asset.digest || asset.digest === `sha256:${sha256(body)}`);
+    const route = `/releases/${release}/assets?name=${encodeURIComponent(`${name}${SUFFIX}`)}`;
+    const upload = () => this.request('POST', route, { base: UPLOADS, body, allowed: [422] });
+
+    // 422: ilyen nevű fájl már van. Ha egy megszakadt kísérlet csonkja, törli, és újra feltölti.
+    if ((await upload()).status === 422) {
+      const partial = (await this.assets(release)).find((asset) => asset.name === name);
+      if (partial && !stored(partial)) {
+        await this.remove(partial);
+        await upload();
+      }
+    }
+    const assets = await this.assets(release);
+    if (!stored(assets.find((asset) => asset.name === name))) throw new Error('a feltöltött mentés nem egyezik az elküldöttel');
+    await this.prune(assets).catch((error) => console.warn(`Külső mentés: a régiek törlése nem sikerült (${error.message}).`));
+    return body.length;
+  }
+
+  async remove(asset) {
+    await this.request('DELETE', `/releases/assets/${asset.id}`, { allowed: [404] });
+  }
+
+  async prune(assets) {
+    const kept = backupsToKeep(assets, RECENT_KEPT);
+    for (const asset of assets) {
+      // eslint-disable-next-line no-await-in-loop
+      if (!kept.has(asset)) await this.remove(asset);
+    }
+  }
+
+  // A külső mentések: [{ id, name, time, … }], a legfrissebb elöl.
+  async list() {
+    const release = await this.releaseId();
+    return release ? (await this.assets(release)).filter((asset) => asset.ready) : [];
+  }
+
   // Letölti és kinyitja a mentést a megadott mappába; a kész fájl útvonalát adja vissza.
   async download(name, dir) {
-    if (backupTime(name) === null || path.basename(name) !== name) throw new Error('ez nem mentésfájl neve');
-    const data = await decrypt(await this.request('GET', { name: `${name}${SUFFIX}` }), this.passphrase);
+    const asset = (await this.list()).find((entry) => entry.name === name);
+    if (!asset) throw new Error(`nincs ilyen külső mentés: ${name}`);
+    const { data: file } = await this.request('GET', `/releases/assets/${asset.id}`, { accept: 'application/octet-stream' });
+    const data = await decrypt(file, this.passphrase);
     await fs.mkdir(dir, { recursive: true });
     const target = path.join(dir, name);
     await fs.writeFile(`${target}.tmp`, data, { mode: 0o600 });
@@ -168,12 +214,7 @@ class OffsiteBackup {
 }
 
 function offsiteBackupFromEnv(env = process.env) {
-  return new OffsiteBackup({
-    url: env.OFFSITE_BACKUP_URL,
-    accessKey: env.OFFSITE_BACKUP_ACCESS_KEY,
-    secretKey: env.OFFSITE_BACKUP_SECRET_KEY,
-    passphrase: env.OFFSITE_BACKUP_PASSPHRASE,
-  });
+  return new OffsiteBackup({ token: env.OFFSITE_BACKUP_TOKEN, passphrase: env.OFFSITE_BACKUP_PASSPHRASE, repo: env.OFFSITE_BACKUP_REPO });
 }
 
-module.exports = { OffsiteBackup, decrypt, encrypt, offsiteBackupFromEnv, sign };
+module.exports = { OffsiteBackup, decrypt, encrypt, offsiteBackupFromEnv };

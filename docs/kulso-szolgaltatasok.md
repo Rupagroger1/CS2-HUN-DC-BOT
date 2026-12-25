@@ -5,31 +5,25 @@ A kód mindenhez kész, de csak akkor működik, ha az itteni beállítások meg
 **Titkot (kulcs, jelszó, DSN, életjel-cím) csak a Cybrancee-panelen a `.env` fájlba, illetve a GitHub Secrets közé írj. A chatbe,
 a repóba és az „Env config” munkafolyamatba soha.** Az `.env` módosítása után a botot újra kell indítani.
 
-## 1. Külső, titkosított mentés (Cloudflare R2)
+## 1. Külső, titkosított mentés (privát GitHub-repó)
 
-A bot minden sikeres adatbázis-mentést (6 óránként és induláskor) titkosítva a Cloudflare R2-re is feltölt. A Cloudflare a
-tartalmát nem tudja elolvasni. Ha a feltöltés nem sikerül, a biztonsági csatornában riasztás jön.
+A bot minden sikeres adatbázis-mentést (6 óránként és induláskor) titkosítva a privát `Rupagroger1/cs2-hun-mentes` repóba is
+feltölt (Releases → „Adatbázis-mentések”). Ingyenes, bankkártya nem kell. Ugyanannyi mentés marad meg, mint a tárhelyen: a
+legutóbbi 12, 14 napig napi egy, 8 hétig heti egy. Ha a feltöltés nem sikerül, a biztonsági csatornában riasztás jön.
+Nyilvános repóba a bot nem tölt fel.
 
-1. **Tároló:** Cloudflare → **R2 object storage** → Create bucket. Név: `cs2hun-mentes`, Location: **Specify jurisdiction →
-   European Union**. (Az R2 bekapcsolásához fizetési mód kell; 10 GB-ig ingyenes.)
-2. **Törlésvédelem:** a tároló → Settings → **Bucket lock rules** → Add: minden fájlra, **30 nap**. Eddig senki nem törölheti,
-   a bot kulcsával sem.
-3. **Régiek törlése:** ugyanott **Object lifecycle rules** → Add: törlés **60 nap** után. (A helyi mentések is 8 hétig
-   maradnak meg.)
-4. **Kulcs:** R2 → Account Details → API Tokens → **Manage** → Create Account API token → **Object Read & Write**, csak a
-   `cs2hun-mentes` tárolóra.
-5. **`.env` a bot szerverén:**
+1. **Repó:** GitHub → New repository → név: `cs2-hun-mentes`, **Private**. Más nem kell bele.
+2. **Kulcs:** GitHub → Settings → Developer settings → Personal access tokens → **Fine-grained tokens** → Generate new token:
+   - Repository access: **Only select repositories** → csak a `cs2-hun-mentes`;
+   - Permissions → Repository permissions → **Contents: Read and write**. Más jog nem kell.
+   - Ha lejáratot állítasz be, lejárat után a feltöltés leáll, és a bot riaszt.
+3. **`.env` a bot szerverén:** `OFFSITE_BACKUP_TOKEN` = a kulcs; `OFFSITE_BACKUP_PASSPHRASE` = saját, legalább 20 karakteres jelszó,
+   `#` és idézőjel nélkül. Utána a bot újraindítása.
+4. **A jelszót mentsd el jelszókezelőbe is.** Ha a tárhely elveszik, és a jelszó csak ott volt meg, a külső mentések sem
+   nyithatók ki. (A GitHub-kulcs pótolható, a jelszó nem.)
+5. **Ellenőrzés:** újraindítás után a repó Releases oldalán megjelenik egy `db-backup-….json.gz.enc` fájl.
 
-   | Beállítás | Érték |
-   | --- | --- |
-   | `OFFSITE_BACKUP_URL` | `https://<fiókazonosító>.eu.r2.cloudflarestorage.com/cs2hun-mentes` |
-   | `OFFSITE_BACKUP_ACCESS_KEY` | Access Key ID |
-   | `OFFSITE_BACKUP_SECRET_KEY` | Secret Access Key |
-   | `OFFSITE_BACKUP_PASSPHRASE` | saját, legalább 20 karakteres jelszó, `#` és idézőjel nélkül |
-
-6. **A jelszót és a két kulcsot mentsd el jelszókezelőbe is.** Ha a tárhely elveszik, és a jelszó csak ott volt meg, a külső
-   mentések sem nyithatók ki.
-7. **Ellenőrzés:** újraindítás után a tárolóban megjelenik egy `db-backup-….json.gz.enc` fájl.
+Aki a kulcsot megszerzi, a külső mentéseket törölni tudja, elolvasni nem. A helyi mentések ettől függetlenül megvannak.
 
 Visszaállítás belőle: `docs/visszaallitas.md`.
 

@@ -46,9 +46,9 @@ külső, titkosított másolat (beállítás: `docs/kulso-szolgaltatasok.md`).
 
 ## Visszaállítás a külső másolatból (ha a tárhely is elveszett)
 
-1. Az új tárhelyre a bot a szokásos telepítéssel kerül fel; az `.env`-be kerüljön vissza a négy `OFFSITE_BACKUP_…` beállítás,
+1. Az új tárhelyre a bot a szokásos telepítéssel kerül fel; az `.env`-be kerüljön vissza a két `OFFSITE_BACKUP_…` beállítás,
    ugyanazzal a jelszóval.
-2. Innen minden ugyanaz, mint fent: a `lista` a külső tárolóban lévő mentéseket is kiírja, a kiválasztottat a bot letölti,
+2. Innen minden ugyanaz, mint fent: a `lista` a GitHub-repóban lévő mentéseket is kiírja, a kiválasztottat a bot letölti,
    kinyitja, ellenőrzi, és visszaállítja.
 
 ## Próba

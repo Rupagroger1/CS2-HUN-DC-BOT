@@ -15,7 +15,7 @@ process.env.DATABASE_PROVIDER = 'sqlite';
 process.chdir(root);
 const src = (file) => require(path.join(root, 'src', file));
 
-const { OffsiteBackup, sign } = src('services/offsiteBackup.js');
+const { OffsiteBackup } = src('services/offsiteBackup.js');
 const { Heartbeat } = src('services/heartbeat.js');
 const { ErrorReporter, parseDsn } = src('services/errorReporter.js');
 const { BackupHealthMonitor } = src('services/backupHealth.js');
@@ -36,60 +36,81 @@ const quiet = () => {
 };
 const rejects = (task) => task.then(() => null, (error) => error.message);
 
-// Kamu S3-tároló: a kapott kérést újra aláírja a saját kulcsával, és csak az egyező aláírást fogadja el.
-class FakeStore {
-  constructor(secretKey) {
-    this.secretKey = secretKey;
-    this.objects = new Map();
-    this.pageSize = 2;
+// Kamu GitHub egyetlen repóval: kiadás, csatolt fájlok, README; üres repóban nem hozható létre kiadás (mint az igaziban).
+class FakeGitHub {
+  constructor() {
+    this.token = 'KULCS';
+    this.private = true;
+    this.empty = true;
+    this.release = false;
+    this.assets = new Map(); // név -> { id, state, data }
+    this.nextId = 1;
     this.broken = 0; // ennyi kérésre ad 503-at
+    this.cutUpload = false; // a következő feltöltés félbeszakad: csonk marad utána
     this.calls = 0;
   }
 
-  fetch = async (url, { method, headers, body }) => {
+  put(name, data, state = 'uploaded') {
+    this.assets.set(name, { id: this.nextId, state, data });
+    this.nextId += 1;
+  }
+
+  fetch = async (address, { method, headers, body }) => {
     this.calls += 1;
+    const json = (value, status = 200) => new Response(JSON.stringify(value), { status });
     if (this.broken > 0) {
       this.broken -= 1;
-      return new Response('<Error><Code>SlowDown</Code></Error>', { status: 503 });
+      return json({}, 503);
     }
-    const stamp = headers['x-amz-date'].replace(/^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)Z$/, '$1-$2-$3T$4:$5:$6Z');
-    const payloadHash = require('node:crypto').createHash('sha256').update(body ?? '').digest('hex');
-    const own = sign({ method, url, headers: {}, payloadHash, accessKey: 'KULCS', secretKey: this.secretKey, date: new Date(stamp) });
-    if (own.authorization !== headers.authorization) return new Response('<Error><Code>SignatureDoesNotMatch</Code></Error>', { status: 403 });
-    const name = url.pathname.split('/')[2];
-    if (method === 'PUT') {
-      this.objects.set(name, Buffer.from(body));
-      return new Response('');
+    if (headers.Authorization !== `Bearer ${this.token}`) return json({}, 401);
+    const url = new URL(address);
+    const route = `${method} ${url.pathname.replace('/repos/proba/mentes', '')}`;
+    if (route === 'GET ') return json({ private: this.private });
+    if (route === 'GET /releases/tags/mentesek') return this.release ? json({ id: 7 }) : json({}, 404);
+    if (route === 'POST /releases') {
+      if (this.empty) return json({ message: 'Repository is empty.' }, 422);
+      this.release = true;
+      return json({ id: 7 }, 201);
     }
-    if (name) return this.objects.has(name) ? new Response(this.objects.get(name)) : new Response('<Error><Code>NoSuchKey</Code></Error>', { status: 404 });
-    const rest = [...this.objects.keys()].sort().filter((key) => key > (url.searchParams.get('start-after') ?? ''));
-    const page = rest.slice(0, this.pageSize);
-    return new Response(`<ListBucketResult><IsTruncated>${rest.length > page.length}</IsTruncated>${page.map((key) => `<Contents><Key>${key}</Key></Contents>`).join('')}</ListBucketResult>`);
+    if (route === 'PUT /contents/README.md') {
+      this.empty = false;
+      return json({}, 201);
+    }
+    if (route === 'GET /releases/7/assets') {
+      const page = Number(url.searchParams.get('page')) - 1;
+      const size = Number(url.searchParams.get('per_page'));
+      return json([...this.assets].slice(page * size, (page + 1) * size).map(([name, { id, state, data }]) => ({
+        id, name, state, size: data.length, digest: `sha256:${require('node:crypto').createHash('sha256').update(data).digest('hex')}`,
+      })));
+    }
+    if (route === 'POST /releases/7/assets' && url.host === 'uploads.github.com') {
+      const name = url.searchParams.get('name');
+      if (this.assets.has(name)) return json({}, 422);
+      if (this.cutUpload) {
+        this.cutUpload = false;
+        this.put(name, Buffer.alloc(0), 'starter');
+        return json({}, 502);
+      }
+      this.put(name, Buffer.from(body));
+      return json({}, 201);
+    }
+    const [name, asset] = [...this.assets].find(([, { id }]) => url.pathname.endsWith(`/releases/assets/${id}`)) ?? [];
+    if (!asset) return json({}, 404);
+    if (method === 'DELETE') {
+      this.assets.delete(name);
+      return new Response(null, { status: 204 });
+    }
+    return headers.Accept === 'application/octet-stream' ? new Response(asset.data) : json({});
   };
 }
 
 async function offsite() {
-  // Az AWS hivatalos mintapéldája (Signature Version 4, GET Object): az aláírás nemcsak önmagával egyezik.
-  const example = sign({
-    method: 'GET',
-    url: new URL('https://examplebucket.s3.amazonaws.com/test.txt'),
-    headers: { range: 'bytes=0-9' },
-    payloadHash: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
-    accessKey: 'AKIAIOSFODNN7EXAMPLE',
-    secretKey: 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY',
-    date: new Date('2013-05-24T00:00:00Z'),
-    region: 'us-east-1',
-  });
-  check('aláírás: egyezik az AWS mintapéldájával', example.authorization.endsWith('Signature=f0e8bdb87c964420e857bd35b5d6ed310bd44f0170aba48dd91039c6036bdb41'), example.authorization);
-
-  const store = new FakeStore('TITOK');
-  const options = {
-    url: 'https://fiok.eu.r2.cloudflarestorage.com/cs2hun-mentes', accessKey: 'KULCS', secretKey: 'TITOK', passphrase: 'próba jelszó, elég hosszú 1', fetch: store.fetch, wait: async () => {},
-  };
+  const store = new FakeGitHub();
+  const options = { token: 'KULCS', repo: 'proba/mentes', passphrase: 'próba jelszó, elég hosszú 1', fetch: store.fetch, wait: async () => {} };
   const remote = new OffsiteBackup(options);
   check('beállítás nélkül ki van kapcsolva, hiba nélkül', !new OffsiteBackup().requested && !new OffsiteBackup().configError);
-  check('hiányos beállítás, rövid jelszó, hiányzó tárolónév: érthető hiba', ['secretKey', 'passphrase', 'url'].every((key) => {
-    const bad = new OffsiteBackup({ ...options, [key]: { secretKey: '', passphrase: 'rovid', url: 'https://fiok.r2.cloudflarestorage.com' }[key] });
+  check('hiányzó kulcs, rövid jelszó, hibás repónév: érthető hiba', [{ token: '' }, { passphrase: 'rovid' }, { repo: 'valami' }].every((change) => {
+    const bad = new OffsiteBackup({ ...options, ...change });
     return !bad.enabled && bad.configError;
   }));
 
@@ -109,18 +130,42 @@ async function offsite() {
   const backup = await service.runBackup('proba');
   await service.offsiteTask;
   const name = path.basename(backup.path);
-  const stored = store.objects.get(`${name}.enc`);
-  check('a mentés felkerül a külső tárolóba (két átmeneti hiba után is)', backup.ok && stored && finished.join() === 'true' && service.getStatus().offsite.lastAt, JSON.stringify(service.getStatus().offsite));
+  const stored = store.assets.get(`${name}.enc`)?.data;
+  check('a mentés felkerül a külső tárolóba (üres repóba, két átmeneti hiba után is)', backup.ok && stored && finished.join() === 'true' && service.getStatus().offsite.lastAt, JSON.stringify(service.getStatus().offsite));
   check('a feltöltött fájl titkosított', stored.subarray(0, 8).toString() === 'CS2HUNB1' && !stored.includes(fs.readFileSync(backup.path).subarray(0, 64)));
   check('rossz jelszóval nem nyitható ki', /jelszó/.test(await rejects(new OffsiteBackup({ ...options, passphrase: 'másik jelszó, elég hosszú' }).download(name, newDir)) ?? ''));
   const flipped = Buffer.from(stored);
   flipped[200] ^= 1;
-  store.objects.set('db-backup-20200101-000000.json.gz.enc', flipped);
+  store.put('db-backup-20200101-000000.json.gz.enc', flipped);
   check('sérült fájl: hiba, és nem marad belőle semmi', await rejects(remote.download('db-backup-20200101-000000.json.gz', newDir)) && !fs.existsSync(path.join(newDir, 'db-backup-20200101-000000.json.gz')));
-  store.objects.set('db-backup-20190101-000000.json.gz.enc', flipped);
-  store.objects.set('idegen.txt', Buffer.from('x'));
+  for (let i = 0; i < 120; i += 1) store.put(`idegen${i}.txt`, Buffer.from('x'));
+  store.put('db-backup-20190101-000000.json.gz.enc', flipped);
+  store.put('db-backup-20180101-000000.json.gz.enc', Buffer.alloc(0), 'starter');
   const listed = await remote.list();
-  check('lista: több oldalon át, a legfrissebb elöl, idegen fájl nélkül', listed.length === 3 && listed[0].name === name, JSON.stringify(listed));
+  check('lista: több oldalon át, a legfrissebb elöl, idegen és félbemaradt fájl nélkül', listed.length === 3 && listed[0].name === name, JSON.stringify(listed));
+
+  // Félbeszakadt feltöltés csonkja után is a teljes fájl kerül fel.
+  store.assets.delete(`${name}.enc`);
+  store.cutUpload = true;
+  await remote.upload(backup.path);
+  const again = store.assets.get(`${name}.enc`);
+  check('félbeszakadt feltöltés: a csonk helyére a teljes fájl kerül', again.state === 'uploaded' && again.data.length === stored.length);
+  await remote.upload(backup.path).then(() => check('azonos nevű fájl eltérő tartalommal: lecseréli', store.assets.get(`${name}.enc`).data.length === stored.length));
+
+  // Megőrzés: óránkénti mentésekből csak a szabály szerintiek maradnak, a repó többi fájlja érintetlen.
+  const crowded = new FakeGitHub();
+  Object.assign(crowded, { empty: false, release: true });
+  crowded.put('idegen.txt', Buffer.from('x'));
+  for (let i = 1; i <= 24 * 20; i += 1) {
+    const stampOf = new Date(Date.now() - i * 3_600_000).toISOString().replace(/[-:]|\..*/g, '').replace('T', '-');
+    crowded.put(`db-backup-${stampOf}.json.gz.enc`, Buffer.from('x'));
+  }
+  await new OffsiteBackup({ ...options, fetch: crowded.fetch }).upload(backup.path);
+  check('a régi külső mentések törlődnek, az új és az idegen fájl marad', crowded.assets.size > 20 && crowded.assets.size < 40 && crowded.assets.has('idegen.txt') && crowded.assets.has(`${name}.enc`), crowded.assets.size);
+
+  store.private = false;
+  check('nyilvános repóba nem tölt fel', /nyilvános/.test(await rejects(remote.upload(backup.path)) ?? ''));
+  store.private = true;
 
   // Elveszett tárhely: üres mentésmappa, elrontott adat.
   await setElo('elrontott');
@@ -138,12 +183,13 @@ async function offsite() {
   // Hibás külső tároló: a helyi mentés ettől még kész, de riasztás jár érte.
   const monitor = (target) => new BackupHealthMonitor({ service: target }).evaluate().map((issue) => issue.key).join();
   check('működő külső mentésnél nincs riasztás', monitor(service) === '', monitor(service));
-  store.secretKey = 'megváltozott';
+  store.token = 'megváltozott';
   store.calls = 0;
   const local = await service.runBackup('proba');
   await service.offsiteTask;
   check('elutasított feltöltés: a helyi mentés jó, a hiba riaszt, és nem próbálkozik újra fölöslegesen', local.ok && finished.at(-1) === false && monitor(service) === 'offsite'
     && issues.includes('error:database_backup_offsite') && store.calls === 1, `${monitor(service)} ${issues} ${store.calls}`);
+  check('lejárt kulcs: érthető hibaszöveg', /lejárt/.test(service.getStatus().offsite.lastError), service.getStatus().offsite.lastError);
   check('hibás beállítás: riasztás', monitor(new Service({ offsite: new OffsiteBackup({ ...options, passphrase: 'rovid' }) })) === 'offsite');
 }
 
