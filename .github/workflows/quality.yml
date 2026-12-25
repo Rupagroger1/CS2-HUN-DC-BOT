@@ -1,0 +1,93 @@
+name: Minőség
+
+# Mélyebb minőségi próbák (scripts/quality, leírás: docs/minosegi-eszkozok.md). Titkot nem használ, a szerverekhez nem nyúl.
+#   weboldal  – akadálymentesség (axe-core) és sebesség (Lighthouse): a weboldalhoz nyúló PR-okon és hetente
+#   veletlen  – a gazdasági és ELO-szabályok sok ezer véletlen esettel, mindig más kezdőértékkel: hetente
+#   elrontott – Stryker: szándékosan elrontott kreditkód; hetente. Sosem piros a találatok miatt: a jelentés a futás Artifacts részén.
+on:
+  pull_request:
+    branches: [audit]
+    paths: ['website/**', 'scripts/quality/**', '.github/workflows/quality.yml']
+  schedule:
+    - cron: '17 2 * * 2'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  weboldal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: scripts/quality/package-lock.json
+      - run: npm ci --prefix scripts/quality
+      - name: Akadálymentesség és sebesség
+        run: node scripts/quality/website.mjs
+
+  veletlen:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            scripts/quality/package-lock.json
+      - run: npm ci && npm ci --prefix scripts/quality
+      - name: Véletlen esetek (a kiírt FC_SEED értékkel megismételhető)
+        run: node scripts/quality/property.js
+        env:
+          FC_SEED: random
+          FC_RUNS: 5000
+
+  elrontott:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [crashGame, minesGame, rouletteGame, slotGame, stakeLedger, creditAllocator, economy, arenaSkill]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            scripts/quality/package-lock.json
+      - run: npm ci && npm ci --prefix scripts/quality
+      - name: Elrontott változatok (${{ matrix.service }})
+        run: |
+          set -o pipefail
+          node scripts/quality/mutation-check.js "$SERVICE" | tee kimenet.txt
+          { echo "### $SERVICE"; echo '```'; tail -n 15 kimenet.txt | grep '|'; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+        env:
+          SERVICE: ${{ matrix.service }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: elrontott-${{ matrix.service }}
+          path: reports/mutation/
+          retention-days: 30

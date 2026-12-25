@@ -15,3 +15,7 @@ __pycache__/
 # A C#-pluginok fordításának köztes és kimeneti mappái (a munkafolyamat fordít, a repóba nem kellenek)
 bin/
 obj/
+
+# A Stryker (scripts/quality) munkamappája és jelentései
+.stryker-tmp/
+reports/

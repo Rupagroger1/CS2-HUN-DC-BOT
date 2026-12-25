@@ -201,6 +201,8 @@ node scripts/card-test/check.js /tmp/kartyak.jsonl
 | [vip-szobak.md](docs/vip-szobak.md) | A VIP-hangszobák és a vezérlőpultjuk |
 | [ujraepites.md](docs/ujraepites.md) | A játékszerver újraépítése (2026. december) |
 | [gazdasagi-tesztek.md](docs/gazdasagi-tesztek.md) | A pénzt mozgató parancsok próbái |
+| [minosegi-eszkozok.md](docs/minosegi-eszkozok.md) | Mélyebb próbák: véletlen esetek, elrontott kód, weboldal, C#-mérés, SVG |
+| [teszt-bot.md](docs/teszt-bot.md) | Külön teszt Discord-szerver és tesztbot |
 | [inditasi-proba.md](docs/inditasi-proba.md) | Az indítási próba és összevetés |
 | [arculat.md](docs/arculat.md) | Az arculat (logó: trikolór célkereszt; színek, bannerek, karácsonyi kiadás): a képek előállítása és amit a Discordban kézzel kell cserélni |
 

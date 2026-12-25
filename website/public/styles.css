@@ -91,7 +91,7 @@
 [data-band="red"],
 [data-band="green"] {
   --text: #fff;
-  --text-2: rgba(255, 255, 255, 0.92);
+  --text-2: #fff;
   --mute: rgba(255, 255, 255, 0.86);
   --dim: rgba(255, 255, 255, 0.8);
   --line: rgba(255, 255, 255, 0.26);
