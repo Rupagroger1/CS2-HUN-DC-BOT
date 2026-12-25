@@ -3,8 +3,8 @@
 //   node scripts/quality/website.mjs                       (minden)
 //   PAGES=/1v1 LIGHTHOUSE=/1v1 node scripts/quality/website.mjs    (LIGHTHOUSE=off: csak az axe)
 //
-// A repó website/public mappáját szolgálja ki; az /api/ és /og/ kéréseket az élő cs2hun.hu-ról veszi (csak olvas), hogy a
-// listák valódi tartalommal látsszanak. Kilépési kód: 1, ha komoly akadálymentességi hiba van, vagy egy oldal pontszáma a
+// A repó website/public mappáját szolgálja ki; a listák adatait az élő cs2hun.hu-ról veszi (csak olvas), hogy
+// valódi tartalommal látsszanak. Kilépési kód: 1, ha komoly akadálymentességi hiba van, vagy egy oldal pontszáma a
 // határ alá esik. A sebesség a GitHub-gépen ingadozik, ezért a határa laza: a nagy romlást fogja meg.
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -24,24 +24,22 @@ const LIMITS = { performance: 50, accessibility: 95, 'best-practices': 90, seo: 
 const VIEWPORTS = { telefon: { width: 390, height: 844, isMobile: true, hasTouch: true }, gép: { width: 1366, height: 900 } };
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.xml': 'application/xml', '.txt': 'text/plain; charset=utf-8' };
 
-const liveCache = new Map();
-function live(path) {
-  if (!liveCache.has(path)) {
-    liveCache.set(path, fetch(LIVE + path, { signal: AbortSignal.timeout(15_000) })
-      .then(async (response) => ({ status: response.status, type: response.headers.get('content-type'), body: Buffer.from(await response.arrayBuffer()) }))
-      .catch((error) => {
-        console.warn(`Az élő oldal nem adott választ (${path}): ${error.message}. Az oldal adatok nélkül látszik.`);
-        return { status: 503, type: 'application/json', body: Buffer.from('{}') };
-      }));
+// Az élő oldalról csak ez a két lista kell; más /api/ és /og/ cím 404. Mindkettőt egyszer, induláskor tölti le.
+const LIVE_API = new Map(await Promise.all(['/api/stats', '/api/arena/players'].map(async (path) => {
+  try {
+    const response = await fetch(LIVE + path, { signal: AbortSignal.timeout(15_000) });
+    return [path, { status: response.status, body: Buffer.from(await response.arrayBuffer()) }];
+  } catch (error) {
+    console.warn(`Az élő oldal nem adott választ (${path}): ${error.message}. Az oldal adatok nélkül látszik.`);
+    return [path, { status: 503, body: '{}' }];
   }
-  return liveCache.get(path);
-}
+})));
 
-const server = createServer(async (request, response) => {
-  const { pathname, search } = new URL(request.url, 'http://localhost');
+const server = createServer((request, response) => {
+  const { pathname } = new URL(request.url, 'http://localhost');
   if (/^\/(api|og)\//.test(pathname)) {
-    const { status, type, body } = request.method === 'GET' ? await live(pathname + search) : { status: 405, type: 'text/plain', body: '' };
-    response.writeHead(status, { 'Content-Type': type ?? 'application/octet-stream' });
+    const { status, body } = LIVE_API.get(pathname) ?? { status: 404, body: '{}' };
+    response.writeHead(status, { 'Content-Type': 'application/json' });
     response.end(body);
     return;
   }
