@@ -149,6 +149,9 @@ jobs:
       - name: 1v1 – egy játékos adatainak törlése (ELO, játékidő, összekötés, névtelenített párbajok, weboldal; virtuális óra)
         run: node scripts/arena-test/erasure.js
 
+      - name: 1v1 – egy tag átkötése egy másik profilra (a statisztika nem változik; virtuális óra)
+        run: node scripts/arena-test/relink.js
+
       - name: 1v1 – játékosjelentések (/report; kártya, korlátok, gombok, hibatűrés, végpont; virtuális óra)
         run: node scripts/arena-test/reports.js
 
