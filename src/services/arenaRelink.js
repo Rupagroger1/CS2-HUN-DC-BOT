@@ -15,7 +15,7 @@ const { refreshEverywhere } = require('./arenaRefresh');
 
 const RELINK_KEY = 'arena_relink';
 const RELINK_REQUESTS = Object.freeze([
-  Object.freeze({ id: '2026-12-25-1', from: 'ed3f75a5b7', to: '6159bc35cf' }),
+  Object.freeze({ id: '2026-12-25-1', from: 'ed3f75a5b7', to: 'e0a0680894' }),
 ]);
 
 // { status: 'idle' | 'already' | 'not-found' | 'not-linked' | 'conflict' | 'staff' | 'done' }
