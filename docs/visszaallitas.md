@@ -41,8 +41,15 @@ A parancshasználati napló, a naplóarchívum és a 14 napos üzenet-pillanatk�
 `message_snapshots`). A játékszerver adatait (addonok, beállítások, a skinek és a játékbeli büntetések adatbázisa) a
 **Game server (Cybrancee) → `backup`** művelet menti.
 
-**Fontos:** a mentések ugyanazon a tárhelyen vannak, mint a bot. Ha maga a tárhely veszne el, a mentések is elvesznek, ezért
-érdemes a `data/backups/database` legfrissebb fájlját időnként letölteni a saját gépre (Cybrancee-panel → Files).
+**Fontos:** a mentések ugyanazon a tárhelyen vannak, mint a bot. Ha maga a tárhely veszne el, ezek is elvesznek; erre való a
+külső, titkosított másolat (beállítás: `docs/kulso-szolgaltatasok.md`).
+
+## Visszaállítás a külső másolatból (ha a tárhely is elveszett)
+
+1. Az új tárhelyre a bot a szokásos telepítéssel kerül fel; az `.env`-be kerüljön vissza a négy `OFFSITE_BACKUP_…` beállítás,
+   ugyanazzal a jelszóval.
+2. Innen minden ugyanaz, mint fent: a `lista` a külső tárolóban lévő mentéseket is kiírja, a kiválasztottat a bot letölti,
+   kinyitja, ellenőrzi, és visszaállítja.
 
 ## Próba
 

@@ -116,3 +116,15 @@ jobs:
           NEW_HOURS: 3
           PLUGIN_BUILD_DIR: ${{ inputs.action == 'install-addons' && format('{0}/cs2hun-plugin', runner.temp) || '' }}
         run: bash .github/scripts/game-server-cybrancee.sh
+
+      # Életjel a Healthchecks.io-nak: akkor is kiderül, ha a GitHub nem indítja el az ütemezett futást. A cím a repó
+      # secretje; nélküle a lépés nem csinál semmit (docs/kulso-szolgaltatasok.md).
+      - name: Életjel
+        if: always() && github.event_name == 'schedule'
+        env:
+          HEALTHCHECK_URL: ${{ secrets.HEALTHCHECK_GAME_SERVER_URL }}
+          RESULT: ${{ job.status == 'success' && '0' || 'fail' }}
+        run: |
+          if [ -n "$HEALTHCHECK_URL" ]; then
+            curl -fsS -m 10 --retry 3 -o /dev/null -X POST "${HEALTHCHECK_URL%/}/${RESULT}" || echo "::warning::Az életjel küldése nem sikerült."
+          fi

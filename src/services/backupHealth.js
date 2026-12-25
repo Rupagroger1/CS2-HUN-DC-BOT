@@ -75,6 +75,14 @@ class BackupHealthMonitor {
         });
       }
     }
+    if (status.offsite?.lastError) {
+      issues.push({
+        key: 'offsite',
+        title: 'A külső mentés nem sikerült',
+        text: `A helyi mentés elkészült, de a másolata nem jutott el a külső tárolóba: ${String(status.offsite.lastError).slice(0, 300)}. Ha a bot tárhelye most veszne el, a legfrissebb adatok is vele vesznének. Teendő: \`docs/kulso-szolgaltatasok.md\`.`,
+        ping: true,
+      });
+    }
     if (Array.isArray(status.lastSkippedTables) && status.lastSkippedTables.length) {
       issues.push({
         key: 'tables',

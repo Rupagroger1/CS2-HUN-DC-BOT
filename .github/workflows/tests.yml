@@ -46,6 +46,9 @@ jobs:
           node scripts/database-test/restore.js
           node scripts/database-test/restore.js mysql
 
+      - name: Külső szolgáltatások (titkosított külső mentés, életjel, hibajelentés – kamu kiszolgálókkal)
+        run: node scripts/external-test/run.js
+
       # A kártyát rajzoló próbák (gazdasági, nyereményjáték, /stat, téli téma) alatt a kártyamérő csendben feljegyzi a
       # kártyák szövegeit és fényfoltjait; az értékelés a „Kártyák olvashatósága” lépés (scripts/card-test/check.js).
       - name: Gazdasági próbák

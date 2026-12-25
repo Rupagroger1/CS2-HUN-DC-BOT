@@ -118,6 +118,11 @@ class DatabaseBackupService {
       ? options.diagnosticReporter
       : null;
     this.verify = options.verify ?? verifyBackup;
+    this.offsite = options.offsite?.requested ? options.offsite : null; // offsiteBackup.js: titkosított másolat máshol
+    this.onFinished = options.onFinished ?? null; // (ok) => …: minden mentés végén, a külső másolat után
+    this.lastOffsiteAt = null;
+    this.lastOffsiteError = this.offsite?.configError ?? null;
+    this.offsiteTask = null;
     this.timer = null;
     this.running = false;
     this.lastBackupAt = null;
@@ -145,6 +150,7 @@ class DatabaseBackupService {
       lastTableCounts: this.lastTableCounts,
       lastSkippedTables: this.lastSkippedTables,
       startedAt: this.startedAt,
+      ...(this.offsite ? { offsite: { lastAt: this.lastOffsiteAt, lastError: this.lastOffsiteError } } : {}),
     };
   }
 
@@ -243,6 +249,28 @@ class DatabaseBackupService {
     }
   }
 
+  // A külső másolat a háttérben készül: a lassú vagy elérhetetlen tároló a mentést (és az arra várókat) nem tartja fel, a hibáját
+  // a mentés-ellenőrzés (backupHealth.js) jelzi. Az előző feltöltést megvárja, hogy egyszerre csak egy fusson.
+  finish(ok, fullPath = null) {
+    const previous = this.offsiteTask;
+    this.offsiteTask = (async () => {
+      await previous;
+      let done = ok;
+      if (ok && this.offsite?.enabled) {
+        try {
+          await this.offsite.upload(fullPath);
+          this.lastOffsiteAt = new Date().toISOString();
+          this.lastOffsiteError = null;
+        } catch (error) {
+          this.lastOffsiteError = error?.message ?? String(error);
+          this.diagnosticReporter?.('error', 'database_backup_offsite', `Külső mentés hiba: ${this.lastOffsiteError}`, {});
+        }
+      }
+      if (this.offsite && this.lastOffsiteError) done = false;
+      await this.onFinished?.(done);
+    })().catch((error) => console.warn(`Mentés utáni teendők hibája: ${error.message}`));
+  }
+
   async runBackup(reason = 'manual') {
     if (!this.enabled) {
       return {
@@ -289,6 +317,7 @@ class DatabaseBackupService {
         skippedTables: snapshot.skippedTables,
       });
 
+      this.finish(true, fullPath);
       return {
         ok: true,
         path: fullPath,
@@ -303,6 +332,7 @@ class DatabaseBackupService {
         reason,
         durationMs: this.lastBackupDurationMs,
       });
+      this.finish(false);
       return {
         ok: false,
         error: this.lastBackupError,
