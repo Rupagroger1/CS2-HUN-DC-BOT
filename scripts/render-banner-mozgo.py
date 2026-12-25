@@ -135,7 +135,7 @@ def silk(f, source):
     half = key + [0, 0, 1]
     half /= np.linalg.norm(half)
     light = np.clip(np.tensordot(key, normal, 1), 0, 1) / key[2]
-    fold = np.clip(1 + 2.6 * (height - nd.gaussian_filter(height, 14)), .7, 1.2)      # a redők mélye sötétebb
+    fold = np.clip(1 + 2.6 * (height - nd.gaussian_filter(height, 14 * H / 540)), .7, 1.2)      # a redők mélye sötétebb
     gloss = np.clip(np.tensordot(half, normal, 1), 0, 1) ** 34
     dx, dy = source[0] / H - GX, source[1] / H - GY
     far = np.sqrt(dx * dx + dy * dy + .05)
