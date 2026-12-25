@@ -2107,6 +2107,7 @@ client.once(Events.ClientReady, async (readyClient) => {
   runStartupBackground('1v1 játékos adatainak törlése', () => require('./services/arenaPlayerErasure').runPlayerErasures(readyClient));
   // Egy tag átkötése egy másik 1v1-profilra, kérésenként egyszer (services/arenaRelink.js; a tulajdonos kérése, 2026-12-25).
   runStartupBackground('1v1-profil átkötése', () => require('./services/arenaRelink').runRelinks(readyClient));
+  runStartupBackground('1v1 játékidő pótlása', () => require('./services/arenaRelink').runPlaytimeFixes(readyClient));
   // Az ELO-rendszer magyarázata a #1v1-szerver csatornában: egyszer kiküldi, változáskor újra kiküldi (nem szerkeszti;
   // services/arenaEloGuide.js, a tulajdonos kérése, 2026-12-16). Utána az állapotkártya frissül: újra kimegy alá.
   runStartupBackground('1v1 ELO-magyarázat', async () => {

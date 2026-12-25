@@ -9,7 +9,8 @@ const { boot, createRunner, src } = require('../economy-test/harness.js');
   const { getJsonState } = require(src('database.js'));
   const { profileSlug } = require(src('services/arenaProfileSlug.js'));
   const { getSteamLinkInfo, setLinkShared } = require(src('services/steamLinkService.js'));
-  const { runRelinks, RELINK_KEY } = require(src('services/arenaRelink.js'));
+  const { ArenaPresence } = require(src('services/arenaPresence.js'));
+  const { runPlaytimeFixes, runRelinks, RELINK_KEY } = require(src('services/arenaRelink.js'));
   const guildId = env.world.guild.id;
   const db = env.db.raw;
   const ratings = new ArenaRatings({ guildId, pairDailyLimit: 20, minDuels: 1 });
@@ -55,6 +56,17 @@ const { boot, createRunner, src } = require('../economy-test/harness.js');
   check('a weboldal egyszer, teljesen frissül', refreshed === 1 && client.arenaWebsite.lastFullAt === 0);
   check('másodszorra nem fut le', await run(request) === 'already' && refreshed === 1);
   check('más tag összekötése nem változik', (await getSteamLinkInfo(SOMEONE)).steamId === OTHER);
+  });
+
+  await section('Játékidő pótlása', async () => {
+    const presence = new ArenaPresence({ guildId });
+    const fix = async (id, steamId) => (await runPlaytimeFixes(client, { requests: [{ id, slug: slug(steamId), seconds: 11_160 }] }))[0].status;
+    const time = async (id) => (await presence.playtimeOf([id])).get(id);
+    await db.run('INSERT INTO arena_playtime (guild_id, steam_id64, seconds, estimated_seconds, first_seen_at, last_seen_at) VALUES (?, ?, 100, 20, 1, 1)', guildId, OTHER);
+    check('hiányzó játékidőnél pontosan 3,1 óra lesz', await fix('p', MAIN) === 'done' && await time(MAIN) === 11_160);
+    check('másodszorra nem adódik hozzá', await fix('p', MAIN) === 'already' && await time(MAIN) === 11_160);
+    check('a többiek játékideje nem változik', await time(OTHER) === 120 && await time(OLD) === undefined);
+    check('meglévő időhöz hozzáadódik', await fix('q', OTHER) === 'done' && await time(OTHER) === 11_280);
   });
   await finish();
 })().catch((error) => { console.error(error); process.exit(1); });
