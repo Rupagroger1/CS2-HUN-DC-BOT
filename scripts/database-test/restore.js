@@ -174,28 +174,56 @@ async function main() {
     && fs.readdirSync(path.join(root, 'rossz')).length === 0, JSON.stringify(badResult));
 
   // --- Egységes pillanat: mentés közben folyamatos átutalás két tábla között (csak MySQL-en van párhuzamos írás) ---
+  // Nem az óra dönti el, hogy fut-e közben átutalás: a mentés a két tábla közül a másodikat csak akkor olvashatja, ha az első
+  // olvasása óta legalább egy átutalás elindult és be is fejeződött. Ha a mentés nem egy pillanatból olvas, az összeg így
+  // mindig elcsúszik, lassú gépen is.
   if (MYSQL) {
+    const WAIT_MS = 30_000; // a bot a 60 mp-nél hosszabb tranzakciót megszakítja (src/database.js), ennek alatta kell maradni
     let running = true;
-    let transfers = 0;
+    let started = 0;
+    let finished = 0;
+    let moverError = null;
     await db.run('UPDATE arena_players SET wins = 1000');
     await db.run('UPDATE arena_playtime SET seconds = 1000');
     const mover = (async () => {
       while (running) {
+        started += 1;
         await database.withTransaction('átutalás', async () => {
           await db.run('UPDATE arena_players SET wins = wins - 1');
           await db.run('UPDATE arena_playtime SET seconds = seconds + 1');
         });
-        transfers += 1;
+        finished += 1;
       }
-    })();
-    await new Promise((resolve) => { setTimeout(resolve, 200); });
-    const slow = newService({ backupDir: path.join(root, 'parhuzamos') });
-    const during = await slow.runBackup('proba');
+    })().catch((error) => { moverError = error; });
+    const waitForFinished = async (count) => {
+      const deadline = Date.now() + WAIT_MS;
+      while (finished < count && !moverError && Date.now() < deadline) await new Promise((resolve) => { setTimeout(resolve, 5); });
+    };
+    await waitForFinished(1);
+    const before = finished;
+
+    let startedAtFirstRead = null; // az első tábla kiolvasásáig elindult átutalások
+    let between = 0; // a két olvasás között elindult és be is fejeződött átutalások
+    const readAll = db.all;
+    db.all = async (sql, ...params) => {
+      const watched = /\bFROM `?(?:arena_players|arena_playtime)\b/.test(sql);
+      if (watched && startedAtFirstRead !== null) {
+        await waitForFinished(startedAtFirstRead + 1);
+        between = Math.max(0, finished - startedAtFirstRead);
+      }
+      const rows = await readAll.call(db, sql, ...params);
+      if (watched && startedAtFirstRead === null) startedAtFirstRead = started;
+      return rows;
+    };
+    const during = await newService({ backupDir: path.join(root, 'parhuzamos') }).runBackup('proba');
+    db.all = readAll;
     running = false;
     await mover;
+    const counts = `${before} átutalás a mentés előtt, ${between} a két tábla olvasása között`;
+    check('a mentés közben valóban lezajlik legalább egy átutalás', before >= 1 && between >= 1 && !moverError, `${counts} ${moverError?.message ?? ''}`);
     const snapshot = (await readBackup(during.path)).data.tables;
     const total = Number(snapshot.arena_players[0].wins) + Number(snapshot.arena_playtime[0].seconds);
-    check('a mentés közben futó tranzakciókból sem lesz félkész állapot a mentésben', transfers > 3 && total === 2000, `${transfers} átutalás, összeg ${total}`);
+    check('a mentés közben futó tranzakciókból sem lesz félkész állapot a mentésben', total === 2000, `${counts}, összeg ${total}`);
   }
 
   // --- Rongálás és visszaállítás ---
