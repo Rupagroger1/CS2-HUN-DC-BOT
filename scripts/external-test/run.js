@@ -63,6 +63,7 @@ class FakeGitHub {
       return json({}, 503);
     }
     if (headers.Authorization !== `Bearer ${this.token}`) return json({}, 401);
+    if (typeof body === 'string' && headers['Content-Type'] !== 'application/json') return json({}, 415);
     const url = new URL(address);
     const route = `${method} ${url.pathname.replace('/repos/proba/mentes', '')}`;
     if (route === 'GET ') return json({ private: this.private });
