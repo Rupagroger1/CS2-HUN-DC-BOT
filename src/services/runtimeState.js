@@ -113,6 +113,7 @@ class RuntimeState {
     this.getDataFiles = typeof options.getDataFiles === 'function'
       ? options.getDataFiles
       : (() => []);
+    this.onIssue = typeof options.onIssue === 'function' ? options.onIssue : null;
     this.getExtraState = typeof options.getExtraState === 'function'
       ? options.getExtraState
       : (() => ({}));
@@ -328,6 +329,7 @@ class RuntimeState {
   }
 
   noteIssue(level, category, message, details = {}, options = {}) {
+    this.onIssue?.(level, category, message, details);
     if (!this.initialized) {
       this.pendingIssues.push({
         level,

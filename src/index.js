@@ -63,6 +63,9 @@ const RuntimeState = require('./services/runtimeState');
 const StatusNotifier = require('./services/statusNotifier');
 const DatabaseBackupService = require('./services/databaseBackupService');
 const { runRequestedRestore } = require('./services/databaseRestore');
+const { offsiteBackupFromEnv } = require('./services/offsiteBackup');
+const { Heartbeat } = require('./services/heartbeat');
+const { ErrorReporter } = require('./services/errorReporter');
 const WeeklyXpHighlightsService = require('./services/weeklyXpHighlightsService');
 const { ActivityStatsService } = require('./services/activityStats');
 const { CommandUsageLog } = require('./services/commandUsageLog');
@@ -660,6 +663,7 @@ async function flushBeforeExit() {
         return voiceTracker.runTick();
       },
       () => runtimeState?.writeNow(),
+      () => errorReporter.flush(),
     ].map(async (step) => step()));
     await flushDatabase();
   };
@@ -683,7 +687,7 @@ function shutdown(signal) {
   runtimeState?.stop(signal);
   for (const service of [
     activityStats, commandUsageLog, websiteSync, cardEditor, steamLinkRelay, arenaWebsite, arenaServer, arenaLogReceiver,
-    arenaPresence, arenaChallenges, arenaReports, lfgManager, raidGuard, nukeGuard, backupHealth,
+    arenaPresence, arenaChallenges, arenaReports, lfgManager, raidGuard, nukeGuard, backupHealth, heartbeat,
   ]) {
     try {
       service.stop();
@@ -791,6 +795,7 @@ const PROCESS_STARTED_AT = Date.now() - process.uptime() * 1000;
 const SHUTDOWN_FLUSH_TIMEOUT_MS = 10_000;
 let loginTimeoutHandle = null;
 let runtimeState = null;
+const errorReporter = new ErrorReporter({ dsn: process.env.SENTRY_DSN, release: deployIntegrity.commit });
 let statusNotifier = null;
 const shardReconnectLogState = new Map();
 const shardDisconnectState = new Map();
@@ -1189,7 +1194,16 @@ const restMonitor = new RestMonitor(client, {
   consoleSummary: REST_MONITOR_CONSOLE_SUMMARY,
   consoleInvalidWarning: REST_MONITOR_CONSOLE_INVALID_WARNING,
 });
+// Külső szolgáltatások (docs/kulso-szolgaltatasok.md): mindegyik csak akkor működik, ha a .env-ben be van állítva.
+const offsiteBackup = offsiteBackupFromEnv();
+const heartbeat = new Heartbeat({
+  botUrl: process.env.HEALTHCHECK_BOT_URL,
+  backupUrl: process.env.HEALTHCHECK_BACKUP_URL,
+  isAlive: () => client.isReady() && !restartScheduled,
+});
 const databaseBackupService = new DatabaseBackupService({
+  offsite: offsiteBackup,
+  onFinished: (ok) => heartbeat.backupFinished(ok),
   enabled: DATABASE_BACKUP_ENABLED,
   intervalMs: DATABASE_BACKUP_INTERVAL_MS,
   retention: DATABASE_BACKUP_RETENTION,
@@ -1214,6 +1228,9 @@ if (RUNTIME_STATE_WRITE_FILE) {
     getMemoryUsageSnapshot,
     getRestSnapshot: () => restMonitor.getSnapshot(),
     getDataFiles: getTrackedRuntimeFiles,
+    onIssue: (level, category, message, details) => errorReporter.capture({
+      level, category, message, stack: details?.stack ?? null, commandName: details?.commandName ?? null,
+    }),
     getExtraState: () => ({
       database: getDatabaseRuntimeInfo(),
       // Parancshasználat (óránként frissül): a telepítési napló kiírja, hogy látsszon, mit használnak és mit nem.
@@ -2030,6 +2047,7 @@ client.once(Events.ClientReady, async (readyClient) => {
   securityGuard.start();
   runStartupBackground('Anti-nuke', () => nukeGuard.init());
   backupHealth.start();
+  heartbeat.start();
   auditArchive.start();
   messageSnapshots.start();
   runStartupBackground('Raid-védelem', async () => {
@@ -2899,7 +2917,7 @@ const startLoginTimeout = () => {
 };
 
 // Kért visszaállítás esetén előbb az adatbázis kerül helyre, a bot csak utána lép be (databaseRestore.js).
-runRequestedRestore({ backupDir: databaseBackupService.backupDir, backupService: databaseBackupService })
+runRequestedRestore({ backupDir: databaseBackupService.backupDir, backupService: databaseBackupService, offsite: offsiteBackup })
   .then(() => {
     startLoginTimeout();
     return client.login(process.env.DISCORD_TOKEN);

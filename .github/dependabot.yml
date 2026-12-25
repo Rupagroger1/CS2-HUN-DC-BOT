@@ -1,0 +1,32 @@
+# Dependabot: havonta egy-egy összevont PR a csomagok kisebb frissítéseivel. A biztonsági javítások külön, azonnal jönnek, ha a
+# repó beállításaiban be vannak kapcsolva (docs/kulso-szolgaltatasok.md). Magától semmi nem kerül az audit ágba.
+# Az npm-frissítés merge-elése után a szerveren NPM INSTALL kell (docs/deploy-cybrancee.md, „Csomagok”).
+version: 2
+updates:
+  - package-ecosystem: npm
+    directories: ['/', '/website']
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 3
+    groups:
+      npm-kisebb:
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
+
+  - package-ecosystem: nuget
+    directory: '/game-server/plugin/CS2HUN'
+    schedule:
+      interval: monthly
+    ignore:
+      # A szerveren futó CounterStrikeSharp-változattal kell egyeznie, azzal együtt frissül.
+      - dependency-name: 'CounterStrikeSharp.API'
+
+  - package-ecosystem: github-actions
+    directory: '/'
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ['*']
