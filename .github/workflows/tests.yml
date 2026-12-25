@@ -57,6 +57,11 @@ jobs:
           CARD_PROBE_OUT: ${{ runner.temp }}/kartyak.jsonl
           NODE_OPTIONS: --require ./scripts/card-test/probe.js
 
+      - name: Véletlen esetek a gazdasági és ELO-szabályokra (fast-check; docs/minosegi-eszkozok.md)
+        run: |
+          npm ci --prefix scripts/quality --ignore-scripts
+          node scripts/quality/property.js
+
       - name: Aktivitási nyereményjáték (pontküszöb, jegyek, sorsolás)
         run: node scripts/giveaway-test/activity.js
         env:

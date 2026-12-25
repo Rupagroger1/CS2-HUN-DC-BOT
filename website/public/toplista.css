@@ -102,6 +102,11 @@
   inset-inline: -14px;
 }
 
+/* A betöltés alatt is megvan a tíz sor helye, így a lap alja nem ugrik le, amikor a lista megérkezik. */
+.board--compact [data-board-empty] {
+  min-height: 660px;
+}
+
 .board--compact .board__rows {
   border-bottom: 1px solid var(--line);
 }

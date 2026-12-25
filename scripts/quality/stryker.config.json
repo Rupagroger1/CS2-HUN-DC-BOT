@@ -1,0 +1,37 @@
+{
+  "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+  "testRunner": "command",
+  "commandRunner": {
+    "command": "node scripts/quality/mutation-check.js $MUTATION_SERVICE tests"
+  },
+  "ignorePatterns": [
+    "/docs",
+    "/assets/branding",
+    "/reports",
+    "/.claude",
+    "/game-server/workshop"
+  ],
+  "reporters": [
+    "clear-text",
+    "html",
+    "json"
+  ],
+  "clearTextReporter": {
+    "allowColor": false,
+    "logTests": false,
+    "reportTests": false
+  },
+  "htmlReporter": {
+    "fileName": "reports/mutation/index.html"
+  },
+  "jsonReporter": {
+    "fileName": "reports/mutation/report.json"
+  },
+  "tempDirName": ".stryker-tmp",
+  "timeoutMS": 15000,
+  "thresholds": {
+    "high": 85,
+    "low": 70,
+    "break": null
+  }
+}

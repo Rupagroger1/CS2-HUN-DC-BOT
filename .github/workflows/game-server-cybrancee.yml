@@ -100,6 +100,12 @@ jobs:
         if: inputs.action == 'backup'
         run: command -v mysqldump || { sudo apt-get update -qq && sudo apt-get install -y -qq mysql-client; }
 
+      # Csak figyelmeztet: eltörte-e a legfrissebb CS2 a CounterStrikeSharpot. A szerverhez nem nyúl, a frissítést nem állítja meg.
+      - name: Működik-e a CounterStrikeSharp a legfrissebb CS2-vel
+        if: github.event_name == 'schedule' || inputs.action == 'update'
+        continue-on-error: true
+        run: python3 .github/scripts/signature_check.py
+
       # A bemenetek csak környezeti változón át jutnak a szkriptbe (nem a parancssorba).
       - name: Játékszerver
         env:

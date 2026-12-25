@@ -1,0 +1,13 @@
+{
+  "name": "cs2hun-quality",
+  "private": true,
+  "description": "Minőségellenőrző eszközök (csak fejlesztéshez és a CI-hez; a bot szerverére nem kerülnek). Leírás: docs/minosegi-eszkozok.md",
+  "type": "commonjs",
+  "devDependencies": {
+    "@stryker-mutator/core": "^10.2.0",
+    "axe-core": "^4.14.1",
+    "fast-check": "^5.0.1",
+    "lighthouse": "^13.9.1",
+    "svgo": "^4.1.0"
+  }
+}
