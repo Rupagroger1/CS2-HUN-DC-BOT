@@ -20,6 +20,13 @@ sávja, a fehéren fekete, csiszolt fémből a C – katona – S**.
   méretben ül, a talpuk a katona talpa fölött van. 512-es rácson: C 54–203 × 210–327, katona 180–340 × 160–349, S 288–453 × 211–328.
 - **Pontokból** (a főoldal végén és a Rólunk megosztási képén) ugyanez a felirat a zászló három sávjával: a
   `website/public/dots.js` `LOGO` útvonala. Ha a rajz változik, azt is írd át.
+- **Mozgó változat a Discord-szerverikonnak:** `assets/branding/logo/logo-mozgo.gif` (512×512, 4 mp, végtelen kör), a kész
+  logóból készül: `python scripts/render-logo-mozgo.py` (numpy, scipy, Pillow). **Három lövésből áll össze a logó:** a kamera
+  ráközelít a katonára, elsötétül mögötte a kép, minden lövése bevág egy sávot a zászlóból (piros, fehér, zöld), végül a C és
+  az S izzó fémként becsapódik a helyére, és feketére hűl. Az első elképzelést (lassú mozgás, fénycsík, egy lövés) a tulajdonos
+  elvetette: „valami olyan kell, ami kicsiben is látványosan jól látszik”. A szerverlistában az ikon 48 képpontos, ezért itt
+  minden mozdulat az egész képet kitölti. A Discord a listában csak ráhúzott egérnél játssza le, addig az első kockát mutatja:
+  az pontosan a kész logó. A weboldalra ez nem kerül ki.
 
 Így készült: Higgsfield, `nano_banana_3` (2k, 1:1), a szerverikon a mintakép. A kérés lényege: „Premium 3D redesign of the reference
 icon, keeping its idea and layout exactly: a square Hungarian flag, the letters and the soldier are solid black polished metal
@@ -285,6 +292,7 @@ Minden kép a fejlesztői gépen (vagy itt, a felhőben) készül, nem a szerver
 | Ticket-, rangválasztó- és szabályzatpanel fejléce (1920×425, alacsony csík; balra a cím, jobbra a panel ikonja a zászló színeiben: jegy, rangjelzés, nyitott könyv) | `src/assets/panels/*.png` | `node scripts/render-brand.js panels` |
 | **A logó** a weboldalon: fejléc, favicon, Apple-ikon | `website/public/img/logo.webp`, `apple-touch-icon.png`, `website/public/favicon.png` | `node scripts/render-brand.js web` |
 | **A logó** letölthető fájlokban: 1024×1024 (szerverikonnak is) és 2048×2048 | `assets/branding/logo/logo.png`, `logo-nagy.jpg` | kész rajz, nem készül szkriptből (lásd fent) |
+| **A logó mozgó változata** a Discord-szerverikonnak (512×512, 4 mp) | `assets/branding/logo/logo-mozgo.gif` | `python scripts/render-logo-mozgo.py` |
 | **A meghívó háttere** (3840×2160): a weboldal pontokból álló Magyarország-térképe, felirat nélkül | `assets/branding/logo/meghivo-hatter.jpg` | `node website/scripts/render-og.mjs meghivo` |
 | A weboldal megosztási képei (a márkasorban a logó) | `website/public/img/og-*.jpg` | `node website/scripts/render-og.mjs` (lásd `website/README.md`) |
 
