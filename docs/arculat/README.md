@@ -13,6 +13,7 @@ A jel egy hortobágyi racka: szarvanként öt csavarulat (5v5), az arcán a két
 - `mini-ikon` – 48 px-től lefelé, külön rajzolt, egyszerűbb változat.
 - `logo-fekvo`, `logo-allo`, `szojel`, `emblema` – sötét és világos alapra; az embléma egyszínűben is.
 - `discord-banner` – 1920×1080.
+- `logo-fekvo-nyomdai-150mm.pdf` – vektoros, RGB színekkel, átlátszó háttérrel, világos alapra; CMYK-ra a nyomda alakítja át.
 
 Az SVG a mérvadó, a `png/` mappa ebből készült (a fájlnév végén a szélesség). A betűk görbék, betűkészlet nem kell hozzájuk.
 Ne torzítsd, ne forgasd, ne színezd át, és ne tegyél rá árnyékot vagy fényhatást.
