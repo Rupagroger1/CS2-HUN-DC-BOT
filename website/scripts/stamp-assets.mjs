@@ -2,8 +2,11 @@
 // JS/CSS fájlokat alapból 4 órára gyorsítótárazza, a HTML viszont mindig friss – ujjlenyomat nélkül egy új HTML mellé
 // a böngésző akár órákig a régi app.js-t használta (és pl. a régi mérföldkő-számot mutatta). Az ujjlenyomattal minden
 // módosított fájl új címet kap, így egy sima újratöltés is elég.
-// 2026-12-21 óta a közvetlenül az /img mappában lévő képek (a fejléc logója, a favicon, az Apple-ikon) is kapnak
+// 2026-12-21 óta a közvetlenül az /img mappában lévő képek (a fejléc logója, az Apple-ikon) is kapnak
 // ujjlenyomatot: a _headers szerint a böngésző egy napig tárolja őket, és az új logó helyett a telefonokon a régi látszott.
+// A böngészőikon (/favicon.png) kivétel: a Google állandó ikoncímet kér, és minden új cím után napokig-hetekig a régi ikont
+// mutatja a találatoknál (https://developers.google.com/search/docs/appearance/favicon-in-search). A böngésző ezt a fájlt
+// minden betöltéskor újra ellenőrzi (nem az /img egynapos tárolásával megy), ezért ujjlenyomat nélkül is friss.
 //   node scripts/stamp-assets.mjs           átírja a public/*.html fájlokat
 //   node scripts/stamp-assets.mjs --check   csak ellenőriz (hiba esetén 1-es kilépési kód)
 // A weboldal feltöltése előtt a .github/scripts/website-check.mjs is ezzel ellenőriz: elavult ujjlenyomattal nincs deploy.
@@ -13,7 +16,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const publicDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
-const REFERENCE = /\b(href|src)="(\/(?:img\/)?[A-Za-z0-9._-]+\.(?:css|js|png|jpg|webp|svg))(?:\?v=[0-9a-f]+)?"/g;
+const FAVICON = '/favicon.png';
+const REFERENCE = /\b(href|src|srcset)="(\/(?:img\/)?[A-Za-z0-9._-]+\.(?:css|js|png|jpg|webp|svg))(?:\?v=[0-9a-f]+)?"/g;
 const TEXT = /\.(?:css|js|svg)$/;
 
 export const FIX_HINT = 'futtasd: cd website && node scripts/stamp-assets.mjs, majd commitold az átírt HTML-fájlokat';
@@ -34,6 +38,7 @@ export function stampHtml(html) {
     const preload = /\brel="preload"/.test(tag);
     return tag.replace(REFERENCE, (_, attr, url) => {
       if (!fs.existsSync(path.join(publicDir, url))) throw new Error(`Hiányzó fájl: ${url}`);
+      if (url === FAVICON) return `${attr}="${url}"`;
       if (preload && !/\.(?:css|js)$/.test(url)) return `${attr}="${url}"`;
       return `${attr}="${url}?v=${fingerprint(url)}"`;
     });

@@ -264,7 +264,7 @@ const html = `<!doctype html>
   <link rel="canonical" href="${ORIGIN}${PAGE_PATH}">
   <link rel="alternate" hreflang="hu" href="${ORIGIN}${PAGE_PATH}">
   <link rel="alternate" hreflang="x-default" href="${ORIGIN}${PAGE_PATH}">
-  <link rel="icon" type="image/png" href="/img/favicon-64.png">
+  <link rel="icon" type="image/png" href="/favicon.png">
   <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
   <link rel="preload" href="/fonts/archivo-wide.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/fonts/archivo-text.woff2" as="font" type="font/woff2" crossorigin>
@@ -274,7 +274,7 @@ const html = `<!doctype html>
   <meta property="og:url" content="${ORIGIN}${PAGE_PATH}">
   <meta property="og:title" content="${esc(SHARE_TITLE)}">
   <meta property="og:description" content="${esc(DESCRIPTION)}">
-  <meta property="og:image" content="${ORIGIN}/img/og-parancsok-10.jpg">
+  <meta property="og:image" content="${ORIGIN}/img/og-parancsok-11.jpg">
   <meta property="og:image:type" content="image/jpeg">
   <meta property="og:image:width" content="2400">
   <meta property="og:image:height" content="1260">
@@ -282,7 +282,7 @@ const html = `<!doctype html>
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="${esc(SHARE_TITLE)}">
   <meta name="twitter:description" content="${esc(DESCRIPTION)}">
-  <meta name="twitter:image" content="${ORIGIN}/img/og-parancsok-10.jpg">
+  <meta name="twitter:image" content="${ORIGIN}/img/og-parancsok-11.jpg">
   <meta name="twitter:image:alt" content="CS2 HUN – Parancsok, a bot fehér robotjával">
 
   <script type="application/ld+json">
