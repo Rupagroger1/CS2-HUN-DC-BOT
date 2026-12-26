@@ -31,7 +31,7 @@ main[data-field] > .field canvas {
 
 .hero {
   /* A nyitókép magassága: a képernyő a felső sáv nélkül. Amíg a sütisáv kérdez (boot.js), az ő helye nélkül, hogy a számokat
-     ne takarja ki. Választás után a következő oldalbetöltésig így marad, hogy a kattintásra ne ugorjon a lap. */
+     ne takarja ki. Választás után a site.js leveszi a jelzést, és a nyitókép a sáv lecsúszásával együtt nő teljes magasra. */
   --fold: calc(100svh - var(--nav-h));
   padding-top: var(--nav-h);
 }
@@ -50,6 +50,10 @@ html[data-consent="ask"] .hero {
   column-gap: clamp(32px, 4vw, 72px);
   min-height: min(var(--fold), 900px);
   padding-block: clamp(28px, 6vh, 72px) clamp(28px, 4.4vh, 48px);
+}
+
+html[data-calm="off"] .hero.is-growing .hero__inner {
+  transition: min-height 0.45s var(--ease-out);
 }
 
 .hero__copy {

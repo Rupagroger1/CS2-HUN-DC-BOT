@@ -384,10 +384,23 @@
     }
   }
 
+  // A főoldal nyitóképe visszakapja a sáv helyét (home.css), különben a következő szakasz csíkja kilátszana alul. Ha a
+  // nyitókép látszik, a sáv lecsúszásával együtt nő; ha már lejjebb görgettél, azonnal, és az olvasott rész a helyén marad.
+  function releaseConsentSpace() {
+    const hero = root.dataset.consent ? $('.hero') : null;
+    const before = hero?.getBoundingClientRect().bottom;
+    if (hero && !reduced && before > 0) hero.classList.add('is-growing');
+    delete root.dataset.consent;
+    if (!hero || before > 0) return;
+    const delta = hero.getBoundingClientRect().bottom - before;
+    if (delta) window.scrollBy({ top: delta, behavior: 'instant' });
+  }
+
   function hideConsentBanner() {
     const banner = consent.banner;
     if (!banner) return;
     consent.banner = null;
+    releaseConsentSpace();
     if (reduced) {
       banner.remove();
       return;
