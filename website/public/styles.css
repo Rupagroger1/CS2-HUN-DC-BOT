@@ -2126,6 +2126,11 @@ html[data-motion="off"] *::after {
   animation: vt-in 0.24s var(--ease-out) both;
 }
 
+/* A színes fejléc a régi oldalon hiányozhat (pl. a főoldalon): az új elem ilyenkor legfelülre, a menü fölé kerülne. */
+::view-transition-group(topbar) {
+  z-index: 10;
+}
+
 ::view-transition-group(band) {
   animation-duration: 0.32s;
   animation-timing-function: var(--ease-out);
