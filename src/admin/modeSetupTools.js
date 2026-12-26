@@ -41,11 +41,34 @@ async function rushSetup(interaction, res) {
   }));
 }
 
+// /admin csatorna csapatkereso – a gombos csapatkereső (services/lfgPanels.js) be- és kikapcsolása (próbaüzem, 2026-12-26).
+async function teamFinderButtons(interaction, res) {
+  const lfgManager = interaction.client.lfgManager;
+  if (!lfgManager?.panels || !interaction.guild) actions.fail('A csapatkereső most nem érhető el.');
+  const enable = interaction.options.getString('rendszer', true) === 'gombos';
+  await res.loading(enable ? 'Gombos csapatkereső bekapcsolása…' : 'Visszaállítás a „létrehozás” szobákra…');
+  const { ok, report } = await lfgManager.panels.setEnabled(interaction.guild, enable);
+  const lines = report.map((item) => `${STATUS_ICONS[item.status] ?? '•'} **${item.label}** – ${item.detail}`);
+  await res.show(ui.card({
+    color: ok ? ui.COLORS.success : ui.COLORS.error,
+    title: enable
+      ? (ok ? 'A gombos csapatkereső be van kapcsolva' : 'A gombos csapatkereső részben kapcsolt be')
+      : (ok ? 'Visszaállt a „létrehozás” szobás rendszer' : 'A visszaállítás részben sikerült'),
+    intro: enable
+      ? 'A „létrehozás” hangszobákat a tagok nem látják. Te adminisztrátorként igen: a tagok nézetét a Szerverbeállítások → Rangok → „Szerver megtekintése rangként” mutatja.'
+      : 'A gombok lekerültek. A már megnyitott csapatszobák kiürülésig megmaradnak.',
+    sections: [lines.length ? lines : ['Nem volt mit módosítani.']],
+    footer: ok ? 'Bármikor visszaváltható ugyanezzel a paranccsal.' : 'Javítás után futtasd újra: ami már kész, azt nem duplázza.',
+  }));
+}
+
 module.exports = {
   handlers: {
+    'csatorna csapatkereso': teamFinderButtons,
     'rush-beallitas': rushSetup,
   },
   timeouts: {
+    'csatorna csapatkereso': 120 * 1000,
     'rush-beallitas': 120 * 1000,
   },
 };

@@ -933,6 +933,7 @@ class TempVoiceManager {
 
     if (newChannel && this.isManagedChannel(newChannel)) {
       this.clearScheduledChannelCleanup(newChannel.id);
+      this.noteHeldRoomJoin(newChannel.id);
       this.updateChannelStateSnapshot(newChannel, {
         reason: 'voiceStateUpdate:join',
         memberId: member.id,
@@ -1214,6 +1215,116 @@ class TempVoiceManager {
     }
   }
 
+  // --- Gombbal nyitott csapatszobák (lfgPanels.js, 2026-12-26) ---
+  // Ugyanazok a „Csapat N” szobák, mint amiket a „létrehozás” szoba nyit, csak a tagnak nem kell hozzá hangcsatornában ülnie.
+  // Mivel üresen nyílnak, egy ideig „fenntartottak”: addig üresen sem törlődnek, és másnak sem adja oda őket a bot. A
+  // fenntartás a szobák nyilvántartásában van, így az újraindítást is túléli.
+
+  // A kategória csapatszobáit nyitó „létrehozás” szoba azonosítója (a VIP-é nem), vagy null.
+  teamLobbyOf(categoryId) {
+    if (!categoryId) return null;
+    for (const config of this.configs.values()) {
+      if (!this.isVipConfig(config) && this.getExpectedParentId(config) === categoryId) return config.lobbyChannelId;
+    }
+    return null;
+  }
+
+  isRoomHeld(channelId) {
+    return Number(this.rooms.get(channelId)?.holdUntil ?? 0) > Date.now();
+  }
+
+  // A tag még fenntartott szobája ebben a kategóriában, vagy null.
+  heldRoomOf(guild, categoryId, ownerId) {
+    const lobbyId = this.teamLobbyOf(categoryId);
+    for (const room of this.rooms.values()) {
+      if (lobbyId && room.lobbyChannelId === lobbyId && room.ownerId === ownerId && this.isRoomHeld(room.channelId)) {
+        const channel = guild.channels.cache.get(room.channelId);
+        if (channel && !this.deletingChannels.has(channel.id)) return channel;
+      }
+    }
+    return null;
+  }
+
+  // `holdKey`: ki tartja fenn (egy keresés vagy egy tag); más nem oldhatja fel. `sticky`: az első belépő után is fenntartott marad.
+  // Visszaad: igaz, ha a szoba a hívóé.
+  holdRoom(channelId, { holdMs, holdKey, sticky = false }) {
+    const room = this.rooms.get(channelId);
+    if (!room || (this.isRoomHeld(channelId) && room.holdKey !== holdKey)) return false;
+    Object.assign(room, { holdUntil: Date.now() + holdMs, holdKey, holdSticky: sticky });
+    this.scheduleRoomsSave();
+    return true;
+  }
+
+  // A fenntartás vége: ha a szoba üres, a szokásos módon törlődik.
+  releaseRoom(channelId, holdKey) {
+    const room = this.rooms.get(channelId);
+    if (!room?.holdUntil || room.holdKey !== holdKey) return;
+    Object.assign(room, { holdUntil: null, holdKey: null, holdSticky: false });
+    this.scheduleRoomsSave();
+    const channel = this.client.channels.cache.get(channelId);
+    if (channel && this.countHumanMembers(channel) === 0) this.scheduleChannelCleanup(channel, { reason: 'hold-released' });
+  }
+
+  noteHeldRoomJoin(channelId) {
+    const room = this.rooms.get(channelId);
+    if (room?.holdUntil && !room.holdSticky) this.releaseRoom(channelId, room.holdKey);
+  }
+
+  // Csapatszoba nyitása a kategóriában. Visszaad: a szoba, vagy null (nincs ilyen „létrehozás” szoba, vagy a létrehozás sikertelen).
+  async openTeamRoom(guild, categoryId, { ownerId, holdMs, holdKey, sticky = false }) {
+    const config = this.getConfigByLobbyId(this.teamLobbyOf(categoryId));
+    if (!guild || !config) return null;
+    return this.queueGuildTask(`${guild.id}:${config.lobbyChannelId}`, async () => {
+      // A tag saját, még üres „Csak hangszoba kell” szobája továbbvihető a keresésébe.
+      const own = this.heldRoomOf(guild, categoryId, ownerId);
+      const ownState = own ? this.rooms.get(own.id) : null;
+      if (own && ownState.holdKey === `user:${ownerId}`) {
+        ownState.holdUntil = null;
+        this.holdRoom(own.id, { holdMs, holdKey, sticky });
+        return own;
+      }
+      let channel = await this.findReusableChannel(guild, config);
+      const number = channel ? this.extractChannelNumber(channel.name, config) : await this.computeNextChannelNumber(guild, config);
+      if (!number) return null;
+      const startedAt = process.hrtime.bigint();
+      const created = !channel;
+      if (created) {
+        const pending = this.getPendingSet(config.lobbyChannelId);
+        pending.add(number);
+        try {
+          channel = await guild.channels.create({
+            name: `${config.namePrefix} ${number}`,
+            type: ChannelType.GuildVoice,
+            parent: categoryId,
+            userLimit: config.userLimit,
+            bitrate: this.resolveBitrate(guild),
+            reason: 'Csapatszoba nyitása a csapatkereső gombjával',
+          });
+        } catch (error) {
+          this.emitWarn(`TempVoiceManager: a gombbal kért szoba nem jött létre (${error?.message ?? error}).`);
+          return null;
+        } finally {
+          pending.delete(number);
+          if (pending.size === 0) this.pendingNumbers.delete(config.lobbyChannelId);
+        }
+        this.trackOperationDuration('create', startedAt, { status: 'success', guildId: guild.id, channelId: channel.id, memberId: ownerId });
+      }
+      this.clearScheduledChannelCleanup(channel.id);
+      this.activeChannels.set(channel.id, { guildId: guild.id, lobbyChannelId: config.lobbyChannelId, number });
+      this.updateChannelStateSnapshot(channel, { reason: created ? 'create' : 'reuse', memberId: ownerId, ownerId, ...(created ? { createdAt: Date.now() } : {}) });
+      this.trackRoom(channel, config, { ownerId, number, holdUntil: null, holdKey: null, holdSticky: false });
+      this.setChannelOwner(channel.id, ownerId);
+      this.holdRoom(channel.id, { holdMs, holdKey, sticky });
+      this.logStructuredEvent(created ? 'temp_voice_created' : 'temp_voice_reused', {
+        guildId: guild.id,
+        userId: ownerId,
+        channelId: channel.id,
+        metadata: { ownerId, lobbyChannelId: config.lobbyChannelId, channelName: channel.name ?? null, userLimit: channel.userLimit ?? config.userLimit ?? null },
+      }).catch(() => {});
+      return channel;
+    });
+  }
+
   resolveBitrate(guild) {
     return clampBitrate(guild?.maximumBitrate ?? 64000);
   }
@@ -1384,6 +1495,10 @@ class TempVoiceManager {
     if (humanMembers > 0) {
       return;
     }
+    // Gombbal nyitott, még várt szoba (holdRoom): az idő lejárta után a háttérsöprés törli.
+    if (this.isRoomHeld(channel.id)) {
+      return;
+    }
 
     // Reserve the channel synchronously (no await between the guard check above and this
     // line) so a concurrent cleanup call for the same channel can never pass the guard too.
@@ -1467,7 +1582,7 @@ class TempVoiceManager {
       if (!Number.isInteger(number)) {
         continue;
       }
-      if (this.deletingChannels.has(channel.id)) {
+      if (this.deletingChannels.has(channel.id) || this.isRoomHeld(channel.id)) {
         continue;
       }
       const humanMembers = channel.members.filter((member) => !member.user.bot).size;

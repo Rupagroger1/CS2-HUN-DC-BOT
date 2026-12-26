@@ -141,6 +141,8 @@ function closedFooter(post) {
 
 // A hangszoba, ahol a csapat (vagy a kereső) megtalálható: a csapat szobája, nyitott keresésnél a kereső pillanatnyi szobája.
 function voiceRoomId(post) {
+  // A kereséssel együtt nyílt szoba (gombos csapatkereső): ha a kereső közben máshol ül, a hirdetés őt mutatja.
+  if (post.status === STATUS.OPEN && post.meta?.roomOpened && post.meta.ownerRoomId) return post.meta.ownerRoomId;
   if (post.roomChannelId && !post.roomDeletedAt) return post.roomChannelId;
   return post.status === STATUS.OPEN ? (post.meta?.ownerRoomId ?? null) : null;
 }
