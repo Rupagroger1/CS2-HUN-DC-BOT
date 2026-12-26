@@ -448,7 +448,8 @@
     document.body.append(banner);
     consent.banner = banner;
     if (reduced) banner.classList.add('is-in');
-    else requestAnimationFrame(() => requestAnimationFrame(() => banner.classList.add('is-in')));
+    // Betöltéskor előbb a nyitókép áll össze, a sáv csak utána csúszik be; a lábléc „Sütik” gombjára azonnal.
+    else setTimeout(() => { if (consent.banner === banner) banner.classList.add('is-in'); }, root.dataset.consent ? 1100 : 30);
   }
 
   function setupConsent() {
