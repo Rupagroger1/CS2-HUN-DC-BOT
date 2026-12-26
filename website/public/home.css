@@ -183,56 +183,41 @@ html[data-calm="off"] .hero.is-growing .hero__inner {
   color: var(--dot);
 }
 
-/* A következő, piros rész füle a nyitókép alján: a logó dőlésével nyúlik fel, benne pontokból álló, lefelé futó nyíl. Amíg a
-   sütisáv kérdez, mögötte marad, választás után vele együtt bukkan elő. */
+/* Lefelé nyíl a nyitókép alján: három, egyre szűkülő sor a térkép pontjaiból, a zászló színeiben. Fentről lefelé egymás után
+   felfénylenek és lejjebb billennek, ahogy a térképen fut a hullám. Amíg a sütisáv kérdez, mögötte marad. */
 .more {
   position: absolute;
-  bottom: 0;
+  bottom: 8px;
   left: 50%;
   z-index: 3;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  width: max-content;
-  height: 48px;
-  padding: 0 34px 0 38px;
-  font-size: 16px;
-  font-weight: 600;
-  white-space: nowrap;
-  color: #fff;
-  background: var(--flag-red);
-  clip-path: polygon(20px 0, 100% 0, calc(100% - 20px) 100%, 0 100%);
-  transform: translateX(-50%);
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 58px;
+  margin-left: -36px;
 }
 
-.more:focus-visible {
-  outline-offset: -5px;
-  outline-color: #fff;
+.more svg {
+  width: 60px;
+  height: 50px;
+  overflow: visible;
 }
 
-.more__arrow {
-  width: 28px;
-  height: 20px;
-  fill: currentColor;
+.more g:nth-child(1) { fill: #e23042; }
+.more g:nth-child(2) { fill: var(--flag-white); }
+.more g:nth-child(3) { fill: #2ea064; }
+
+html[data-calm="off"] .more g {
+  animation: more-run 2.4s var(--ease-out) infinite both;
 }
 
-.more:hover span {
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
-
-html[data-calm="off"] .more__arrow g {
-  animation: more-run 1.8s linear infinite;
-}
-
-html[data-calm="off"] .more__arrow g:nth-child(2) { animation-delay: 0.12s; }
-html[data-calm="off"] .more__arrow g:nth-child(3) { animation-delay: 0.24s; }
-html[data-calm="off"] .more__arrow g:nth-child(4) { animation-delay: 0.36s; }
-html[data-calm="off"] .more__arrow g:nth-child(5) { animation-delay: 0.48s; }
+html[data-calm="off"] .more g:nth-child(2) { animation-delay: 0.16s; }
+html[data-calm="off"] .more g:nth-child(3) { animation-delay: 0.32s; }
 
 @keyframes more-run {
-  0%, 45%, 100% { opacity: 1; }
-  18% { opacity: 0.25; }
+  0%, 100% { opacity: 0.6; transform: none; }
+  22% { opacity: 1; transform: translateY(4px); }
+  60% { opacity: 0.6; transform: none; }
 }
 
 /* --- A három projekt sávja ------------------------------------------------------------------------------------------ */

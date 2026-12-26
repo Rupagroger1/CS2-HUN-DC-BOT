@@ -126,7 +126,8 @@ megjelenik, az elrendezés nem ugrik (CLS 0–0,01), és betöltés után 5 mp-c
   egy piros-fehér-zöld hullám kapcsolja fel az online tagokat. Kattintásra bárhonnan indul, és ha az élő adat szerint valaki
   most lépett be egy hangszobába, a pontjából kis hullám indul.
 - **Az AK-47 tüzel** (`trigger`, `recoil`): lenyomva tartva másodpercenként tíz lövés, 30-as tár (`data-ammo`), újratöltés.
-- **Görgetésjelző** (`.more`): a következő, piros rész füle a nyitókép alján; a sütisáv alatt marad, amíg az kérdez.
+- **Görgetésjelző** (`.more`): lefelé szűkülő nyíl a térkép pontjaiból a nyitókép alján, a zászló három színében, lefelé
+  futó hullámmal, szöveg nélkül (a tulajdonos kérése).
 - **Elosztás**: asztalon a gombok a cím és a számok között középen állnak (a tulajdonos kérése).
 - Kikapcsolt mozgásnál nincs hullám és tüzelés, és a rájuk utaló felirat sem látszik.
 - A rajzolás a `site.js`-ben (`renderHome`, `renderSquad`) és a `dots.js`-ben; beégetett szám nincs.
