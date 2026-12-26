@@ -228,6 +228,10 @@
   color: #4c5a52;
 }
 
+.sk__item[aria-current="true"] .sk__noimg {
+  color: #4c5a52;
+}
+
 /* --- Színpad: a kiválasztott darab ----------------------------------------------------------------------------------------- */
 
 .sk__main {
