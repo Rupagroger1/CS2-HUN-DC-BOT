@@ -122,6 +122,13 @@ megjelenik, az elrendezés nem ugrik (CLS 0–0,01), és betöltés után 5 mp-c
   Közösségnél öt alak, annyi kitöltve, ahányan a legújabb nyitott csapatkeresésben vannak, mellette a hangszobák; a botnál a
   `/profil` kártyája és a parancsok; az 1v1 Arénánál az AK-47, a toplista első három helye, az elmúlt nap párbajai és a szerver címe.
 - **Zárás**: a logó (C – katona – S) pontokból, a zászló színeiben, a Discord-gomb, alatta a támogatás sora.
+- **Hullám a térképen** (2026-12-26, `dots.js`: `ping`, `ripple`): megnyitáskor a térkép halványan áll össze, majd Budapestről
+  egy piros-fehér-zöld hullám kapcsolja fel az online tagokat. Kattintásra bárhonnan indul, és ha az élő adat szerint valaki
+  most lépett be egy hangszobába, a pontjából kis hullám indul.
+- **Az AK-47 tüzel** (`trigger`, `recoil`): lenyomva tartva másodpercenként tíz lövés, 30-as tár (`data-ammo`), újratöltés.
+- **Görgetésjelző** (`.more`): a következő, piros rész füle a nyitókép alján; a sütisáv alatt marad, amíg az kérdez.
+- **Elosztás**: asztalon a gombok a cím és a számok között középen állnak (a tulajdonos kérése).
+- Kikapcsolt mozgásnál nincs hullám és tüzelés, és a rájuk utaló felirat sem látszik.
 - A rajzolás a `site.js`-ben (`renderHome`, `renderSquad`) és a `dots.js`-ben; beégetett szám nincs.
 - A felső sáv és a lábléc minden oldalon ugyanaz (a tulajdonos kérése, 2026-12-21).
 
