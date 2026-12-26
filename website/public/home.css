@@ -183,37 +183,41 @@ html[data-calm="off"] .hero.is-growing .hero__inner {
   color: var(--dot);
 }
 
-/* Vékony lefelé nyíl a nyitókép alján: lassan lesüllyed és visszatér. Amíg a sütisáv kérdez, mögötte marad. */
+/* Lefelé nyíl a nyitókép alján: három, egyre szűkülő sor a térkép pontjaiból, a zászló színeiben. Fentről lefelé egymás után
+   felfénylenek és lejjebb billennek, ahogy a térképen fut a hullám. Amíg a sütisáv kérdez, mögötte marad. */
 .more {
   position: absolute;
-  bottom: 14px;
+  bottom: 8px;
   left: 50%;
   z-index: 3;
   display: grid;
   place-items: center;
-  width: 48px;
-  height: 52px;
-  margin-left: -24px;
-  color: var(--text);
+  width: 72px;
+  height: 58px;
+  margin-left: -36px;
 }
 
 .more svg {
-  width: 24px;
-  height: 40px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.75;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+  width: 60px;
+  height: 50px;
+  overflow: visible;
 }
 
-html[data-calm="off"] .more svg {
-  animation: more-sink 2.6s ease-in-out infinite;
+.more g:nth-child(1) { fill: #e23042; }
+.more g:nth-child(2) { fill: var(--flag-white); }
+.more g:nth-child(3) { fill: #2ea064; }
+
+html[data-calm="off"] .more g {
+  animation: more-run 2.4s var(--ease-out) infinite both;
 }
 
-@keyframes more-sink {
-  0%, 100% { opacity: 0.55; transform: translateY(-4px); }
-  50% { opacity: 1; transform: translateY(5px); }
+html[data-calm="off"] .more g:nth-child(2) { animation-delay: 0.16s; }
+html[data-calm="off"] .more g:nth-child(3) { animation-delay: 0.32s; }
+
+@keyframes more-run {
+  0%, 100% { opacity: 0.6; transform: none; }
+  22% { opacity: 1; transform: translateY(4px); }
+  60% { opacity: 0.6; transform: none; }
 }
 
 /* --- A három projekt sávja ------------------------------------------------------------------------------------------ */
