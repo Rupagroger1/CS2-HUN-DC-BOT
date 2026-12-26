@@ -1219,6 +1219,9 @@
     }
 
     start() {
+      // Az élő adat oldalváltás közben, még a figyelés (lent) előtt átírhatta a pontok számát.
+      const wanted = clamp(Number(this.host.dataset.count) || this.count, 100, 8000);
+      if (!this.live && wanted !== this.count) this.allocate(wanted);
       this.scrollY = window.scrollY;
       this.measure();
       this.active = this.nearest();
