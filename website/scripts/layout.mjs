@@ -136,7 +136,7 @@ export function topbar(page) {
   return `<header class="topbar" data-topbar>
     <div class="container topbar__inner">
       <a class="brand" href="/" aria-label="${homeLabel}">
-        <img class="brand__logo" src="/img/logo.webp" alt="" width="50" height="50">
+        <img class="brand__logo" src="/img/logo.webp" alt="" width="38" height="38">
       </a>
       <nav class="nav" id="site-nav" aria-label="Fő navigáció">
 ${groups}
@@ -210,7 +210,7 @@ ${items}
       <div class="footer__top">
         <div class="footer__about">
           <a class="brand" href="/" aria-label="CS2 HUN – főoldal">
-            <img class="brand__logo" src="/img/logo.webp" alt="" width="50" height="50">
+            <img class="brand__logo" src="/img/logo.webp" alt="" width="38" height="38">
           </a>
           <p>Magyar Counter-Strike 2 közösség: Discord-szerver, saját bot és 1v1 Aréna szerver.</p>
           <div class="footer__social">

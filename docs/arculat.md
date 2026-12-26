@@ -15,7 +15,8 @@ sávja, a fehéren fekete, csiszolt fémből a C – katona – S**.
 - **A kész rajz:** `assets/branding/logo/logo.png` (1024×1024, ez a Discord-szerverikonnak is jó) és `logo-nagy.jpg` (2048×2048).
   Kézzel nem szerkesztjük; a kisebb méretek ebből készülnek: `node scripts/render-brand.js web` (`scripts/brand/logo.js`).
 - **A weboldalon:** `img/logo.webp` (fejléc, lábléc, a megosztási képek márkasávja, a rövid linkek oldala), `favicon.png`
-  (böngészőfül, Google) és `img/apple-touch-icon.png` (telefon kezdőképernyője).
+  (böngészőfül, Google) és `img/apple-touch-icon.png` (telefon kezdőképernyője). A fejlécben és a láblécben 38 képpontos, a gombokéval
+  egyező, 4 képpontos sarokkal (2026-12-26, a tulajdonos kérése: az 50 képpontos túl nagy volt, és kilógott az oldal stílusából).
 - **A betűk magassága kötött** (a tulajdonos kérése: „ahogy az eredeti képen van”): a C és az S a szerverikonon mért helyen és
   méretben ül, a talpuk a katona talpa fölött van. 512-es rácson: C 54–203 × 210–327, katona 180–340 × 160–349, S 288–453 × 211–328.
 - **Pontokból** (a főoldal végén és a Rólunk megosztási képén) ugyanez a felirat a zászló három sávjával: a
