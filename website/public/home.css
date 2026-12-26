@@ -40,13 +40,13 @@ html[data-consent="ask"] .hero {
   --fold: calc(100svh - var(--nav-h) - var(--consent-h));
 }
 
-/* Asztali nézet: a cím teljes szélességben, alatta balra a szöveg és a gombok, alattuk a számok, jobbra a térkép.
+/* Asztali nézet: a cím teljes szélességben, alatta balra a gombok, jobbra a térkép, balra lent, a térkép aljával egy vonalban a számok.
    A térkép a cím mellé felfelé, széles képernyőn a tartalomsávon túl jobbra is nőhet: Magyarország északnyugati sarka
    alacsonyan van, így a cím vége fölé nem ér. A próba (pontonként) minden szélességen ellenőrzi, hogy semmire nem lóg rá. */
 .hero__inner {
   display: grid;
   grid-template-columns: minmax(0, 30rem) minmax(0, 1fr);
-  grid-template-rows: auto auto auto 1fr;
+  grid-template-rows: auto auto 1fr;
   column-gap: clamp(32px, 4vw, 72px);
   min-height: min(var(--fold), 900px);
   padding-block: clamp(28px, 6vh, 72px) clamp(28px, 4.4vh, 48px);
@@ -61,13 +61,12 @@ html[data-calm="off"] .hero.is-growing .hero__inner {
 }
 
 .hero__title { grid-column: 1 / -1; grid-row: 1; }
-.hero__lead { grid-column: 1; grid-row: 2; }
-.hero__actions { grid-column: 1; grid-row: 3; }
+.hero__actions { grid-column: 1; grid-row: 2; }
 
 .hero__map {
   grid-column: 2;
   --map-out: min(max(var(--gutter), (100vw - var(--container)) / 2) - 24px, 220px);
-  grid-row: 1 / 5;
+  grid-row: 1 / 4;
   align-self: end;
   justify-self: end;
   width: min(100% + var(--map-out), 1100px, calc((min(var(--fold), 900px) - 250px) * 1.63));
@@ -83,19 +82,11 @@ html[data-calm="off"] .hero.is-growing .hero__inner {
   letter-spacing: -0.035em;
 }
 
-.hero__lead {
-  max-width: 25em;
-  margin-top: 22px;
-  font-size: clamp(17px, 1.35vw, 20px);
-  line-height: 1.45;
-  color: var(--text-2);
-}
-
 .hero__actions {
   display: grid;
   width: max-content;
   gap: 12px;
-  margin-top: 30px;
+  margin-top: clamp(28px, 4.4vh, 40px);
 }
 
 /* A két gomb ikonja és felirata egymás alatt kezdődik. */
@@ -103,16 +94,16 @@ html[data-calm="off"] .hero.is-growing .hero__inner {
   justify-content: flex-start;
 }
 
-/* A térkép jelmagyarázata a három élő számmal, közvetlenül a gombok alatt. A szám és a pötty színe a térkép pontjaié. Egy
+/* A térkép jelmagyarázata a három élő számmal; az alja a térképével egy vonalban. A szám és a pötty színe a térkép pontjaié. Egy
    számra állva (telefonon: rákoppintva) csak a hozzá tartozó pontok maradnak fényesek. */
 .crowd {
   position: relative;
   z-index: 3;
   grid-column: 1;
-  grid-row: 4;
-  align-self: start;
+  grid-row: 3;
+  align-self: end;
   width: fit-content;
-  margin-top: clamp(24px, 4.6vh, 44px);
+  margin: clamp(24px, 4.6vh, 44px) 0 28px;
 }
 
 .crowd__title {
@@ -486,13 +477,11 @@ a.htop__name:hover {
 
 @media (prefers-reduced-motion: no-preference) {
   .hero__title,
-  .hero__lead,
   .hero__actions,
   .crowd {
     animation: hero-in 0.9s var(--ease-out) both;
   }
 
-  .hero__lead { animation-delay: 0.08s; }
   .hero__actions { animation-delay: 0.16s; }
   .crowd { animation-delay: 0.3s; }
 }
@@ -546,7 +535,7 @@ a.htop__name:hover {
 
   .crowd {
     width: 100%;
-    margin-top: 0;
+    margin: 0;
   }
 
   .crowd__list {

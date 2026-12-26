@@ -400,8 +400,8 @@ const TARGETS = {
   },
   'server-banner': () => write(path.join(ASSET_DIR, 'branding', 'server-banner.png'), renderServerBanner()),
   web: async () => {
-    // A fejléc és a lábléc 38 képpontos logója, éles kijelzőkre is elég nagyban. A sarka a gombokéval egyező (4 képpont).
-    write(path.join(WEB, 'img', 'logo.webp'), await logo(256, { radius: 0.105 }));
+    // A fejléc és a lábléc 42 képpontos (a mellette lévő gombokkal egyforma magas) logója, éles kijelzőkre is elég nagyban. A sarka a gombokéval egyező (4 képpont).
+    write(path.join(WEB, 'img', 'logo.webp'), await logo(256, { radius: 0.095 }));
     // A böngészőfül és a Google ikonja. A címe állandó (/favicon.png, ujjlenyomat nélkül): lásd website/scripts/stamp-assets.mjs.
     write(path.join(WEB, 'favicon.png'), await logo(192, { radius: 0.2 }));
     // Az Apple-ikonnál a lekerekítést a rendszer adja, ezért teli négyzet.
