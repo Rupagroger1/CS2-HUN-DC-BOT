@@ -183,56 +183,37 @@ html[data-calm="off"] .hero.is-growing .hero__inner {
   color: var(--dot);
 }
 
-/* A következő, piros rész füle a nyitókép alján: a logó dőlésével nyúlik fel, benne pontokból álló, lefelé futó nyíl. Amíg a
-   sütisáv kérdez, mögötte marad, választás után vele együtt bukkan elő. */
+/* Vékony lefelé nyíl a nyitókép alján: lassan lesüllyed és visszatér. Amíg a sütisáv kérdez, mögötte marad. */
 .more {
   position: absolute;
-  bottom: 0;
+  bottom: 14px;
   left: 50%;
   z-index: 3;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  width: max-content;
-  height: 48px;
-  padding: 0 34px 0 38px;
-  font-size: 16px;
-  font-weight: 600;
-  white-space: nowrap;
-  color: #fff;
-  background: var(--flag-red);
-  clip-path: polygon(20px 0, 100% 0, calc(100% - 20px) 100%, 0 100%);
-  transform: translateX(-50%);
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 52px;
+  margin-left: -24px;
+  color: var(--text);
 }
 
-.more:focus-visible {
-  outline-offset: -5px;
-  outline-color: #fff;
+.more svg {
+  width: 24px;
+  height: 40px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-.more__arrow {
-  width: 28px;
-  height: 20px;
-  fill: currentColor;
+html[data-calm="off"] .more svg {
+  animation: more-sink 2.6s ease-in-out infinite;
 }
 
-.more:hover span {
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
-
-html[data-calm="off"] .more__arrow g {
-  animation: more-run 1.8s linear infinite;
-}
-
-html[data-calm="off"] .more__arrow g:nth-child(2) { animation-delay: 0.12s; }
-html[data-calm="off"] .more__arrow g:nth-child(3) { animation-delay: 0.24s; }
-html[data-calm="off"] .more__arrow g:nth-child(4) { animation-delay: 0.36s; }
-html[data-calm="off"] .more__arrow g:nth-child(5) { animation-delay: 0.48s; }
-
-@keyframes more-run {
-  0%, 45%, 100% { opacity: 1; }
-  18% { opacity: 0.25; }
+@keyframes more-sink {
+  0%, 100% { opacity: 0.55; transform: translateY(-4px); }
+  50% { opacity: 1; transform: translateY(5px); }
 }
 
 /* --- A három projekt sávja ------------------------------------------------------------------------------------------ */
