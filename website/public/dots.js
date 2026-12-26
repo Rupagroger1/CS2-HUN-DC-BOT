@@ -52,6 +52,9 @@
     tisza: '960 102 956 103 952 108 939 110 933 107 919 95 919 88 912 82 912 70 906 66 911 36 900 33 891 40 882 56 878 58 872 57 860 71 848 73 825 87 811 84 791 87 786 95 787 112 783 116 767 118 758 113 756 117 750 118 742 124 739 137 732 147 731 158 728 162 728 171 720 173 715 184 707 192 690 194 686 201 680 204 677 215 651 232 647 241 632 249 631 253 640 257 641 269 644 271 642 282 633 285 628 281 617 295 601 309 600 315 604 317 605 332 614 329 618 333 609 335 592 349 592 352 599 355 592 364 582 368 581 376 589 393 595 397 595 401 604 403 607 409 596 433 602 450 605 452 604 468 610 494 606 499 597 502 584 528',
   };
 
+  // Az AK-47 csöve merre néz a képen (-1: balra).
+  const RIFLE = { side: -1 };
+
   // A logó (C – katona – S) egyszerű körvonala az 512-es rácsán, az assets/branding/logo/logo.png rajzáról.
   const LOGO = 'M73 326L146 326L154 326L159 323L168 302L168 300L167 299L95 299L88 298L108 246L108 242L105 239L108 238L182 237L190 236L195 231L201 217L203 213L202 210L137 210L138 212L137 212L134 212L134 210L126 210L124 210L125 212L124 212L122 211L123 210L118 210L117 212L106 214L100 216L94 219L87 226L85 225L80 235L59 287L54 305L56 314L63 322ZM185 350L197 349L198 336L200 333L220 309L237 280L242 278L256 295L251 308L251 314L248 320L249 326L245 347L248 349L265 350L273 349L276 348L276 346L275 343L266 338L263 334L263 330L267 326L277 294L277 289L268 267L260 256L261 250L265 246L270 235L271 231L270 228L273 225L286 228L291 228L300 223L311 220L310 213L315 208L326 202L335 200L337 201L346 198L361 198L362 197L362 194L343 194L342 192L341 186L335 192L333 191L312 192L309 187L290 185L284 192L282 188L285 184L284 182L286 177L285 172L283 170L278 165L271 163L265 163L259 166L255 172L254 183L251 186L247 186L241 188L236 195L234 194L234 194L231 198L227 211L222 214L218 231L223 237L221 238L217 239L215 244L214 250L216 255L215 259L214 261L210 259L207 263L209 267L207 281L208 285L207 292L196 305L192 315L188 320L188 325L180 346L181 349ZM290 327L387 327L399 323L406 319L412 312L417 305L425 283L426 272L423 264L419 259L411 255L347 254L350 244L346 239L438 238L444 233L453 211L353 211L345 213L335 219L326 229L315 256L315 266L319 275L324 280L331 283L386 283L392 284L393 286L389 297L387 300L301 301L298 303L294 309L288 326Z';
 
@@ -160,10 +163,17 @@
     logo(c, w, h) {
       fit(c, w, h, 400, 188);
       c.translate(-54, -162.5);
-      c.clip(new Path2D(LOGO));
-      ['red', 'white', 'green'].forEach((band, i) => {
-        c.fillStyle = INK[band];
-        c.fillRect(54, 162.5 + i * 62.7, 400, 62.7);
+      // Minden jel (C, katona, S) külön kap zászlósávokat: a katona magasabb a betűknél, közös sávokkal a betűkön alig jutna
+      // hely a pirosnak. A határokkal a három szín pontjainak száma egyforma (a tulajdonos kérése, 2026-12-26).
+      LOGO.split(/(?=M)/).forEach((part, n) => {
+        const [white, green] = n === 1 ? [228, 288] : [240, 288];
+        c.save();
+        c.clip(new Path2D(part));
+        for (const [band, from, to] of [['red', 160, white], ['white', white, green], ['green', green, 352]]) {
+          c.fillStyle = INK[band];
+          c.fillRect(54, from, 400, to - from);
+        }
+        c.restore();
       });
     },
     podium(c, w, h) {
@@ -688,6 +698,9 @@
         edges: new Float32Array(8).fill(1e9), kinds: new Float32Array(8), gain: new Float32Array(6).fill(1),
       };
       this.gainTo = new Float32Array(6).fill(1);
+      this.waves = [];
+      // Az első hullámig hátralévő idő (mp); 0: a térkép már felkapcsolt.
+      this.asleep = 0;
       this.pointer = { x: 0, y: 0, on: false, shiftX: 0, shiftY: 0 };
       this.active = -1;
       this.cache = new Map();
@@ -739,10 +752,128 @@
       const crowd = { online: clamp(online ?? 0, 0, members), voice: clamp(voice ?? 0, 0, members) };
       const count = clamp(Math.round(members), 200, 20000);
       const same = count === this.count && crowd.online === this.crowd?.online && crowd.voice === this.crowd?.voice;
+      const was = this.crowd;
       this.crowd = crowd;
       if (same) return;
+      const joined = count === this.count && was && crowd.voice > was.voice ? [was.voice, crowd.voice] : null;
       if (count !== this.count) this.allocate(count);
       if (this.active >= 0) this.assign(this.active, { move: false });
+      // Valaki most lépett be egy hangszobába: a pontjából kis hullám indul (egyszerre legfeljebb három).
+      if (joined && this.slots[this.active]?.dataset.dots === 'hungary') {
+        for (let n = joined[0]; n < Math.min(joined[1], joined[0] + 3); n += 1) {
+          const i = this.dots.order[n];
+          this.ping(this.dots.tx[i], this.dots.ty[i], 150);
+        }
+      }
+    }
+
+    // Hullám a térképen a zászló három színével, mint egy jelzés a játékban. far: meddig ér (alapból az egész országon át).
+    ping(x, y, far = 0) {
+      if (this.frozen || !this.dots) return;
+      const place = this.places[this.active];
+      this.waves.push({ x, y, r: 0, far: far || Math.hypot(place.w, place.h), speed: Math.max(far ? 260 : 420, far ? 0 : place.w * 0.62) });
+      if (this.waves.length > 5) this.waves.splice(this.asleep ? 1 : 0, 1);
+      this.wake(true);
+    }
+
+    // A hullámok egy lépése: a gyűrűben álló pontok nagyobbak és színesek, és kicsit kifelé lendülnek. Az első hullám
+    // (Budapestről, az oldal megnyitásakor) kapcsolja fel az online tagok pontjait: előtte az egész ország halvány.
+    ripple(dt) {
+      const { dots, count, waves } = this;
+      if (this.asleep && !waves.length) {
+        this.asleep -= dt;
+        if (this.asleep <= 0) {
+          const place = this.places[this.active];
+          this.asleep = 1e9;
+          this.ping(place.x + place.w * 0.431, place.y + place.h * 0.382);
+        }
+      }
+      const width = clamp(this.places[this.active].w * 0.032, 12, 30);
+      for (const wave of waves) wave.r += wave.speed * dt;
+      const first = this.asleep ? waves[0] : null;
+      for (let i = 0; i < count; i += 1) {
+        if (this.asleep && (!first || Math.hypot(dots.tx[i] - first.x, dots.ty[i] - first.y) > first.r)) dots.tone[i] = DIM;
+        for (const wave of waves) {
+          const dx = dots.tx[i] - wave.x;
+          const dy = dots.ty[i] - wave.y;
+          const d = Math.hypot(dx, dy) || 1;
+          const back = (wave.r - d) / width;
+          if (back < 0 || back >= 3 || d > wave.far) continue;
+          const fade = 1 - 0.6 * (d / wave.far);
+          dots.tone[i] = back < 1 ? RED : back < 2 ? WHITE : GREEN;
+          dots.size[i] += (dots.toSize[i] * (1 + 0.75 * fade) - dots.size[i]) * Math.min(1, dt * 22);
+          if (back < 1) {
+            dots.vx[i] += (dx / d) * 620 * fade * dt;
+            dots.vy[i] += (dy / d) * 620 * fade * dt;
+          }
+        }
+      }
+      if (first && first.r > first.far) this.asleep = 0;
+      this.waves = waves.filter((wave) => wave.r < wave.far + width * 3);
+      return Boolean(this.asleep || waves.length);
+    }
+
+    // --- Az AK-47 tüzel (a főoldal aréna része): lenyomva tartva másodpercenként tíz lövés, 30-as tár, utána újratölt. Minden
+    // lövésnél a csőnél álló pontok kirepülnek, a fegyver hátrarúg és felkap; a pontok maguktól rendeződnek vissza.
+    trigger() {
+      const slot = this.slots[this.active];
+      if (this.frozen || this.firing || this.reloading) return;
+      const counter = document.querySelector('[data-ammo]');
+      this.ammo ??= 30;
+      const show = () => { if (counter) counter.textContent = String(this.ammo); };
+      const round = () => {
+        if (this.slots[this.active] !== slot || !this.visible || document.hidden) {
+          this.release();
+          return;
+        }
+        this.recoil();
+        this.ammo -= 1;
+        show();
+        if (this.ammo > 0) return;
+        this.release();
+        this.reloading = setTimeout(() => {
+          this.reloading = 0;
+          this.ammo = 30;
+          show();
+        }, 1400);
+      };
+      this.firing = setInterval(round, 100);
+      round();
+    }
+
+    release() {
+      clearInterval(this.firing);
+      this.firing = 0;
+    }
+
+    recoil() {
+      const { dots, count } = this;
+      const place = this.places[this.active];
+      let left = Infinity;
+      let right = -Infinity;
+      for (let i = 0; i < count; i += 1) {
+        left = Math.min(left, dots.tx[i]);
+        right = Math.max(right, dots.tx[i]);
+      }
+      const { side } = RIFLE;
+      const muzzle = side < 0 ? left : right;
+      const span = right - left;
+      let shell = 0;
+      for (let i = 0; i < count; i += 1) {
+        if (dots.loose[i] > 0) continue;
+        const along = Math.abs(dots.tx[i] - muzzle) / span;
+        if (along < 0.07 && shell < 16 && Math.random() < 0.35) {
+          shell += 1;
+          dots.vx[i] = side * place.w * (1.5 + Math.random() * 1.6);
+          dots.vy[i] = (Math.random() - 0.5) * place.w * 0.22;
+          dots.loose[i] = 0.16 + Math.random() * 0.2;
+          dots.tone[i] = HOT;
+          continue;
+        }
+        dots.vx[i] -= side * place.w * 0.16;
+        dots.vy[i] -= place.w * 0.17 * (1 - along) ** 1.4;
+      }
+      this.wake(true);
     }
 
     allocate(count) {
@@ -903,6 +1034,7 @@
         dots.alpha[i] = 0;
       }
       this.settle = snow;
+      if (this.live && this.slots[this.active].dataset.dots === 'hungary') this.asleep = snow ? 1.7 : 1;
     }
 
     // Lövés: a pontok szétugranak a becsapódás körül.
@@ -1164,12 +1296,16 @@
           this.active = next;
           if (this.settle) for (let i = 0; i < this.count; i += 1) this.dots.stiff[i] = 26 + Math.random() * 30;
           this.settle = false;
+          this.waves = [];
+          this.asleep = 0;
+          this.release();
           this.assign(next);
         }
       }
       let moving = false;
       if (!this.frozen && this.animating) {
         moving = this.step(dt * (this.shot ? this.fire(dt) : 1));
+        if ((this.asleep || this.waves.length) && this.ripple(dt)) moving = true;
         const { scene, pointer, gainTo } = this;
         const ease = Math.min(1, dt * 6);
         for (const [key, to] of [['shiftX', pointer.shiftX], ['shiftY', pointer.shiftY]]) {
@@ -1301,8 +1437,16 @@
       host.addEventListener('pointerdown', (event) => {
         if (event.button !== 0 || !event.target.closest('[data-dots]')) return;
         const rect = host.getBoundingClientRect();
-        this.blast(event.clientX - rect.left, event.clientY - rect.top);
+        const x = event.clientX - rect.left;
+        const y = event.clientY - rect.top;
+        const kind = event.target.closest('[data-dots]').dataset.dots;
+        if (this.slots[this.active]?.dataset.dots !== kind) return;
+        if (kind === 'hungary') {
+          if (!this.asleep) this.ping(x, y);
+        } else if (kind === 'rifle') this.trigger();
+        else this.blast(x, y);
       }, { passive: true });
+      for (const type of ['pointerup', 'pointercancel', 'blur']) window.addEventListener(type, () => this.release());
     }
   }
 

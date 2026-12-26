@@ -334,17 +334,15 @@ strong {
 }
 
 .nav__group {
-  --tone: var(--flag-white);
   display: flex;
 }
 
-.nav__group--red {
-  --tone: var(--flag-red);
-}
-
-.nav__group--green {
-  --tone: #2c9a62;
-}
+/* Az öt menüpont aláhúzása egyetlen, összefüggő zászló szeletei: piros, pirosból fehér, fehér, fehérből zöld, zöld. */
+.nav__link--flag1 { --from: var(--flag-red); --to: var(--flag-red); }
+.nav__link--flag2 { --from: var(--flag-red); --to: var(--flag-white); }
+.nav__link--flag3 { --from: var(--flag-white); --to: var(--flag-white); }
+.nav__link--flag4 { --from: var(--flag-white); --to: #2c9a62; }
+.nav__link--flag5 { --from: #2c9a62; --to: #2c9a62; }
 
 .nav__link {
   position: relative;
@@ -363,7 +361,7 @@ strong {
   position: absolute;
   inset: auto 14px 0;
   height: 4px;
-  background: var(--tone);
+  background: linear-gradient(90deg, var(--from), var(--to));
   transform: scaleX(0);
   transform-origin: left;
   transition: transform 0.35s var(--ease-out);

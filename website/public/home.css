@@ -33,6 +33,7 @@ main[data-field] > .field canvas {
   /* A nyitókép magassága: a képernyő a felső sáv nélkül. Amíg a sütisáv kérdez (boot.js), az ő helye nélkül, hogy a számokat
      ne takarja ki. Választás után a site.js leveszi a jelzést, és a nyitókép a sáv lecsúszásával együtt nő teljes magasra. */
   --fold: calc(100svh - var(--nav-h));
+  position: relative;
   padding-top: var(--nav-h);
 }
 
@@ -52,7 +53,7 @@ html[data-consent="ask"] .hero {
 .hero__inner {
   display: grid;
   grid-template-columns: minmax(0, 30rem) minmax(0, 1fr);
-  grid-template-rows: auto auto 1fr;
+  grid-template-rows: auto 1fr auto;
   column-gap: clamp(32px, 4vw, 72px);
   min-height: var(--fold);
   padding-block: clamp(28px, 6vh, 72px) clamp(28px, 4.4vh, 48px);
@@ -71,7 +72,8 @@ html[data-calm="off"] .hero.is-growing .hero__inner {
 }
 
 .hero__title { grid-column: 1 / -1; grid-row: 1; }
-.hero__actions { grid-column: 1; grid-row: 2; }
+/* A gombok a cím és a számok között középen állnak, így a bal hasáb egyenletesen oszlik el (a tulajdonos kérése, 2026-12-26). */
+.hero__actions { grid-column: 1; grid-row: 2; align-self: center; }
 
 .hero__map {
   grid-column: 2;
@@ -179,6 +181,58 @@ html[data-calm="off"] .hero.is-growing .hero__inner {
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
   color: var(--dot);
+}
+
+/* A következő, piros rész füle a nyitókép alján: a logó dőlésével nyúlik fel, benne pontokból álló, lefelé futó nyíl. Amíg a
+   sütisáv kérdez, mögötte marad, választás után vele együtt bukkan elő. */
+.more {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: max-content;
+  height: 48px;
+  padding: 0 34px 0 38px;
+  font-size: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: #fff;
+  background: var(--flag-red);
+  clip-path: polygon(20px 0, 100% 0, calc(100% - 20px) 100%, 0 100%);
+  transform: translateX(-50%);
+}
+
+.more:focus-visible {
+  outline-offset: -5px;
+  outline-color: #fff;
+}
+
+.more__arrow {
+  width: 28px;
+  height: 20px;
+  fill: currentColor;
+}
+
+.more:hover span {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+html[data-calm="off"] .more__arrow g {
+  animation: more-run 1.8s linear infinite;
+}
+
+html[data-calm="off"] .more__arrow g:nth-child(2) { animation-delay: 0.12s; }
+html[data-calm="off"] .more__arrow g:nth-child(3) { animation-delay: 0.24s; }
+html[data-calm="off"] .more__arrow g:nth-child(4) { animation-delay: 0.36s; }
+html[data-calm="off"] .more__arrow g:nth-child(5) { animation-delay: 0.48s; }
+
+@keyframes more-run {
+  0%, 45%, 100% { opacity: 1; }
+  18% { opacity: 0.25; }
 }
 
 /* --- A három projekt sávja ------------------------------------------------------------------------------------------ */
@@ -410,6 +464,40 @@ a.htop__name:hover {
   color: var(--text-2);
 }
 
+/* A tár: a pontokból álló AK-47 lenyomva tartva tüzel (dots.js: trigger). Álló képnél nincs mit kipróbálni. */
+.ammo {
+  align-items: baseline;
+  justify-content: center;
+  gap: 12px;
+  margin: 0 0 18px;
+}
+
+.ammo b {
+  min-width: 1.5em;
+  font: 700 30px/1 var(--display);
+  letter-spacing: -0.03em;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.crowd__try,
+.ammo {
+  display: none;
+}
+
+html[data-calm="off"] .has-field .crowd__try {
+  display: inline;
+}
+
+html[data-calm="off"] .has-field .ammo {
+  display: flex;
+}
+
+[data-dots="rifle"] {
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
 /* A szerver címe: kattintásra a vágólapra kerül. */
 .connect {
   position: relative;
@@ -513,7 +601,7 @@ a.htop__name:hover {
   .hero__inner {
     display: flex;
     flex-direction: column;
-    padding-block: 34px 40px;
+    padding-block: 34px 72px;
   }
 
   .hero__copy {

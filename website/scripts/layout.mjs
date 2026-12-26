@@ -58,14 +58,14 @@ const PARENT = { '1v1-toplista': '1v1', '1v1-elo': '1v1' };
 export const discordHref = (page, where) => `/discord?src=${page}-${where}`;
 
 // A menü csoportjai a három projekt szerint: piros a Közösség, zöld az 1v1 Aréna, fehér a bot. Asztalon egyetlen sor, a
-// menüpontok alatt a csoport színével; telefonon a menü maga a zászló (styles.css): sávonként a projekt nagy betűvel,
+// menüpontok aláhúzásai balról jobbra együtt a zászlót adják (flag: 1–5, piros → fehér → zöld); telefonon a menü maga a zászló (styles.css): sávonként a projekt nagy betűvel,
 // alatta a hozzá tartozó oldalak. menu: csak a telefonos menüben látszik, main: ott a sáv nagy felirata.
 // Az aktuális oldal linkje aria-current="page"-et kap.
 const NAV = [
   {
     tone: 'red',
     links: [
-      { label: 'Közösség', href: '/kozosseg', key: 'kozosseg', main: true },
+      { label: 'Közösség', href: '/kozosseg', key: 'kozosseg', main: true, flag: 1 },
       { label: 'Csapattárs-keresés', href: '/csapattars-keresese', key: 'csapattars', menu: true },
       { label: 'GYIK', href: '/kozosseg#gyik', menu: true },
     ],
@@ -73,9 +73,9 @@ const NAV = [
   {
     tone: 'green',
     links: [
-      { label: '1v1 Aréna', href: '/1v1', key: '1v1', main: true },
+      { label: '1v1 Aréna', href: '/1v1', key: '1v1', main: true, flag: 2 },
       { label: 'ELO-toplista', href: '/1v1-toplista', key: '1v1-toplista', menu: true },
-      { label: 'Skinek', href: '/skins', key: 'skins' },
+      { label: 'Skinek', href: '/skins', key: 'skins', flag: 3 },
       { label: 'Profilok', href: '/jatekos', key: 'jatekos', menu: true },
     ],
   },
@@ -83,13 +83,13 @@ const NAV = [
     tone: 'paper',
     links: [
       { label: 'Bot', href: '/kozosseg#bot', main: true, menu: true },
-      { label: 'Parancsok', href: '/parancsok', key: 'parancsok' },
+      { label: 'Parancsok', href: '/parancsok', key: 'parancsok', flag: 4 },
     ],
   },
   {
     tone: 'more',
     links: [
-      { label: 'Toplisták', href: '/toplista', key: 'toplista' },
+      { label: 'Toplisták', href: '/toplista', key: 'toplista', flag: 5 },
       { label: 'Támogatás', href: '/tamogatas', key: 'tamogatas', menu: true },
       { label: 'Biztonság', href: '/biztonsag', key: 'biztonsag', menu: true },
     ],
@@ -108,7 +108,7 @@ export function topbar(page) {
   const homeLabel = page === 'home' ? 'CS2 HUN – vissza az oldal tetejére' : 'CS2 HUN – főoldal';
   const groups = NAV.map((group) => {
     const links = group.links.map((item) => {
-      const cls = ['nav__link', item.main && 'nav__link--main', item.menu && 'nav__link--menu'].filter(Boolean).join(' ');
+      const cls = ['nav__link', item.main && 'nav__link--main', item.menu && 'nav__link--menu', item.flag && `nav__link--flag${item.flag}`].filter(Boolean).join(' ');
       return `          <a class="${cls}" href="${item.href}"${current(item, page)}>${item.label}</a>`;
     }).join('\n');
     return `        <div class="nav__group nav__group--${group.tone}">\n${links}\n        </div>`;
