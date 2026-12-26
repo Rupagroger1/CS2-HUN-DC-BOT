@@ -145,9 +145,9 @@
 /* A CS2 Premier rangtáblák színei (ugyanazok, mint a bot képein: src/services/premierTiers.js). */
 .lfg-rank--grey { background: #b0c3d9; color: #0b1830; }
 .lfg-rank--lightblue { background: #7fc4ff; color: #0b1830; }
-.lfg-rank--blue { background: #4f69f5; color: #ffffff; }
+.lfg-rank--blue { background: #4d67f3; color: #ffffff; }
 .lfg-rank--purple { background: #8f45e8; color: #ffffff; }
-.lfg-rank--pink { background: #c036cf; color: #ffffff; }
+.lfg-rank--pink { background: #be35cd; color: #ffffff; }
 .lfg-rank--red { background: #d32a3c; color: #ffffff; }
 .lfg-rank--gold { background: #fed700; color: #2b2100; }
 
