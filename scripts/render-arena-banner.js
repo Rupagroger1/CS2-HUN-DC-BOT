@@ -7,7 +7,7 @@
 // Kép: éjszakai, havas, jeges kék háttér; balra a cím („1V1 ARÉNA”, alatta „VERSENY”), a dátum és a CS2HUN.HU; jobbra a
 // három nyeremény dobogón: középen, kiemelve az 1. hely (★ Paracord Knife | Marble Fade), balra a 2. (★ Specialist
 // Gloves | Marble Fade), jobbra a 3. (M4A4 | Temukau). A skinek a Steam hivatalos 1024×768-as képei
-// (assets/event/arena-verseny/), hátterük átlátszó.
+// (src/assets/event/arena-verseny/), hátterük átlátszó.
 //
 // 1536×600-as logikai koordinátában, 2,5-szeres felbontásban (3840×1500), veszteségmentes PNG.
 const path = require('node:path');
@@ -16,7 +16,7 @@ const { createCanvas, loadImage, GlobalFonts } = require('@napi-rs/canvas');
 
 const ROOT = path.join(__dirname, '..');
 const FONT_DIR = path.join(ROOT, 'assets', 'fonts');
-const SKIN_DIR = path.join(ROOT, 'assets', 'event', 'arena-verseny');
+const SKIN_DIR = path.join(ROOT, 'src', 'assets', 'event', 'arena-verseny');
 const OUTPUT_PATH = process.argv[2]
   ? path.resolve(process.argv[2])
   : path.join(ROOT, 'src', 'assets', 'event', 'arena-verseny-banner.png');

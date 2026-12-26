@@ -8,9 +8,10 @@ const path = require('node:path');
 const { createCanvas, loadImage, GlobalFonts } = require('@napi-rs/canvas');
 const { renderableName } = require('./cardText');
 
-const ASSETS = path.join(__dirname, '..', '..', 'assets');
+// Csak a src/ mappából olvas: a telepítés (Deploy to Cybrancee) a gyökér assets/ mappáját nem viszi fel a szerverre.
+const ASSETS = path.join(__dirname, '..', 'assets');
 const SKIN_DIR = path.join(ASSETS, 'event', 'arena-verseny');
-const FONTS = [['SairaCondensed-Black.ttf', 'Saira Condensed'], ['Inter-Bold.ttf', 'Inter Bold']];
+const FONTS = [['SairaCondensed-Black.ttf', 'Arena Saira'], ['Inter-Bold.ttf', 'Arena Inter']];
 const W = 1536;
 const H = 864;
 const SCALE = 2;
@@ -99,7 +100,7 @@ function drawTitle(ctx) {
     ['GYŐZTESEK', [[0, '#fff1b8'], [0.5, '#ffc94a'], [1, '#e08a12']], 'rgba(255,180,40,0.5)'],
   ];
   ctx.save();
-  ctx.font = `${size}px "Saira Condensed"`;
+  ctx.font = `${size}px "Arena Saira"`;
   const gap = 38;
   const widths = parts.map(([label]) => ctx.measureText(label).width);
   ctx.translate((W - widths[0] - widths[1] - gap) / 2 - 6, 150);
@@ -147,7 +148,7 @@ function drawWinner(ctx, spot, winner, image) {
   ctx.shadowBlur = 0;
 
   ctx.textAlign = 'center';
-  ctx.font = `${first ? 98 : 80}px "Saira Condensed"`;
+  ctx.font = `${first ? 98 : 80}px "Arena Saira"`;
   ctx.fillStyle = linear(ctx, 0, y + 14, 0, y + 100, [[0, '#ffffff'], [1, color]]);
   ctx.fillText(`${spot.place}.`, cx, y + (first ? 98 : 82));
 
@@ -169,13 +170,13 @@ function drawWinner(ctx, spot, winner, image) {
 
   // A nyertes neve és ELO-ja, elválasztó, a nyeremény neve.
   const name = renderableName(winner.name) || `${spot.place}. helyezett`;
-  fitFont(ctx, name, '"Inter Bold"', first ? 58 : 48, 22, w - 56, 800);
+  fitFont(ctx, name, '"Arena Inter"', first ? 58 : 48, 22, w - 56, 800);
   ctx.fillStyle = '#ffffff';
   ctx.shadowColor = 'rgba(0,0,0,0.6)';
   ctx.shadowBlur = 12;
   ctx.fillText(name, cx, BOTTOM - 164);
   ctx.shadowBlur = 0;
-  ctx.font = `${first ? 50 : 42}px "Saira Condensed"`;
+  ctx.font = `${first ? 50 : 42}px "Arena Saira"`;
   ctx.fillStyle = color;
   ctx.letterSpacing = '1px';
   ctx.fillText(`${winner.elo} ELO`, cx, BOTTOM - 110);
@@ -183,7 +184,7 @@ function drawWinner(ctx, spot, winner, image) {
   ctx.fillStyle = linear(ctx, x + 40, 0, x + w - 40, 0, [[0, hexAlpha(color, 0)], [0.5, hexAlpha(color, 0.7)], [1, hexAlpha(color, 0)]]);
   ctx.fillRect(x + 40, BOTTOM - 88, w - 80, 2);
   const prize = `${spot.prize} | ${spot.finish}`;
-  fitFont(ctx, prize, '"Inter Bold"', first ? 30 : 26, 18, w - 44, 600);
+  fitFont(ctx, prize, '"Arena Inter"', first ? 30 : 26, 18, w - 44, 600);
   ctx.fillStyle = '#dfe8f5';
   ctx.fillText(prize, cx, BOTTOM - 38);
   ctx.restore();
