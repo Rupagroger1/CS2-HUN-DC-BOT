@@ -1986,18 +1986,23 @@ a.kf__name:hover {
   border-top: 1px solid var(--line-2);
   background: var(--panel);
   color: var(--text);
-  opacity: 0;
   transform: translateY(100%);
-  transition: opacity 0.3s, transform 0.45s var(--ease-out);
+  transition: transform 0.45s var(--ease-out);
 }
 
 .consent.is-in {
-  opacity: 1;
   transform: none;
 }
 
+/* Csökkentett mozgásnál nem csúszik, hanem áttűnik. */
 html[data-calm="on"] .consent {
+  opacity: 0;
   transform: none;
+  transition: opacity 0.3s;
+}
+
+html[data-calm="on"] .consent.is-in {
+  opacity: 1;
 }
 
 body:has(> .consent) {

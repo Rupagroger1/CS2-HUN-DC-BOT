@@ -40,6 +40,12 @@ html[data-consent="ask"] .hero {
   --fold: calc(100svh - var(--nav-h) - var(--consent-h));
 }
 
+/* A sáv mögött is a nyitókép sötét háttere van: a következő, piros szakasz se a sáv beúszásakor, se választáskor ne
+   villanjon fel. A tartalom rövidebb, a kitöltés pótolja a különbséget, így a nyitókép teljes magassága állandó. */
+html[data-consent="ask"] .hero {
+  padding-bottom: var(--consent-h);
+}
+
 /* Asztali nézet: a cím teljes szélességben, alatta balra a gombok, jobbra a térkép, balra lent, a térkép aljával egy vonalban a számok.
    A térkép a cím mellé felfelé, széles képernyőn a tartalomsávon túl jobbra is nőhet: Magyarország északnyugati sarka
    alacsonyan van, így a cím vége fölé nem ér. A próba (pontonként) minden szélességen ellenőrzi, hogy semmire nem lóg rá. */
@@ -48,8 +54,12 @@ html[data-consent="ask"] .hero {
   grid-template-columns: minmax(0, 30rem) minmax(0, 1fr);
   grid-template-rows: auto auto 1fr;
   column-gap: clamp(32px, 4vw, 72px);
-  min-height: min(var(--fold), 900px);
+  min-height: var(--fold);
   padding-block: clamp(28px, 6vh, 72px) clamp(28px, 4.4vh, 48px);
+}
+
+html[data-calm="off"] .hero.is-growing {
+  transition: padding-bottom 0.45s var(--ease-out);
 }
 
 html[data-calm="off"] .hero.is-growing .hero__inner {
@@ -503,7 +513,6 @@ a.htop__name:hover {
   .hero__inner {
     display: flex;
     flex-direction: column;
-    min-height: 0;
     padding-block: 34px 40px;
   }
 
@@ -514,7 +523,9 @@ a.htop__name:hover {
   .hero__map {
     width: 100%;
     min-width: 0;
-    margin: 30px 0 26px;
+    margin: auto 0;
+    padding-block: 30px 26px;
+    box-sizing: content-box;
   }
 
   .hero__title {
