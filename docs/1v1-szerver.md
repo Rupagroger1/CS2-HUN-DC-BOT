@@ -1743,6 +1743,12 @@ Marble Fade, 🥉 M4A4 | Temukau. Minimum párbajszám nincs: egy párbaj után 
   tulajdonos szerint rosszabb minőségű volt). A fájlnévben a kép ujjlenyomata van: szerkesztéskor a feltöltött kép megmarad,
   új banner telepítésekor magától cserélődik; december 26. 23:59 után a kép lekerül a kártyáról.
 
+- **A nyertesek kihirdetése** (`src/services/arenaContestResult.js`, a kép: `arenaContestResultCard.js`; a tulajdonos kérése,
+  2026-12-27): a bot indulásakor egyszer kimegy az állapotkártya csatornájába (#1v1-aréna): dobogós kép, a három nyertes az
+  ELO-jával és a nyereményével. Aki összekötötte a Steam-fiókját, említést kap; @everyone nincs. A végeredmény a december
+  26. 23:59-es állás, a profilokat a weboldali címük jelöli (név és SteamID nincs a kódban). Hogy kiment, az `app_state`
+  `arena_contest_result_202612:<szerver>` sora őrzi. Próba: `node scripts/arena-test/contest-result.js`.
+
 Ajánlott sorrend: próba a config szobába ping nélkül → `elo-nullazas` → kiküldés a bejelentések csatornába pinggel.
 
 ### Az ELO-magyarázat a Discordon (2026. december)

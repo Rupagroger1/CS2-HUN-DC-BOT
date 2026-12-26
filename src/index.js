@@ -2119,6 +2119,9 @@ client.once(Events.ClientReady, async (readyClient) => {
         .catch((error) => readyClient.arenaServer?.noteCardFailure?.(error));
     }
   });
+  // A decemberi verseny nyerteseinek kihirdetése a #1v1-aréna csatornában, egyszer (services/arenaContestResult.js; a
+  // tulajdonos kérése, 2026-12-27).
+  runStartupBackground('1v1 verseny eredménye', () => require('./services/arenaContestResult').announceContestResult(readyClient));
   runStartupBackground('1v1 kihívások', async () => {
     require('./commands/kihivas').attach(readyClient, arenaChallenges);
     arenaChallenges.start();
