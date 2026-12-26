@@ -40,13 +40,13 @@ html[data-consent="ask"] .hero {
   --fold: calc(100svh - var(--nav-h) - var(--consent-h));
 }
 
-/* Asztali nézet: a cím teljes szélességben, alatta balra a szöveg és a gombok, jobbra a térkép, legalul a számok.
+/* Asztali nézet: a cím teljes szélességben, alatta balra a gombok, jobbra a térkép, balra lent, a térkép aljával egy vonalban a számok.
    A térkép a cím mellé felfelé, széles képernyőn a tartalomsávon túl jobbra is nőhet: Magyarország északnyugati sarka
    alacsonyan van, így a cím vége fölé nem ér. A próba (pontonként) minden szélességen ellenőrzi, hogy semmire nem lóg rá. */
 .hero__inner {
   display: grid;
   grid-template-columns: minmax(0, 30rem) minmax(0, 1fr);
-  grid-template-rows: auto auto auto 1fr auto;
+  grid-template-rows: auto auto 1fr;
   column-gap: clamp(32px, 4vw, 72px);
   min-height: min(var(--fold), 900px);
   padding-block: clamp(28px, 6vh, 72px) clamp(28px, 4.4vh, 48px);
@@ -61,13 +61,12 @@ html[data-calm="off"] .hero.is-growing .hero__inner {
 }
 
 .hero__title { grid-column: 1 / -1; grid-row: 1; }
-.hero__lead { grid-column: 1; grid-row: 2; }
-.hero__actions { grid-column: 1; grid-row: 3; }
+.hero__actions { grid-column: 1; grid-row: 2; }
 
 .hero__map {
   grid-column: 2;
   --map-out: min(max(var(--gutter), (100vw - var(--container)) / 2) - 24px, 220px);
-  grid-row: 1 / 5;
+  grid-row: 1 / 4;
   align-self: end;
   justify-self: end;
   width: min(100% + var(--map-out), 1100px, calc((min(var(--fold), 900px) - 250px) * 1.63));
@@ -83,70 +82,93 @@ html[data-calm="off"] .hero.is-growing .hero__inner {
   letter-spacing: -0.035em;
 }
 
-.hero__lead {
-  max-width: 25em;
-  margin-top: 22px;
-  font-size: clamp(17px, 1.35vw, 20px);
-  line-height: 1.45;
-  color: var(--text-2);
-}
-
 .hero__actions {
   display: grid;
   width: max-content;
   gap: 12px;
-  margin-top: 30px;
+  margin-top: clamp(28px, 4.4vh, 40px);
 }
 
-/* A jelmagyarázat és a három élő szám. Egy sorra állva csak a hozzá tartozó pontok maradnak fényesek. */
+/* A két gomb ikonja és felirata egymás alatt kezdődik. */
+.hero__actions .btn {
+  justify-content: flex-start;
+}
+
+/* A térkép jelmagyarázata a három élő számmal; az alja a térképével egy vonalban. A szám és a pötty színe a térkép pontjaié. Egy
+   számra állva (telefonon: rákoppintva) csak a hozzá tartozó pontok maradnak fényesek. */
 .crowd {
   position: relative;
   z-index: 3;
-  grid-column: 1 / -1;
-  grid-row: 5;
+  grid-column: 1;
+  grid-row: 3;
   align-self: end;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 18px clamp(28px, 4vw, 64px);
   width: fit-content;
+  margin: clamp(24px, 4.6vh, 44px) 0 28px;
+}
+
+.crowd__title {
+  margin: 0 0 14px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.crowd__list {
+  display: flex;
   margin: 0;
 }
 
 .crowd__item {
+  --dot: #7d8b83;
   display: flex;
   flex-direction: column-reverse;
-  gap: 4px;
+  gap: 8px;
+  padding: 2px clamp(14px, 1.5vw, 24px);
+  border-left: 1px solid var(--line-2);
+}
+
+.crowd__item:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+
+.crowd__item:last-child {
+  padding-right: 0;
+}
+
+.crowd__item--online {
+  --dot: var(--flag-white);
+}
+
+.crowd__item--voice {
+  --dot: #ff4658;
 }
 
 .crowd dt {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 15px;
-  color: var(--text-2);
+  font-size: 16px;
+  white-space: nowrap;
+  color: var(--text);
 }
 
 .crowd dt::before {
   content: "";
-  width: 9px;
-  height: 9px;
+  flex: none;
+  width: 13px;
+  height: 13px;
   border-radius: 50%;
-  background: var(--mute);
-}
-
-.crowd__item--online dt::before {
-  background: var(--flag-white);
-}
-
-.crowd__item--voice dt::before {
-  background: #ff4658;
+  background: var(--dot);
 }
 
 .crowd dd {
   margin: 0;
-  font: 700 clamp(28px, 2.7vw, 42px)/1 var(--display);
+  font: 700 clamp(30px, 2.6vw, 44px)/1 var(--display);
   letter-spacing: -0.03em;
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
+  color: var(--dot);
 }
 
 /* --- A három projekt sávja ------------------------------------------------------------------------------------------ */
@@ -455,19 +477,24 @@ a.htop__name:hover {
 
 @media (prefers-reduced-motion: no-preference) {
   .hero__title,
-  .hero__lead,
   .hero__actions,
   .crowd {
     animation: hero-in 0.9s var(--ease-out) both;
   }
 
-  .hero__lead { animation-delay: 0.08s; }
   .hero__actions { animation-delay: 0.16s; }
   .crowd { animation-delay: 0.3s; }
 }
 
 @keyframes hero-in {
   from { opacity: 0; transform: translateY(26px); }
+}
+
+/* Alacsony ablak (kis laptop): a két gomb egymás mellett, hogy a számok a sütisáv fölött is elférjenek. */
+@media (min-width: 961px) and (max-height: 720px) {
+  .hero__actions {
+    grid-auto-flow: column;
+  }
 }
 
 /* --- Tablet és telefon: egy hasáb, az ábra a szöveg fölött ------------------------------------------------------------ */
@@ -503,11 +530,16 @@ a.htop__name:hover {
 
   .hero__actions .btn {
     flex: 1 1 200px;
+    justify-content: center;
   }
 
   .crowd {
-    justify-content: space-between;
     width: 100%;
+    margin: 0;
+  }
+
+  .crowd__list {
+    justify-content: space-between;
   }
 
   .chapter__inner,
@@ -562,5 +594,26 @@ a.htop__name:hover {
 
   .crowd dd {
     font-size: 26px;
+  }
+}
+
+/* Keskeny telefon: a jelmagyarázat három száma így is egy sorban marad. */
+@media (max-width: 389px) {
+  .crowd__item {
+    padding-inline: 6px;
+  }
+
+  .crowd dt {
+    gap: 4px;
+    font-size: 13px;
+  }
+
+  .crowd dt::before {
+    width: 10px;
+    height: 10px;
+  }
+
+  .crowd dd {
+    font-size: 24px;
   }
 }
