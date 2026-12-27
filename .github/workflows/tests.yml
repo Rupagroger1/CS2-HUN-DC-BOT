@@ -152,6 +152,9 @@ jobs:
       - name: 1v1 – egy tag átkötése egy másik profilra (a statisztika nem változik; virtuális óra)
         run: node scripts/arena-test/relink.js
 
+      - name: 1v1 – a verseny nyerteseinek kihirdetése (egyszer megy ki, említések, kép, hibatűrés)
+        run: node scripts/arena-test/contest-result.js
+
       - name: 1v1 – játékosjelentések (/report; kártya, korlátok, gombok, hibatűrés, végpont; virtuális óra)
         run: node scripts/arena-test/reports.js
 
