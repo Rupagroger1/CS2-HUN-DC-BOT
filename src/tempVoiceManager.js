@@ -77,6 +77,9 @@ const MEMORY_WARNING_COOLDOWN_MS = 5 * 60 * 1000;
 const CHANNEL_FETCH_TTL_MS = 5 * 60 * 1000;
 const EMPTY_CHANNEL_CLEANUP_DELAY_MS = 800;
 
+// A gombbal nyitott szoba fenntartásának lejárta után ennyivel ellenőriz.
+const HOLD_MARGIN_MS = 250;
+
 class TempVoiceManager {
   constructor(client, options = {}) {
     this.client = client;
@@ -948,6 +951,7 @@ class TempVoiceManager {
       this.handleOwnerLeft(oldChannel, member.id).catch((error) => {
         this.emitWarn(`TempVoiceManager: a tulajdonjog továbbadása sikertelen ${oldChannel.id}: ${error?.message ?? error}`);
       });
+      this.renewHold(oldChannel);
       this.scheduleChannelCleanup(oldChannel, {
         reason: 'voiceStateUpdate:leave',
       });
@@ -1270,14 +1274,25 @@ class TempVoiceManager {
     });
   }
 
-  // `holdKey`: ki tartja fenn (egy keresés vagy egy tag); más nem oldhatja fel. `sticky`: az első belépő után is fenntartott marad.
+  // `holdKey`: ki tartja fenn (egy keresés vagy egy tag); más nem oldhatja fel. `sticky`: nem csak az első belépőt várja,
+  // hanem kiürülés után is ennyi ideig marad (renewHold). A törlés a fenntartás lejártakor, percre pontosan fut.
   // Visszaad: igaz, ha a szoba a hívóé.
   holdRoom(channelId, { holdMs, holdKey, sticky = false }) {
     const room = this.rooms.get(channelId);
     if (!room || (this.isRoomHeld(channelId) && room.holdKey !== holdKey)) return false;
-    Object.assign(room, { holdUntil: Date.now() + holdMs, holdKey, holdSticky: sticky });
+    Object.assign(room, { holdUntil: Date.now() + holdMs, holdMs, holdKey, holdSticky: sticky });
     this.scheduleRoomsSave();
+    const channel = this.client.channels.cache.get(channelId);
+    if (channel) this.scheduleChannelCleanup(channel, { delayMs: holdMs + HOLD_MARGIN_MS, reason: 'hold-expired' });
     return true;
+  }
+
+  renewHold(channel) {
+    const room = this.rooms.get(channel?.id);
+    if (room?.holdSticky && room.holdKey && room.holdMs > 0 && this.countHumanMembers(channel) === 0) {
+      room.holdUntil = Date.now() + room.holdMs;
+      this.scheduleRoomsSave();
+    }
   }
 
   // A fenntartás vége: ha a szoba üres, a szokásos módon törlődik.
@@ -1516,8 +1531,9 @@ class TempVoiceManager {
     if (humanMembers > 0) {
       return;
     }
-    // Gombbal nyitott, még várt szoba (holdRoom): az idő lejárta után a háttérsöprés törli.
+    // Gombbal nyitott, még várt szoba (holdRoom): az idő lejártakor ellenőrzi újra.
     if (this.isRoomHeld(channel.id)) {
+      this.scheduleChannelCleanup(channel, { delayMs: this.rooms.get(channel.id).holdUntil - Date.now() + HOLD_MARGIN_MS, reason: 'hold-expired' });
       return;
     }
 

@@ -110,8 +110,10 @@ A tulajdonos kérése: ne álljanak kihasználatlan szobák, de mind az öt mód
   és aki csatlakozáskor már hangszobában ül, a bot átrakja. A szoba nyitva áll, így a keresővel érkező barátok is beléphetnek.
   Ha a szoba nem nyílik meg, a keresés ettől még kimegy. Időpontra vagy későbbre szóló keresésnél nem nyílik szoba előre: a csapat a
   betelésekor kap privát szobát, a régi módon.
-* **Meddig marad a szoba:** amíg a keresés nyitott, üresen is; a kész csapatot 15 percig várja, a „Csak hangszoba kell” szobája 5
-  percig. Ha kiürül, vagy a keresés lezárul és nincs bent senki, törlődik. Aki már saját szobában ül, annak a keresése azt viszi tovább.
+* **Meddig marad a szoba:** a kereséssel nyílt szoba **1 percig** maradhat üresen, utána törlődik (a tulajdonos kérése, 2026-12-27). A
+  hirdetés ettől kint marad: a következő jelentkezőnek új szoba nyílik, és a kereső a **Kezelés → Hangszoba nyitása** gombbal is
+  nyithat újat. A kész csapatot 15 percig várja, a „Csak hangszoba kell” szobája 5 percig. Ha a keresés lezárul és nincs bent
+  senki, a szoba rögtön törlődik. Aki már saját szobában ül, annak a keresése azt viszi tovább.
 * **A szoba gazdája szabja meg, ki léphet be:** a szoba csevegőjében lévő kártyán **Lezárás / Megnyitás**, **Meghívás** (értesítést
   küld, zárt szobába is beenged), **Kirúgás** (kiteszi, és nem jöhet vissza, amíg a **Lista szerkesztése** le nem veszi; a keresésére
   sem jelentkezhet) és **Létszám**. A szoba neve nem módosítható. Zárt szobába a keresésre jelentkezettek is beléphetnek, és záráskor

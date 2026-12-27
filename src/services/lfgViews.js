@@ -62,6 +62,14 @@ function buildManageView(post, { notice = null, bumps = { used: 0, max: 3 } } = 
       new ButtonBuilder().setCustomId(`${PREFIX}bump:${post.id}`).setLabel('Újra értesít').setEmoji('🔔').setStyle(ButtonStyle.Secondary),
       new ButtonBuilder().setCustomId(`${PREFIX}close:${post.id}`).setLabel('Lezárás').setEmoji('⛔').setStyle(ButtonStyle.Danger),
     ));
+    // Gombos csapatkereső: az üresen törlődött szoba helyett a kereső bármikor nyithat újat.
+    if (post.meta?.roomOpened) {
+      components.push(new ActionRowBuilder().addComponents(
+        roomUrl
+          ? new ButtonBuilder().setLabel('Belépés a hangszobába').setEmoji('🔊').setStyle(ButtonStyle.Link).setURL(roomUrl)
+          : new ButtonBuilder().setCustomId(`${PREFIX}room:${post.id}`).setLabel('Hangszoba nyitása').setEmoji('🔊').setStyle(ButtonStyle.Secondary),
+      ));
+    }
     const joiners = post.members.filter((member) => member.id !== post.ownerId);
     if (joiners.length) {
       components.push(new ActionRowBuilder().addComponents(
