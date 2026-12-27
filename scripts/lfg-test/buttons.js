@@ -160,9 +160,31 @@ function canConnect(world, room, member, roles = [MEMBER_ROLE]) {
   check('S5 a hirdetésen is van belépő gomb', linkOf(ad, 'Belépés a hangszobába')?.endsWith(room.id), JSON.stringify(ad.controls().map((c) => c.label)));
   const roomPanel = () => [...room.messages.cache.values()].filter((m) => !m.deleted && m.controls().some((c) => c.customId?.startsWith('tv:'))).at(-1);
   check('S6 a szoba csevegőjében vezérlőpult van, átnevezés nélkül', roomPanel()?.controls().map((c) => c.label).join() === 'Lezárás,Meghívás,Kirúgás,Létszám', roomPanel()?.controls().map((c) => c.label).join());
-  world.advance(4 * 60 * 1000); await manager.sweep(); world.advance(4 * 60 * 1000); await manager.sweep();
-  await env.voice.runBackgroundSweep();
-  check('S7 amíg a keresés nyitott, az üres szoba megmarad', rooms('premier').length === 1);
+  world.advance(50 * 1000); await env.voice.runBackgroundSweep();
+  check('S7 50 másodperc után az üres szoba még megvan', rooms('premier').length === 1);
+  world.advance(15 * 1000); await manager.sweep(); await env.voice.runBackgroundSweep(); await sleep(30);
+  check('S8 1 perc után az üres szoba törlődik, a hirdetés marad (belépő gomb nélkül)', rooms('premier').length === 0 && adOf('premier') === ad && !linkOf(ad, 'Belépés a hangszobába'), ad.text());
+  const early = make('Korai', { roleIds: [MEMBER_ROLE] });
+  await early.click('Csatlakozom', ad);
+  [room] = rooms('premier');
+  check('S9 jelentkezéskor új szoba nyílik, és a jelentkező linket kap', rooms('premier').length === 1 && linkOf(early.view, 'Belépés a hangszobába')?.endsWith(room.id) && linkOf(ad, 'Belépés a hangszobába')?.endsWith(room.id), early.view?.text());
+  await early.click('Kilépek', ad);
+  world.advance(65 * 1000); await env.voice.runBackgroundSweep(); await sleep(30);
+  await owner.click('Kezelés', ad);
+  await owner.click('Hangszoba nyitása');
+  [room] = rooms('premier');
+  check('S10 a kereső a Kezelésből is nyithat újat', rooms('premier').length === 1, owner.view?.text());
+  world.moveToVoice(owner.member, room);
+  world.advance(5 * 60 * 1000); await env.voice.runBackgroundSweep();
+  check('S11 amíg bent van valaki, a szoba marad', rooms('premier').length === 1);
+  world.moveToVoice(owner.member, null); await sleep(330);
+  check('S12 kilépéskor nem tűnik el azonnal (gyors visszalépés)', rooms('premier').length === 1);
+  const heldTimer = env.voice.rooms.get(room.id);
+  heldTimer.holdUntil = Date.now() + 100; env.voice.scheduleChannelCleanup(room, { delayMs: 0 }); await sleep(450);
+  check('S13 a törlés magától, a határidő lejártakor fut', rooms('premier').length === 0);
+  await owner.click('Kezelés', ad);
+  await owner.click('Hangszoba nyitása');
+  [room] = rooms('premier');
 
   // --- 4. A gazda vezérlőpultja ---
   const press = async (who, action, extra = {}) => {
