@@ -4,6 +4,9 @@ A tagok a `/csapattárs` paranccsal keresnek csapattársat Premierhez, Versengő
 **bárhol használható**, a hirdetést a bot a mód csatornájába írja ki. Egyetlen parancs van, menü, lista vagy kitett panel nincs:
 a keresés indítása a parancs, a többi (jelentkezés, kilépés, kezelés) a hirdetés gombjain történik. Adminisztrátori parancs nincs.
 
+**Próbaüzem (2026-12-26 óta): gombos csapatkereső.** Az `/admin csatorna csapatkereso` paranccsal kapcsolható be és ki; amíg nincs
+bekapcsolva, minden úgy működik, ahogy lent le van írva. Ami bekapcsolva más, azt a *Gombos csapatkereső* rész írja le.
+
 ## Játékosoknak
 
 | Parancs | Mit csinál |
@@ -91,6 +94,30 @@ Az új hirdetések egy rendezett kártyaként jelennek meg (Components V2, mint 
   * Ha **mindenki kilépett** belőle, a szoba **3–4 perc múlva** törlődik (a türelmi idő egy gyors újracsatlakozást kibír).
   * Törölt szobát a kereső a hirdetés **Kezelés → Hangszoba nyitása** gombjával újra megnyithat (a csapat tagjai kapnak belépési jogot).
   * Ha a szobát kézzel törlik, a bot ezt rögzíti, és eltávolítja a hivatkozást a hirdetésről.
+
+### Gombos csapatkereső (próbaüzem)
+A tulajdonos kérése: ne álljanak kihasználatlan szobák, de mind az öt mód látszódjon. Kód: `services/lfgPanels.js`, a szobanyitás a
+`tempVoiceManager.js` `openTeamRoom` része, a szoba vezérlőpultja a `tempVoiceVip.js` `renderTeamPanel` része.
+
+* **Bekapcsolás:** `/admin csatorna csapatkereso rendszer: Gombos` (főadmin). A módok kategóriái és szöveges szobái maradnak, a
+  „➕ létrehozás” hangszobákat a tagok nem látják (nem törlődnek; az eredeti jogaik elmentve). A Társalgó ➕ szobája nem változik.
+* **Visszaváltás:** ugyanez a parancs, `„Létrehozás” szobás`: a ➕ szobák az eredeti jogaikkal jönnek vissza, a kártyák törlődnek. A
+  már nyitott csapatszobák kiürülésig maradnak.
+* **Állandó kártya** minden mód szobájának alján, két gombbal: **Társat keresek** (ugyanaz az űrlap, mint a `/csapattárs`) és **Csak
+  hangszoba kell** (keresés nélkül nyit szobát annak, akinek megvan a csapata). Beszélgetés közben a kártya nem ugrál: 45 másodperc
+  csend után (4 üzenettől 5 másodperc, 10 üzenettől azonnal) kerül újra alulra, értesítés nélkül.
+* **A kereséssel rögtön hangszoba nyílik** (`Csapat N`, a mód létszámával), a hirdetésen **Belépés a hangszobába** gomb van. A keresőt,
+  és aki csatlakozáskor már hangszobában ül, a bot átrakja. A szoba nyitva áll, így a keresővel érkező barátok is beléphetnek.
+  Ha a szoba nem nyílik meg, a keresés ettől még kimegy. Időpontra vagy későbbre szóló keresésnél nem nyílik szoba előre: a csapat a
+  betelésekor kap privát szobát, a régi módon.
+* **Meddig marad a szoba:** amíg a keresés nyitott, üresen is; a kész csapatot 15 percig várja, a „Csak hangszoba kell” szobája 5
+  percig. Ha kiürül, vagy a keresés lezárul és nincs bent senki, törlődik. Aki már saját szobában ül, annak a keresése azt viszi tovább.
+* **A szoba gazdája szabja meg, ki léphet be:** a szoba csevegőjében lévő kártyán **Lezárás / Megnyitás**, **Meghívás** (értesítést
+  küld, zárt szobába is beenged), **Kirúgás** (kiteszi, és nem jöhet vissza, amíg a **Lista szerkesztése** le nem veszi; a keresésére
+  sem jelentkezhet) és **Létszám**. A szoba neve nem módosítható. Zárt szobába a keresésre jelentkezettek is beléphetnek, és záráskor
+  a bent lévők meghívottá válnak. Az adminokat nem lehet kizárni.
+* Az állapot az app_state `lfg_buttons:<szerver>` kulcsán van (kapcsoló, a kártyák azonosítói, a ➕ szobák eredeti jogai), a szobáké a
+  szobakezelő nyilvántartásában; mindkettő túléli az újraindítást. Próba: `scripts/lfg-test/buttons.js`.
 
 ### Rangok
 A rangok a szerver **Onboarding**-jából jönnek (Premier-értékelés, Versengő rang, Szárnysegéd rang, Faceit-szint), ugyanonnan,

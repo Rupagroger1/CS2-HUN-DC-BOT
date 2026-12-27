@@ -316,7 +316,16 @@ const data = new SlashCommandBuilder()
     .addSubcommand((sub) => sub
       .setName('atvizsgalas')
       .setNameLocalization('hu', 'átvizsgálás')
-      .setDescription('A teljes szerver átvizsgálása: csatornák, rangok, jogok, kihasználatlan részek (csak olvas).')))
+      .setDescription('A teljes szerver átvizsgálása: csatornák, rangok, jogok, kihasználatlan részek (csak olvas).'))
+    .addSubcommand((sub) => sub
+      .setName('csapatkereso')
+      .setNameLocalization('hu', 'csapatkereső')
+      .setDescription('A gombos csapatkereső bekapcsolása, vagy visszaváltás a „létrehozás” szobákra.')
+      .addStringOption((option) => option
+        .setName('rendszer')
+        .setDescription('Melyik rendszer működjön?')
+        .setRequired(true)
+        .addChoices({ name: 'Gombos (új)', value: 'gombos' }, { name: '„Létrehozás” szobás (régi)', value: 'regi' }))))
   // --- Ticket ---
   .addSubcommandGroup((group) => group
     .setName('ticket')

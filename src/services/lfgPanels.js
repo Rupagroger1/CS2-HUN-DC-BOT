@@ -40,6 +40,8 @@ const MIN_GAP_MS = 20 * 1000;
 const VOICE_ONLY_HOLD_MS = 5 * 60 * 1000;
 const VOICE_ONLY_COOLDOWN_MS = 30 * 1000;
 
+const ROOM_PANEL_HINT = 'A szoba csevegőjében megszabhatod, ki léphet be.';
+
 const HIDE_BITS = PermissionFlagsBits.ViewChannel | PermissionFlagsBits.Connect;
 
 function logError(scope, error) {
@@ -85,11 +87,16 @@ function serializeOverwrites(channel) {
 const toOverwrites = (list) => list.map((item) => ({ id: item.id, type: item.type, allow: BigInt(item.allow), deny: BigInt(item.deny) }));
 
 // Az eredeti jogokból a rejtett változat: a @everyone nem látja és nem lép be, és más sem kap erre külön engedélyt.
-function hiddenOverwrites(list, everyoneId) {
+function hiddenOverwrites(list, everyoneId, botId = null) {
   const result = toOverwrites(list).map((item) => ({ ...item, allow: item.allow & ~HIDE_BITS }));
   const everyone = result.find((item) => item.id === everyoneId);
   if (everyone) everyone.deny |= HIDE_BITS;
   else result.push({ id: everyoneId, type: OverwriteType.Role, allow: 0n, deny: HIDE_BITS });
+  // A botnak látnia kell a szobát: ha nem látná, a szobakezelő töröltnek venné, és a beállítását is eldobná.
+  if (botId) {
+    const bot = result.find((item) => item.id === botId);
+    if (bot) { bot.allow |= HIDE_BITS; bot.deny &= ~HIDE_BITS; } else result.push({ id: botId, type: OverwriteType.Member, allow: HIDE_BITS, deny: 0n });
+  }
   return result;
 }
 
@@ -251,7 +258,7 @@ class LfgPanels {
           this.state.hidden[lobby.id] = serializeOverwrites(lobby);
           await this.save();
         }
-        await lobby.permissionOverwrites.set(hiddenOverwrites(this.state.hidden[lobby.id], guild.roles.everyone.id), REASON);
+        await lobby.permissionOverwrites.set(hiddenOverwrites(this.state.hidden[lobby.id], guild.roles.everyone.id, guild.members?.me?.id ?? null), REASON);
         report.push({ label: mode.label, status: 'updated', detail: `gombok a <#${channel.id}> szobában, a <#${lobby.id}> hangszoba elrejtve` });
       } catch (error) {
         logError(`bekapcsolás (${modeKey})`, error);
@@ -321,7 +328,7 @@ class LfgPanels {
       return;
     }
     const now = Date.now();
-    const own = this.tempVoice?.heldRoomOf?.(guild, channel?.parentId, user.id) ?? null;
+    const own = this.tempVoice?.teamRoomOf?.(guild, channel?.parentId, user.id) ?? null;
     if (!own) {
       const wait = (this.voiceCooldowns.get(user.id) ?? 0) + VOICE_ONLY_COOLDOWN_MS - now;
       if (wait > 0) {
@@ -342,9 +349,9 @@ class LfgPanels {
       return;
     }
     const moved = await manager.moveJoinerToRoom(guild, user.id, room);
-    if (moved === 'moved' || moved === 'already') await answer(`🔊 Átraktalak a hangszobádba: <#${room.id}>`, room);
-    else await answer(`🔊 Kész a hangszobád: <#${room.id}>\n-# Ha 5 percen belül senki nem lép be, törlődik.`, room);
+    if (moved === 'moved' || moved === 'already') await answer(`🔊 Átraktalak a hangszobádba: <#${room.id}>\n-# ${ROOM_PANEL_HINT}`, room);
+    else await answer(`🔊 Kész a hangszobád: <#${room.id}>\n-# Ha 5 percen belül senki nem lép be, törlődik. ${ROOM_PANEL_HINT}`, room);
   }
 }
 
-module.exports = { LfgPanels, PANEL_VERSION, SEEK_ACTION, VOICE_ACTION, buildPanel, hiddenOverwrites, isPanelMessage, roomLinkRow };
+module.exports = { LfgPanels, PANEL_VERSION, ROOM_PANEL_HINT, SEEK_ACTION, VOICE_ACTION, buildPanel, hiddenOverwrites, isPanelMessage, roomLinkRow };

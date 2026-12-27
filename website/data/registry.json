@@ -429,7 +429,7 @@
               "name": "hozzaadas",
               "hu": "hozzáadás",
               "type": "subcommand",
-              "description": "XP hozzáadása (a szintlépés-értesítő és a SZINT-rang is frissül).",
+              "description": "XP hozzáadása (a szintlépés kreditjutalma és a SZINT-rang is jár).",
               "required": false,
               "options": [
                 {
@@ -695,6 +695,40 @@
                   "required": false
                 }
               ]
+            },
+            {
+              "name": "atvizsgalas",
+              "hu": "átvizsgálás",
+              "type": "subcommand",
+              "description": "A teljes szerver átvizsgálása: csatornák, rangok, jogok, kihasználatlan részek (csak olvas).",
+              "required": false,
+              "options": []
+            },
+            {
+              "name": "csapatkereso",
+              "hu": "csapatkereső",
+              "type": "subcommand",
+              "description": "A gombos csapatkereső bekapcsolása, vagy visszaváltás a „létrehozás” szobákra.",
+              "required": false,
+              "options": [
+                {
+                  "name": "rendszer",
+                  "hu": "rendszer",
+                  "type": "string",
+                  "description": "Melyik rendszer működjön?",
+                  "required": true,
+                  "choices": [
+                    {
+                      "name": "Gombos (új)",
+                      "value": "gombos"
+                    },
+                    {
+                      "name": "„Létrehozás” szobás (régi)",
+                      "value": "regi"
+                    }
+                  ]
+                }
+              ]
             }
           ]
         },
@@ -826,9 +860,120 @@
           "name": "rush-beallitas",
           "hu": "rush-beállítás",
           "type": "subcommand",
-          "description": "A Rush (3v3) mód beállítása: rang, kategória, csatornák, csapatszobák, csapatkereső, rangválasztó.",
+          "description": "A Roham (3v3) mód beállítása: rang, kategória, csatornák, csapatszobák, csapatkereső, rangválasztó.",
           "required": false,
           "options": []
+        },
+        {
+          "name": "arena",
+          "hu": "aréna",
+          "type": "group",
+          "description": "1v1 aréna: versenyfelhívás, ELO-nullázás, feltűnő párok és az ELO-magyarázat.",
+          "required": false,
+          "options": [
+            {
+              "name": "verseny-felhivas",
+              "hu": "verseny-felhívás",
+              "type": "subcommand",
+              "description": "A nyitás és a decemberi verseny bejelentése: előnézet, vagy kiküldés egy szobába.",
+              "required": false,
+              "options": [
+                {
+                  "name": "csatorna",
+                  "hu": "csatorna",
+                  "type": "channel",
+                  "description": "Ha megadod, ide küldi ki. Alapból csak te látod.",
+                  "required": false
+                },
+                {
+                  "name": "ping",
+                  "hu": "ping",
+                  "type": "boolean",
+                  "description": "@everyone ping a bejelentés elején (csak csatornával).",
+                  "required": false
+                }
+              ]
+            },
+            {
+              "name": "elo-nullazas",
+              "hu": "elo-nullázás",
+              "type": "subcommand",
+              "description": "Mindenki ELO-jának nullázása (0 ELO, 0–0, Silver I), megerősítés után.",
+              "required": false,
+              "options": []
+            },
+            {
+              "name": "jatekos-nullazas",
+              "hu": "játékos-nullázás",
+              "type": "subcommand",
+              "description": "Egy játékos ELO-jának nullázása (pl. csalás miatt) és privát figyelmeztetése, megerősítés után.",
+              "required": false,
+              "options": [
+                {
+                  "name": "jatekos",
+                  "hu": "játékos",
+                  "type": "string",
+                  "description": "A játékos (keress a nevére, a Discord-nevére vagy a SteamID-jére).",
+                  "required": true,
+                  "autocomplete": true
+                },
+                {
+                  "name": "figyelmeztetes",
+                  "hu": "figyelmeztetés",
+                  "type": "boolean",
+                  "description": "Privát figyelmeztetés neki, hogy ha folytatja, kitiltjuk (alapból igen).",
+                  "required": false
+                },
+                {
+                  "name": "indok",
+                  "hu": "indok",
+                  "type": "string",
+                  "description": "Az indok a figyelmeztetésben és a naplóban (alapból: csalás).",
+                  "required": false
+                }
+              ]
+            },
+            {
+              "name": "gyanus-parok",
+              "hu": "gyanús-párok",
+              "type": "subcommand",
+              "description": "ELO-farmolásra utaló jelek a párbajokból (jelzés, nem bizonyíték; semmit nem módosít).",
+              "required": false,
+              "options": [
+                {
+                  "name": "jatekos",
+                  "hu": "játékos",
+                  "type": "string",
+                  "description": "Csak az ő ellenfelei (keress a nevére, a Discord-nevére vagy a SteamID-jére).",
+                  "required": false,
+                  "autocomplete": true
+                }
+              ]
+            },
+            {
+              "name": "elo-magyarazat",
+              "hu": "elo-magyarázat",
+              "type": "subcommand",
+              "description": "Az ELO-rendszer magyarázata: előnézet, vagy kiküldés egy szobába.",
+              "required": false,
+              "options": [
+                {
+                  "name": "csatorna",
+                  "hu": "csatorna",
+                  "type": "channel",
+                  "description": "Ha megadod, ide küldi ki. Alapból csak te látod.",
+                  "required": false
+                },
+                {
+                  "name": "ping",
+                  "hu": "ping",
+                  "type": "boolean",
+                  "description": "@everyone ping a kártya elején (csak csatornával).",
+                  "required": false
+                }
+              ]
+            }
+          ]
         },
         {
           "name": "teszt",
@@ -1078,7 +1223,7 @@
     {
       "name": "csapattars",
       "hu": "csapattárs",
-      "description": "Csapattárs keresése Premierhez, Versengőhöz, Szárnysegédhez, Faceithez és Rush-hoz.",
+      "description": "Csapattárs keresése Premierhez, Versengőhöz, Szárnysegédhez, Rohamhoz és Faceithez.",
       "staffOnly": false,
       "options": [
         {
@@ -1101,12 +1246,12 @@
               "value": "szarnyseged"
             },
             {
-              "name": "Faceit",
-              "value": "faceit"
+              "name": "Roham",
+              "value": "rush"
             },
             {
-              "name": "Rush",
-              "value": "rush"
+              "name": "Faceit",
+              "value": "faceit"
             }
           ]
         }

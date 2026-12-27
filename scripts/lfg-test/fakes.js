@@ -183,6 +183,15 @@ class FakeVoiceChannel extends FakeChannel {
         world.events.push({ type: 'overwriteEdit', channelId: this.id, targetId: id, perms });
       },
       delete: async (id) => { this.permissionOverwrites.cache.delete(id); },
+      // Az összes jog cseréje egyetlen írással.
+      set: async (list) => {
+        if (world.permissionFailure) throw world.permissionFailure;
+        this.permissionOverwrites.cache.clear();
+        for (const item of list) {
+          this.permissionOverwrites.cache.set(item.id, { id: item.id, type: item.type, allow: new PermissionsBitField(item.allow), deny: new PermissionsBitField(item.deny) });
+        }
+        world.events.push({ type: 'overwriteSet', channelId: this.id });
+      },
     };
   }
 

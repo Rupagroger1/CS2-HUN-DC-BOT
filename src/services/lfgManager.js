@@ -94,7 +94,7 @@ const { buildRoleRouting } = require('./lfgRouting');
 const { applyRoleMentionLock, parseLockMode, roleEditMode } = require('./lfgRoleLock');
 const { syncAutoModRule } = require('./lfgAutoMod');
 const { LfgAlerts, MAX_ALERTS_PER_SEARCH } = require('./lfgAlerts');
-const { LfgPanels, SEEK_ACTION, VOICE_ACTION, roomLinkRow } = require('./lfgPanels');
+const { LfgPanels, ROOM_PANEL_HINT, SEEK_ACTION, VOICE_ACTION, roomLinkRow } = require('./lfgPanels');
 
 const SWEEP_INTERVAL_MS = MINUTE_MS;
 const NEW_SEARCH_COOLDOWN_MS = 2 * MINUTE_MS;
@@ -1201,6 +1201,7 @@ class LfgManager {
       notes.push(moved === 'moved' || moved === 'already'
         ? `🔊 Átraktalak a csapatod hangszobájába: <#${openedRoom.id}>`
         : `🔊 A csapatod hangszobája: <#${openedRoom.id}>. Lépj be, és várd ott a társaidat.`);
+      notes.push(`-# ${ROOM_PANEL_HINT}`);
     } else if (outcome.post.meta.ownerRoomId) {
       notes.push(`🔊 A hirdetésen látszik, hol találnak meg: <#${outcome.post.meta.ownerRoomId}>. Ha másik szobába lépsz, frissül.`);
     } else {
@@ -1542,6 +1543,9 @@ class LfgManager {
     if (post.ownerId === user.id) return { error: 'Te vagy a kereső.', post };
     if (post.members.some((member) => member.id === user.id)) return { error: 'Már jelentkeztél erre a keresésre.', post };
     if (post.meta.removed?.includes(user.id)) return { error: 'A kereső eltávolított ebből a keresésből.', post };
+    if (post.meta.roomOpened && this.client.tempVoiceManager?.isRejectedFrom?.(post.roomChannelId, user.id)) {
+      return { error: 'A kereső kirúgott a hangszobájából, ezért erre a keresésre nem jelentkezhetsz.', post };
+    }
     const leftAgo = Date.now() - Number(post.meta.leftAt?.[user.id] ?? 0);
     if (leftAgo < REJOIN_COOLDOWN_MS) {
       return { error: `Nemrég léptél ki ebből a keresésből, ${formatDuration(REJOIN_COOLDOWN_MS - leftAgo)} múlva jelentkezhetsz újra.`, post };
@@ -2045,6 +2049,7 @@ class LfgManager {
     post.closedAt = Date.now();
     post.meta.closeReason = reason;
     if (byUserId) post.meta.closedBy = byUserId;
+    if (status !== STATUS.FULL) this.releaseSearchRoom(post);
     await this.savePost(post);
     await this.editPostMessage(post);
   }
@@ -2230,13 +2235,17 @@ class LfgManager {
   // Zárolt környezetben (vagy új keresésnél) hívandó; a mentés a hívóé. Csak „Most azonnal” keresésnél: időpontra szerveződő
   // csapatnak a szoba betelés után nyílik, különben órákig üresen állna.
   async openSearchRoom(post, guild, adChannel) {
-    if (!this.panels.isEnabled(guild.id) || post.meta.whenKind !== 'now') return null;
-    if (this.ownerTeamRoom(post, guild)) return null;
+    if (!this.panels.isEnabled(guild.id)) return null;
+    post.meta.roomButton = true;
+    if (post.meta.whenKind !== 'now') return null;
+    // Más csapatszobájában ül: a hirdetés oda hív. A saját szobáját viszont átveszi, hogy zárva is beengedje a jelentkezőket.
+    const sitting = this.ownerTeamRoom(post, guild);
+    if (sitting && !this.client.tempVoiceManager?.isTeamRoomOf?.(sitting.id, post.ownerId)) return null;
     const room = await Promise.resolve(this.client.tempVoiceManager?.openTeamRoom?.(guild, adChannel?.parentId, {
       ownerId: post.ownerId,
       holdMs: post.status === STATUS.FULL ? ROOM_UNUSED_MS : SEARCH_ROOM_HOLD_MS,
       holdKey: this.holdKeyOf(post),
-      sticky: true,
+      sticky: post.status !== STATUS.FULL,
     })).catch((error) => {
       logError(`a kereséshez nem nyílt hangszoba (#${post.id})`, error);
       return null;
@@ -2248,7 +2257,12 @@ class LfgManager {
     post.meta.roomShared = true;
     post.meta.roomOpened = true;
     post.meta.roomLastActiveAt = null;
+    await this.syncRoomGuests(post);
     return room;
+  }
+
+  async syncRoomGuests(post) {
+    await this.client.tempVoiceManager?.setRoomGuests?.(post.roomChannelId, post.members.map((member) => member.id));
   }
 
   openedRoomOf(post, guild) {
@@ -2278,7 +2292,10 @@ class LfgManager {
       }
       const opened = this.openedRoomOf(post, guild);
       if (opened) {
-        this.client.tempVoiceManager?.holdRoom?.(opened.id, { holdMs: ROOM_UNUSED_MS, holdKey: this.holdKeyOf(post), sticky: true });
+        // Ha már bent ül valaki, nincs mire várni: a szoba onnantól a szokásos módon, kiürüléskor törlődik.
+        if ((opened.members?.size ?? 0) > 0) this.releaseSearchRoom(post);
+        else this.client.tempVoiceManager?.holdRoom?.(opened.id, { holdMs: ROOM_UNUSED_MS, holdKey: this.holdKeyOf(post) });
+        await this.syncRoomGuests(post);
         return opened;
       }
     }
@@ -2373,7 +2390,10 @@ class LfgManager {
   // maradnak), és az adminisztrátori rangok kezelési joga is pótlódik, ha hiányzik (pl. a javítás előtt nyílt szobában).
   // A kereső saját (ideiglenes) szobájának jogaihoz nem nyúlunk.
   async syncRoomPermissions(post, guild) {
-    if (post.meta?.roomShared) return;
+    if (post.meta?.roomShared) {
+      if (post.meta.roomOpened) await this.syncRoomGuests(post);
+      return;
+    }
     const room = guild.channels.cache.get(post.roomChannelId) ?? await guild.channels.fetch(post.roomChannelId).catch(() => null);
     if (!room?.permissionOverwrites) return;
     const memberIds = new Set(post.members.map((member) => member.id));

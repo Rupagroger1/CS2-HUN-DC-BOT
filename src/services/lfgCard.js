@@ -332,6 +332,10 @@ function buildAdCard(post, { withAvatar = true, commandMention = '`/csapattárs`
   if (open) {
     container.addActionRowComponents(new ActionRowBuilder().addComponents(
       new ButtonBuilder().setCustomId(`${PREFIX}join:${post.id}`).setLabel('Csatlakozom').setStyle(ButtonStyle.Success),
+      // Gombos csapatkereső: a nyitott hirdetésről is egy kattintás a hangszoba.
+      ...(post.meta?.roomButton && voiceRoomId(post)
+        ? [new ButtonBuilder().setLabel('Belépés a hangszobába').setStyle(ButtonStyle.Link).setURL(`https://discord.com/channels/${post.guildId}/${voiceRoomId(post)}`)]
+        : []),
       new ButtonBuilder().setCustomId(`${PREFIX}leave:${post.id}`).setLabel('Kilépek').setStyle(ButtonStyle.Secondary),
       new ButtonBuilder().setCustomId(`${PREFIX}manage:${post.id}`).setLabel('Kezelés').setStyle(ButtonStyle.Secondary),
       // „Szólj, ha keresnek” (lfgAlerts.js): feliratkozás a privát értesítésekre.
