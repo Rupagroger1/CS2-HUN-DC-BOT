@@ -3,7 +3,7 @@
 //   { v: 1, generatedAt, ranks?: { generatedAt, total, ranks: { <slug>: <helyezés> } }, profiles: [ { slug, steamid, body } ],
 //     remove?: [slug], prune?: true }
 // A ranks a profilok helyezése (egy sor, minden szinkronkor); a body a nyilvános profil (cs2hun.hu/jatekos/<slug>), a
-// steamid csak a saját profil megkereséséhez kell, a weboldal nem mutatja. prune: a ranks-ban nem szereplő profilok
+// steamid csak a saját profil megkereséséhez kell, a nyilvános Steam-linkhez a body.steam való. prune: a ranks-ban nem szereplő profilok
 // (képeik és párbajnaplójuk) törlése – a teljes szinkron végén.
 import { DUEL_KEYS, dropDuels, ensureArenaSchema, hasDb, isBot, isSlug, isSteamId, json, readJson } from '../../../lib/arenaApi.js';
 

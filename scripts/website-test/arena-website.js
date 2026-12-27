@@ -5,7 +5,7 @@
 //
 // Végigjárja: az élő adatot (online, hangban, az aréna, a párbajfolyam nevei a toplista szabályai szerint), a profilokat
 // (ki kap profilt, helyezés, a győzelem–vereség mérleg – 2026-12-07 óta van, a tulajdonos kérésére –, ELO-görbe, utolsó
-// párbajok, a SteamID nincs a profilban),
+// párbajok, a Steam-link, a rejtett tag SteamID-je sehol),
 // a csak-változás feltöltést, a rejtett tag eltávolítását, a profilképeket (a valódi rajzolóval, JPEG), a profilból kért
 // rangkártya-szerkesztő jelzését (pollSoon), és a weboldal kiesését.
 const path = require('node:path');
@@ -191,7 +191,9 @@ const DAY = 24 * HOUR;
       check('VIP jelvény: a VIP-rangú, összekötött Annánál vip: true, a többieknél vip: false',
         body.vip === true && profiles.filter((item) => item.slug !== slug(1)).every((item) => item.body.vip === false),
         JSON.stringify(profiles.map((item) => [item.slug, item.body.vip])));
-      check('a SteamID csak külön mezőben megy, a nyilvános profilban nincs', annaProfile.steamid === ID(1) && !JSON.stringify(body).includes(ID(1)));
+      check('Steam-link: minden profil törzsében ott a saját SteamID (összekötött tagnál is)', annaProfile.steamid === ID(1)
+        && profiles.every((item) => item.body.steam === item.steamid));
+      check('a rejtett tag SteamID-je sehol nem megy fel', !JSON.stringify(pushed.map((item) => item.body)).includes(ID(5)));
       const player = await ratings.getPlayer(ID(1));
       // 2026-12-07 óta (a tulajdonos kérésére, a 2026-11-01-i döntést felülírva) a profilban van győzelem–vereség.
       check('a profilban a győzelem–vereség mérleg a játékosé', body.wins === player.wins && body.losses === player.losses

@@ -551,6 +551,9 @@ ha a `WEBSITE_SYNC_URL` és a `WEBSITE_SYNC_TOKEN` meg van adva). Állapot a Dis
   fegyver és a játékidő is (`[data-p-stats]`, `player.js`: `renderStats`; a törzsben `wins, losses, hs, weapon, playtime`). A cím nem a SteamID, hanem egy 10 jegyű kód: `HMAC-SHA256(WEBSITE_SYNC_TOKEN,
   'cs2hun-profile:' + SteamID)` első 10 hexa jegye (`src/services/arenaProfileSlug.js`) – állandó, de a SteamID nem fejthető
   vissza belőle. A profilok nem kerülnek a keresőkbe (`noindex`), és a sitemapben sincsenek.
+- **Steam-link** (2026-12-27, a tulajdonos döntése): minden profilon és az `/1v1` adatlapján „Steam-profil” link (`site.js`: `steamLink`),
+  a törzs `steam` mezőjéből. A `/párosítás` megosztása ezt nem érinti (az a `/stat`-ra szól); a rejtett tagnak nincs profilja,
+  így linkje sincs. Az adatkezelési rész (`biztonsag.html`) ezt írja le: ha a szabály változik, ott is át kell írni.
 - **Egymás ellen** (`#egymas-ellen`; 2026-12-22, a tulajdonos kérése): a futó szezon mérlege az ellenfelek ellen. A törzsben
   `rivals: { count, top, best, worst, all }` (`src/services/arenaWebsite.js`: `buildRivals`, az adat az
   `arenaRatings.getRivals`-ból): `top` a tíz leggyakoribb ellenfél (`{ slug, name, wins, losses }`), `best` / `worst` a legjobb és

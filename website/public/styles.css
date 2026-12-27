@@ -1152,6 +1152,15 @@ html[data-calm="on"] .slot {
   transform: translateX(4px);
 }
 
+/* A játékos Steam-profilja (site.js, steamLink): az ikon a felirat előtt áll, ezért rámutatásra nem csúszik rá. */
+.steamlink {
+  font-size: 15px;
+}
+
+.steamlink:hover .icon {
+  transform: none;
+}
+
 .doc p:not([class]) .textlink,
 .doc li .textlink,
 .acc p .textlink,

@@ -810,6 +810,8 @@
     rankLine.append(api.tierNode(p.elo, { short: false, tier: Number.isInteger(p.tier) ? p.tier : undefined }));
     if (text(p.season)) rankLine.append(api.el('span', null, text(p.season)));
     who.append(name, rankLine);
+    const steam = api.steamLink(p.steam);
+    if (steam) who.append(steam);
     head.append(api.avatarNode({ name: p.name, avatarUrl: p.avatarUrl }), who);
 
     const hero = api.el('div', 'dr__hero');
