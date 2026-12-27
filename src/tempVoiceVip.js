@@ -114,6 +114,21 @@ function computeOverwrites({ guild, category, room, vipRoleIds, botId }) {
   };
   const deny = (id, type, flags) => { const e = entry(id, type); e.allow.remove(flags); e.deny.add(flags); };
   const allow = (id, type, flags) => { const e = entry(id, type); e.deny.remove(flags); e.allow.add(flags); };
+  // Gombbal nyitott csapatszoba: csak a belépés joga változik (látni a kategória szerint látják). A zárás a kategóriában belépést
+  // kapó rangokat is kizárja, az adminisztrátorokat nem; a keresésre jelentkezettek (guests) zárt szobába is beléphetnek.
+  if (room.team) {
+    const CONNECT = [PermissionFlagsBits.Connect];
+    const staffRoleIds = new Set(ADMIN_ROLE_IDS);
+    if (room.locked) {
+      for (const item of map.values()) if (Number(item.type) === OverwriteType.Role && !staffRoleIds.has(item.id)) item.allow.remove(CONNECT);
+      deny(guild.id, OverwriteType.Role, CONNECT);
+    }
+    for (const id of [...room.permitted, ...(room.guests ?? [])]) allow(id, OverwriteType.Member, CONNECT);
+    for (const id of room.rejected) if (id !== room.ownerId) deny(id, OverwriteType.Member, CONNECT);
+    if (room.ownerId) allow(room.ownerId, OverwriteType.Member, CONNECT);
+    if (botId) allow(botId, OverwriteType.Member, [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.Connect]);
+    return [...map.values()].map((e) => ({ id: e.id, type: e.type, allow: e.allow.bitfield, deny: e.deny.bitfield }));
+  }
   const closedTo = [guild.id, ...vipRoleIds];
   if (room.locked) for (const id of closedTo) deny(id, OverwriteType.Role, [PermissionFlagsBits.Connect]);
   if (room.hidden) for (const id of closedTo) deny(id, OverwriteType.Role, [PermissionFlagsBits.ViewChannel]);
@@ -144,8 +159,42 @@ function listLabel(ids) {
   return ids.length > 10 ? `${shown} és még ${ids.length - 10}` : shown;
 }
 
+// A gombbal nyitott csapatszoba vezérlőpultja (a tulajdonos kérése, 2026-12-26): a szoba nyitója szabja meg, ki léphet be;
+// a szoba neve nem módosítható. Csak ezek a műveletek engedélyezettek (TEAM_ACTIONS), a kezelő is ellenőrzi.
+const TEAM_ACTIONS = new Set(['lock', 'unlock', 'permit', 'reject', 'limit', 'undo']);
+
+function renderTeamPanel(channel, room) {
+  const id = channel.id;
+  const limit = Number(channel.userLimit) > 0 ? `${channel.userLimit} fő` : 'nincs korlát';
+  const lines = [
+    `### 🔊 ${channel.name}`,
+    room.ownerId ? `A szoba gazdája: <@${room.ownerId}>` : null,
+    room.locked ? '🔒 **Zárva:** csak a meghívottak és a keresésre jelentkezettek léphetnek be.' : '🔓 **Nyitva:** bárki beléphet.',
+    `👥 Létszám: **${limit}**`,
+    room.permitted.length ? `✅ Meghívva: ${listLabel(room.permitted)}` : null,
+    room.rejected.length ? `⛔ Kirúgva: ${listLabel(room.rejected)}` : null,
+  ];
+  const button = (action, emoji, label, style) => new ButtonBuilder().setCustomId(`tv:b:${action}:${id}`).setEmoji(emoji).setLabel(label).setStyle(style);
+  const row = new ActionRowBuilder().addComponents(
+    room.locked ? button('unlock', '🔓', 'Megnyitás', ButtonStyle.Success) : button('lock', '🔒', 'Lezárás', ButtonStyle.Secondary),
+    button('permit', '✉️', 'Meghívás', ButtonStyle.Primary),
+    button('reject', '👢', 'Kirúgás', ButtonStyle.Danger),
+    button('limit', '👥', 'Létszám', ButtonStyle.Secondary),
+  );
+  if (room.permitted.length || room.rejected.length) row.addComponents(button('undo', '↩️', 'Lista szerkesztése', ButtonStyle.Secondary));
+  return {
+    components: [new ContainerBuilder().setAccentColor(VIP_COLOR)
+      .addTextDisplayComponents(new TextDisplayBuilder().setContent(lines.filter(Boolean).join('\n')))
+      .addActionRowComponents(row)
+      .addTextDisplayComponents(new TextDisplayBuilder().setContent('-# Csak a szoba gazdája és az adminok kezelhetik. Ha a szoba kiürül, törlődik.'))],
+    flags: MessageFlags.IsComponentsV2,
+    allowedMentions: { parse: [] },
+  };
+}
+
 // A vezérlőpult (Components V2): állapot és gombok; minden változás után ugyanez az üzenet frissül.
 function renderPanel(channel, room, { ping = false } = {}) {
+  if (room.team) return renderTeamPanel(channel, room);
   const id = channel.id;
   const limit = Number.isInteger(channel.userLimit) && channel.userLimit > 0 ? `${channel.userLimit} fő` : 'nincs korlát';
   const container = new ContainerBuilder().setAccentColor(VIP_COLOR)
@@ -206,6 +255,7 @@ function deniedDmText(guildName) {
 module.exports = {
   DENY_DM_COOLDOWN_MS,
   MAX_LIST,
+  TEAM_ACTIONS,
   computeOverwrites,
   deniedDmText,
   hasVipRole,

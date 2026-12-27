@@ -933,6 +933,7 @@ class TempVoiceManager {
 
     if (newChannel && this.isManagedChannel(newChannel)) {
       this.clearScheduledChannelCleanup(newChannel.id);
+      this.noteHeldRoomJoin(newChannel.id);
       this.updateChannelStateSnapshot(newChannel, {
         reason: 'voiceStateUpdate:join',
         memberId: member.id,
@@ -1214,6 +1215,137 @@ class TempVoiceManager {
     }
   }
 
+  // --- Gombbal nyitott csapatszobák (lfgPanels.js, 2026-12-26) ---
+  // Ugyanazok a „Csapat N” szobák, mint amiket a „létrehozás” szoba nyit, csak a tagnak nem kell hozzá hangcsatornában ülnie.
+  // Mivel üresen nyílnak, egy ideig „fenntartottak”: addig üresen sem törlődnek, és másnak sem adja oda őket a bot. A
+  // fenntartás a szobák nyilvántartásában van, így az újraindítást is túléli.
+
+  // A kategória csapatszobáit nyitó „létrehozás” szoba azonosítója (a VIP-é nem), vagy null.
+  teamLobbyOf(categoryId) {
+    if (!categoryId) return null;
+    for (const config of this.configs.values()) {
+      if (!this.isVipConfig(config) && this.getExpectedParentId(config) === categoryId) return config.lobbyChannelId;
+    }
+    return null;
+  }
+
+  isRoomHeld(channelId) {
+    return Number(this.rooms.get(channelId)?.holdUntil ?? 0) > Date.now();
+  }
+
+  isTeamRoomOf(channelId, ownerId) {
+    const room = this.rooms.get(channelId);
+    return Boolean(room?.team && room.ownerId === ownerId);
+  }
+
+  // A tag saját, gombbal nyitott szobája ebben a kategóriában, ha még várják (fenntartott), vagy épp benne ül; különben null.
+  teamRoomOf(guild, categoryId, ownerId) {
+    const lobbyId = this.teamLobbyOf(categoryId);
+    if (!lobbyId) return null;
+    for (const room of this.rooms.values()) {
+      if (room.lobbyChannelId !== lobbyId || !this.isTeamRoomOf(room.channelId, ownerId)) continue;
+      const channel = guild.channels.cache.get(room.channelId);
+      if (!channel || this.deletingChannels.has(channel.id)) continue;
+      if (this.isRoomHeld(channel.id) || channel.members?.has?.(ownerId)) return channel;
+    }
+    return null;
+  }
+
+  isRejectedFrom(channelId, userId) {
+    return this.rooms.get(channelId)?.rejected?.includes(userId) === true;
+  }
+
+  // A keresésre jelentkezettek: zárt szobába is beléphetnek. A Discord-jogokat csak zárt szobánál kell átírni.
+  async setRoomGuests(channelId, ids) {
+    const room = this.rooms.get(channelId);
+    if (!room?.team) return;
+    const guests = [...new Set(ids)].filter((id) => id !== room.ownerId);
+    if (JSON.stringify(guests) === JSON.stringify(room.guests ?? [])) return;
+    room.guests = guests;
+    this.scheduleRoomsSave();
+    const channel = this.client.channels.cache.get(channelId);
+    if (!room.locked || !channel) return;
+    await this.applyRoomPermissions(channel, room, 'Csapatszoba: a jelentkezők belépési joga').catch((error) => {
+      this.emitWarn(`TempVoiceManager: a jelentkezők belépési joga nem állítható be ${channelId}: ${error?.message ?? error}`);
+    });
+  }
+
+  // `holdKey`: ki tartja fenn (egy keresés vagy egy tag); más nem oldhatja fel. `sticky`: az első belépő után is fenntartott marad.
+  // Visszaad: igaz, ha a szoba a hívóé.
+  holdRoom(channelId, { holdMs, holdKey, sticky = false }) {
+    const room = this.rooms.get(channelId);
+    if (!room || (this.isRoomHeld(channelId) && room.holdKey !== holdKey)) return false;
+    Object.assign(room, { holdUntil: Date.now() + holdMs, holdKey, holdSticky: sticky });
+    this.scheduleRoomsSave();
+    return true;
+  }
+
+  // A fenntartás vége: ha a szoba üres, a szokásos módon törlődik.
+  releaseRoom(channelId, holdKey) {
+    const room = this.rooms.get(channelId);
+    if (!room?.holdUntil || room.holdKey !== holdKey) return;
+    Object.assign(room, { holdUntil: null, holdKey: null, holdSticky: false });
+    this.scheduleRoomsSave();
+    const channel = this.client.channels.cache.get(channelId);
+    if (channel && this.countHumanMembers(channel) === 0) this.scheduleChannelCleanup(channel, { reason: 'hold-released' });
+  }
+
+  noteHeldRoomJoin(channelId) {
+    const room = this.rooms.get(channelId);
+    if (room?.holdUntil && !room.holdSticky) this.releaseRoom(channelId, room.holdKey);
+  }
+
+  // Csapatszoba nyitása a kategóriában. Visszaad: a szoba, vagy null (nincs ilyen „létrehozás” szoba, vagy a létrehozás sikertelen).
+  async openTeamRoom(guild, categoryId, { ownerId, holdMs, holdKey, sticky = false }) {
+    const config = this.getConfigByLobbyId(this.teamLobbyOf(categoryId));
+    if (!guild || !config) return null;
+    return this.queueGuildTask(`${guild.id}:${config.lobbyChannelId}`, async () => {
+      // Akinek már van saját szobája itt (várja, vagy benne ül), az azt viszi tovább, a beállításaival együtt.
+      const own = this.teamRoomOf(guild, categoryId, ownerId);
+      if (own) {
+        this.rooms.get(own.id).holdUntil = null;
+        this.holdRoom(own.id, { holdMs, holdKey, sticky });
+        return own;
+      }
+      const number = await this.computeNextChannelNumber(guild, config);
+      if (!number) return null;
+      const startedAt = process.hrtime.bigint();
+      const pending = this.getPendingSet(config.lobbyChannelId);
+      pending.add(number);
+      let channel;
+      try {
+        channel = await guild.channels.create({
+          name: `${config.namePrefix} ${number}`,
+          type: ChannelType.GuildVoice,
+          parent: categoryId,
+          userLimit: config.userLimit,
+          bitrate: this.resolveBitrate(guild),
+          reason: 'Csapatszoba nyitása a csapatkereső gombjával',
+        });
+      } catch (error) {
+        this.emitWarn(`TempVoiceManager: a gombbal kért szoba nem jött létre (${error?.message ?? error}).`);
+        return null;
+      } finally {
+        pending.delete(number);
+        if (pending.size === 0) this.pendingNumbers.delete(config.lobbyChannelId);
+      }
+      this.trackOperationDuration('create', startedAt, { status: 'success', guildId: guild.id, channelId: channel.id, memberId: ownerId });
+      this.activeChannels.set(channel.id, { guildId: guild.id, lobbyChannelId: config.lobbyChannelId, number });
+      this.updateChannelStateSnapshot(channel, { reason: 'create', memberId: ownerId, ownerId, createdAt: Date.now() });
+      this.trackRoom(channel, config, { ownerId, number, team: true });
+      this.setChannelOwner(channel.id, ownerId);
+      this.holdRoom(channel.id, { holdMs, holdKey, sticky });
+      this.sendControlPanel(null, channel, { ping: false }).catch(() => {});
+      this.logStructuredEvent('temp_voice_created', {
+        guildId: guild.id,
+        userId: ownerId,
+        channelId: channel.id,
+        metadata: { ownerId, lobbyChannelId: config.lobbyChannelId, channelName: channel.name ?? null, userLimit: channel.userLimit ?? config.userLimit ?? null },
+      }).catch(() => {});
+      return channel;
+    });
+  }
+
   resolveBitrate(guild) {
     return clampBitrate(guild?.maximumBitrate ?? 64000);
   }
@@ -1384,6 +1516,10 @@ class TempVoiceManager {
     if (humanMembers > 0) {
       return;
     }
+    // Gombbal nyitott, még várt szoba (holdRoom): az idő lejárta után a háttérsöprés törli.
+    if (this.isRoomHeld(channel.id)) {
+      return;
+    }
 
     // Reserve the channel synchronously (no await between the guard check above and this
     // line) so a concurrent cleanup call for the same channel can never pass the guard too.
@@ -1467,7 +1603,8 @@ class TempVoiceManager {
       if (!Number.isInteger(number)) {
         continue;
       }
-      if (this.deletingChannels.has(channel.id)) {
+      // A gombbal nyitott szobán az előző gazda beállításai maradhatnak (zárás, kirúgottak): nem kapja meg más.
+      if (this.deletingChannels.has(channel.id) || this.rooms.get(channel.id)?.team) {
         continue;
       }
       const humanMembers = channel.members.filter((member) => !member.user.bot).size;
@@ -1834,6 +1971,9 @@ class TempVoiceManager {
       ownerId,
       createdAt: Date.now(),
       vip: this.isVipConfig(config),
+      // Gombbal nyitott csapatszoba (openTeamRoom): a gazdája a vezérlőpulton szabja meg, ki léphet be.
+      team: false,
+      guests: [],
       locked: Boolean(prefs?.locked),
       hidden: Boolean(prefs?.hidden),
       permitted: prefs?.permitted ? [...prefs.permitted] : [],
@@ -1975,7 +2115,7 @@ class TempVoiceManager {
   // A vezérlőpult kiküldése a szoba csevegőjébe (az előzőt nem törli, de csak a legutóbbi frissül).
   async sendControlPanel(member, channel, { ping = true } = {}) {
     const room = this.rooms.get(channel?.id);
-    if (!room?.vip || typeof channel?.send !== 'function') {
+    if (!(room?.vip || room?.team) || typeof channel?.send !== 'function') {
       return null;
     }
     const message = await channel.send(vip.renderPanel(channel, room, { ping: ping && Boolean(member) })).catch(() => null);
@@ -1988,7 +2128,7 @@ class TempVoiceManager {
 
   async refreshPanel(channel) {
     const room = this.rooms.get(channel?.id);
-    if (!room?.vip) {
+    if (!(room?.vip || room?.team)) {
       return;
     }
     const message = room.panelMessageId ? await channel.messages?.fetch?.(room.panelMessageId).catch(() => null) : null;
@@ -2121,8 +2261,12 @@ class TempVoiceManager {
           number: this.extractChannelNumber(channel.name, managedConfig),
         })
         : null);
-    if (!room?.vip) {
+    if (!(room?.vip || room?.team)) {
       await reply('Ez nem VIP szoba, nem szabható személyre.');
+      return true;
+    }
+    if (room.team && !vip.TEAM_ACTIONS.has(action)) {
+      await reply('Ez a művelet ebben a szobában nem érhető el.');
       return true;
     }
     const member = await channel.guild.members.fetch(interaction.user.id).catch(() => null);
@@ -2151,7 +2295,7 @@ class TempVoiceManager {
     const before = JSON.stringify(room);
     mutate(room);
     try {
-      await this.applyRoomPermissions(channel, room, reason);
+      await this.applyRoomPermissions(channel, room, room.team ? reason.replace('VIP szoba', 'Csapatszoba') : reason);
     } catch (error) {
       Object.assign(room, JSON.parse(before));
       this.emitWarn(`TempVoiceManager: VIP szoba jogainak frissítése sikertelen ${channel.id}: ${error?.message ?? error}`);
@@ -2196,7 +2340,14 @@ class TempVoiceManager {
         ok = await this.resetRoom(ctx);
       } else {
         const [field, value] = toggles[action];
-        ok = await this.commitRoom(ctx, (state) => { state[field] = value; }, toggles[action][2]);
+        ok = await this.commitRoom(ctx, (state) => {
+          state[field] = value;
+          // Csapatszoba zárásakor, aki épp bent van, meghívottá válik: ha megszakad a kapcsolata, visszajöhet.
+          if (state.team && action === 'lock') {
+            const inside = [...(channel.members?.values?.() ?? [])].filter((m) => !m.user?.bot && m.id !== state.ownerId && !state.rejected.includes(m.id));
+            state.permitted = [...new Set([...state.permitted, ...inside.map((m) => m.id)])].slice(0, vip.MAX_LIST);
+          }
+        }, toggles[action][2]);
       }
       if (!ok) {
         await reply('Nem sikerült a változtatás (Discord hiba). Próbáld újra kicsit később.');
@@ -2214,6 +2365,10 @@ class TempVoiceManager {
       kick: ['Kit teszel ki a szobából? (visszajöhet; ha ne jöjjön vissza, használd a Kitiltást)', 1],
       transfer: ['Kinek adod át a szobát? (VIP-nek kell lennie, és bent kell lennie a szobában)', 1],
     };
+    if (room.team) {
+      pickers.permit = ['Kiket hívsz meg? (szólok nekik, és akkor is beléphetnek, ha a szoba zárva van)', 10];
+      pickers.reject = ['Kiket rúgsz ki? (aki bent van, kikerül, és nem jöhet vissza, amíg le nem veszed a listáról)', 10];
+    }
     if (pickers[action]) {
       const [text, max] = pickers[action];
       const select = new UserSelectMenuBuilder()
@@ -2231,8 +2386,8 @@ class TempVoiceManager {
         return (cached?.displayName ?? cached?.user?.username ?? `…${id.slice(-4)}`).slice(0, 80);
       };
       const options = [
-        ...room.permitted.map((id) => ({ label: `✅ ${label(id)}`, description: 'Beengedés visszavonása', value: `p:${id}` })),
-        ...room.rejected.map((id) => ({ label: `⛔ ${label(id)}`, description: 'Kitiltás feloldása', value: `r:${id}` })),
+        ...room.permitted.map((id) => ({ label: `✅ ${label(id)}`, description: room.team ? 'Meghívás visszavonása' : 'Beengedés visszavonása', value: `p:${id}` })),
+        ...room.rejected.map((id) => ({ label: `⛔ ${label(id)}`, description: room.team ? 'Újra beléphet' : 'Kitiltás feloldása', value: `r:${id}` })),
       ].slice(0, 25);
       if (!options.length) {
         await reply('A listák üresek, nincs mit visszavonni.');
@@ -2301,12 +2456,19 @@ class TempVoiceManager {
         await done(`Legfeljebb ${vip.MAX_LIST} tagot engedhetsz be. Vegyél le valakit a Lista szerkesztésével.`);
         return true;
       }
+      const invited = targets.filter((target) => !room.permitted.includes(target.id) && target.voice?.channelId !== channel.id);
       const ok = await this.commitRoom(ctx, (state) => {
         const add = targets.map((t) => t.id);
         state.permitted = [...new Set([...state.permitted, ...add])];
         state.rejected = state.rejected.filter((id) => !add.includes(id));
       }, `VIP szoba: beengedés (${member.id})`);
-      await done(ok ? `✅ Beengedve: ${targets.map((t) => `<@${t.id}>`).join(', ')}` : 'Nem sikerült (Discord hiba).');
+      await done(ok ? `✅ ${room.team ? 'Meghívva' : 'Beengedve'}: ${targets.map((t) => `<@${t.id}>`).join(', ')}` : 'Nem sikerült (Discord hiba).');
+      if (ok && room.team && invited.length) {
+        await channel.send({
+          content: `✉️ ${invited.map((t) => `<@${t.id}>`).join(', ')}: <@${member.id}> meghívott ebbe a hangszobába.`,
+          allowedMentions: { parse: [], users: invited.map((t) => t.id) },
+        }).catch(() => {});
+      }
       if (ok) await this.refreshPanel(channel);
       return true;
     }
@@ -2314,7 +2476,7 @@ class TempVoiceManager {
     if (action === 'reject') {
       const targets = valid.filter((target) => target.id !== room.ownerId && target.id !== member.id && !vip.isStaff(target));
       if (!targets.length) {
-        await done('Magadat, a tulajdonost és az adminokat nem lehet kitiltani.');
+        await done(`Magadat, a tulajdonost és az adminokat nem lehet ${room.team ? 'kirúgni' : 'kitiltani'}.`);
         return true;
       }
       if (new Set([...room.rejected, ...targets.map((t) => t.id)]).size > vip.MAX_LIST) {
@@ -2329,12 +2491,13 @@ class TempVoiceManager {
       if (ok) {
         for (const target of targets) {
           if (target.voice?.channelId === channel.id) {
-            await target.voice.disconnect(`VIP szoba: kitiltva (${member.id})`).catch(() => {});
+            await target.voice.disconnect(`${room.team ? 'Csapatszoba: kirúgva' : 'VIP szoba: kitiltva'} (${member.id})`).catch(() => {});
           }
         }
         await this.refreshPanel(channel);
       }
-      await done(ok ? `⛔ Kitiltva: ${targets.map((t) => `<@${t.id}>`).join(', ')}` : 'Nem sikerült (Discord hiba).');
+      const teamHint = room.team ? '\n-# Ha a keresésedre is jelentkezett, onnan a hirdetés **Kezelés** gombjával veheted le.' : '';
+      await done(ok ? `⛔ ${room.team ? 'Kirúgva' : 'Kitiltva'}: ${targets.map((t) => `<@${t.id}>`).join(', ')}${teamHint}` : 'Nem sikerült (Discord hiba).');
       return true;
     }
 
@@ -2448,7 +2611,7 @@ class TempVoiceManager {
         await finish('Egy 0 és 99 közötti számot adj meg (0 = nincs korlát).');
         return true;
       }
-      const result = await this.withDiscordTimeout(channel.setUserLimit(limit, `VIP szoba: létszám (${member.id})`));
+      const result = await this.withDiscordTimeout(channel.setUserLimit(limit, `${room.team ? 'Csapatszoba' : 'VIP szoba'}: létszám (${member.id})`));
       if (result === 'error') {
         await finish('Nem sikerült beállítani a létszámot (Discord hiba).');
         return true;

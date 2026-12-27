@@ -89,8 +89,9 @@ function buildManageView(post, { notice = null, bumps = { used: 0, max: 3 } } = 
 
 // A keresés létrejött. `pings`: { allowed, suppressed } (kik kaptak értesítést), `replaced`: a lecserélt régi keresés,
 // `notes`: további, rövid megjegyzések (rang beállítása, hangszoba).
+// `roomUrl`: a kereséssel együtt nyílt hangszoba linkje (gombos csapatkereső).
 // `alerted`: hány feliratkozó kap privát üzenetet; `parallel`: ping nélküli kiírásnál a mód többi nyitott keresésének száma.
-function buildCreatedView({ post, pings, replaced = null, notes = [], formatWait, alerted = 0, parallel = null }) {
+function buildCreatedView({ post, pings, replaced = null, notes = [], formatWait, alerted = 0, parallel = null, roomUrl = null }) {
   const mode = MODES[post.mode];
   const lines = [`${mode.emoji} **${mode.label}** · még ${stillNeeded(post)} játékos kell · ${expiryText(post, { self: true })}`];
   if (pings.allowed.length) lines.push(`🔔 Értesítve: ${pings.allowed.map((id) => `<@&${id}>`).join(' ')}`);
@@ -116,6 +117,7 @@ function buildCreatedView({ post, pings, replaced = null, notes = [], formatWait
 
   const embed = new EmbedBuilder().setColor(mode.color).setTitle('✅ Kint van a keresésed').setDescription(lines.join('\n'));
   const buttons = new ActionRowBuilder();
+  if (roomUrl) buttons.addComponents(new ButtonBuilder().setLabel('Belépés a hangszobába').setStyle(ButtonStyle.Link).setURL(roomUrl));
   const url = messageUrlFor(post);
   if (url) buttons.addComponents(new ButtonBuilder().setLabel('Hirdetés megnyitása').setStyle(ButtonStyle.Link).setURL(url));
   buttons.addComponents(new ButtonBuilder().setCustomId(`${PREFIX}manage:${post.id}`).setLabel('Kezelés').setEmoji('⚙️').setStyle(ButtonStyle.Secondary));

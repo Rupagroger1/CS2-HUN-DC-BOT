@@ -141,6 +141,8 @@ function closedFooter(post) {
 
 // A hangszoba, ahol a csapat (vagy a kereső) megtalálható: a csapat szobája, nyitott keresésnél a kereső pillanatnyi szobája.
 function voiceRoomId(post) {
+  // A kereséssel együtt nyílt szoba (gombos csapatkereső): ha a kereső közben máshol ül, a hirdetés őt mutatja.
+  if (post.status === STATUS.OPEN && post.meta?.roomOpened && post.meta.ownerRoomId) return post.meta.ownerRoomId;
   if (post.roomChannelId && !post.roomDeletedAt) return post.roomChannelId;
   return post.status === STATUS.OPEN ? (post.meta?.ownerRoomId ?? null) : null;
 }
@@ -330,6 +332,10 @@ function buildAdCard(post, { withAvatar = true, commandMention = '`/csapattárs`
   if (open) {
     container.addActionRowComponents(new ActionRowBuilder().addComponents(
       new ButtonBuilder().setCustomId(`${PREFIX}join:${post.id}`).setLabel('Csatlakozom').setStyle(ButtonStyle.Success),
+      // Gombos csapatkereső: a nyitott hirdetésről is egy kattintás a hangszoba.
+      ...(post.meta?.roomButton && voiceRoomId(post)
+        ? [new ButtonBuilder().setLabel('Belépés a hangszobába').setStyle(ButtonStyle.Link).setURL(`https://discord.com/channels/${post.guildId}/${voiceRoomId(post)}`)]
+        : []),
       new ButtonBuilder().setCustomId(`${PREFIX}leave:${post.id}`).setLabel('Kilépek').setStyle(ButtonStyle.Secondary),
       new ButtonBuilder().setCustomId(`${PREFIX}manage:${post.id}`).setLabel('Kezelés').setStyle(ButtonStyle.Secondary),
       // „Szólj, ha keresnek” (lfgAlerts.js): feliratkozás a privát értesítésekre.
