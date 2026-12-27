@@ -69,6 +69,8 @@
       // VIP: a közösség támogatója (a bot küldi; régi gyorsítótárazott profilban nincs, akkor nincs jelvény).
       if (profile.vip === true && typeof h.vipBadge === 'function') tierLine.append(h.vipBadge());
       if (!profile.linked) tierLine.append(h.el('span', 'phead__alias', 'játékbeli név'));
+      const steam = typeof h.steamLink === 'function' ? h.steamLink(profile.steam) : null;
+      if (steam) tierLine.append(steam);
     }
     $('[data-p-elo]').textContent = h.formatNumber(profile.elo);
     const rank = $('[data-p-rank]');

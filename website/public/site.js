@@ -516,6 +516,24 @@
   }
 
   // VIP jelvény: a VIP a közösség támogatóinak köszönete (a bot küldi a vip mezőt). A felirat a képernyőolvasónak is szól.
+  // A játékos Steam-profiljának linkje. Régi, gyorsítótárazott profilban nincs SteamID: akkor null.
+  function steamLink(steamId) {
+    if (typeof steamId !== 'string' || !/^7656119\d{10}$/.test(steamId)) return null;
+    const link = el('a', 'textlink steamlink');
+    link.href = `https://steamcommunity.com/profiles/${steamId}`;
+    link.target = '_blank';
+    link.rel = 'noopener nofollow';
+    const ns = 'http://www.w3.org/2000/svg';
+    const icon = document.createElementNS(ns, 'svg');
+    icon.setAttribute('class', 'icon icon--fill');
+    icon.setAttribute('aria-hidden', 'true');
+    const use = document.createElementNS(ns, 'use');
+    use.setAttribute('href', '#i-steam');
+    icon.append(use);
+    link.append(icon, el('span', null, 'Steam-profil'));
+    return link;
+  }
+
   function vipBadge() {
     const badge = el('span', 'vip-badge', 'VIP');
     badge.title = 'VIP – a CS2 Hungary támogatója. Köszönjük!';
@@ -1591,7 +1609,7 @@
     root.dataset.ready = '1';
     // A profiloldal (player.js) segédei.
     window.cs2hun = {
-      tierOf, TIER_LIMITS, TIERS, formatNumber, formatPoints, formatDuration, ago, el, isNum, weaponName, playerName, avatarNode, vipBadge,
+      tierOf, TIER_LIMITS, TIERS, formatNumber, formatPoints, formatDuration, ago, el, isNum, weaponName, playerName, avatarNode, steamLink, vipBadge,
       tierNode, rowName, observeReveal, sentenceCase, stats: null,
       account: {
         get token() { return account.token; },

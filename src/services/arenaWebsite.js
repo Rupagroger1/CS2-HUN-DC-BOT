@@ -457,6 +457,9 @@ class ArenaWebsiteSync {
       avatarUrl: info.avatarUrl,
       level: info.level,
       vip: info.vip === true,
+      // A Steam-profil linkjéhez, minden profilon (a tulajdonos döntése, 2026-12-27; a weboldal adatkezelési része is ezt írja).
+      // A rejtett tagnak nincs profilja, így linkje sincs.
+      steam: player.steamId64,
       elo: player.elo,
       tier: player.tier ?? null,
       bestElo: player.bestElo,

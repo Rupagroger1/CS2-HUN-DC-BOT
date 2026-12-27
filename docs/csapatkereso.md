@@ -259,4 +259,5 @@ Ami kell:
   kézzel beírt módon), az a Steammel igazolt gazdánál lesz, a korábbi tag pedig privát üzenetben értesítést kap.
 * Az összekötött fiókot mások **alapból nem kérhetik le**. A tag a `/párosítás` panelén (Megosztás bekapcsolása) engedélyezheti,
   hogy `/stat felhasználó:@tag` működjön rá (ilyenkor a Steam-profilja és az azonosítója látszik); ugyanott vissza is vonhatja.
+  A weboldalon az 1v1 profilokon a Steam-link ettől függetlenül látszik (2026-12-27, a tulajdonos döntése).
 * Az összekötés törlése (`/párosítás` → Törlés) a megosztást is kikapcsolja. Másik Steam-fiókra cseréléskor a megosztás kikapcsol.

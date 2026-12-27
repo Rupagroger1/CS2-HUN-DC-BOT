@@ -250,7 +250,8 @@ class Panel {
     if (this.phase === 'linked') {
       lines.push(this.info?.shared
         ? '🔓 **Megosztás: be.** Más tagok is lekérhetik a statisztikádat a `/stat felhasználó:@te` paranccsal.'
-        : '🔒 **Megosztás: ki.** A statisztikádat csak te kéred le; másoknak a Steam-fiókod nem látszik.');
+        : '🔒 **Megosztás: ki.** A statisztikádat csak te kéred le; mások a `/stat` paranccsal nem láthatják.');
+      lines.push('-# Ha játszottál az 1v1 szerveren, a weboldalon a nyilvános profilodnál ott a Steam-linked is.');
     }
     if (this.notice) lines.unshift(this.notice);
     return lines.join('\n');

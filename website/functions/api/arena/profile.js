@@ -1,5 +1,6 @@
 // GET /api/arena/profile?slug=<slug> – egy játékos profiljának adatai JSON-ban (az 1v1 oldal játékos-lenyílójához, 2026-12-07):
-// ugyanaz, amit a profiloldal (/jatekos/<slug>) mutat, a helyezéssel. SteamID nincs benne (a bot nem is küldi a törzsben).
+// ugyanaz, amit a profiloldal (/jatekos/<slug>) mutat, a helyezéssel. A steam mező a
+// játékos SteamID-je, a Steam-profil linkjéhez (2026-12-27, a tulajdonos döntése).
 //
 // Terhelés: csak akkor kéri az oldal, amikor a látogató egy játékosra kattint; a válasz a böngészőben és a peremhálózaton
 // 2 percig gyorsítótárazott (a bot a profilokat 5 percenként frissíti), így egy népszerű játékos sem jelent több D1-olvasást.
