@@ -91,6 +91,7 @@ Kiindulópont, nem szabály. A sablonok a 4., a hangok a 6. pontban vannak.
 | Mellément lövés közelről | kimerevítés a torkolattűznél, mintha talált volna | a lövés után fél mp csend, aztán az ordítás | kimerevítés → az ellenfél sértetlenül áll | távolság vagy tény („3 méterről”) | 1 |
 | Gránát, üveg vagy tárgy repül az arcba | a játékos kifejezés szó szerint | az „Áú!” és a nevetés | egyszer lassítva vissza, a becsapódásnál kimerevítve | „−1 HP” csak a visszajátszásban | 1 |
 | Sok találat, és mégsem hal meg | a sebzéstábla száma | a bemondott szám, aztán csend | közelítés a táblára → fekete → tájkép | „90 in 7” nagyban | 2 |
+| Komoly bemondás teljesen fölöslegesen (vége a körnek, rossz pálya, rég meghalt ellenfél) | archív irányítóterem: feszülten figyelnek, jegyzetelnek, távcsöveznek | a bemondás rádiós hangszínnel, két halk sípszó között; a leleplező mondat tisztán, a leghangosabban | minden félmondatra új kép, a leleplezés után 0,8 mp néma bámulás, aztán a nevetés | felirat nem kell, a játék saját kiírása a poén | 4 |
 | Csapattárs lelövése, kirúgás | az ártatlan arc | a játék „kirúgtak” hangja, vagy hirtelen csend | a hibaüzenetnél ér véget | előtte magabiztos mondat | 1 |
 | Clutch | a nézők hangja a hangcsatornán | a többiek suttogása, a végén a kitörés | csak az utolsó 10–15 mp | rövid helyzetmondat | 3 |
 | Jó, de magában kevés | – | – | 8–12 mp-re vágva | 1–2 szavas cím | 5 |
@@ -141,6 +142,9 @@ tisztának és elég hangosnak kell lennie. A lényeg az első mp-ben kezdődik.
 - Példák: „[amikor B-n álltál, és azt hallod: A tiszta](https://www.tiktok.com/@k27.cs2.team/video/7718824337846930696)” (787 ezer), [sarokba tett kép, felirat nélkül](https://www.tiktok.com/@mewwonix/video/7707728336855862559) (817 ezer),
   magyarul a „[Lehozod!](https://www.tiktok.com/@krumplislany/video/7675771931647298838)” macskája (34 ezer).
 - Nálunk a betét saját anyag: a beküldő webkamerája (ha beleegyezik), saját rajz vagy szabadon használható kép.
+- **Archív film betétnek:** ha a beszélgetés a poén, de alatta csak sötét halálképernyő látszik, régi, közkincs film megy alá, amelyen mások halál komolyan ugyanazt csinálják.
+  Forrás: [images.nasa.gov](https://images.nasa.gov) (pl. az [Apollo–11 irányítótermi filmtekercs](https://images.nasa.gov/details/KSC-19690716-MH-NAS01-0001-Apollo_11_Mission_Control_Center_Film_Rolls1), 17 perc, színes, hang nélkül). A klip előbb
+  mutassa meg a helyzetet a játékban, a film csak utána jöjjön. Politikus, híresség és NASA-logó nem kell a képbe, az emberek arcához nem nyúlunk.
 
 ### 5. Heti top 3
 
@@ -333,6 +337,11 @@ a 100 ezret, köztük: [@dr.skyy „Ezt meg kell tanulnod!”](https://www.tikto
   „repült felém egy sörösüveg” alatt a repülő molotov). Csak a klipből, idegen kép nélkül.
 - **A játék saját kiírása** (ROUND WON, MVP) a címsor helyén jelenik meg: vagy hagyjuk ki a képkivágásból, vagy a mi címsorunk tűnjön el, és ez legyen a zárókép.
 - **Több klip összevágásakor** egységes színvilág és klipenként külön beállított hangerő kell; a képet az ordítás hangerejére finoman megremegtetve összeáll a hang és a kép.
+- **Archív filmből 30 képkockás videó:** a NASA-tekercs 60 képkockás fájl, de másodpercenként csak 24 külön filmkocka van benne. Az ismétlődőket kidobjuk, és minden kimeneti kockára egy
+  filmkocka jut (1,25-szörös tempó): így nem akad. A 960×720-as képből kivágott álló rész Real-ESRGAN-nal felskálázva is filmszerű marad.
+- **Játékelem a filmbeli képernyőn:** a konzol monitorára a klip saját térképe és a ROUND LOST került. A kamera mozgását a panel részleteiből követjük (homográfia), a tartalom enyhe
+  csíkozást, fényudvart és filmszemcsét kap, a szöveget két sorba tördeljük, mert telefonon csak így olvasható.
+- **Rádiós hangszín:** 330–3900 Hz, enyhe torzítás, előtte és utána 0,25 mp-es, halk sípszó (2525 és 2475 Hz, magunk állítjuk elő). A tiszta hangú mondat ettől üt nagyobbat.
 - A kész videó, a feltöltött klip és a részfájl nem kerül a repóba.
 
 ## 13. Trendnapló
@@ -370,6 +379,7 @@ Kész ötletek, amikhez még klip kell. A poén mindig a klipből jöjjön, ez c
 - **„Szó szerint”** (sorozat lehet): egy játékos kifejezés, ami a klipben tényleg megtörténik („eltalál a flash”, „az arcomba dobta”, „kiugrasztom a nyulat a bokorból”).
 - **„Kértem valamit, és a játék félreértette”**: valaki hangosan mond valamit, és mással, máskor teljesül. A főcím a kérés, a második felirat az, ami tényleg történt.
 - **„Hétfő reggel az irodában”** (sorozat lehet): a pálya neve vagy látványa szó szerint véve, mintha hétköznapi helyszín lenne (Office = iroda), alatta a csapat valódi hangja.
+- **„Irányítóterem”** (sorozat lehet): bármilyen komolyan vett, de fölösleges bemondás ugyanazzal a NASA-teremmel; a poén mindig más, a terem ugyanaz.
 - **Heti top 3** a beküldött klipekből, a következő heti beküldés felhívásával a leírásban.
 
 ### Ha a szerverről kell videó: egy mondat, sok ordítás
@@ -403,6 +413,7 @@ A tulajdonos választotta ezt az irányt, miután a narrációs reklámot és a 
 | 2026-12-28 | A csapattársam felgyújtott, az indoklás: | 3 | 11,3 mp | – | – | – | a beszélgetés a legjobb része, ezért négy mondat maradt, a holt idő kivágva; a hosszú videó két külön klipje egy történet volt. A mondat alá a klip hozzá illő részlete került: kocsma, aztán a repülő üveg. A tízszeresre lassított tűz a végén elkenődött és meg-megállt, ezért a becsapódás eredeti sebességgel maradt; ez az első kép elé illik, így simán újraindul |
 | 2026-12-28 | AWP-val 3 méterről, 20 méterről | 1 | 5,9 mp | – | – | – | két pillanat ugyanabból a körből, ellentétnek vágva: közelről mellé és ordítás, messziről az utolsó golyóval talál. A kimerevített torkolattűznél a néző azt hiszi, talált; a sebzéstáblából ellenőriztük, hogy tényleg mellément |
 | 2026-12-28 | A Glock, amikor tényleg kell | 2 | 10,2 mp | – | – | – | „90 in 7”: a számot a játék táblája és a játékos hangja is kimondja, ezért kiírni sem kell, elég alá a fekete képernyő, a „hét” végén azonnal tájkép, teljes csenddel |
+| 2026-12-28 | Komoly infózás | 4 | 11,6 mp | – | – | – | a kör már elveszett, a csapattárs mégis tovább mondja, hol az ellenfél, amíg valaki rá nem szól, hogy vége. A 20 mp-es felvétel képe nagyrészt sötét halálképernyő volt, a beszélgetés a poén: ezért ment alá NASA-irányítóterem. A nevetésből 2 mp maradt, a zárás a vigasztaló mondat egy kézfogásra. A néző visszajelzését még nem ismerjük |
 
 A számokat a tulajdonos küldi a TikTok Studióból, kirakás után 2–3 nappal. A legfontosabb a **végignézés** és a **megosztás / megtekintés**
 (a megnézett sikeres videóknál a középérték 3,4%). A megtekintést ugyanannyi idő után hasonlítsuk össze. Tíz videó után összevetjük a sablonokat: a legjobb kettőből készítünk többet.
