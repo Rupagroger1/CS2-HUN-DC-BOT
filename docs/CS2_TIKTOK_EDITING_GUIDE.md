@@ -48,8 +48,9 @@ Ez magától induljon, külön kérés nélkül.
    milyen zenét keressen hozzá a tulajdonos a TikTokban.
 7. **Írd be a tanulságot** a 15. pontba, új trendet a 13.-ba, el nem készült jó ötletet a 14.-be.
 
-A tulajdonos visszajelzése erősebb minden trendnél. Eddig ezt kérte: valódi klipek reklám helyett, komoly és profi felirat, a zenét ő teszi rá,
-**a magyar beszédet nem feliratozzuk** („értik, az emberek nem hülyék”),
+A tulajdonos visszajelzése erősebb minden trendnél. Eddig ezt kérte: valódi klipek reklám helyett, a zenét ő teszi rá,
+**a klipre alapból semmilyen feliratot nem írunk, címsort sem** („feliratok nem kellenek!”, 2026-12-28), a magyar beszédet sem feliratozzuk („értik, az emberek nem hülyék”),
+a végén csak a `discord.gg/cs2hun` látszik; ha mégis kér feliratot, az komoly és profi,
 **a játékosneveket nem tüntetjük el**, és **kérés nélkül nem csinálunk pluszt** („Ne csinálj olyant amit nem kértem!”).
 
 ## 2. Hogyan találjuk meg a poént
@@ -103,7 +104,7 @@ Kiindulópont, nem szabály. A sablonok a 4., a hangok a 6. pontban vannak.
 
 | Idő | Kép | Hang |
 | --- | --- | --- |
-| 0,0 mp | a felirat és a mozgó játékkép azonnal látszik | a játék hangja, halkan |
+| 0,0 mp | a mozgó játékkép azonnal látszik (felirat csak kérésre) | a játék hangja, halkan |
 | az első kétharmad | nyugalom, a néző várja, mi lesz | majdnem csend |
 | csattanó | halál, zaj, ugrás, eltalált csapattárs | **hirtelen teljes hangerő** |
 | +0,3–0,8 mp | kemény vágás, vége, a videó újraindul | elvágva |
@@ -229,6 +230,8 @@ Beszéd elöl, játék 6–10 dB-lel alatta, effekt a csattanónál a beszéddel
 
 ## 7. Feliratok és effektek
 
+- **Alapból nincs ráírt szöveg** (a tulajdonos kérése, 2026-12-28): se címsor, se „−1 HP” típusú kiírás, se szó a fekete képernyőn, csak a link a végén. A helyzetmondat a TikTok-leírásba megy.
+  Címsor nélkül a felső sötétítés sem kell, csak a linkkel együtt jelenik meg. A klipnek ezért az első képkockától magától kell működnie. Az alábbi szövegszabályok akkor élnek, ha a tulajdonos feliratot kér.
 - **Helyzetmondat:** legfeljebb 9–10 szó, élőbeszéd, magyarul. Nincs pont a végén, a kettőspont feszültséget kelt.
 - **Beszédfelirat: alapból nincs.** A közönségünk magyar, hallja, mit mondanak. Kivétel az idegen nyelvű vagy tényleg érthetetlen mondat, és ha a tulajdonos kéri.
 - **A helyzetmondat nem ismétli, amit úgyis hallani.** Nem „ráordított, hogy menjen innen”, hanem csak „ráordított a csapattársára”.
@@ -396,10 +399,10 @@ A tulajdonos választotta ezt az irányt, miután a narrációs reklámot és a 
 | 2026-12-28 | „NE lépj be erre a Discordra” (fordított reklám) | reklám | 11,5 mp | – | – | – | a tulajdonos elvetette („nem jó”): az ötlet és a szöveg, a kezdés, a klipek és a hang sem tetszett neki. A klipekre ráírt, kitalált „mert…” indokok ugyanúgy reklámnak hatnak, mint a narráció; ilyet ne készítsünk újra |
 | 2026-12-28 | „amikor belépsz egy magyar CS2 Discordra:” | 1 | 9 mp | – | – | – | a tulajdonos által választott irány: egy mondat végig, hat klip valódi hangja, gyorsuló vágás, a „még egy”-re szétnyíló kép, lövésre csend és a link; a beszélőt jelző zöld keretet kivettük, mert csak díszítés volt; követő kameránál és osztott képnél minden vágást nézzünk meg, nem látszik-e be a felvevőprogram vízjele; a feliratot a tulajdonos komolyabbra, profibbra kérte, ezért kétszintű címsor lett (8. fejezet) |
 | 2026-12-28 | Láthatatlan AK, mém, jobb minőségben | 2 | 11 mp | – | – | – | a tulajdonos kérése: maradjon a lekerekített „kocka” és a régi felirat, de a „ott van – nincs” sor túlzás volt, ezért hét szó helyett egy pár maradt, és a „NINCS” végén azonnal vágás. Kipróbáltuk utána a „DE NINCS”-et is (a szót a felvétel más szavaiból kellett összerakni), de elvetette: a két szó elég. Az eredeti felvételből újra felskálázva (nem a kész videóból), a kimerevített kép rövidebb, a tájkép 4,5 mp. A tájkép alá tett madárhang nem kellett, oda a tulajdonos zenéje jön. Ha egy régi videót kérnek jobbra, a kinézetét csak kérésre cseréljük le |
-| 2026-12-28 | Amikor a flash tényleg eltalál | 1 | 5,7 mp | – | – | – | egy 67 mp-es, összevágott videóból lett négy külön videó, ez az első. A repülő flash egyetlen képkockán csapódik az arcba, és 1 HP-t sebez: élőben alig látszik, ezért az „Áú!” utáni röhögés alatt megy a lassított visszajátszás, a becsapódásnál kimerevítve |
+| 2026-12-28 | Amikor a flash tényleg eltalál | 1 | 5,7 mp | – | – | – | egy 67 mp-es, összevágott videóból lett négy külön videó, ez az első. A címsorokat a tulajdonos mind a négyről levetette („feliratok nem kellenek!”). A repülő flash egyetlen képkockán csapódik az arcba, és 1 HP-t sebez: élőben alig látszik, ezért az „Áú!” utáni röhögés alatt megy a lassított visszajátszás, a becsapódásnál kimerevítve |
 | 2026-12-28 | A csapattársam felgyújtott, az indoklás: | 3 | 11,3 mp | – | – | – | a beszélgetés a legjobb része, ezért négy mondat maradt, a holt idő kivágva; a hosszú videó két külön klipje egy történet volt. A mondat alá a klip hozzá illő részlete került: kocsma, aztán a repülő üveg. A tízszeresre lassított tűz a végén elkenődött és meg-megállt, ezért a becsapódás eredeti sebességgel maradt; ez az első kép elé illik, így simán újraindul |
 | 2026-12-28 | AWP-val 3 méterről, 20 méterről | 1 | 5,9 mp | – | – | – | két pillanat ugyanabból a körből, ellentétnek vágva: közelről mellé és ordítás, messziről az utolsó golyóval talál. A kimerevített torkolattűznél a néző azt hiszi, talált; a sebzéstáblából ellenőriztük, hogy tényleg mellément |
-| 2026-12-28 | A Glock, amikor tényleg kell | 2 | 10,2 mp | – | – | – | „90 in 7”: a számot a játék táblája és a játékos hangja is kimondja, a fekete képernyőn szavanként jelenik meg, a „hét” végén azonnal tájkép, teljes csenddel |
+| 2026-12-28 | A Glock, amikor tényleg kell | 2 | 10,2 mp | – | – | – | „90 in 7”: a számot a játék táblája és a játékos hangja is kimondja, ezért kiírni sem kell, elég alá a fekete képernyő, a „hét” végén azonnal tájkép, teljes csenddel |
 
 A számokat a tulajdonos küldi a TikTok Studióból, kirakás után 2–3 nappal. A legfontosabb a **végignézés** és a **megosztás / megtekintés**
 (a megnézett sikeres videóknál a középérték 3,4%). A megtekintést ugyanannyi idő után hasonlítsuk össze. Tíz videó után összevetjük a sablonokat: a legjobb kettőből készítünk többet.
