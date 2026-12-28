@@ -45,7 +45,8 @@ Ez magától induljon, külön kérés nélkül.
    milyen zenét keressen hozzá a tulajdonos a TikTokban.
 7. **Írd be a tanulságot** a 15. pontba, új trendet a 13.-ba, el nem készült jó ötletet a 14.-be.
 
-A tulajdonos visszajelzése erősebb minden trendnél. Eddig ezt kérte: valódi klipek reklám helyett, komoly és profi felirat, a zenét ő teszi rá.
+A tulajdonos visszajelzése erősebb minden trendnél. Eddig ezt kérte: valódi klipek reklám helyett, komoly és profi felirat, a zenét ő teszi rá,
+**a magyar beszédet nem feliratozzuk** („értik, az emberek nem hülyék”).
 
 ## 2. Hogyan találjuk meg a poént
 
@@ -76,14 +77,14 @@ Kiindulópont, nem szabály. A sablonok a 4., a hangok a 6. pontban vannak.
 | Hirtelen halál, rossz időzítés | semmi idegen, a várakozás a vicc | majdnem csend, aztán a lövés teljes hangerőn | a várakozás marad egyben, a halál után vége | egy száraz mondat, semmi zoom | 1 |
 | Zaj a mikrofonon (tüsszentés, WC, anya, kutya) | a zaj maga | a zaj kiemelve, a játék halkabban, zene nincs | a zaj előtt 2–4 mp nyugalom | csak a helyzet, a zajt nem írjuk ki | 1 |
 | A csapattárs elront valamit (flash, molotov, elállja az utat) | a beküldő valódi reakciója | a hiba hangja és a reakció | 2–3 mp-cel a hiba előtt indul | „a csapattárs:”; kör vagy nyíl csak ha másképp nem látszik | 1 vagy 3 |
-| Kiakadás, üvöltés, nevetőgörcs | a hang elég | a beszéd tiszta, nem torzít; utána fél mp csend | vágás a legnagyobb üvöltés után | szavankénti felirat | 3 |
-| Rossz bemondás („tiszta”, és nem az) | arc vagy kivágott alak, ha a kép üres | a bemondás kiemelve, utána csend | bemondás → rögtön a következmény | a bemondás idézőjelben | 3 vagy 4 |
+| Kiakadás, üvöltés, nevetőgörcs | a hang elég | a beszéd tiszta, nem torzít; utána fél mp csend | vágás a legnagyobb üvöltés után | legfeljebb a helyzetmondat, a beszédet nem írjuk ki | 3 |
+| Rossz bemondás („tiszta”, és nem az) | arc vagy kivágott alak, ha a kép üres | a bemondás kiemelve, utána csend | bemondás → rögtön a következmény | a bemondást nem írjuk ki, elég hallani | 3 vagy 4 |
 | Számolás, logikai csőd, érthetetlen mondat | **tájképek** | a kulcsszavak ritmusra, aztán nyugodt gitár | kemény vágás feketére | nagy fehér szavak a feketén | 2 |
 | Teljesen hibás látvány (láthatatlan fegyver, beszorulás) | komoly „magyarázat” vagy tájkép | egyetlen furcsa effekt (pl. halk theremin) | a hiba az első mp-ben látszik | tényszerű mondat, mintha ez normális lenne | 1 vagy 2 |
 | Repülő hulla, abszurd fizika | semmi | a játék hangja, legfeljebb egy rajzfilmes hang | egyszer vissza lehet játszani féllassan | felirat nélkül is jó | 1 |
 | Túl jó vagy vak találat | „csal?” kérdés, az áldozat reakciója | csend a találat előtt | találat → reakció → vége | kérdés, amire a néző válaszol | 1 vagy 2 |
 | Csapattárs lelövése, kirúgás | az ártatlan arc | a játék „kirúgtak” hangja, vagy hirtelen csend | a hibaüzenetnél ér véget | előtte magabiztos mondat | 1 |
-| Clutch | a nézők hangja a hangcsatornán | a többiek suttogása, a végén a kitörés | csak az utolsó 10–15 mp | a „Lehozod!” típusú mondat | 3 |
+| Clutch | a nézők hangja a hangcsatornán | a többiek suttogása, a végén a kitörés | csak az utolsó 10–15 mp | rövid helyzetmondat | 3 |
 | Jó, de magában kevés | – | – | 8–12 mp-re vágva | 1–2 szavas cím | 5 |
 | Régi klip, régi barátok | – | halk zongora vagy gitár | régi → vágás → ma | évszámok | 6 |
 
@@ -110,18 +111,18 @@ Kiindulópont, nem szabály. A sablonok a 4., a hangok a 6. pontban vannak.
 12–18 másodperc. A tulajdonos választotta, és a számok szerint is él: „[Is he cheating?](https://www.tiktok.com/@rainggcs2clips/video/7525198805856259350)” 12,6 millió,
 „[It's muscle memory at this point](https://www.tiktok.com/@rainggcs2clips/video/7674729430262025495)” 5,5 millió, „[Average cs player](https://www.tiktok.com/@rainggcs2clips/video/7529990549273693462)” 3,3 millió.
 
-1. **Klip:** a zavarba ejtő pillanat, szavanként megjelenő felirattal.
+1. **Klip:** a zavarba ejtő pillanat, beszédfelirat nélkül.
 2. **Fekete:** 1–4 mp, a kulcsszavak ritmusra (vagy néma fekete).
 3. **Tájképek:** lassú közelítés, nyugodt pengetős gitár. **Elég 3–5 mp, 3 kép.** A négy legnézettebb közül háromnál kb. 3 mp.
 
 ### 3. Szóváltás
 
-8–20 másodperc, lehetőleg vágás nélkül. Felül állandó mondat, alul **csak az elhangzott szavak**, 1–3 szavanként, a beszéddel pontosan
-egyszerre. Két beszélőnél két visszafogott szín. A lényeg az első mp-ben kezdődik.
+8–20 másodperc, lehetőleg vágás nélkül. Egy rövid helyzetmondat, a beszélgetés maga hangban megy: **nem feliratozzuk**, ezért a hangnak
+tisztának és elég hangosnak kell lennie. A lényeg az első mp-ben kezdődik.
 
 - Példák: „[4AM cs with bro be like](https://www.tiktok.com/@rainggcs2clips/video/7550402411525934358)” (6,2 millió), „[I'm never using voice chat again](https://www.tiktok.com/@cs2mengame/video/7697203829279821087)” (515 ezer), magyarul
   [@deafen55 énekelve hoz le egy kört](https://www.tiktok.com/@deafen55/video/7573361958083398914) (204 ezer).
-- Trágár szó maradhat a hangban, a feliratban kicsillagozzuk. Gyűlölködő szó nem maradhat.
+- Trágár szó maradhat a hangban, ha mégis kiírjuk, kicsillagozzuk. Gyűlölködő szó nem maradhat.
 
 ### 4. Betét
 
@@ -218,7 +219,8 @@ Beszéd elöl, játék 6–10 dB-lel alatta, effekt a csattanónál a beszéddel
 ## 7. Feliratok és effektek
 
 - **Helyzetmondat:** legfeljebb 9–10 szó, élőbeszéd, magyarul. Nincs pont a végén, a kettőspont feszültséget kelt.
-- **Beszédfelirat:** szó szerint az, ami elhangzik, 0,1 mp-nél pontosabban. A kulcsszó lehet nagyobb, a többi egyforma.
+- **Beszédfelirat: alapból nincs.** A közönségünk magyar, hallja, mit mondanak. Kivétel az idegen nyelvű vagy tényleg érthetetlen mondat, és ha a tulajdonos kéri.
+- **A helyzetmondat nem ismétli, amit úgyis hallani.** Nem „ráordított, hogy menjen innen”, hanem csak „ráordított a csapattársára”.
 - **Fekete szavak:** a legerősebb 3–7 szó, ütemre, egyenként.
 - **Zoom:** egyszer, a lényegre, kb. 0,15–0,3 mp alatt. **Kimerevítés:** 0,5–0,7 mp, közvetlenül a csattanó előtt vagy után.
 - **Visszajátszás:** egyszer, féllassan, csak ha elsőre nem látszott.
@@ -231,14 +233,14 @@ Beszéd elöl, játék 6–10 dB-lel alatta, effekt a csattanónál a beszéddel
 | Elem | Beállítás |
 | --- | --- |
 | Méret | 1080×1920, a klip saját képkockaszáma (50 vagy 60) |
-| Háttér | tiszta fekete, elmosott kép nélkül |
-| Játékablak | kb. 1000×1000, a célkereszt köré vágva (nem a teljes, vékony 16:9-es csík), lekerekített sarokkal, kb. a 400.–1400. sor között |
-| Helyzetmondat | Inter 800, fehér, 56–72 px, legfeljebb 2 sor, az ablak fölött |
-| Beszédfelirat | Inter 900, fehér, 90–130 px, halvány árnyékkal, az ablak alsó harmadában |
-| Link | `discord.gg/cs2hun` kicsiben (40–44 px), végig az ablak alatt; a végén kifehéredik. Külön záróképernyő csak a tájképes és a top 3-as videón |
+| Kép | **alapból teljes képernyő**, a lényeg köré vágva (1080p-s felvételből kb. 480×850-es rész, felskálázva), a kamera követi az arcot vagy az eseményt |
+| Név, chat, HUD | a vágás hagyja ki; ha nem lehet, elmossuk vagy kifestjük |
+| Fekete keret, játékablak | csak ha a jelenet teljes képernyőn nem fér ki vagy túl életlen lenne: kb. 1000×1000, a célkereszt köré vágva (nem a teljes, vékony 16:9-es csík), lekerekített sarokkal, kb. a 400.–1400. sor között |
+| Helyzetmondat | Inter 800, fehér, 72–84 px, legfeljebb 2 sor, halvány árnyékkal; teljes képernyőn kb. az 1200.–1380. sorban, hogy az arcot ne takarja, keretnél az ablak fölött |
+| Link | `discord.gg/cs2hun` kicsiben (44–50 px): teljes képernyőn csak az utolsó 1–1,5 mp-ben, keretnél végig az ablak alatt. Külön záróképernyő csak a tájképes és a top 3-as videón |
 | Takarás | alul kb. 370, jobbra kb. 140 képpontot a TikTok felülete takar (tapasztalati érték): oda szöveg nem kerül |
 
-**Miről ismerjenek meg minket:** a száraz magyar mondat, a valódi magyar hang, a fekete keret mindig ugyanazzal a betűvel, és a
+**Miről ismerjenek meg minket:** a száraz magyar mondat, a valódi magyar hang, mindig ugyanaz a betű, és a
 visszatérő sorozatok (heti top 3, „kikapcsolt az agya”). Ezeken csak a számok vagy a tulajdonos kérése miatt változtatunk.
 
 ## 9. Mit ne
@@ -265,10 +267,10 @@ a 100 ezret, köztük: [@dr.skyy „Ezt meg kell tanulnod!”](https://www.tikto
 ## 11. Ellenőrző lista
 
 1. Az első képkockán látszik a mondat és a játékkép?
-2. Hang nélkül is érthető? És ha a hang a poén, tisztán hallatszik?
+2. Ha a hang a poén, felirat nélkül is tisztán érteni? Nem írtunk ki olyat, amit úgyis hallani?
 3. Egyetlen poén van benne?
 4. A csattanó után egy mp-en belül vége? (Tájképesnél: legfeljebb 5 mp tájkép.)
-5. Minden felirat igaz arra, ami a klipben történik, és egyezik az elhangzott szavakkal?
+5. Minden felirat igaz arra, ami a klipben történik?
 6. Elküldenéd egy haverodnak azzal, hogy „ez te vagy”?
 7. Nincs benne idegen vízjel, engedély nélküli név vagy arc?
 8. Ott a `discord.gg/cs2hun`?
@@ -291,7 +293,7 @@ a 100 ezret, köztük: [@dr.skyy „Ezt meg kell tanulnod!”](https://www.tikto
 
 - A játékosnév nemcsak a killfeedben és a chatben van ott, hanem a fej fölötti táblán, a halálképen, a nézői sávban és a falon átlátszó
   csapattárs-táblákon is. A fegyverikont mintakereséssel követjük, alatta a nevet kifestjük; a kész videót nagyítva is át kell nézni.
-- Ha nem látszik, ki beszél, a mondatot nem kötjük senki arcához: fekete ablakban, feliratként szól.
+- Ha nem látszik, ki beszél, a mondatot nem kötjük senki arcához: sötét kép alatt szól.
 - Idegen vízjelet vágással tüntetünk el, nem elmosással.
 - Apró játékbeli szöveget (chat, rendszerüzenet) felskálázva töredezettnek látunk: ha ez a poén, szó szerint, tiszta betűvel újraszedjük, a nevet elmosva.
 - A hangos mondatot ne nyomja el a többi beszéd felhúzása: a csúcsponton legyen a leghangosabb a videó (itt az ordítás 4–7 dB-lel a többi mondat fölött).
@@ -344,8 +346,8 @@ Kész ötletek, amikhez még klip kell. A poén mindig a klipből jöjjön, ez c
 | 2026-12-28 | Láthatatlan AK, teljes vágás | 3 | 20 mp | – | – | – | egy poénhoz hosszú; az első felirat „gyagyi” volt, komolyabb kellett |
 | 2026-12-28 | Láthatatlan AK, mém | 2 | 15 mp | – | – | – | a tájkép 6 mp lett, legközelebb 3–5 |
 | 2026-12-28 | Égő játékos, mém | 2 | 15 mp | – | – | – | a fogyó életerő jó „fekete szó”; a nevetést külön ki kellett emelni |
-| 2026-12-28 | A csapattárs, aki fedezi a hátad | 1 | 11 mp | – | – | – | a felvétel saját hangja jobb volt a kitalált „???”-nél: ordítás és nyugodt válasz, a felirat mérete mutatja a különbséget (150 és 58 képpontos betű); a lövés előtti fél másodperc majdnem csend; egyetlen hozzáadott hang (tücsök) |
-| 2026-12-28 | „Menj már innen!”, és az ellenfél ment el | 1 és 3 között | 7,5 mp | – | – | – | két egymástól független esemény egy mondattá kötve („ráordított…, hogy menjen innen” → „és az ellenfél ment el”), így mém sem kellett; a chat apró rendszerüzenete volt a poén, ezért a klipek chatjét is mindig végig kell olvasni; a füstös várakozás kivágva, a füst elrejti a vágást; egyetlen hozzáadott hang (ajtócsapódás a váltásnál) |
+| 2026-12-28 | A csapattárs, aki fedezi a hátad | 1 | 11 mp | – | – | – | a felvétel saját hangja jobb volt a kitalált „???”-nél: ordítás és nyugodt válasz, a beszédfeliratokat a tulajdonos visszajelzése után kivettük; a lövés előtti fél másodperc majdnem csend; egyetlen hozzáadott hang (tücsök) |
+| 2026-12-28 | „Menj már innen!”, és az ellenfél ment el | 1 és 3 között | 7,5 mp | – | – | – | két egymástól független esemény egy mondattá kötve („ráordított…, hogy menjen innen” → „és az ellenfél ment el”), így mém sem kellett; a chat apró rendszerüzenete volt a poén, ezért a klipek chatjét is mindig végig kell olvasni; a füstös várakozás kivágva, a füst elrejti a vágást; egyetlen hozzáadott hang (ajtócsapódás a váltásnál); a tulajdonos szerint a beszédet felesleges feliratozni, és megkérdezte, miért van minden videó keretben: beszédfelirat nélkül, teljes képernyőn, rövidebb mondattal készült el újra |
 
 A számokat a tulajdonos küldi a TikTok Studióból, kirakás után 2–3 nappal. A legfontosabb a **végignézés** és a **megosztás / megtekintés**
 (a megnézett sikeres videóknál a középérték 3,4%). A megtekintést ugyanannyi idő után hasonlítsuk össze. Tíz videó után összevetjük a sablonokat: a legjobb kettőből készítünk többet.
