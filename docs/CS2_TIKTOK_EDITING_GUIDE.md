@@ -116,7 +116,7 @@ Kiindulópont, nem szabály. A sablonok a 4., a hangok a 6. pontban vannak.
    tulajdonosnak ez tetszett).
 2. **Fekete:** 1–1,5 mp. Egy szópár elég (pl. „OTT VAN” – „NINCS”), és mindegyik szó csak egyszer jön, vagy néma fekete. A hétszer váltakozó szósort a
    tulajdonos furcsának és túlzásnak érezte.
-3. **Tájképek:** lassú közelítés, nyugodt pengetős gitár. **Elég 3–5 mp, 3–4 kép.** Zene nélküli változatnál halk madárcsicsergés legyen alatta (CC0), ne teljes csend. A négy legnézettebb közül háromnál kb. 3 mp.
+3. **Tájképek:** lassú közelítés, nyugodt pengetős gitár. **Elég 3–5 mp, 3–4 kép.** Zene nélküli változatnál a tájkép alatt **teljes csend** legyen, mert oda a tulajdonos teszi a zenét a TikTokban (a halk madárhangot levetette). A négy legnézettebb közül háromnál kb. 3 mp.
 
 ### 3. Szóváltás
 
@@ -379,7 +379,7 @@ A tulajdonos választotta ezt az irányt, miután a narrációs reklámot és a 
 | 2026-12-28 | Hétfő reggel az irodában | 1 | 9 mp | – | – | – | a kör eleji várakozás alatti üvöltözés az Office pályán: a helyszínt vettük szó szerint, így az is érti, aki nem CS-ezik; a mozdulatlan felvételt arcokra vágtuk szét; a végén csend, és a játékos a kamerába néz; kérés nélkül kezdtük eltüntetni a neveket, a tulajdonos leállította: a nevek maradnak |
 | 2026-12-28 | „NE lépj be erre a Discordra” (fordított reklám) | reklám | 11,5 mp | – | – | – | a tulajdonos elvetette („nem jó”): az ötlet és a szöveg, a kezdés, a klipek és a hang sem tetszett neki. A klipekre ráírt, kitalált „mert…” indokok ugyanúgy reklámnak hatnak, mint a narráció; ilyet ne készítsünk újra |
 | 2026-12-28 | „amikor belépsz egy magyar CS2 Discordra:” | 1 | 9 mp | – | – | – | a tulajdonos által választott irány: egy mondat végig, hat klip valódi hangja, gyorsuló vágás, a „még egy”-re szétnyíló kép, lövésre csend és a link; a beszélőt jelző zöld keretet kivettük, mert csak díszítés volt; követő kameránál és osztott képnél minden vágást nézzünk meg, nem látszik-e be a felvevőprogram vízjele; a feliratot a tulajdonos komolyabbra, profibbra kérte, ezért kétszintű címsor lett (8. fejezet) |
-| 2026-12-28 | Láthatatlan AK, mém, jobb minőségben | 2 | 11 mp | – | – | – | a tulajdonos kérése: maradjon a lekerekített „kocka” és a régi felirat, de a „ott van – nincs” sor túlzás volt, ezért hét szó helyett egy pár maradt. Az eredeti felvételből újra felskálázva (nem a kész videóból), a kimerevített kép rövidebb, a tájkép 4,5 mp, halk madárhanggal. Ha egy régi videót kérnek jobbra, a kinézetét csak kérésre cseréljük le |
+| 2026-12-28 | Láthatatlan AK, mém, jobb minőségben | 2 | 11 mp | – | – | – | a tulajdonos kérése: maradjon a lekerekített „kocka” és a régi felirat, de a „ott van – nincs” sor túlzás volt, ezért hét szó helyett egy pár maradt. Az eredeti felvételből újra felskálázva (nem a kész videóból), a kimerevített kép rövidebb, a tájkép 4,5 mp. A tájkép alá tett madárhang nem kellett, oda a tulajdonos zenéje jön. Ha egy régi videót kérnek jobbra, a kinézetét csak kérésre cseréljük le |
 
 A számokat a tulajdonos küldi a TikTok Studióból, kirakás után 2–3 nappal. A legfontosabb a **végignézés** és a **megosztás / megtekintés**
 (a megnézett sikeres videóknál a középérték 3,4%). A megtekintést ugyanannyi idő után hasonlítsuk össze. Tíz videó után összevetjük a sablonokat: a legjobb kettőből készítünk többet.
