@@ -92,6 +92,7 @@ Kiindulópont, nem szabály. A sablonok a 4., a hangok a 6. pontban vannak.
 | Gránát, üveg vagy tárgy repül az arcba | a játékos kifejezés szó szerint | az „Áú!” és a nevetés | egyszer lassítva vissza, a becsapódásnál kimerevítve | „−1 HP” csak a visszajátszásban | 1 |
 | Sok találat, és mégsem hal meg | a sebzéstábla száma | a bemondott szám, aztán csend | közelítés a táblára → fekete → tájkép | „90 in 7” nagyban | 2 |
 | Komoly bemondás teljesen fölöslegesen (vége a körnek, rossz pálya, rég meghalt ellenfél) | archív irányítóterem: feszülten figyelnek, jegyzetelnek, távcsöveznek | a bemondás rádiós hangszínnel, két halk sípszó között; a leleplező mondat tisztán, a leghangosabban | minden félmondatra új kép, a leleplezés után 0,8 mp néma bámulás, aztán a nevetés | felirat nem kell, a játék saját kiírása a poén | 4 |
+| Kinéz, és rögtön látszik, hogy vége (túlerő, biztos halál) | Coffin Dance (ghánai koporsóvivők, Astronomia) | az utolsó kiáltás alatt 4 ütem felvezetés az Astronomiából, a drop a koporsó első kockáján | a kiáltás végén vágás a koporsósokra, onnan 126 BPM-re minden vágás; a táncot is erre lassítjuk | felirat nem kell, a link az utolsó jelenet mellkasi, sötétített sávjában | 3–4 |
 | Pánik, menekülés túlerő elől | 1922-es némafilm hajszája: egy ember fut, mögötte egész rendőrség | a „három van” minden ismétlésére nagyobb tömeg, a saját kiáltások zene és dübörgés nélkül | a kiáltás utolsó szótagjára váltás a filmre, minden ismétlésre új vágás | felirat nem kell | 4 |
 | Csapattárs lelövése, kirúgás | az ártatlan arc | a játék „kirúgtak” hangja, vagy hirtelen csend | a hibaüzenetnél ér véget | előtte magabiztos mondat | 1 |
 | Clutch | a nézők hangja a hangcsatornán | a többiek suttogása, a végén a kitörés | csak az utolsó 10–15 mp | rövid helyzetmondat | 3 |
@@ -148,7 +149,8 @@ tisztának és elég hangosnak kell lennie. A lényeg az első mp-ben kezdődik.
   mutassa meg a helyzetet a játékban, a film csak utána jöjjön. Politikus, híresség és NASA-logó nem kell a képbe, az emberek arcához nem nyúlunk.
 - **Némafilm betétnek:** a [Cops (1922, Buster Keaton)](https://archive.org/details/Cops1922) az USA-ban közkincs, és minden mozdulata olvasható hang nélkül is. Csak a képét használjuk, a rákevert zenét nem. Olyan kópia kell,
   amelynek a stáblistája nem jelez felújítási jogot: a szebb HD-változatok ilyenek. Minden félmondathoz szó szerint illő jelenet: álbajusz, bujkálás a hordóban, sírkő a végén. A tulajdonosnak a „Komoly infózás” ugyanilyen felépítése tetszett
-  („Na ez már jó! Ilyeneket várok el tőled továbbra is”), ezért ez most a fő irány, de a film mindig más legyen.
+  („Na ez már jó! Ilyeneket várok el tőled továbbra is”), de ennél a klipnél a némafilm helyett
+  az ismert mémet, a Coffin Dance-t kérte, röviden. Tehát ha a jelenetre van mindenki által ismert, pontosan illő mém, az legyen az első; a régi film akkor jó, ha a beszélgetés maga a poén.
 
 ### 5. Heti top 3
 
@@ -350,6 +352,11 @@ a 100 ezret, köztük: [@dr.skyy „Ezt meg kell tanulnod!”](https://www.tikto
 - **A beküldő már megszerkesztette a klipet** (zene, felirat, kimerevítés): az égetett felirat fölötti képrészt vágjuk ki, a kimerevítés helyett az utolsó mozgó kockából saját közelítés készül, a zene alól a hangot szétválasztóval vesszük ki.
   A beküldő feliratai viszont pontos szöveget adnak a nehezen érthető mondatokhoz.
 - **Csinált tömegzaj nem kell a beszéd alá:** a mesterséges lábdobogás szélzúgásnak hatott, és elnyomta a mondatot; nélküle a „3 mid” érthetőbb, mint az eredetiben.
+- **Ha a mém maga a zene** (Coffin Dance), a zenével együtt add le: a zene nélküli változatra a tulajdonos azt írta, „így elég fura zene nélkül”. A többi videó marad zene nélküli.
+  Mérd meg a szám ütemét (az Astronomia 126 BPM, egy ütem 14,29 kocka), és erre vágj. A drop az első mém-kockára essen, előtte halkabban szóljon a felvezetés, a kiáltás pedig kb. 10 dB-lel legyen fölötte, de ne legyen sokkal hangosabb a dropnál.
+  Írd meg a tulajdonosnak, hány másodpercnél van a drop: ha a TikTok jelzi a beleégetett zenét, a zene nélküli változatra a TikTok saját hangját teheti rá. A táncosok lépését optikai áramlással mérve
+  a felvétel is ütemre lassítható; a köztes kockákat mozgáskövetéssel kell pótolni, sima ismétléssel akadna.
+- **Mém forrása:** a mémek felvétele nem a miénk, ezért csak rövid részlet kerül be, a saját klipünk poénjaként. A hírügynökségi vagy tévés logós felvételt kihagyjuk, nem a logót tüntetjük el róla. A névleg 1080p-s mém gyakran felfújt 480p: előbb kicsinyítsd vissza, és csak utána skálázd fel, így élesebb lesz.
 - **Rádiós hangszín:** 330–3900 Hz, enyhe torzítás, előtte és utána 0,25 mp-es, halk sípszó (2525 és 2475 Hz, magunk állítjuk elő). A tiszta hangú mondat ettől üt nagyobbat.
 - A kész videó, a feltöltött klip és a részfájl nem kerül a repóba.
 
@@ -424,7 +431,8 @@ A tulajdonos választotta ezt az irányt, miután a narrációs reklámot és a 
 | 2026-12-28 | AWP-val 3 méterről, 20 méterről | 1 | 5,9 mp | – | – | – | két pillanat ugyanabból a körből, ellentétnek vágva: közelről mellé és ordítás, messziről az utolsó golyóval talál. A kimerevített torkolattűznél a néző azt hiszi, talált; a sebzéstáblából ellenőriztük, hogy tényleg mellément |
 | 2026-12-28 | A Glock, amikor tényleg kell | 2 | 10,2 mp | – | – | – | „90 in 7”: a számot a játék táblája és a játékos hangja is kimondja, ezért kiírni sem kell, elég alá a fekete képernyő, a „hét” végén azonnal tájkép, teljes csenddel |
 | 2026-12-28 | Komoly infózás | 4 | 11,6 mp | – | – | – | a kör már elveszett, a csapattárs mégis tovább mondja, hol az ellenfél, amíg valaki rá nem szól, hogy vége. A 20 mp-es felvétel képe nagyrészt sötét halálképernyő volt, a beszélgetés a poén: ezért ment alá NASA-irányítóterem. A nevetésből 2 mp maradt, a zárás a vigasztaló mondat egy kézfogásra. A tulajdonosnak nagyon tetszett: ezt a szintet kéri a többinél is |
-| 2026-12-28 | „3 mid!” | 4 | 12,7 mp | – | – | – | egy ölés után hárman jönnek, a játékos 15 élettel elrohan, majd előreküldi a csapattársát. A menekülés alá az 1922-es Cops hajszája ment. A három ellenfélre három ugrásos közelítés, a 15 élet sötétben, külön képen, utána az ordítás. A végén a film saját sírköve a link képe |
+| 2026-12-28 | „3 mid!” | 4 | 12,7 mp | – | – | – | egy ölés után hárman jönnek, a játékos 15 élettel elrohan, majd előreküldi a csapattársát. A menekülés alá az 1922-es Cops hajszája ment. A három ellenfélre három ugrásos közelítés, a 15 élet sötétben, külön képen, utána az ordítás. A végén a film saját sírköve a link képe. A tulajdonos a filmes részt lecserélte: „amikor kinéz midre jöjjön a Coffin Dance és azzal annyi” |
+| 2026-12-28 | „3 mid!”, Coffin Dance változat | 3–4 | 11 mp | – | – | – | ölés, kinézés, három ugrásos közelítés, „Úristen!”, és 3,4 mp-nél a koporsósok 16 ütemen át három jelenetben. A földön ülős jelenet kimaradt, mert állóra vágva nem látszik, hogy ülnek. Először zene nélkül ment ki, a tulajdonos kérésére került rá az Astronomia |
 
 A számokat a tulajdonos küldi a TikTok Studióból, kirakás után 2–3 nappal. A legfontosabb a **végignézés** és a **megosztás / megtekintés**
 (a megnézett sikeres videóknál a középérték 3,4%). A megtekintést ugyanannyi idő után hasonlítsuk össze. Tíz videó után összevetjük a sablonokat: a legjobb kettőből készítünk többet.
