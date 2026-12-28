@@ -293,6 +293,8 @@ a 100 ezret, köztük: [@dr.skyy „Ezt meg kell tanulnod!”](https://www.tikto
   csapattárs-táblákon is. A fegyverikont mintakereséssel követjük, alatta a nevet kifestjük; a kész videót nagyítva is át kell nézni.
 - Ha nem látszik, ki beszél, a mondatot nem kötjük senki arcához: fekete ablakban, feliratként szól.
 - Idegen vízjelet vágással tüntetünk el, nem elmosással.
+- Apró játékbeli szöveget (chat, rendszerüzenet) felskálázva töredezettnek látunk: ha ez a poén, szó szerint, tiszta betűvel újraszedjük, a nevet elmosva.
+- A hangos mondatot ne nyomja el a többi beszéd felhúzása: a csúcsponton legyen a leghangosabb a videó (itt az ordítás 4–7 dB-lel a többi mondat fölött).
 - A tagok hangját és képét külső szolgáltatásnak nem küldjük el engedély nélkül.
 - A Freesound névtelen letöltése korlátos: egyszerre csak a szükséges hangot töltsd le, az `f=license:"Creative Commons 0"` szűrővel.
 - A kész videó, a feltöltött klip és a részfájl nem kerül a repóba.
@@ -329,6 +331,7 @@ Kész ötletek, amikhez még klip kell. A poén mindig a klipből jöjjön, ez c
 - **„Cipelem a csapatot”** szó szerint véve.
 - **„Hát igen.”** (visszatérő elem lehet): bármilyen katasztrófa után ugyanaz a pici, nyugodt felirat.
 - **„És innentől őt kell nézned”**: minden klip, ahol a halál után pont a gyilkost vagy a bénázó csapattársat mutatja a játék.
+- **„Kértem valamit, és a játék félreértette”**: valaki hangosan mond valamit, és mással, máskor teljesül. A főcím a kérés, a második felirat az, ami tényleg történt.
 - **Heti top 3** a beküldött klipekből, a következő heti beküldés felhívásával a leírásban.
 
 ## 15. Saját videók és tanulságok
@@ -342,6 +345,7 @@ Kész ötletek, amikhez még klip kell. A poén mindig a klipből jöjjön, ez c
 | 2026-12-28 | Láthatatlan AK, mém | 2 | 15 mp | – | – | – | a tájkép 6 mp lett, legközelebb 3–5 |
 | 2026-12-28 | Égő játékos, mém | 2 | 15 mp | – | – | – | a fogyó életerő jó „fekete szó”; a nevetést külön ki kellett emelni |
 | 2026-12-28 | A csapattárs, aki fedezi a hátad | 1 | 11 mp | – | – | – | a felvétel saját hangja jobb volt a kitalált „???”-nél: ordítás és nyugodt válasz, a felirat mérete mutatja a különbséget (150 és 58 képpontos betű); a lövés előtti fél másodperc majdnem csend; egyetlen hozzáadott hang (tücsök) |
+| 2026-12-28 | „Menj már innen!”, és az ellenfél ment el | 1 és 3 között | 7,5 mp | – | – | – | két egymástól független esemény egy mondattá kötve („ráordított…, hogy menjen innen” → „és az ellenfél ment el”), így mém sem kellett; a chat apró rendszerüzenete volt a poén, ezért a klipek chatjét is mindig végig kell olvasni; a füstös várakozás kivágva, a füst elrejti a vágást; egyetlen hozzáadott hang (ajtócsapódás a váltásnál) |
 
 A számokat a tulajdonos küldi a TikTok Studióból, kirakás után 2–3 nappal. A legfontosabb a **végignézés** és a **megosztás / megtekintés**
 (a megnézett sikeres videóknál a középérték 3,4%). A megtekintést ugyanannyi idő után hasonlítsuk össze. Tíz videó után összevetjük a sablonokat: a legjobb kettőből készítünk többet.
