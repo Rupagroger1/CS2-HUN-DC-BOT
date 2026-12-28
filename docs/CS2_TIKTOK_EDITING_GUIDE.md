@@ -35,6 +35,8 @@ Ez magától induljon, külön kérés nélkül.
 1. **Nézd meg rendesen.** Képkockák sűrűn, beszédleirat, hangerőgörbe, hangfelismerés (12. pont). A poén gyakran a hangban van:
    tüsszentés, anyuka a háttérben, elharapott mondat.
 2. **Írd le egy mondatban, mi történik valójában.** Csak azt, ami látszik vagy hallatszik.
+   A Medal-felvétel hangsávjait külön nézd meg: néma mikrofonsáv mellett is lehet beszéd a játékhang sávjában, mert a hívás hangja oda kerül.
+   Amíg ezt nem ellenőrizted, ne írd azt, hogy „nincs benne beszéd”, és ne találj ki reakciót.
 3. **Keress legalább három poénirányt** (2. pont), és válaszd a legerősebbet. Ha egyik sem jó, mondd meg őszintén, és tedd a klipet a
    heti top 3 gyűjtőjébe. Gyenge klipre nem húzunk rá kitalált poént.
 4. **Dönts öt dologban** (3. pont): mém vagy reakció, hang és zene, vágás, felirat és effekt, felépítés.
@@ -278,6 +280,7 @@ a 100 ezret, köztük: [@dr.skyy „Ezt meg kell tanulnod!”](https://www.tikto
 | --- | --- | --- |
 | Leirat | faster-whisper `large-v3-turbo` | csendre is kitalál szöveget (pl. „Köszönöm szépen!”): a hangerőgörbével mindig vesd össze |
 | Beszéd leválasztása | demucs `htdemucs`, `--two-stems vocals` | így emelhető ki a halk mikrofonhang vagy nevetés a lövések közül |
+| Kétes mondat ellenőrzése | `sarpba/whisper-base-hungarian_v4` és a wav2vec2 CTC-pontszáma, külön modellként | csak azt feliratozzuk, amiben két különböző modell egyezik; a többit felirat nélkül hagyjuk, vagy rákérdezünk |
 | Szavak időzítése | `wav2vec2-large-xlsr-53-hungarian`, kényszerített illesztés | pontosabb, mint a Whisper szóideje |
 | Mi szól a hangban | `MIT/ast-finetuned-audioset-10-10-0.4593`, 3 mp-es ablakok | hangot nem hallunk, ez mondja meg, hogy tüsszentés vagy lövés; téved is, a képpel együtt értelmezd |
 | Felskálázás | Real-ESRGAN x4v3 | csak gyenge minőségű klipnél, processzoron lassú |
@@ -286,6 +289,9 @@ a 100 ezret, köztük: [@dr.skyy „Ezt meg kell tanulnod!”](https://www.tikto
 | Hang | felüláteresztő 40 Hz, enyhe kompresszor, limiter 4× túlmintavételezve | a hangerőt a klip részén mérd, ne a csenddel együtt |
 | Végső fájl | H.264, crf 17, bt709, AAC 256k, `+faststart` | a TikTok úgyis újratömöríti, jó minőséget kapjon |
 
+- A játékosnév nemcsak a killfeedben és a chatben van ott, hanem a fej fölötti táblán, a halálképen, a nézői sávban és a falon átlátszó
+  csapattárs-táblákon is. A fegyverikont mintakereséssel követjük, alatta a nevet kifestjük; a kész videót nagyítva is át kell nézni.
+- Ha nem látszik, ki beszél, a mondatot nem kötjük senki arcához: fekete ablakban, feliratként szól.
 - Idegen vízjelet vágással tüntetünk el, nem elmosással.
 - A tagok hangját és képét külső szolgáltatásnak nem küldjük el engedély nélkül.
 - A Freesound névtelen letöltése korlátos: egyszerre csak a szükséges hangot töltsd le, az `f=license:"Creative Commons 0"` szűrővel.
@@ -321,6 +327,8 @@ Kész ötletek, amikhez még klip kell. A poén mindig a klipből jöjjön, ez c
 - **„Az utolsó meccs 2026-ban:”** (december 31-ig, januárban „Az első meccs 2027-ben:”).
 - **„Úgy érzem, idén nem csináltam semmit”**: évösszegző a szerver klipjeiből.
 - **„Cipelem a csapatot”** szó szerint véve.
+- **„Hát igen.”** (visszatérő elem lehet): bármilyen katasztrófa után ugyanaz a pici, nyugodt felirat.
+- **„És innentől őt kell nézned”**: minden klip, ahol a halál után pont a gyilkost vagy a bénázó csapattársat mutatja a játék.
 - **Heti top 3** a beküldött klipekből, a következő heti beküldés felhívásával a leírásban.
 
 ## 15. Saját videók és tanulságok
@@ -333,6 +341,7 @@ Kész ötletek, amikhez még klip kell. A poén mindig a klipből jöjjön, ez c
 | 2026-12-28 | Láthatatlan AK, teljes vágás | 3 | 20 mp | – | – | – | egy poénhoz hosszú; az első felirat „gyagyi” volt, komolyabb kellett |
 | 2026-12-28 | Láthatatlan AK, mém | 2 | 15 mp | – | – | – | a tájkép 6 mp lett, legközelebb 3–5 |
 | 2026-12-28 | Égő játékos, mém | 2 | 15 mp | – | – | – | a fogyó életerő jó „fekete szó”; a nevetést külön ki kellett emelni |
+| 2026-12-28 | A csapattárs, aki fedezi a hátad | 1 | 11 mp | – | – | – | a felvétel saját hangja jobb volt a kitalált „???”-nél: ordítás és nyugodt válasz, a felirat mérete mutatja a különbséget (150 és 58 képpontos betű); a lövés előtti fél másodperc majdnem csend; egyetlen hozzáadott hang (tücsök) |
 
 A számokat a tulajdonos küldi a TikTok Studióból, kirakás után 2–3 nappal. A legfontosabb a **végignézés** és a **megosztás / megtekintés**
 (a megnézett sikeres videóknál a középérték 3,4%). A megtekintést ugyanannyi idő után hasonlítsuk össze. Tíz videó után összevetjük a sablonokat: a legjobb kettőből készítünk többet.
