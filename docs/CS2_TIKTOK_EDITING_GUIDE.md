@@ -93,6 +93,7 @@ Kiindulópont, nem szabály. A sablonok a 4., a hangok a 6. pontban vannak.
 | Sok találat, és mégsem hal meg | a sebzéstábla száma | a bemondott szám, aztán csend | közelítés a táblára → fekete → tájkép | „90 in 7” nagyban | 2 |
 | Komoly bemondás teljesen fölöslegesen (vége a körnek, rossz pálya, rég meghalt ellenfél) | archív irányítóterem: feszülten figyelnek, jegyzetelnek, távcsöveznek | a bemondás rádiós hangszínnel, két halk sípszó között; a leleplező mondat tisztán, a leghangosabban | minden félmondatra új kép, a leleplezés után 0,8 mp néma bámulás, aztán a nevetés | felirat nem kell, a játék saját kiírása a poén | 4 |
 | Kinéz, és rögtön látszik, hogy vége (túlerő, biztos halál) | Coffin Dance (ghánai koporsóvivők, Astronomia) | az utolsó kiáltás alatt 4 ütem felvezetés az Astronomiából, a drop a koporsó első kockáján | a kiáltás végén vágás a koporsósokra, onnan 126 BPM-re minden vágás; a táncot is erre lassítjuk | felirat nem kell, a link az utolsó jelenet mellkasi, sötétített sávjában | 3–4 |
+| Kineveti a másikat, és rögtön ő is megkapja (azonnali karma) | „Directed by Robert B. Weide” stáblista | a valódi nevetés kiemelve, a lövések alatta; a Frolic tubája a kimerevítés első kockáján | kimerevítés a találatnál kb. 0,8 mp-ig, lassú közelítéssel, aztán fekete stáblista | a mém saját felirata marad, a link ugyanazzal a betűvel a következő stáblistakártya | 1 |
 | Pánik, menekülés túlerő elől | 1922-es némafilm hajszája: egy ember fut, mögötte egész rendőrség | a „három van” minden ismétlésére nagyobb tömeg, a saját kiáltások zene és dübörgés nélkül | a kiáltás utolsó szótagjára váltás a filmre, minden ismétlésre új vágás | felirat nem kell | 4 |
 | Csapattárs lelövése, kirúgás | az ártatlan arc | a játék „kirúgtak” hangja, vagy hirtelen csend | a hibaüzenetnél ér véget | előtte magabiztos mondat | 1 |
 | Clutch | a nézők hangja a hangcsatornán | a többiek suttogása, a végén a kitörés | csak az utolsó 10–15 mp | rövid helyzetmondat | 3 |
@@ -184,7 +185,7 @@ nem közvetlen tényezők. Vagyis minden videónk tiszta lappal indul. A marketi
 - **Később kezdjünk, korábban fejezzük be.** Vágás után kérdezd meg: ha az első mp-et elhagyom, érthető marad? Ha igen, hagyd el.
 - **A poént ne áruld el a feliratban vagy a leírásban.**
 - **Legyen benne apróság, amit csak másodszorra vesz észre a néző** (killfeed, chat, a csapattárs mozdulata).
-- Borítókép: a legfurcsább képkocka, 2–4 szó, a videóéval azonos betűvel.
+- Borítókép: a legfurcsább képkocka, 2–4 szó, a videóéval azonos betűvel. Bevált elrendezés: felül a kép, alul sötét sávban egy kis sor és alatta egyetlen nagy szó („csak kinéztem / MIDRE”). A profilrácsban kicsiben is nézd meg.
 
 ## 6. Hangok és zene
 
@@ -433,6 +434,7 @@ A tulajdonos választotta ezt az irányt, miután a narrációs reklámot és a 
 | 2026-12-28 | Komoly infózás | 4 | 11,6 mp | – | – | – | a kör már elveszett, a csapattárs mégis tovább mondja, hol az ellenfél, amíg valaki rá nem szól, hogy vége. A 20 mp-es felvétel képe nagyrészt sötét halálképernyő volt, a beszélgetés a poén: ezért ment alá NASA-irányítóterem. A nevetésből 2 mp maradt, a zárás a vigasztaló mondat egy kézfogásra. A tulajdonosnak nagyon tetszett: ezt a szintet kéri a többinél is |
 | 2026-12-28 | „3 mid!” | 4 | 12,7 mp | – | – | – | egy ölés után hárman jönnek, a játékos 15 élettel elrohan, majd előreküldi a csapattársát. A menekülés alá az 1922-es Cops hajszája ment. A három ellenfélre három ugrásos közelítés, a 15 élet sötétben, külön képen, utána az ordítás. A végén a film saját sírköve a link képe. A tulajdonos a filmes részt lecserélte: „amikor kinéz midre jöjjön a Coffin Dance és azzal annyi” |
 | 2026-12-28 | „3 mid!”, Coffin Dance változat | 3–4 | 11 mp | – | – | – | ölés, kinézés, három ugrásos közelítés, „Úristen!”, és 3,4 mp-nél a koporsósok 16 ütemen át három jelenetben. A földön ülős jelenet kimaradt, mert állóra vágva nem látszik, hogy ülnek. Először zene nélkül ment ki, a tulajdonos kérésére került rá az Astronomia |
+| 2026-12-28 | Kiröhögte a csapattársát | 1 | 8 mp | – | – | – | a csapattárs kiront a kapun, azonnal fejest kap, a játékos nevet, és közben őt is meglövik. A beszédfelismerő a nevetést először kitalált szónak írta le: rövid szakaszonként újra kell futtatni, és a hangképet is megnézni. A klip valójában túlélte és bosszút állt, de a vágás a találatnál áll meg, mert ott a legerősebb a poén |
 
 A számokat a tulajdonos küldi a TikTok Studióból, kirakás után 2–3 nappal. A legfontosabb a **végignézés** és a **megosztás / megtekintés**
 (a megnézett sikeres videóknál a középérték 3,4%). A megtekintést ugyanannyi idő után hasonlítsuk össze. Tíz videó után összevetjük a sablonokat: a legjobb kettőből készítünk többet.
