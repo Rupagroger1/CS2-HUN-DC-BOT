@@ -1,0 +1,369 @@
+# CS2 HUN – TikTok-vágási tudásbázis
+
+A CS2 HUN TikTok-videóinak bővülő tudásbázisa. A tulajdonos kérése (2026-12-28): ez a fájl gyűjtse a kutatást, a bevált vágási
+technikákat, a mémeket, a hangokat és a trendeket, **minden új CS2-es klipnél ebből induljunk ki**, és minden videó után legyen okosabb.
+
+**A cél:** valóban vicces, sokat megosztott videók, minél nagyobb organikus eléréssel, saját, felismerhető CS2 HUN stílusban.
+
+**A stílus egy mondatban: egy valódi pillanat, egy mondat, egy csattanó, és vége.**
+
+Utolsó frissítés: 2026-12-28 (első, nagy kör). Miből tudjuk, és mennyire biztos: [A kutatás alapja](#a-kutatás-alapja).
+
+## Tartalom
+
+1. [Mi történjen, ha klip érkezik](#1-mi-történjen-ha-klip-érkezik)
+2. [Hogyan találjuk meg a poént](#2-hogyan-találjuk-meg-a-poént)
+3. [Jelenet → döntés](#3-jelenet--döntés)
+4. [A hat sablon](#4-a-hat-sablon)
+5. [Felépítés: hogy végignézzék](#5-felépítés-hogy-végignézzék)
+6. [Hangok és zene](#6-hangok-és-zene)
+7. [Feliratok és effektek](#7-feliratok-és-effektek)
+8. [A CS2 HUN arculata videón](#8-a-cs2-hun-arculata-videón)
+9. [Mit ne](#9-mit-ne)
+10. [A magyar mezőny](#10-a-magyar-mezőny)
+11. [Ellenőrző lista](#11-ellenőrző-lista)
+12. [Műhely: technika és buktatók](#12-műhely-technika-és-buktatók)
+13. [Trendnapló](#13-trendnapló)
+14. [Ötlettár](#14-ötlettár)
+15. [Saját videók és tanulságok](#15-saját-videók-és-tanulságok)
+16. [Frissítés](#16-frissítés)
+
+## 1. Mi történjen, ha klip érkezik
+
+Ez magától induljon, külön kérés nélkül.
+
+1. **Nézd meg rendesen.** Képkockák sűrűn, beszédleirat, hangerőgörbe, hangfelismerés (12. pont). A poén gyakran a hangban van:
+   tüsszentés, anyuka a háttérben, elharapott mondat.
+2. **Írd le egy mondatban, mi történik valójában.** Csak azt, ami látszik vagy hallatszik.
+3. **Keress legalább három poénirányt** (2. pont), és válaszd a legerősebbet. Ha egyik sem jó, mondd meg őszintén, és tedd a klipet a
+   heti top 3 gyűjtőjébe. Gyenge klipre nem húzunk rá kitalált poént.
+4. **Dönts öt dologban** (3. pont): mém vagy reakció, hang és zene, vágás, felirat és effekt, felépítés.
+5. **Készítsd el, és menj végig az ellenőrző listán** (11. pont). Az eredeti felvételt sosem írod felül.
+6. **Küldd el:** a videó zene nélkül, egy mondat arról, miért ezt az irányt választottad, rövid leírás, legfeljebb 5 hashtag, és
+   milyen zenét keressen hozzá a tulajdonos a TikTokban.
+7. **Írd be a tanulságot** a 15. pontba, új trendet a 13.-ba, el nem készült jó ötletet a 14.-be.
+
+A tulajdonos visszajelzése erősebb minden trendnél. Eddig ezt kérte: valódi klipek reklám helyett, komoly és profi felirat, a zenét ő teszi rá.
+
+## 2. Hogyan találjuk meg a poént
+
+**Próba: ha leveszem a feliratot, akkor is történik valami?** Ha nem, a klip nem elég.
+
+Nyolc poénirány, mindegyik olyan videóból, ami működött:
+
+| Irány | Mit csinál | Minta |
+| --- | --- | --- |
+| **Elvárás és valóság** | a mondat ígér valamit, a kép lerombolja | „[I can't wait to go home have some fun – the fun:](https://www.tiktok.com/@cphwolves/video/7693889744522071326)” (1,8 millió) |
+| **A való élet a mikrofonon** | nem a játék a vicces, hanem ami közben az illetővel történik | [tüsszentés](https://www.tiktok.com/@cphwolves/video/7586678680554851615) pont akkor, amikor átfut az ellenfél (3,7 millió); „[thank god for wireless headsets](https://www.tiktok.com/@cphwolves/video/7595913529866145055)”: időkérés alatt WC-öblítés hallatszik (2,4 millió) |
+| **Szó szerint vesszük** | egy játékos kifejezés képben | „[How it feels to carry bro](https://www.tiktok.com/@poorchud/video/7692328283765034254)”: az óriás karakter ölben cipeli az aprót, aki sír (925 ezer) |
+| **Fokozás** | mindig nagyobb eszköz ugyanarra a célra | „[I'll take mid no matter what](https://www.tiktok.com/@cphwolves/video/7711356772585344286)”: a végén tankkal megy ki középre (1,2 millió) |
+| **Komoly hang, hülye tartalom** | hivatalos bejelentés, frissítési jegyzet, természetfilm | „[A CS2-be új hangokat tettek](https://www.tiktok.com/@zeph1r_cs/video/7696501393208642823)” (1,3 millió, 5 mp) |
+| **Betör a külvilág** | másik játék, film vagy a szoba | [a streamer szobájában is „robban”](https://www.tiktok.com/@tradeittiktok/video/7716532828548402455) (1,1 millió, 100 megtekintésre 11 megosztás) |
+| **Üres fej** | annyira zavarba ejtő, hogy a videó inkább tájképet mutat | „[2 B, 4 A](https://www.tiktok.com/@rainggcs2clips/video/7500305191678381334)” (3,7 millió) |
+| **Csak a játék** | elrepülő holttest, átesés, beszorulás; felirat sem kell | [@timrusqcwjt](https://www.tiktok.com/@timrusqcwjt/video/7695423342068780320) (1,7 millió) |
+
+Amitől továbbküldik: **mindenkivel megtörtént** („ez te vagy”), és **a kommentben tovább lehet vicelni**. A „[muscle memory](https://www.tiktok.com/@rainggcs2clips/video/7714319497733197078)” videó
+alatt 30 ezer kedvelést kapott a „bro reported him on championship match”. Ezért a legjobb poént ne mondjuk ki, hagyjuk a nézőnek.
+
+## 3. Jelenet → döntés
+
+Kiindulópont, nem szabály. A sablonok a 4., a hangok a 6. pontban vannak.
+
+| Ami a klipben van | Mém vagy reakció | Hang | Vágás | Felirat és effekt | Sablon |
+| --- | --- | --- | --- | --- | --- |
+| Hirtelen halál, rossz időzítés | semmi idegen, a várakozás a vicc | majdnem csend, aztán a lövés teljes hangerőn | a várakozás marad egyben, a halál után vége | egy száraz mondat, semmi zoom | 1 |
+| Zaj a mikrofonon (tüsszentés, WC, anya, kutya) | a zaj maga | a zaj kiemelve, a játék halkabban, zene nincs | a zaj előtt 2–4 mp nyugalom | csak a helyzet, a zajt nem írjuk ki | 1 |
+| A csapattárs elront valamit (flash, molotov, elállja az utat) | a beküldő valódi reakciója | a hiba hangja és a reakció | 2–3 mp-cel a hiba előtt indul | „a csapattárs:”; kör vagy nyíl csak ha másképp nem látszik | 1 vagy 3 |
+| Kiakadás, üvöltés, nevetőgörcs | a hang elég | a beszéd tiszta, nem torzít; utána fél mp csend | vágás a legnagyobb üvöltés után | szavankénti felirat | 3 |
+| Rossz bemondás („tiszta”, és nem az) | arc vagy kivágott alak, ha a kép üres | a bemondás kiemelve, utána csend | bemondás → rögtön a következmény | a bemondás idézőjelben | 3 vagy 4 |
+| Számolás, logikai csőd, érthetetlen mondat | **tájképek** | a kulcsszavak ritmusra, aztán nyugodt gitár | kemény vágás feketére | nagy fehér szavak a feketén | 2 |
+| Teljesen hibás látvány (láthatatlan fegyver, beszorulás) | komoly „magyarázat” vagy tájkép | egyetlen furcsa effekt (pl. halk theremin) | a hiba az első mp-ben látszik | tényszerű mondat, mintha ez normális lenne | 1 vagy 2 |
+| Repülő hulla, abszurd fizika | semmi | a játék hangja, legfeljebb egy rajzfilmes hang | egyszer vissza lehet játszani féllassan | felirat nélkül is jó | 1 |
+| Túl jó vagy vak találat | „csal?” kérdés, az áldozat reakciója | csend a találat előtt | találat → reakció → vége | kérdés, amire a néző válaszol | 1 vagy 2 |
+| Csapattárs lelövése, kirúgás | az ártatlan arc | a játék „kirúgtak” hangja, vagy hirtelen csend | a hibaüzenetnél ér véget | előtte magabiztos mondat | 1 |
+| Clutch | a nézők hangja a hangcsatornán | a többiek suttogása, a végén a kitörés | csak az utolsó 10–15 mp | a „Lehozod!” típusú mondat | 3 |
+| Jó, de magában kevés | – | – | 8–12 mp-re vágva | 1–2 szavas cím | 5 |
+| Régi klip, régi barátok | – | halk zongora vagy gitár | régi → vágás → ma | évszámok | 6 |
+
+## 4. A hat sablon
+
+### 1. Egy mondat (ez az alap)
+
+6–10 másodperc, 0–2 vágás. Felül egy mondat, az első képkockától az utolsóig.
+
+| Idő | Kép | Hang |
+| --- | --- | --- |
+| 0,0 mp | a felirat és a mozgó játékkép azonnal látszik | a játék hangja, halkan |
+| az első kétharmad | nyugalom, a néző várja, mi lesz | majdnem csend |
+| csattanó | halál, zaj, ugrás, eltalált csapattárs | **hirtelen teljes hangerő** |
+| +0,3–0,8 mp | kemény vágás, vége, a videó újraindul | elvágva |
+
+- Példák: „[bro did me so dirty](https://www.tiktok.com/@cphwolves/video/7445271007792860447)” (22,7 millió; 13 mp majdnem néma várakozás a távcsőben, a lövés az utolsó fél
+  mp-ben), „[ayy bro play one last game](https://www.tiktok.com/@cphwolves/video/7707640650203680030)” (1,6 millió, 7 mp).
+- Másik változat: a csattanó félidőben jön, és a reakció vagy a zene viszi végig („[ofc bro had to ruin my clip](https://www.tiktok.com/@cphwolves/video/7689812254207773983)”, 1,4 millió).
+- A mondat két vázra épül: **„[amit mondott vagy várt]: / [a valóság]:”** vagy **egyetlen száraz megállapítás**. Ha a beküldő mond valami jót, az legyen a felirat.
+
+### 2. Kikapcsolt az agya (a tájképes mém)
+
+12–18 másodperc. A tulajdonos választotta, és a számok szerint is él: „[Is he cheating?](https://www.tiktok.com/@rainggcs2clips/video/7525198805856259350)” 12,6 millió,
+„[It's muscle memory at this point](https://www.tiktok.com/@rainggcs2clips/video/7674729430262025495)” 5,5 millió, „[Average cs player](https://www.tiktok.com/@rainggcs2clips/video/7529990549273693462)” 3,3 millió.
+
+1. **Klip:** a zavarba ejtő pillanat, szavanként megjelenő felirattal.
+2. **Fekete:** 1–4 mp, a kulcsszavak ritmusra (vagy néma fekete).
+3. **Tájképek:** lassú közelítés, nyugodt pengetős gitár. **Elég 3–5 mp, 3 kép.** A négy legnézettebb közül háromnál kb. 3 mp.
+
+### 3. Szóváltás
+
+8–20 másodperc, lehetőleg vágás nélkül. Felül állandó mondat, alul **csak az elhangzott szavak**, 1–3 szavanként, a beszéddel pontosan
+egyszerre. Két beszélőnél két visszafogott szín. A lényeg az első mp-ben kezdődik.
+
+- Példák: „[4AM cs with bro be like](https://www.tiktok.com/@rainggcs2clips/video/7550402411525934358)” (6,2 millió), „[I'm never using voice chat again](https://www.tiktok.com/@cs2mengame/video/7697203829279821087)” (515 ezer), magyarul
+  [@deafen55 énekelve hoz le egy kört](https://www.tiktok.com/@deafen55/video/7573361958083398914) (204 ezer).
+- Trágár szó maradhat a hangban, a feliratban kicsillagozzuk. Gyűlölködő szó nem maradhat.
+
+### 4. Betét
+
+5–9 másodperc. A játékképbe **egyetlen** idegen elem kerül: egy arc a sarokba, egy kivágott alak a pályára, vagy egy oda nem illő tárgy.
+
+- Példák: „[amikor B-n álltál, és azt hallod: A tiszta](https://www.tiktok.com/@k27.cs2.team/video/7718824337846930696)” (787 ezer), [sarokba tett kép, felirat nélkül](https://www.tiktok.com/@mewwonix/video/7707728336855862559) (817 ezer),
+  magyarul a „[Lehozod!](https://www.tiktok.com/@krumplislany/video/7675771931647298838)” macskája (34 ezer).
+- Nálunk a betét saját anyag: a beküldő webkamerája (ha beleegyezik), saját rajz vagy szabadon használható kép.
+
+### 5. Heti top 3
+
+35–50 másodperc. Felül cím és számozott, üres lista; a 3. helytől az 1.-ig telik meg, klipenként 8–15 mp. Az utolsó képen a kész lista
+áll, így a videó simán újraindul.
+
+- Példák: @fly_cs2 [2,5 millió](https://www.tiktok.com/@fly_cs2/video/7695466196937788724) és [2 millió](https://www.tiktok.com/@fly_cs2/video/7696965878394424584), @merseyside7777 [4,1 millió](https://www.tiktok.com/@merseyside7777/video/7703472568321314055).
+- A műfaj telített, nekünk azért éri meg, mert **a saját tagjaink klipjeiből áll**, és a következő beküldésre is hív. A helyezések neve 1–2 vicces szó.
+- Rokona a csapattárs-típusok listája: „[My teammates: Photographer, Welder, Cowboy…](https://www.tiktok.com/@mayas.cs2/video/7712513737529380109)” (814 ezer).
+
+### 6. Akkor és most
+
+15–21 másodperc. Régi közös játék, „Holnap ugyanekkor?”, vágás: „6 évvel később”, és a barát, aki 2147 napja nem lépett be
+([minta](https://www.tiktok.com/@rainggcs2clips/video/7721665574790548758), 1,2 millió). Legfeljebb havonta, csak valódi történettel. Jól illik hozzánk: a CS2 HUN arról szól, hogy legyen kivel játszani.
+
+## 5. Felépítés: hogy végignézzék
+
+Amit a TikTok maga mond ([hivatalos leírás](https://newsroom.tiktok.com/en-us/how-tiktok-recommends-videos-for-you)): a **végignézés erős jel**, a követők száma és a korábbi sikerek viszont
+nem közvetlen tényezők. Vagyis minden videónk tiszta lappal indul. A marketinges oldalak pontos küszöbeit („70% kell”) nem igazolja hivatalos forrás.
+
+| Szakasz | Feladat | Eszköz |
+| --- | --- | --- |
+| **0–0,5 mp** | megállítani az ujjat | mozgó kép és kész mondat az első képkockán; nincs logó, köszönés, beúszás |
+| **0,5–2 mp** | kérdést nyitni | a mondat olyat ígér, aminek a vége hiányzik („…a szórakozás:”) |
+| **közép** | feszültség | vagy szándékos nyugalom, vagy 1,5–3 mp-enként egy új dolog; a kettő között nincs jó |
+| **csattanó, 60–95%-nál** | egyetlen nagy váltás | hang, kép vagy vágás; egyszerre legfeljebb kettő |
+| **vége** | újranézés | 1 mp-en belül vége, az utolsó kép illeszkedik az elsőhöz |
+
+- **Később kezdjünk, korábban fejezzük be.** Vágás után kérdezd meg: ha az első mp-et elhagyom, érthető marad? Ha igen, hagyd el.
+- **A poént ne áruld el a feliratban vagy a leírásban.**
+- **Legyen benne apróság, amit csak másodszorra vesz észre a néző** (killfeed, chat, a csapattárs mozdulata).
+- Borítókép: a legfurcsább képkocka, 2–4 szó, a videóéval azonos betűvel.
+
+## 6. Hangok és zene
+
+### Mit mértünk
+
+A 36 rövid (12 mp alatti), legalább 250 ezres videó hangját gép ismerte fel:
+
+- **13-ban szól jól hallható zene, 13-ban beszéd, 14-ben egyik sem**, csak játékhang vagy effekt. A zene tehát nem kötelező.
+- **Harmadukban (12) a csendből ugrik fel a hang** legalább 15 dB-lel. Ez a leggyakoribb hangos fogás, és nem kerül semmibe.
+- A legjobb „effekt” sokszor **valódi zaj**: tüsszentés, WC-öblítés, cipzár, síró baba.
+- A tájképes videók végén **nyugodt, pengetős gitár** szól.
+- A 121 videóból 116-nál „eredeti hang” szerepel: a zenét és az effektet valószínűleg a vágásba keverték, nem a TikTok listájából tették rá.
+
+### Mikor melyik hang
+
+Mind CC0 (szabadon használható) a [Freesound](https://freesound.org) oldalról; a szám az azonosító: `freesound.org/s/<szám>/`. **Videónként legfeljebb 1–2 effekt.**
+
+| Helyzet | Hang | Azonosító |
+| --- | --- | --- |
+| Nagy csattanó, vágás feketére | mély ütés | 559529 (Cinematic Boom), 428073 (Sub Drop) |
+| Megáll a világ, „na várjunk” | lemezkarcolás | 71853, 74385 |
+| Kínos csend | tücsök | 543965 |
+| Fémes koppanás, ügyetlenség | csőütés | 244983, 164572 |
+| Bukás | szomorú harsona | 175409, 362206 |
+| Rossz döntés | hibahang | 419023, 700641 |
+| Zuhanás, csúszás | fel- és lecsúszó síp | 497092, 497093 |
+| Eltűnés | pukkanás | 208111, 512217 |
+| Ugrás, pattanás | boing | 61847, 540790 |
+| Szájjal utánzott fegyver | mouth gun | 376060, 55090 |
+| Feszültség (clutch) | szívverés, emelkedő hang | 22416, 840719 |
+| Kísérteties hiba | theremin, 16 bites szellem | 448090, 453000 |
+| Tájkép | nyugodt zene | 110215, 659889 (liftzene), 826622 |
+
+A közismert mémhangok ([vine boom, bruh, fémcső](https://voxbooster.com/blog/meme-sound-effects)) működnek, de sok a jogvédett, és ha mindenhová teszünk belőlük, olcsónak hatnak.
+Fogy a hatásuk: videónként egy, és csak a csattanón.
+
+### Zene, amit a tulajdonos tesz rá a TikTokban
+
+| Sablon | Mit keressen | Hangerő a videó hangjához képest |
+| --- | --- | --- |
+| 1. Egy mondat, 3. Szóváltás | semmi, vagy alig hallható | 0–10% |
+| 2. Kikapcsolt az agya | nyugodt akusztikus gitár, csak a tájkép alatt szóljon | 60–100% a végén |
+| 4. Betét | az a felkapott hang, amiből a mém származik | 50–100% |
+| 5. Heti top 3 | halk, lüktető ütem | 10–20% |
+| 6. Akkor és most | lassú zongora vagy gitár | 30–50% |
+
+A hangerők ökölszabályok. Üzleti TikTok-fiókkal [csak a kereskedelmi hangtár látszik](https://ads.tiktok.com/resources/help/article/how-to-use-the-commercial-music-library?lang=en-GB), és reklámozó videóra a többi zenét a TikTok nem engedi.
+
+### Keverés
+
+Beszéd elöl, játék 6–10 dB-lel alatta, effekt a csattanónál a beszéddel egy szinten. A végső hangerő kb. −14 LUFS, csúcs −1 dBFS alatt
+(a milliós videók középértéke −15,7 LUFS). A csattanó előtti csend ne legyen teljes nulla: maradjon halk játékzaj, különben hibának tűnik.
+
+## 7. Feliratok és effektek
+
+- **Helyzetmondat:** legfeljebb 9–10 szó, élőbeszéd, magyarul. Nincs pont a végén, a kettőspont feszültséget kelt.
+- **Beszédfelirat:** szó szerint az, ami elhangzik, 0,1 mp-nél pontosabban. A kulcsszó lehet nagyobb, a többi egyforma.
+- **Fekete szavak:** a legerősebb 3–7 szó, ütemre, egyenként.
+- **Zoom:** egyszer, a lényegre, kb. 0,15–0,3 mp alatt. **Kimerevítés:** 0,5–0,7 mp, közvetlenül a csattanó előtt vagy után.
+- **Visszajátszás:** egyszer, féllassan, csak ha elsőre nem látszott.
+- **Kör vagy nyíl:** csak ha a néző nélküle nem találja a lényeget.
+- **Remegés:** csak valódi találatnál, 0,2 mp. Villogás, szivárvány, átúszás soha.
+- **Szándékosan komoly kép** (fekete háttér, tiszta betű) és hülye tartalom: ez a mi humorunk, a felirat ezért nem bohóckodik.
+
+## 8. A CS2 HUN arculata videón
+
+| Elem | Beállítás |
+| --- | --- |
+| Méret | 1080×1920, a klip saját képkockaszáma (50 vagy 60) |
+| Háttér | tiszta fekete, elmosott kép nélkül |
+| Játékablak | kb. 1000×1000, a célkereszt köré vágva (nem a teljes, vékony 16:9-es csík), lekerekített sarokkal, kb. a 400.–1400. sor között |
+| Helyzetmondat | Inter 800, fehér, 56–72 px, legfeljebb 2 sor, az ablak fölött |
+| Beszédfelirat | Inter 900, fehér, 90–130 px, halvány árnyékkal, az ablak alsó harmadában |
+| Link | `discord.gg/cs2hun` kicsiben (40–44 px), végig az ablak alatt; a végén kifehéredik. Külön záróképernyő csak a tájképes és a top 3-as videón |
+| Takarás | alul kb. 370, jobbra kb. 140 képpontot a TikTok felülete takar (tapasztalati érték): oda szöveg nem kerül |
+
+**Miről ismerjenek meg minket:** a száraz magyar mondat, a valódi magyar hang, a fekete keret mindig ugyanazzal a betűvel, és a
+visszatérő sorozatok (heti top 3, „kikapcsolt az agya”). Ezeken csak a számok vagy a tulajdonos kérése miatt változtatunk.
+
+## 9. Mit ne
+
+- Fekete vagy beúszó kezdés. A 121 videóból csak 18 indul sötét játékablakkal, és a listás videóknál ilyenkor is ott a cím.
+- Emoji, vastag körvonal, ugráló szöveg, minden mp-ben hangeffekt.
+- Megmagyarázott poén, kitalált poén, reklámszöveg, „kövess be” felszólítás.
+- Hosszú lecsengés a csattanó után.
+- Más készítő klipje, film- és hírességarc, politikus, skin- vagy szerencsejáték-oldal logója.
+- Betegséggel, származással, nemmel gúnyolódó formátum, akkor sem, ha sokan nézik.
+- A beküldőn csak akkor nevetünk, ha ő is nevet rajta. Név és arc csak az engedélyével.
+
+## 10. A magyar mezőny
+
+A keresésekben kevés magyar CS2-es humor jött elő, és abból is kevés a gondosan vágott, tehát van hely. A megnézett 31 magyar videóból 9 érte el
+a 100 ezret, köztük: [@dr.skyy „Ezt meg kell tanulnod!”](https://www.tiktok.com/@dr.skyy/video/7638150468065053974) (604 ezer), [@deafen55 éneke](https://www.tiktok.com/@deafen55/video/7573361958083398914) (204 ezer), [@awakeneddani „Bartos Counter Strike”](https://www.tiktok.com/@awakeneddani/video/7529196164021980439) (120 ezer),
+[„hat figyelj kicsuszik”](https://www.tiktok.com/@kxnrel._/video/7682123585770507542) (104 ezer). A legnagyobbak közt kettő politikusok hangjával készült (@orbanplays, 2023): azt az utat nem követjük. A többség ereje
+**a magyar mondat vagy hang, amit csak mi értünk.**
+
+- A felirat úgy szóljon, ahogy a Discordon beszélünk („[gyere cs-zni, most érzem](https://www.tiktok.com/@the_lowlow/video/7638212241833118998)”, „lehozod!”, „na még egyet”), ne fordítás legyen.
+- Hashtag: `#magyarcs2` vagy `#cs2magyar`, `#cs2`, `#cs2funny` és legfeljebb kettő a videó témájáról.
+- **Milyen klipet kérjünk a tagoktól:** mikrofonnal együtt felvett, a pillanat előtt és után is legyen 10 mp, vízjel nélkül, eredeti minőségben.
+
+## 11. Ellenőrző lista
+
+1. Az első képkockán látszik a mondat és a játékkép?
+2. Hang nélkül is érthető? És ha a hang a poén, tisztán hallatszik?
+3. Egyetlen poén van benne?
+4. A csattanó után egy mp-en belül vége? (Tájképesnél: legfeljebb 5 mp tájkép.)
+5. Minden felirat igaz arra, ami a klipben történik, és egyezik az elhangzott szavakkal?
+6. Elküldenéd egy haverodnak azzal, hogy „ez te vagy”?
+7. Nincs benne idegen vízjel, engedély nélküli név vagy arc?
+8. Ott a `discord.gg/cs2hun`?
+9. Méret, képkockaszám, hangerő, csúcs, kép és hang egyezése megmérve, a videó elejétől a végéig képkockákon átnézve?
+
+## 12. Műhely: technika és buktatók
+
+| Lépés | Eszköz | Amire figyelni kell |
+| --- | --- | --- |
+| Leirat | faster-whisper `large-v3-turbo` | csendre is kitalál szöveget (pl. „Köszönöm szépen!”): a hangerőgörbével mindig vesd össze |
+| Beszéd leválasztása | demucs `htdemucs`, `--two-stems vocals` | így emelhető ki a halk mikrofonhang vagy nevetés a lövések közül |
+| Szavak időzítése | `wav2vec2-large-xlsr-53-hungarian`, kényszerített illesztés | pontosabb, mint a Whisper szóideje |
+| Mi szól a hangban | `MIT/ast-finetuned-audioset-10-10-0.4593`, 3 mp-es ablakok | hangot nem hallunk, ez mondja meg, hogy tüsszentés vagy lövés; téved is, a képpel együtt értelmezd |
+| Felskálázás | Real-ESRGAN x4v3 | csak gyenge minőségű klipnél, processzoron lassú |
+| Felirat | HTML → átlátszó PNG Chromiummal | így a betű, az ékezet és a sorköz pontos |
+| Képkockák | Python (OpenCV, numpy), 4 párhuzamos darabban, a végén összefűzve | a darabhatárokat nézd át |
+| Hang | felüláteresztő 40 Hz, enyhe kompresszor, limiter 4× túlmintavételezve | a hangerőt a klip részén mérd, ne a csenddel együtt |
+| Végső fájl | H.264, crf 17, bt709, AAC 256k, `+faststart` | a TikTok úgyis újratömöríti, jó minőséget kapjon |
+
+- Idegen vízjelet vágással tüntetünk el, nem elmosással.
+- A tagok hangját és képét külső szolgáltatásnak nem küldjük el engedély nélkül.
+- A Freesound névtelen letöltése korlátos: egyszerre csak a szükséges hangot töltsd le, az `f=license:"Creative Commons 0"` szűrővel.
+- A kész videó, a feltöltött klip és a részfájl nem kerül a repóba.
+
+## 13. Trendnapló
+
+Állapot: **él** (használható), **friss** (gyorsan avul), **telített** (csak saját csavarral), **kifutott**.
+
+| Felvéve | Trend | Állapot | Nálunk hogyan |
+| --- | --- | --- | --- |
+| 2026-12-28 | Tájképes „kikapcsolt az agya”; [decemberben is feltöltötték](https://www.tiktok.com/@rainggcs2clips/video/7714319497733197078) (2,4 millió) | él | saját sorozat |
+| 2026-12-28 | Kétsoros helyzet: „one last game / the last game:” ([november](https://www.tiktok.com/@cphwolves/video/7707640650203680030)) | él | ez az alapsablon |
+| 2026-12-28 | Csapattársak mint foglalkozások ([november 26.](https://www.tiktok.com/@mayas.cs2/video/7712513737529380109)) | él | „A magyar matchmaking” típusai valódi hangokkal |
+| 2026-12-28 | Kamu frissítés, kicserélt fegyverhangok ([október](https://www.tiktok.com/@zeph1r_cs/video/7696501393208642823)) | él | a tagok szájjal utánozzák a fegyvereket |
+| 2026-12-28 | Tank vagy másik játék betör a pályára ([november](https://www.tiktok.com/@cphwolves/video/7711356772585344286), [december](https://www.tiktok.com/@cs2gorezki/video/7715759732165889288)) | él | fokozás a végén, egyszer |
+| 2026-12-28 | Barát eltűnt a barátlistáról ([december 21.](https://www.tiktok.com/@rainggcs2clips/video/7721665574790548758)) | él | valódi tagi történettel |
+| 2026-12-28 | Top 3–5 rangsorok | telített | csak a saját klipjeinkből |
+| 2026-12-28 | [„Huss, huss, huss”](https://knowyourmeme.com/memes/huss-huss-huss-in-this-town-everybody-goes-out-partying-except-me): „ebben a városban mindenki bulizni jár, csak én nem” (2026. november) | friss | szilveszterkor: mindenki bulizik, mi pályán vagyunk |
+| 2026-12-28 | „Úgy érzem, idén nem csináltam semmit”, majd hónapról hónapra montázs ([Buffer, december](https://buffer.com/resources/trending-songs-tiktok/)) | friss | a CS2 HUN éve a tagok klipjeiből, január elejéig |
+| 2026-12-28 | Türelmetlen „go go go go” hang ([Buffer, november](https://buffer.com/resources/trending-songs-tiktok/)) | friss | B-re rohanás, és a csapattárs, aki még a kezdőponton vásárol |
+| 2026-12-28 | CS2-naptár: [2027-es szolgálati érmek január 1-től](https://store.steampowered.com/news/app/730/view/697658505892463122) | friss | „új év, új érem, ugyanaz a rang” |
+
+Bejegyzés a naplóba csak forrással vagy megnézett videóval kerül. Ami három hónapja nem jött elő újra, azt „kifutott”-ra állítjuk.
+
+## 14. Ötlettár
+
+Kész ötletek, amikhez még klip kell. A poén mindig a klipből jöjjön, ez csak a keret.
+
+- **„Nyitva maradt a mikrofon”** (sorozat): ami a tagoknál a háttérben történik meccs közben.
+- **„A CS2-be új hangokat tettek”**: a tagok szájjal mondják a fegyverhangokat, a játékkép alá vágva.
+- **„A magyar matchmaking”**: csapattárs-típusok valódi hangcsatornás felvételekből.
+- **„Az utolsó meccs 2026-ban:”** (december 31-ig, januárban „Az első meccs 2027-ben:”).
+- **„Úgy érzem, idén nem csináltam semmit”**: évösszegző a szerver klipjeiből.
+- **„Cipelem a csapatot”** szó szerint véve.
+- **Heti top 3** a beküldött klipekből, a következő heti beküldés felhívásával a leírásban.
+
+## 15. Saját videók és tanulságok
+
+| Dátum | Videó | Sablon | Hossz | Megtekintés | Végignézés | Megosztás | Tanulság |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-27 | Reklámvideó, narrációval | – | 26 mp | kevés | – | – | hosszú, és reklámnak látszik; a tulajdonos szerint „eröltetett” |
+| 2026-12-28 | Reklámvideó rövidebben, új hanggal | – | 14 mp | – | – | – | rövidebben is reklám maradt; ezért váltottunk valódi klipekre |
+| 2026-12-28 | 1v5 Zeusszal a sarokban, öt fegyver, nulla kill | 1 és 3 között | 14 mp | – | – | – | sok felirat és emoji; az új stílusban egyetlen mondat és kevesebb szöveg kellene |
+| 2026-12-28 | Láthatatlan AK, teljes vágás | 3 | 20 mp | – | – | – | egy poénhoz hosszú; az első felirat „gyagyi” volt, komolyabb kellett |
+| 2026-12-28 | Láthatatlan AK, mém | 2 | 15 mp | – | – | – | a tájkép 6 mp lett, legközelebb 3–5 |
+| 2026-12-28 | Égő játékos, mém | 2 | 15 mp | – | – | – | a fogyó életerő jó „fekete szó”; a nevetést külön ki kellett emelni |
+
+A számokat a tulajdonos küldi a TikTok Studióból, kirakás után 2–3 nappal. A legfontosabb a **végignézés** és a **megosztás / megtekintés**
+(a megnézett sikeres videóknál a középérték 3,4%). A megtekintést ugyanannyi idő után hasonlítsuk össze. Tíz videó után összevetjük a sablonokat: a legjobb kettőből készítünk többet.
+
+## 16. Frissítés
+
+- **Minden klipnél:** 13., 14. és 15. pont.
+- **Havonta, vagy ha a tulajdonos azt írja: „Frissítsd a TikTok-inspirációt”:** új keresés a „cs2 funny”, „cs2 meme”, „cs2 vicces”, „magyar cs2” szavakra és a fenti
+  csatornákra, az elmúlt 30 nap legjobbjaiból 20–30 videó átnézése, a trendnapló és a számok frissítése.
+- **Hogyan:** a TikTok keresőoldala innen üres, a találatokat a Firecrawl `scrapecreators` szolgáltatója adja (keresésenként kb. 1 kredit). A videók
+  nyilvános oldala közvetlenül megnyílik. Zenei trendek: Buffer havi listája, KnowYourMeme.
+- **Csak azt írjuk le megnézettnek, amit megnéztünk.** A becslés és a mérés legyen megkülönböztetve.
+- A módosítás PR-on át kerül az `audit` ágba. Csak leírás, a bot nem indul újra tőle.
+
+## A kutatás alapja
+
+- **121 CS-es TikTok-videó** 77 készítőtől (31 magyar), összesen kb. 169 millió megtekintés; 98 az elmúlt 12 hónapból, 81 2026 októbere óta.
+  Mindegyikből 8 képkockát láttunk, 45 fontosabból 16-ot, a hangerő görbéjével. A vágást, a hosszt és a hangerőt program mérte.
+- **Mozgásban nem néztük végig őket, és a hangjukat nem hallottuk.** 52 videóról készült beszédleirat, 77-ről gépi hangfelismerés (ez téved is).
+- Kb. 400 további videónak csak a címét és a számait láttuk, 8-nak a legkedveltebb hozzászólásait is. Egy videót nem lehetett letölteni (@haikawa73, 7721997809997729037).
+- **A minta nem véletlenszerű:** főleg sikeres videókat néztünk, ezért a számok irányt mutatnak, nem bizonyítanak. A megtekintések 2026-12-28-iak.
+
+A legalább 250 ezres megtekintésű 89 videó:
+
+| Hossz | Hány videó | Megosztás / megtekintés (középérték) | Kedvelés / megtekintés |
+| --- | --- | --- | --- |
+| 12 mp alatt | 36 | 4,6% | 12,0% |
+| 12–25 mp | 34 | 2,3% | 10,9% |
+| 25–45 mp | 10 | 2,1% | 9,1% |
+| 45 mp fölött | 9 | 3,3% | 13,6% |
+
+- A 12 mp-nél rövidebbeket kétszer olyan arányban osztják meg, mint a 12–45 mp-eseket.
+- 89 videóból 46-ban nulla vagy egy vágás van.
+- A négy legnézettebb tájképes mém egyikén sincs emoji.

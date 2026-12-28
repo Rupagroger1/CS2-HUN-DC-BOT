@@ -17,6 +17,9 @@
 - Viselkedést nem változtató átalakításnál (pl. az index.js szétbontása) az indítási összevetés:
   `node scripts/boot-test/compare.js` – a régi és az új változatnak azonosnak kell lennie (lásd `docs/inditasi-proba.md`).
 - A `data/` mappát és az `.env` fájlt nem írod felül.
+- TikTok-videó vagy beküldött CS2-es klip: először olvasd el a `docs/CS2_TIKTOK_EDITING_GUIDE.md` tudásbázist, és külön kérés nélkül
+  abból indulj ki (poén, mém, hang, zene, vágás, felirat, effekt, felépítés). Minden videó után írd bele a tanulságot, az új trendet
+  és ötletet (PR-on át). A repó nyilvános: tag neve, személyes adata, klip és kész videó nem kerül bele.
 - Előbb rákérdezel: adatbázis-séma módosításnál, adatok törlésénél, a package.json módosításánál,
   és ha a Cybrancee szerver vagy a GitHub secretek beállítását érinti a változtatás.
 - Titkokat (tokenek, API-kulcsok) nem kérsz el a chatben.

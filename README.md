@@ -205,6 +205,6 @@ node scripts/card-test/check.js /tmp/kartyak.jsonl
 | [teszt-bot.md](docs/teszt-bot.md) | Külön teszt Discord-szerver és tesztbot |
 | [inditasi-proba.md](docs/inditasi-proba.md) | Az indítási próba és összevetés |
 | [arculat.md](docs/arculat.md) | Az arculat (logó: trikolór célkereszt; színek, bannerek, karácsonyi kiadás): a képek előállítása és amit a Discordban kézzel kell cserélni |
-| [tiktok-stilus.md](docs/tiktok-stilus.md) | TikTok-videók: mi vicces most a CS2-es TikTokon, a hat szerkesztési sablon, ellenőrző lista és a saját eredmények |
+| [CS2_TIKTOK_EDITING_GUIDE.md](docs/CS2_TIKTOK_EDITING_GUIDE.md) | TikTok-vágási tudásbázis: poénkeresés, jelenet → mém, hang, vágás és felirat, hat sablon, hangtár, trendnapló, saját eredmények |
 
 A régebbi jelentések és átállási útmutatók a git-előzményekben megtalálhatók.
