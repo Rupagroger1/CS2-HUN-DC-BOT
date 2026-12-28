@@ -37,6 +37,9 @@ Ez magától induljon, külön kérés nélkül.
 2. **Írd le egy mondatban, mi történik valójában.** Csak azt, ami látszik vagy hallatszik.
    A Medal-felvétel hangsávjait külön nézd meg: néma mikrofonsáv mellett is lehet beszéd a játékhang sávjában, mert a hívás hangja oda kerül.
    Amíg ezt nem ellenőrizted, ne írd azt, hogy „nincs benne beszéd”, és ne találj ki reakciót.
+   A poén gyakran a kijelzőn van: nézd meg a HP-t, a lőszert, a killfeedet, a chatet és a kör végi sebzéstáblát („90 in 7”), nagyítva.
+   **Összevágott, hosszabb videónál** előbb keresd meg a vágásokat, és klipenként külön döntsd el, melyik sablon illik hozzá. A vágás nem mindig új
+   történet: két egymás utáni részlet összetartozhat, ha a beszélgetés átmegy a vágáson.
 3. **Keress legalább három poénirányt** (2. pont), és válaszd a legerősebbet. Ha egyik sem jó, mondd meg őszintén, és tedd a klipet a
    heti top 3 gyűjtőjébe. Gyenge klipre nem húzunk rá kitalált poént.
 4. **Dönts öt dologban** (3. pont): mém vagy reakció, hang és zene, vágás, felirat és effekt, felépítés.
@@ -84,6 +87,9 @@ Kiindulópont, nem szabály. A sablonok a 4., a hangok a 6. pontban vannak.
 | Teljesen hibás látvány (láthatatlan fegyver, beszorulás) | komoly „magyarázat” vagy tájkép | egyetlen furcsa effekt (pl. halk theremin) | a hiba az első mp-ben látszik | tényszerű mondat, mintha ez normális lenne | 1 vagy 2 |
 | Repülő hulla, abszurd fizika | semmi | a játék hangja, legfeljebb egy rajzfilmes hang | egyszer vissza lehet játszani féllassan | felirat nélkül is jó | 1 |
 | Túl jó vagy vak találat | „csal?” kérdés, az áldozat reakciója | csend a találat előtt | találat → reakció → vége | kérdés, amire a néző válaszol | 1 vagy 2 |
+| Mellément lövés közelről | kimerevítés a torkolattűznél, mintha talált volna | a lövés után fél mp csend, aztán az ordítás | kimerevítés → az ellenfél sértetlenül áll | távolság vagy tény („3 méterről”) | 1 |
+| Gránát, üveg vagy tárgy repül az arcba | a játékos kifejezés szó szerint | az „Áú!” és a nevetés | egyszer lassítva vissza, a becsapódásnál kimerevítve | „−1 HP” csak a visszajátszásban | 1 |
+| Sok találat, és mégsem hal meg | a sebzéstábla száma | a bemondott szám, aztán csend | közelítés a táblára → fekete → tájkép | „90 in 7” nagyban | 2 |
 | Csapattárs lelövése, kirúgás | az ártatlan arc | a játék „kirúgtak” hangja, vagy hirtelen csend | a hibaüzenetnél ér véget | előtte magabiztos mondat | 1 |
 | Clutch | a nézők hangja a hangcsatornán | a többiek suttogása, a végén a kitörés | csak az utolsó 10–15 mp | rövid helyzetmondat | 3 |
 | Jó, de magában kevés | – | – | 8–12 mp-re vágva | 1–2 szavas cím | 5 |
@@ -314,6 +320,15 @@ a 100 ezret, köztük: [@dr.skyy „Ezt meg kell tanulnod!”](https://www.tikto
 - A Freesound névtelen letöltése korlátos: egyszerre csak a szükséges hangot töltsd le, az `f=license:"Creative Commons 0"` szűrővel.
 - **Erősen lassított, kevés képkockás részletnél** a számolt köztes kockák szellemképesek lesznek, ha a fej elfordul vagy a névtábla mozog: csak a nyugodt részt
   lassítsuk, és a mozgó táblát hagyjuk a képen kívül.
+- **Akadásellenőrzés minden videónál, küldés előtt:** mérd meg a kockánkénti változást. Ha minden második kocka alig tér el az előzőtől, a videó fele sebességgel frissül, és
+  „laggol” (2026-12-28: a Python `round()` a ,5-re végződő értéket páros felé kerekíti, ezért minden második forráskép kétszer szerepelt; helyette `int(x + 0.5)` kell). Állóképen,
+  kockasoron ez nem látszik. A videó végén se maradjon álló kocka.
+- **Halk vagy motyogó mondat:** ha nem szól alatta játékzene, az eredeti hang jobb, mint a szétválasztott; két részre bontva, külön szintezve érthetőbb, erős tömörítés nélkül.
+- **Lassított visszajátszás 30 képkockás felvételből:** amíg a tárgy messze van, a számolt köztes kocka jó, közelről viszont elkeni: az utolsó 4–8 kockánál az eredeti
+  képkockák maradjanak, és a legnagyobb kép legyen a kimerevítés. Kb. 0,3× alá ne lassíts: tűznél, füstnél, fegyvernél már elkenődik.
+- **A beszédhez nem kell a hozzá tartozó kép.** Ha a mondat alatt nem látszik semmi, a klip másik, odaillő részlete menjen alá (a „kocsmában” szó alatt a pályán álló kocsma, a
+  „repült felém egy sörösüveg” alatt a repülő molotov). Csak a klipből, idegen kép nélkül.
+- **A játék saját kiírása** (ROUND WON, MVP) a címsor helyén jelenik meg: vagy hagyjuk ki a képkivágásból, vagy a mi címsorunk tűnjön el, és ez legyen a zárókép.
 - **Több klip összevágásakor** egységes színvilág és klipenként külön beállított hangerő kell; a képet az ordítás hangerejére finoman megremegtetve összeáll a hang és a kép.
 - A kész videó, a feltöltött klip és a részfájl nem kerül a repóba.
 
@@ -349,6 +364,7 @@ Kész ötletek, amikhez még klip kell. A poén mindig a klipből jöjjön, ez c
 - **„Cipelem a csapatot”** szó szerint véve.
 - **„Hát igen.”** (visszatérő elem lehet): bármilyen katasztrófa után ugyanaz a pici, nyugodt felirat.
 - **„És innentől őt kell nézned”**: minden klip, ahol a halál után pont a gyilkost vagy a bénázó csapattársat mutatja a játék.
+- **„Szó szerint”** (sorozat lehet): egy játékos kifejezés, ami a klipben tényleg megtörténik („eltalál a flash”, „az arcomba dobta”, „kiugrasztom a nyulat a bokorból”).
 - **„Kértem valamit, és a játék félreértette”**: valaki hangosan mond valamit, és mással, máskor teljesül. A főcím a kérés, a második felirat az, ami tényleg történt.
 - **„Hétfő reggel az irodában”** (sorozat lehet): a pálya neve vagy látványa szó szerint véve, mintha hétköznapi helyszín lenne (Office = iroda), alatta a csapat valódi hangja.
 - **Heti top 3** a beküldött klipekből, a következő heti beküldés felhívásával a leírásban.
@@ -380,6 +396,10 @@ A tulajdonos választotta ezt az irányt, miután a narrációs reklámot és a 
 | 2026-12-28 | „NE lépj be erre a Discordra” (fordított reklám) | reklám | 11,5 mp | – | – | – | a tulajdonos elvetette („nem jó”): az ötlet és a szöveg, a kezdés, a klipek és a hang sem tetszett neki. A klipekre ráírt, kitalált „mert…” indokok ugyanúgy reklámnak hatnak, mint a narráció; ilyet ne készítsünk újra |
 | 2026-12-28 | „amikor belépsz egy magyar CS2 Discordra:” | 1 | 9 mp | – | – | – | a tulajdonos által választott irány: egy mondat végig, hat klip valódi hangja, gyorsuló vágás, a „még egy”-re szétnyíló kép, lövésre csend és a link; a beszélőt jelző zöld keretet kivettük, mert csak díszítés volt; követő kameránál és osztott képnél minden vágást nézzünk meg, nem látszik-e be a felvevőprogram vízjele; a feliratot a tulajdonos komolyabbra, profibbra kérte, ezért kétszintű címsor lett (8. fejezet) |
 | 2026-12-28 | Láthatatlan AK, mém, jobb minőségben | 2 | 11 mp | – | – | – | a tulajdonos kérése: maradjon a lekerekített „kocka” és a régi felirat, de a „ott van – nincs” sor túlzás volt, ezért hét szó helyett egy pár maradt, és a „NINCS” végén azonnal vágás. Kipróbáltuk utána a „DE NINCS”-et is (a szót a felvétel más szavaiból kellett összerakni), de elvetette: a két szó elég. Az eredeti felvételből újra felskálázva (nem a kész videóból), a kimerevített kép rövidebb, a tájkép 4,5 mp. A tájkép alá tett madárhang nem kellett, oda a tulajdonos zenéje jön. Ha egy régi videót kérnek jobbra, a kinézetét csak kérésre cseréljük le |
+| 2026-12-28 | Amikor a flash tényleg eltalál | 1 | 5,7 mp | – | – | – | egy 67 mp-es, összevágott videóból lett négy külön videó, ez az első. A repülő flash egyetlen képkockán csapódik az arcba, és 1 HP-t sebez: élőben alig látszik, ezért az „Áú!” utáni röhögés alatt megy a lassított visszajátszás, a becsapódásnál kimerevítve |
+| 2026-12-28 | A csapattársam felgyújtott, az indoklás: | 3 | 11,3 mp | – | – | – | a beszélgetés a legjobb része, ezért négy mondat maradt, a holt idő kivágva; a hosszú videó két külön klipje egy történet volt. A mondat alá a klip hozzá illő részlete került: kocsma, aztán a repülő üveg. A tízszeresre lassított tűz a végén elkenődött és meg-megállt, ezért a becsapódás eredeti sebességgel maradt; ez az első kép elé illik, így simán újraindul |
+| 2026-12-28 | AWP-val 3 méterről, 20 méterről | 1 | 5,9 mp | – | – | – | két pillanat ugyanabból a körből, ellentétnek vágva: közelről mellé és ordítás, messziről az utolsó golyóval talál. A kimerevített torkolattűznél a néző azt hiszi, talált; a sebzéstáblából ellenőriztük, hogy tényleg mellément |
+| 2026-12-28 | A Glock, amikor tényleg kell | 2 | 10,2 mp | – | – | – | „90 in 7”: a számot a játék táblája és a játékos hangja is kimondja, a fekete képernyőn szavanként jelenik meg, a „hét” végén azonnal tájkép, teljes csenddel |
 
 A számokat a tulajdonos küldi a TikTok Studióból, kirakás után 2–3 nappal. A legfontosabb a **végignézés** és a **megosztás / megtekintés**
 (a megnézett sikeres videóknál a középérték 3,4%). A megtekintést ugyanannyi idő után hasonlítsuk össze. Tíz videó után összevetjük a sablonokat: a legjobb kettőből készítünk többet.
