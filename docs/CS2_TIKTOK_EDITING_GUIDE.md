@@ -294,6 +294,10 @@ a 100 ezret, köztük: [@dr.skyy „Ezt meg kell tanulnod!”](https://www.tikto
 - A játékosnév nemcsak a killfeedben és a chatben van ott, hanem a fej fölötti táblán, a halálképen, a nézői sávban és a falon átlátszó
   csapattárs-táblákon is. A fegyverikont mintakereséssel követjük, alatta a nevet kifestjük; a kész videót nagyítva is át kell nézni.
 - Ha nem látszik, ki beszél, a mondatot nem kötjük senki arcához: sötét kép alatt szól.
+- **A játék saját zenéje** (halál, MVP, körvége) is a felvételben van, és a vágásoknál szaggatottan szól. Ilyenkor a `htdemucs` négy sávja kell:
+  a `vocals` a beszéd, a `drums` a lövés, a zene az `other` sávban van, ezt a halál utántól kihagyjuk. A kész videó hangját is végigmérjük
+  a hangfelismerővel: a „Music” érték sehol ne legyen 0,1 fölött.
+- Lassított képhez nem lassítjuk a hangot (recseg): inkább normál sebességű hang, aztán csend.
 - Idegen vízjelet vágással tüntetünk el, nem elmosással.
 - Apró játékbeli szöveget (chat, rendszerüzenet) felskálázva töredezettnek látunk: ha ez a poén, szó szerint, tiszta betűvel újraszedjük, a nevet elmosva.
 - A hangos mondatot ne nyomja el a többi beszéd felhúzása: a csúcsponton legyen a leghangosabb a videó (itt az ordítás 4–7 dB-lel a többi mondat fölött).
@@ -346,7 +350,7 @@ Kész ötletek, amikhez még klip kell. A poén mindig a klipből jöjjön, ez c
 | 2026-12-28 | Láthatatlan AK, teljes vágás | 3 | 20 mp | – | – | – | egy poénhoz hosszú; az első felirat „gyagyi” volt, komolyabb kellett |
 | 2026-12-28 | Láthatatlan AK, mém | 2 | 15 mp | – | – | – | a tájkép 6 mp lett, legközelebb 3–5 |
 | 2026-12-28 | Égő játékos, mém | 2 | 15 mp | – | – | – | a fogyó életerő jó „fekete szó”; a nevetést külön ki kellett emelni |
-| 2026-12-28 | A csapattárs, aki fedezi a hátad | 1 | 11 mp | – | – | – | a felvétel saját hangja jobb volt a kitalált „???”-nél: ordítás és nyugodt válasz, a beszédfeliratokat a tulajdonos visszajelzése után kivettük; a lövés előtti fél másodperc majdnem csend; egyetlen hozzáadott hang (tücsök) |
+| 2026-12-28 | A csapattárs, aki fedezi a hátad | 1 | 11 mp | – | – | – | a felvétel saját hangja jobb volt a kitalált „???”-nél: ordítás és nyugodt válasz, a beszédfeliratokat a tulajdonos visszajelzése után kivettük; a lövés előtti fél másodperc majdnem csend; a játék halál utáni zenéje szaggatottan bennmaradt, ezt a tulajdonos vette észre: a zenét és a tücsköt is kivettük, a csapattárs második lövése viszont hallatszik |
 | 2026-12-28 | „Menj már innen!”, és az ellenfél ment el | 1 és 3 között | 7,5 mp | – | – | – | két egymástól független esemény egy mondattá kötve („ráordított…, hogy menjen innen” → „és az ellenfél ment el”), így mém sem kellett; a chat apró rendszerüzenete volt a poén, ezért a klipek chatjét is mindig végig kell olvasni; a füstös várakozás kivágva, a füst elrejti a vágást; egyetlen hozzáadott hang (ajtócsapódás a váltásnál); a tulajdonos szerint a beszédet felesleges feliratozni, és megkérdezte, miért van minden videó keretben: beszédfelirat nélkül, teljes képernyőn, rövidebb mondattal készült el újra |
 
 A számokat a tulajdonos küldi a TikTok Studióból, kirakás után 2–3 nappal. A legfontosabb a **végignézés** és a **megosztás / megtekintés**
