@@ -350,14 +350,16 @@ Kész ötletek, amikhez még klip kell. A poén mindig a klipből jöjjön, ez c
 - **„Hétfő reggel az irodában”** (sorozat lehet): a pálya neve vagy látványa szó szerint véve, mintha hétköznapi helyszín lenne (Office = iroda), alatta a csapat valódi hangja.
 - **Heti top 3** a beküldött klipekből, a következő heti beküldés felhívásával a leírásban.
 
-### Ha a szerverről kell videó: fordított reklám
+### Ha a szerverről kell videó: egy mondat, sok ordítás
 
-A „lépj be hozzánk” helyett: „NE lépj be erre a Discordra”, és az indokok valódi klipek (lelő a csapattárs, elzavarnak, hagynak megégni). Szabályai:
+A tulajdonos választotta ezt az irányt, miután a narrációs reklámot és a „NE lépj be erre a Discordra” fordított reklámot is elvetette. Indokokat, állításokat és poénszöveget ne találjunk ki.
 
-- Az indok legyen az, amit a kép és a hang tényleg mutat, 2–4 szóban. Klipenként 1–2 mp, minden vágás hangra essen.
-- A végén hirtelen csend, egy játékos a kamerába néz: „még itt vagy?”. Utána a taglétszám és a link, felszólítás nélkül.
-- A taglétszám legyen friss és igaz: a nyilvános meghívó adataiból (`discord.com/api/v10/invites/cs2hun?with_counts=true`) nézzük meg, és lefelé kerekítjük.
-- Ritkán, legfeljebb havonta egyszer, új klipekkel. Ami épp kikerült külön videóként, attól pár nap távolság kell.
+- Végig egyetlen mondat áll a képen („amikor belépsz egy magyar CS2 Discordra:”), a többit a tagok valódi ordításai és nevetései mondják el. A végén csak a link, taglétszám és felszólítás nélkül.
+- Az első ordítás folytassa a mondatot (belépsz, és rád szólnak: „Menj már innen!”), és 0,2 mp-en belül szóljon, közeli arccal.
+- A vágások gyorsuljanak, aztán jöjjön egy olyan bekiabálás, ami magyarázza a következő lépést: a „még egy, még egy, még egy!” szavaira nyíljon szét a kép 2, 3, 4, majd 6 részre.
+- A káoszt egy valódi hang vágja el (lövés), utána csend és egy nyugodt mondat a klipből.
+- Az eredeti felvételek hangja menjen, hozzáadott effekt nélkül. A részek hangját hozzuk egy szintre, a bekiabálás alatt a többi legyen kb. 12 dB-lel halkabb.
+- Ritkán, legfeljebb havonta egyszer, új klipekkel.
 
 ## 15. Saját videók és tanulságok
 
@@ -372,7 +374,8 @@ A „lépj be hozzánk” helyett: „NE lépj be erre a Discordra”, és az in
 | 2026-12-28 | A csapattárs, aki fedezi a hátad | 1 | 11 mp | – | – | – | a felvétel saját hangja jobb volt a kitalált „???”-nél: ordítás és nyugodt válasz, a beszédfeliratokat a tulajdonos visszajelzése után kivettük; a lövés előtti fél másodperc majdnem csend; a játék halál utáni zenéje szaggatottan bennmaradt, ezt a tulajdonos vette észre: a zenét és a tücsköt is kivettük, a csapattárs második lövése viszont hallatszik |
 | 2026-12-28 | „Menj már innen!”, és az ellenfél ment el | 1 és 3 között | 7,5 mp | – | – | – | két egymástól független esemény egy mondattá kötve („ráordított…, hogy menjen innen” → „és az ellenfél ment el”), így mém sem kellett; a chat apró rendszerüzenete volt a poén, ezért a klipek chatjét is mindig végig kell olvasni; a füstös várakozás kivágva, a füst elrejti a vágást; egyetlen hozzáadott hang (ajtócsapódás a váltásnál); a tulajdonos szerint a beszédet felesleges feliratozni, és megkérdezte, miért van minden videó keretben: beszédfelirat nélkül, teljes képernyőn, rövidebb mondattal készült el újra |
 | 2026-12-28 | Hétfő reggel az irodában | 1 | 9 mp | – | – | – | a kör eleji várakozás alatti üvöltözés az Office pályán: a helyszínt vettük szó szerint, így az is érti, aki nem CS-ezik; a mozdulatlan felvételt arcokra vágtuk szét; a végén csend, és a játékos a kamerába néz; kérés nélkül kezdtük eltüntetni a neveket, a tulajdonos leállította: a nevek maradnak |
-| 2026-12-28 | „NE lépj be erre a Discordra” (fordított reklám) | reklám | 11,5 mp | – | – | – | a bukott reklám helyett: négy valódi klip pillanata négy „mert…” indokkal, majd csend, „még itt vagy?” és a taglétszám; az első mp-ben lövés és ordítás; se narráció, se Discord-felület. Először látjuk majd, hogy a szerverről szóló videó is működhet-e |
+| 2026-12-28 | „NE lépj be erre a Discordra” (fordított reklám) | reklám | 11,5 mp | – | – | – | a tulajdonos elvetette („nem jó”): az ötlet és a szöveg, a kezdés, a klipek és a hang sem tetszett neki. A klipekre ráírt, kitalált „mert…” indokok ugyanúgy reklámnak hatnak, mint a narráció; ilyet ne készítsünk újra |
+| 2026-12-28 | „amikor belépsz egy magyar CS2 Discordra:” | 1 | 9 mp | – | – | – | a tulajdonos által választott irány: egy mondat végig, hat klip valódi hangja, gyorsuló vágás, a „még egy”-re szétnyíló kép, lövésre csend és a link; a beszélőt jelző zöld keretet kivettük, mert csak díszítés volt; osztott képnél minden csempén nézzük meg, nem látszik-e be a felvevőprogram vízjele |
 
 A számokat a tulajdonos küldi a TikTok Studióból, kirakás után 2–3 nappal. A legfontosabb a **végignézés** és a **megosztás / megtekintés**
 (a megnézett sikeres videóknál a középérték 3,4%). A megtekintést ugyanannyi idő után hasonlítsuk össze. Tíz videó után összevetjük a sablonokat: a legjobb kettőből készítünk többet.
