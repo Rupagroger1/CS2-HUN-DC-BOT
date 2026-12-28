@@ -46,7 +46,8 @@ Ez magától induljon, külön kérés nélkül.
 7. **Írd be a tanulságot** a 15. pontba, új trendet a 13.-ba, el nem készült jó ötletet a 14.-be.
 
 A tulajdonos visszajelzése erősebb minden trendnél. Eddig ezt kérte: valódi klipek reklám helyett, komoly és profi felirat, a zenét ő teszi rá,
-**a magyar beszédet nem feliratozzuk** („értik, az emberek nem hülyék”).
+**a magyar beszédet nem feliratozzuk** („értik, az emberek nem hülyék”),
+**a játékosneveket nem tüntetjük el**, és **kérés nélkül nem csinálunk pluszt** („Ne csinálj olyant amit nem kértem!”).
 
 ## 2. Hogyan találjuk meg a poént
 
@@ -234,7 +235,8 @@ Beszéd elöl, játék 6–10 dB-lel alatta, effekt a csattanónál a beszéddel
 | --- | --- |
 | Méret | 1080×1920, a klip saját képkockaszáma (50 vagy 60) |
 | Kép | **alapból teljes képernyő**, a lényeg köré vágva (1080p-s felvételből kb. 480×850-es rész, felskálázva), a kamera követi az arcot vagy az eseményt |
-| Név, chat, HUD | a vágás hagyja ki; ha nem lehet, elmossuk vagy kifestjük |
+| Név | **marad**, nem mossuk el és nem festjük ki: a klipkérő kiírásban szerepelt, hogy szóljon, aki el akarja tüntetni a nevét. Ha valaki szól, az övét kivesszük |
+| Chat, HUD | nem tüntetjük el, a képkivágás úgyis kihagyja a nagy részét |
 | Fekete keret, játékablak | csak ha a jelenet teljes képernyőn nem fér ki vagy túl életlen lenne: kb. 1000×1000, a célkereszt köré vágva (nem a teljes, vékony 16:9-es csík), lekerekített sarokkal, kb. a 400.–1400. sor között |
 | Helyzetmondat | Inter 800, fehér, 72–84 px, legfeljebb 2 sor, halvány árnyékkal; teljes képernyőn kb. az 1200.–1380. sorban, hogy az arcot ne takarja, keretnél az ablak fölött |
 | Link | `discord.gg/cs2hun` kicsiben (44–50 px): teljes képernyőn csak az utolsó 1–1,5 mp-ben, keretnél végig az ablak alatt. Külön záróképernyő csak a tájképes és a top 3-as videón |
@@ -251,7 +253,7 @@ visszatérő sorozatok (heti top 3, „kikapcsolt az agya”). Ezeken csak a sz�
 - Hosszú lecsengés a csattanó után.
 - Más készítő klipje, film- és hírességarc, politikus, skin- vagy szerencsejáték-oldal logója.
 - Betegséggel, származással, nemmel gúnyolódó formátum, akkor sem, ha sokan nézik.
-- A beküldőn csak akkor nevetünk, ha ő is nevet rajta. Név és arc csak az engedélyével.
+- A beküldőn csak akkor nevetünk, ha ő is nevet rajta. Ha valaki jelzi, hogy a nevét vagy az arcát nem szeretné, kivesszük.
 
 ## 10. A magyar mezőny
 
@@ -272,7 +274,7 @@ a 100 ezret, köztük: [@dr.skyy „Ezt meg kell tanulnod!”](https://www.tikto
 4. A csattanó után egy mp-en belül vége? (Tájképesnél: legfeljebb 5 mp tájkép.)
 5. Minden felirat igaz arra, ami a klipben történik?
 6. Elküldenéd egy haverodnak azzal, hogy „ez te vagy”?
-7. Nincs benne idegen vízjel, engedély nélküli név vagy arc?
+7. Nincs benne idegen vízjel? Aki kérte, annak a neve ki van véve?
 8. Ott a `discord.gg/cs2hun`?
 9. Méret, képkockaszám, hangerő, csúcs, kép és hang egyezése megmérve, a videó elejétől a végéig képkockákon átnézve?
 
@@ -291,15 +293,17 @@ a 100 ezret, köztük: [@dr.skyy „Ezt meg kell tanulnod!”](https://www.tikto
 | Hang | felüláteresztő 40 Hz, enyhe kompresszor, limiter 4× túlmintavételezve | a hangerőt a klip részén mérd, ne a csenddel együtt |
 | Végső fájl | H.264, crf 17, bt709, AAC 256k, `+faststart` | a TikTok úgyis újratömöríti, jó minőséget kapjon |
 
-- A játékosnév nemcsak a killfeedben és a chatben van ott, hanem a fej fölötti táblán, a halálképen, a nézői sávban és a falon átlátszó
+- Ha valaki kéri a neve eltüntetését: a játékosnév nemcsak a killfeedben és a chatben van ott, hanem a fej fölötti táblán, a halálképen, a nézői sávban és a falon átlátszó
   csapattárs-táblákon is. A fegyverikont mintakereséssel követjük, alatta a nevet kifestjük; a kész videót nagyítva is át kell nézni.
 - Ha nem látszik, ki beszél, a mondatot nem kötjük senki arcához: sötét kép alatt szól.
 - **A játék saját zenéje** (halál, MVP, körvége) is a felvételben van, és a vágásoknál szaggatottan szól. Ilyenkor a `htdemucs` négy sávja kell:
   a `vocals` a beszéd, a `drums` a lövés, a zene az `other` sávban van, ezt a halál utántól kihagyjuk. A kész videó hangját is végigmérjük
   a hangfelismerővel: a „Music” érték sehol ne legyen 0,1 fölött.
+- **Mozdulatlan kamera** (kör eleji várakozás, nézés): egyetlen felvételből utólag több kameraállás vágható, arcról arcra, a hangra időzítve.
 - Lassított képhez nem lassítjuk a hangot (recseg): inkább normál sebességű hang, aztán csend.
 - Idegen vízjelet vágással tüntetünk el, nem elmosással.
-- Apró játékbeli szöveget (chat, rendszerüzenet) felskálázva töredezettnek látunk: ha ez a poén, szó szerint, tiszta betűvel újraszedjük, a nevet elmosva.
+- Apró játékbeli szöveget (chat, rendszerüzenet) felskálázva töredezettnek látunk: ha ez a poén, szó szerint, tiszta betűvel újraszedjük. A fej fölötti név és pénz betűit is
+  sima nagyítással tesszük vissza a felskálázott képre.
 - A hangos mondatot ne nyomja el a többi beszéd felhúzása: a csúcsponton legyen a leghangosabb a videó (itt az ordítás 4–7 dB-lel a többi mondat fölött).
 - A tagok hangját és képét külső szolgáltatásnak nem küldjük el engedély nélkül.
 - A Freesound névtelen letöltése korlátos: egyszerre csak a szükséges hangot töltsd le, az `f=license:"Creative Commons 0"` szűrővel.
@@ -338,6 +342,7 @@ Kész ötletek, amikhez még klip kell. A poén mindig a klipből jöjjön, ez c
 - **„Hát igen.”** (visszatérő elem lehet): bármilyen katasztrófa után ugyanaz a pici, nyugodt felirat.
 - **„És innentől őt kell nézned”**: minden klip, ahol a halál után pont a gyilkost vagy a bénázó csapattársat mutatja a játék.
 - **„Kértem valamit, és a játék félreértette”**: valaki hangosan mond valamit, és mással, máskor teljesül. A főcím a kérés, a második felirat az, ami tényleg történt.
+- **„Hétfő reggel az irodában”** (sorozat lehet): a pálya neve vagy látványa szó szerint véve, mintha hétköznapi helyszín lenne (Office = iroda), alatta a csapat valódi hangja.
 - **Heti top 3** a beküldött klipekből, a következő heti beküldés felhívásával a leírásban.
 
 ## 15. Saját videók és tanulságok
@@ -352,6 +357,7 @@ Kész ötletek, amikhez még klip kell. A poén mindig a klipből jöjjön, ez c
 | 2026-12-28 | Égő játékos, mém | 2 | 15 mp | – | – | – | a fogyó életerő jó „fekete szó”; a nevetést külön ki kellett emelni |
 | 2026-12-28 | A csapattárs, aki fedezi a hátad | 1 | 11 mp | – | – | – | a felvétel saját hangja jobb volt a kitalált „???”-nél: ordítás és nyugodt válasz, a beszédfeliratokat a tulajdonos visszajelzése után kivettük; a lövés előtti fél másodperc majdnem csend; a játék halál utáni zenéje szaggatottan bennmaradt, ezt a tulajdonos vette észre: a zenét és a tücsköt is kivettük, a csapattárs második lövése viszont hallatszik |
 | 2026-12-28 | „Menj már innen!”, és az ellenfél ment el | 1 és 3 között | 7,5 mp | – | – | – | két egymástól független esemény egy mondattá kötve („ráordított…, hogy menjen innen” → „és az ellenfél ment el”), így mém sem kellett; a chat apró rendszerüzenete volt a poén, ezért a klipek chatjét is mindig végig kell olvasni; a füstös várakozás kivágva, a füst elrejti a vágást; egyetlen hozzáadott hang (ajtócsapódás a váltásnál); a tulajdonos szerint a beszédet felesleges feliratozni, és megkérdezte, miért van minden videó keretben: beszédfelirat nélkül, teljes képernyőn, rövidebb mondattal készült el újra |
+| 2026-12-28 | Hétfő reggel az irodában | 1 | 9 mp | – | – | – | a kör eleji várakozás alatti üvöltözés az Office pályán: a helyszínt vettük szó szerint, így az is érti, aki nem CS-ezik; a mozdulatlan felvételt arcokra vágtuk szét; a végén csend, és a játékos a kamerába néz; kérés nélkül kezdtük eltüntetni a neveket, a tulajdonos leállította: a nevek maradnak |
 
 A számokat a tulajdonos küldi a TikTok Studióból, kirakás után 2–3 nappal. A legfontosabb a **végignézés** és a **megosztás / megtekintés**
 (a megnézett sikeres videóknál a középérték 3,4%). A megtekintést ugyanannyi idő után hasonlítsuk össze. Tíz videó után összevetjük a sablonokat: a legjobb kettőből készítünk többet.
