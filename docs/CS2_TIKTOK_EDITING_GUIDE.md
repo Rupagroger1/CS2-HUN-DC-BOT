@@ -92,6 +92,7 @@ Kiindulópont, nem szabály. A sablonok a 4., a hangok a 6. pontban vannak.
 | Gránát, üveg vagy tárgy repül az arcba | a játékos kifejezés szó szerint | az „Áú!” és a nevetés | egyszer lassítva vissza, a becsapódásnál kimerevítve | „−1 HP” csak a visszajátszásban | 1 |
 | Sok találat, és mégsem hal meg | a sebzéstábla száma | a bemondott szám, aztán csend | közelítés a táblára → fekete → tájkép | „90 in 7” nagyban | 2 |
 | Komoly bemondás teljesen fölöslegesen (vége a körnek, rossz pálya, rég meghalt ellenfél) | archív irányítóterem: feszülten figyelnek, jegyzetelnek, távcsöveznek | a bemondás rádiós hangszínnel, két halk sípszó között; a leleplező mondat tisztán, a leghangosabban | minden félmondatra új kép, a leleplezés után 0,8 mp néma bámulás, aztán a nevetés | felirat nem kell, a játék saját kiírása a poén | 4 |
+| Pánik, menekülés túlerő elől | 1922-es némafilm hajszája: egy ember fut, mögötte egész rendőrség | a „három van” minden ismétlésére nagyobb tömeg, a saját kiáltások zene és dübörgés nélkül | a kiáltás utolsó szótagjára váltás a filmre, minden ismétlésre új vágás | felirat nem kell | 4 |
 | Csapattárs lelövése, kirúgás | az ártatlan arc | a játék „kirúgtak” hangja, vagy hirtelen csend | a hibaüzenetnél ér véget | előtte magabiztos mondat | 1 |
 | Clutch | a nézők hangja a hangcsatornán | a többiek suttogása, a végén a kitörés | csak az utolsó 10–15 mp | rövid helyzetmondat | 3 |
 | Jó, de magában kevés | – | – | 8–12 mp-re vágva | 1–2 szavas cím | 5 |
@@ -145,6 +146,9 @@ tisztának és elég hangosnak kell lennie. A lényeg az első mp-ben kezdődik.
 - **Archív film betétnek:** ha a beszélgetés a poén, de alatta csak sötét halálképernyő látszik, régi, közkincs film megy alá, amelyen mások halál komolyan ugyanazt csinálják.
   Forrás: [images.nasa.gov](https://images.nasa.gov) (pl. az [Apollo–11 irányítótermi filmtekercs](https://images.nasa.gov/details/KSC-19690716-MH-NAS01-0001-Apollo_11_Mission_Control_Center_Film_Rolls1), 17 perc, színes, hang nélkül). A klip előbb
   mutassa meg a helyzetet a játékban, a film csak utána jöjjön. Politikus, híresség és NASA-logó nem kell a képbe, az emberek arcához nem nyúlunk.
+- **Némafilm betétnek:** a [Cops (1922, Buster Keaton)](https://archive.org/details/Cops1922) az USA-ban közkincs, és minden mozdulata olvasható hang nélkül is. Csak a képét használjuk, a rákevert zenét nem. Olyan kópia kell,
+  amelynek a stáblistája nem jelez felújítási jogot: a szebb HD-változatok ilyenek. Minden félmondathoz szó szerint illő jelenet: álbajusz, bujkálás a hordóban, sírkő a végén. A tulajdonosnak a „Komoly infózás” ugyanilyen felépítése tetszett
+  („Na ez már jó! Ilyeneket várok el tőled továbbra is”), ezért ez most a fő irány, de a film mindig más legyen.
 
 ### 5. Heti top 3
 
@@ -341,6 +345,11 @@ a 100 ezret, köztük: [@dr.skyy „Ezt meg kell tanulnod!”](https://www.tikto
   filmkocka jut (1,25-szörös tempó): így nem akad. A 960×720-as képből kivágott álló rész Real-ESRGAN-nal felskálázva is filmszerű marad.
 - **Játékelem a filmbeli képernyőn:** a konzol monitorára a klip saját térképe és a ROUND LOST került. A kamera mozgását a panel részleteiből követjük (homográfia), a tartalom enyhe
   csíkozást, fényudvart és filmszemcsét kap, a szöveget két sorba tördeljük, mert telefonon csak így olvasható.
+- **Régi film kópiájának kiválasztása:** nézd meg egymás után a képkockákat. A 25 kockásra átszámolt kópián két kocka egymásra van mosva, ez mozgásnál elkenődik; a 640×480-as, valódi filmkockás változat felskálázva sokkal szebb.
+  A 4-szeres felskálázásba kb. 30% eredeti kép és filmszemcse kell vissza, különben festményszerű az arc.
+- **A beküldő már megszerkesztette a klipet** (zene, felirat, kimerevítés): az égetett felirat fölötti képrészt vágjuk ki, a kimerevítés helyett az utolsó mozgó kockából saját közelítés készül, a zene alól a hangot szétválasztóval vesszük ki.
+  A beküldő feliratai viszont pontos szöveget adnak a nehezen érthető mondatokhoz.
+- **Csinált tömegzaj nem kell a beszéd alá:** a mesterséges lábdobogás szélzúgásnak hatott, és elnyomta a mondatot; nélküle a „3 mid” érthetőbb, mint az eredetiben.
 - **Rádiós hangszín:** 330–3900 Hz, enyhe torzítás, előtte és utána 0,25 mp-es, halk sípszó (2525 és 2475 Hz, magunk állítjuk elő). A tiszta hangú mondat ettől üt nagyobbat.
 - A kész videó, a feltöltött klip és a részfájl nem kerül a repóba.
 
@@ -380,6 +389,7 @@ Kész ötletek, amikhez még klip kell. A poén mindig a klipből jöjjön, ez c
 - **„Kértem valamit, és a játék félreértette”**: valaki hangosan mond valamit, és mással, máskor teljesül. A főcím a kérés, a második felirat az, ami tényleg történt.
 - **„Hétfő reggel az irodában”** (sorozat lehet): a pálya neve vagy látványa szó szerint véve, mintha hétköznapi helyszín lenne (Office = iroda), alatta a csapat valódi hangja.
 - **„Irányítóterem”** (sorozat lehet): bármilyen komolyan vett, de fölösleges bemondás ugyanazzal a NASA-teremmel; a poén mindig más, a terem ugyanaz.
+- **„Némafilm”** (sorozat lehet): a tagok valódi pánikja 1920-as évekbeli burleszk képeire, mindig más filmből.
 - **Heti top 3** a beküldött klipekből, a következő heti beküldés felhívásával a leírásban.
 
 ### Ha a szerverről kell videó: egy mondat, sok ordítás
@@ -413,7 +423,8 @@ A tulajdonos választotta ezt az irányt, miután a narrációs reklámot és a 
 | 2026-12-28 | A csapattársam felgyújtott, az indoklás: | 3 | 11,3 mp | – | – | – | a beszélgetés a legjobb része, ezért négy mondat maradt, a holt idő kivágva; a hosszú videó két külön klipje egy történet volt. A mondat alá a klip hozzá illő részlete került: kocsma, aztán a repülő üveg. A tízszeresre lassított tűz a végén elkenődött és meg-megállt, ezért a becsapódás eredeti sebességgel maradt; ez az első kép elé illik, így simán újraindul |
 | 2026-12-28 | AWP-val 3 méterről, 20 méterről | 1 | 5,9 mp | – | – | – | két pillanat ugyanabból a körből, ellentétnek vágva: közelről mellé és ordítás, messziről az utolsó golyóval talál. A kimerevített torkolattűznél a néző azt hiszi, talált; a sebzéstáblából ellenőriztük, hogy tényleg mellément |
 | 2026-12-28 | A Glock, amikor tényleg kell | 2 | 10,2 mp | – | – | – | „90 in 7”: a számot a játék táblája és a játékos hangja is kimondja, ezért kiírni sem kell, elég alá a fekete képernyő, a „hét” végén azonnal tájkép, teljes csenddel |
-| 2026-12-28 | Komoly infózás | 4 | 11,6 mp | – | – | – | a kör már elveszett, a csapattárs mégis tovább mondja, hol az ellenfél, amíg valaki rá nem szól, hogy vége. A 20 mp-es felvétel képe nagyrészt sötét halálképernyő volt, a beszélgetés a poén: ezért ment alá NASA-irányítóterem. A nevetésből 2 mp maradt, a zárás a vigasztaló mondat egy kézfogásra. A néző visszajelzését még nem ismerjük |
+| 2026-12-28 | Komoly infózás | 4 | 11,6 mp | – | – | – | a kör már elveszett, a csapattárs mégis tovább mondja, hol az ellenfél, amíg valaki rá nem szól, hogy vége. A 20 mp-es felvétel képe nagyrészt sötét halálképernyő volt, a beszélgetés a poén: ezért ment alá NASA-irányítóterem. A nevetésből 2 mp maradt, a zárás a vigasztaló mondat egy kézfogásra. A tulajdonosnak nagyon tetszett: ezt a szintet kéri a többinél is |
+| 2026-12-28 | „3 mid!” | 4 | 12,7 mp | – | – | – | egy ölés után hárman jönnek, a játékos 15 élettel elrohan, majd előreküldi a csapattársát. A menekülés alá az 1922-es Cops hajszája ment. A három ellenfélre három ugrásos közelítés, a 15 élet sötétben, külön képen, utána az ordítás. A végén a film saját sírköve a link képe |
 
 A számokat a tulajdonos küldi a TikTok Studióból, kirakás után 2–3 nappal. A legfontosabb a **végignézés** és a **megosztás / megtekintés**
 (a megnézett sikeres videóknál a középérték 3,4%). A megtekintést ugyanannyi idő után hasonlítsuk össze. Tíz videó után összevetjük a sablonokat: a legjobb kettőből készítünk többet.
