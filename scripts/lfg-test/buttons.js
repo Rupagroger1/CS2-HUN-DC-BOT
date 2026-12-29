@@ -289,9 +289,13 @@ function canConnect(world, room, member, roles = [MEMBER_ROLE]) {
   const other = make('Másik', { roleIds: [MEMBER_ROLE] });
   await other.click('Csak hangszoba kell', panelOf('versengo')[0]);
   check('C3 más külön szobát kap (Csapat 2)', rooms('versengo').map((r) => r.name).join() === 'Csapat 1,Csapat 2');
-  world.advance(6 * 60 * 1000);
+  check('C4a a tájékoztató 1 percet ír', /Ha 1 percen belül senki nem lép be/.test(other.view?.text() ?? ''), other.view?.text());
+  world.advance(45 * 1000);
   await env.voice.runBackgroundSweep();
-  check('C4 ha 5 percig senki nem lép be, a szobák törlődnek', rooms('versengo').length === 0);
+  check('C4b 45 másodpercnél még megvannak', rooms('versengo').length === 2);
+  world.advance(20 * 1000);
+  await env.voice.runBackgroundSweep();
+  check('C4 ha 1 percig senki nem lép be, a szobák törlődnek', rooms('versengo').length === 0);
   world.moveToVoice(group.member, hall);
   await group.click('Csak hangszoba kell', panelOf('versengo')[0]);
   [room] = rooms('versengo');
