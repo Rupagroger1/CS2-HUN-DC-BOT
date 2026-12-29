@@ -107,10 +107,13 @@ const EXTEND_STEP_MS = HOUR_MS;
 const VOICE_LEAVE_GRACE_MS = 10 * MINUTE_MS;
 // Hangszoba-élettartam: a szobát, amelybe még senki nem lépett be, ennyi ideig tartjuk meg (időponthoz kötött csapatnál az
 // időpont után számítva, legfeljebb ROOM_UNUSED_SCHEDULED_MAX_MS-ig); a már használt szoba, amikor mindenki kilépett belőle,
-// ennyi türelmi idő (+ egy takarítási kör) után törlődik, hogy egy gyors újracsatlakozás ne nyissa újra a kérdést.
-const ROOM_UNUSED_MS = 15 * MINUTE_MS;
+// ennyi türelmi idő (+ egy takarítási kör) után törlődik, hogy egy gyors újracsatlakozás ne nyissa újra a kérdést. Mindkettő 1 perc
+// (a tulajdonos kérése, 2026-12-29; korábban 15 és 3); a percenkénti takarítás miatt a törlés 1–2 perc után történik.
+const ROOM_UNUSED_MS = MINUTE_MS;
 const ROOM_UNUSED_SCHEDULED_MAX_MS = 12 * HOUR_MS;
-const ROOM_EMPTY_GRACE_MS = 3 * MINUTE_MS;
+const ROOM_EMPTY_GRACE_MS = MINUTE_MS;
+// A takarítás időzítője pár ezredmásodpercet csúszhat: e nélkül a törlés néha egy teljes körrel később történne.
+const SWEEP_JITTER_MS = 5 * 1000;
 // Gombos csapatkereső (lfgPanels.js): a kereséssel együtt nyíló szoba ennyi ideig maradhat üresen (a tulajdonos kérése, 2026-12-27);
 // a hirdetés marad, és a következő jelentkezőnek új szoba nyílik. A kész csapatot ROOM_UNUSED_MS-ig várja.
 const SEARCH_ROOM_HOLD_MS = MINUTE_MS;
@@ -272,9 +275,9 @@ function roomRuleNote(post) {
   if (post.meta?.roomShared) return '';
   const startsAt = Number(post.meta?.startsAt ?? 0);
   const unused = post.meta?.whenKind === 'at' && startsAt && startsAt > Date.now()
-    ? `Ha a megbeszélt időpont (<t:${Math.floor(startsAt / 1000)}:t>) után 15 percen belül senki nem lép be, a szoba törlődik`
-    : 'Ha 15 percen belül senki nem lép be, a szoba törlődik';
-  return `-# 🔊 ${unused}; ha mindenki kilép belőle, 3 perc múlva törlődik.`;
+    ? `Ha a megbeszélt időpont (<t:${Math.floor(startsAt / 1000)}:t>) után 1 percen belül senki nem lép be, a szoba törlődik`
+    : 'Ha 1 percen belül senki nem lép be, a szoba törlődik';
+  return `-# 🔊 ${unused}; ha mindenki kilép belőle, 1 perc múlva törlődik.`;
 }
 
 // A keresés azonosítója a hirdetésre mutató linkkel (ha a hirdetés ki van írva): a tag innen éri el a Kezelés / Kilépek gombot.
@@ -2618,7 +2621,7 @@ class LfgManager {
 
     const lastActive = Number(post.meta?.roomLastActiveAt ?? 0);
     const due = lastActive
-      ? now - lastActive >= ROOM_EMPTY_GRACE_MS + this.sweepIntervalMs
+      ? now - lastActive >= ROOM_EMPTY_GRACE_MS + this.sweepIntervalMs - SWEEP_JITTER_MS
       : now >= roomUnusedDeadline(post);
     if (due) {
       await room.delete(lastActive ? 'Csapattárs-kereső: a hangszoba kiürült' : 'Csapattárs-kereső: senki nem lépett be a hangszobába').catch(() => {});
