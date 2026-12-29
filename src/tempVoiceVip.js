@@ -33,6 +33,7 @@ const {
   UserSelectMenuBuilder,
 } = require('discord.js');
 const { memberHasAnyRole, ADMIN_ROLE_IDS } = require('./services/commandAccess');
+const { STAFF_ALLOW, grantableBits, staffRolesIn } = require('./services/lfgRoomPermissions');
 
 const VIP_COLOR = 0x3b82f6;
 const MAX_LIST = 25;
@@ -115,13 +116,17 @@ function computeOverwrites({ guild, category, room, vipRoleIds, botId }) {
   const deny = (id, type, flags) => { const e = entry(id, type); e.allow.remove(flags); e.deny.add(flags); };
   const allow = (id, type, flags) => { const e = entry(id, type); e.deny.remove(flags); e.allow.add(flags); };
   // Gombbal nyitott csapatszoba: csak a belépés joga változik (látni a kategória szerint látják). A zárás a kategóriában belépést
-  // kapó rangokat is kizárja, az adminisztrátorokat nem; a keresésre jelentkezettek (guests) zárt szobába is beléphetnek.
+  // kapó rangokat is kizárja, az adminisztrátori rangokat nem: ők zárt (és betelt) szobába is beléphetnek, és kezelhetik, mint a
+  // csapatok privát szobáit (a tulajdonos kérése, 2026-12-29; korábban csak a kategóriában kapott joguk maradt meg).
+  // A keresésre jelentkezettek (guests) zárt szobába is beléphetnek.
   if (room.team) {
     const CONNECT = [PermissionFlagsBits.Connect];
     const staffRoleIds = new Set(ADMIN_ROLE_IDS);
     if (room.locked) {
       for (const item of map.values()) if (Number(item.type) === OverwriteType.Role && !staffRoleIds.has(item.id)) item.allow.remove(CONNECT);
       deny(guild.id, OverwriteType.Role, CONNECT);
+      const staffAllow = STAFF_ALLOW & grantableBits(guild, category);
+      for (const id of staffRolesIn(guild, staffRoleIds)) allow(id, OverwriteType.Role, staffAllow);
     }
     for (const id of [...room.permitted, ...(room.guests ?? [])]) allow(id, OverwriteType.Member, CONNECT);
     for (const id of room.rejected) if (id !== room.ownerId) deny(id, OverwriteType.Member, CONNECT);
