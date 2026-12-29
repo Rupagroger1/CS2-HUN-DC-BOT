@@ -2,9 +2,9 @@
 // megjelenés). Fent a mód neve és a létszám, alatta a csapat helyei dőlt játékoskártyákon: a tag avatarja, neve és rangtáblája; a
 // szabad helyen egy sisakos alak körvonala. A színek, a betű és a dőlés közös (lfgTheme.js), módonként csak a kiemelőszín más.
 //
-// renderLobbyCard(data): data = { mode, modeLabel, headline, full, filled, size, slots: [{ kind: 'owner'|'member'|'friend'|'empty',
+// renderLobbyCard(data): data = { mode, modeLabel, full, filled, size, slots: [{ kind: 'owner'|'member'|'friend'|'empty',
 // name?, avatarUrl?, rankLabel?, ranked? }] }. A kész képet a tartalma szerint gyorsítótárazza (ugyanarra az állapotra nem
-// rajzol újra).
+// rajzol újra). `archived: true`, `headline`, `done`: a lezárt keresés keskeny csíkja.
 //
 // A Discord a képet gépen kb. felére, telefonon kb. harmadára kicsinyíti: a legkisebb betű ezért itt 26 képpontos.
 const { createCanvas } = require('@napi-rs/canvas');
@@ -181,16 +181,76 @@ function drawHeader(ctx, data, accent) {
   label(ctx, right, WIDTH - PAD, middle, { size: 60, align: 'right', color: data.full ? COLORS.green : accent });
 }
 
+// A lezárt keresés és a már szétment kész csapat keskeny csíkja (2026-12-29): a mód, mi lett vele, és a csapat kis dőlt képei. A
+// nem összeállt keresés visszafogott, szürke, hogy a csatornában az élő keresések legyenek feltűnőek; a kész csapat színes marad.
+const STRIP_HEIGHT = 136;
+
+function drawStripSlot(ctx, slot, image, x, y, width, height, { accent, done }) {
+  const centerX = x + (width + SLANT * height) / 2;
+  const empty = slot.kind === 'empty';
+  ctx.save();
+  slantPath(ctx, x, y, width, height, 6);
+  ctx.fillStyle = empty ? COLORS.tileEmpty : COLORS.tile;
+  ctx.fill();
+  ctx.clip();
+  if (image) {
+    const side = Math.max(height, width + SLANT * height);
+    ctx.imageSmoothingQuality = 'high';
+    if (!done) ctx.filter = 'grayscale(1) brightness(0.72)';
+    ctx.drawImage(image, centerX - side / 2, y + (height - side) / 2, side, side);
+    ctx.filter = 'none';
+  } else if (empty || slot.kind === 'friend') {
+    drawFigure(ctx, centerX - SLANT * 26, y + height, 76, empty ? COLORS.figure : '#5a5b69');
+  } else {
+    label(ctx, initials(slot.name), centerX, y + height / 2, { size: 46, color: done ? COLORS.text : COLORS.muted });
+  }
+  if (!empty) {
+    ctx.fillStyle = done ? accent : '#5a5c68';
+    ctx.fillRect(x, y + height - 5, width + SLANT * height, 5);
+  }
+  ctx.restore();
+  if (!empty) return;
+  slantPath(ctx, x + 1, y + 1, width - 2, height - 2, 6);
+  ctx.strokeStyle = COLORS.line;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+}
+
+function drawStrip(ctx, data, images, accent) {
+  const done = Boolean(data.done);
+  const height = 100;
+  const top = (STRIP_HEIGHT - height) / 2;
+  const width = 88;
+  const total = data.slots.length * width + (data.slots.length - 1) * GAP + SLANT * height;
+  const left = WIDTH - PAD - total;
+  data.slots.forEach((slot, index) => drawStripSlot(ctx, slot, images[index], left + index * (width + GAP), top, width, height, { accent, done }));
+  if (done) drawTricolor(ctx, PAD, top + 8, height - 16, 11, 7);
+  else {
+    ctx.fillStyle = '#5a5c68';
+    slantPath(ctx, PAD + 8, top + 8, 11, height - 16);
+    ctx.fill();
+  }
+  const textLeft = PAD + (done ? 88 : 50);
+  const room = left - textLeft - 24;
+  label(ctx, String(data.modeLabel ?? '').toLocaleUpperCase('hu-HU'), textLeft, 48, { size: 52, align: 'left', maxWidth: room, color: done ? COLORS.text : '#c9ccd6' });
+  label(ctx, data.headline, textLeft, 97, { size: 34, minSize: 28, align: 'left', maxWidth: room, color: done ? COLORS.green : COLORS.muted });
+}
+
 async function render(data) {
   ensureFonts();
   const slots = data.slots ?? [];
   const images = await Promise.all(slots.map((slot) => (slot.avatarUrl ? loadAvatarImage(portraitUrl(slot.avatarUrl), AVATAR_TIMEOUT_MS).catch(() => null) : null)));
-  const canvas = createCanvas(WIDTH, HEIGHT);
+  const boardHeight = data.archived ? STRIP_HEIGHT : HEIGHT;
+  const canvas = createCanvas(WIDTH, boardHeight);
   const ctx = canvas.getContext('2d');
   const accent = modeColor(data.mode);
 
   ctx.fillStyle = COLORS.bg;
-  ctx.fillRect(0, 0, WIDTH, HEIGHT);
+  ctx.fillRect(0, 0, WIDTH, boardHeight);
+  if (data.archived) {
+    drawStrip(ctx, data, images, accent);
+    return canvas.encode('png');
+  }
   drawHeader(ctx, data, data.full ? COLORS.green : accent);
   const shift = SLANT * TILE_HEIGHT;
   const width = (WIDTH - PAD * 2 - shift - GAP * (slots.length - 1)) / Math.max(1, slots.length);

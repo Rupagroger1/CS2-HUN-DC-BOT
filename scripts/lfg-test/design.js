@@ -5,7 +5,7 @@ const path = require('node:path');
 
 const src = (file) => path.join(__dirname, '..', '..', 'src', file);
 const { MODES } = require(src('services/lfgModes.js'));
-const { buildAdCard, lobbyData } = require(src('services/lfgCard.js'));
+const { buildAdCard, imageData, lobbyData } = require(src('services/lfgCard.js'));
 const { renderLobbyCard } = require(src('services/lfgLobbyCard.js'));
 const { rankPlate, displayFont, ensureFonts } = require(src('services/lfgTheme.js'));
 const { ICON_NAMES, ensureLfgIcons, slotBar } = require(src('services/lfgIcons.js'));
@@ -54,6 +54,15 @@ const count = (json) => 1 + (json.components ?? []).reduce((sum, item) => sum + 
           ? labels === 'Csatlakozom,Belépés a hangszobába | Kilépek,Kezelés,Szólj, ha keresnek' : labels === 'Belépés a hangszobába', labels);
         check(`${mode} (${status}, ${url ? 'képpel' : 'kép nélkül'}): a Discord határain belül`, count(container) <= 38, count(container));
       }
+    }
+    // A lezárt keresés keskeny csíkja: a képen a mód és az állapot, alatta a kereső és az idő; kép nélkül a mód is a szövegben.
+    for (const status of ['closed', 'expired', 'replaced', 'full']) {
+      const post = { ...postFor(mode, status, status === 'full' ? info.teamSize - 1 : 0), closedAt: Date.now(), roomDeletedAt: Date.now() };
+      // eslint-disable-next-line no-await-in-loop
+      const strip = await loadImage(await renderLobbyCard(imageData(post)));
+      const [pictured, plain] = ['attachment://lobbi.png', null].map((url) => JSON.stringify(buildAdCard(post, { lobbyImageUrl: url }).components[0].toJSON()));
+      check(`${mode} (${status}): lezárva keskeny képcsík, gombok nélkül`, strip.width === 1100 && strip.height < 150 && pictured.includes('"type":12') && !pictured.includes('"type":1,')
+        && !plain.includes('"type":12') && plain.includes(info.label), pictured);
     }
     // Minden rang neve kifér a legkeskenyebb (ötfős) kártya tábláján is, a legkisebb betűmérettel.
     for (const label of ranksOf(mode)) {
