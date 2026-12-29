@@ -91,7 +91,8 @@ Az új hirdetések egy rendezett kártyaként jelennek meg (Components V2, mint 
   * Ha még **senki nem lépett be**, a szoba **1 percig** vár (a tulajdonos kérése, 2026-12-29). Időpontra szerveződött csapatnál az **időpont után** számít a
     1 perc (legfeljebb 12 órával a szoba létrehozása után). Utána a szoba törlődik, a hirdetésről eltűnik a hivatkozás.
   * Amíg valaki **bent van**, a szoba marad (nincs felső korlát).
-  * Ha **mindenki kilépett** belőle, a szoba **1–2 perc múlva** törlődik (a türelmi idő egy gyors újracsatlakozást kibír).
+  * Ha **mindenki kilépett** belőle, a szoba **szinte azonnal** (kb. 1 másodperc múlva) törlődik, mint minden más ideiglenes
+    hangszoba (a tulajdonos kérése, 2026-12-29).
   * Törölt szobát a kereső a hirdetés **Kezelés → Hangszoba nyitása** gombjával újra megnyithat (a csapat tagjai kapnak belépési jogot).
   * Ha a szobát kézzel törlik, a bot ezt rögzíti, és eltávolítja a hivatkozást a hirdetésről.
 
@@ -112,7 +113,8 @@ A tulajdonos kérése: ne álljanak kihasználatlan szobák, de mind az öt mód
   és aki csatlakozáskor már hangszobában ül, a bot átrakja. A szoba nyitva áll, így a keresővel érkező barátok is beléphetnek.
   Ha a szoba nem nyílik meg, a keresés ettől még kimegy. Időpontra vagy későbbre szóló keresésnél nem nyílik szoba előre: a csapat a
   betelésekor kap privát szobát, a régi módon.
-* **Meddig marad a szoba:** a kereséssel nyílt szoba **1 percig** maradhat üresen, utána törlődik (a tulajdonos kérése, 2026-12-27). A
+* **Meddig marad a szoba:** a kereséssel nyílt szoba **1 percig** várja az első belépőt, utána törlődik (a tulajdonos kérése, 2026-12-27);
+  ha már voltak bent, és mindenki kilépett, szinte azonnal, akkor is, ha a keresés még nyitott (2026-12-29). A
   hirdetés ettől kint marad: a következő jelentkezőnek új szoba nyílik, és a kereső a **Kezelés → Hangszoba nyitása** gombbal is
   nyithat újat. A kész csapatot is 1 percig várja, a „Csak hangszoba kell” szobája 1 percig (a tulajdonos kérése, 2026-12-29). Ha a keresés lezárul és nincs bent
   senki, a szoba rögtön törlődik. Aki már saját szobában ül, annak a keresése azt viszi tovább.

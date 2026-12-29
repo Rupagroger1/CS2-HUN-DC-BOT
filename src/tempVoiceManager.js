@@ -956,7 +956,6 @@ class TempVoiceManager {
       this.handleOwnerLeft(oldChannel, member.id).catch((error) => {
         this.emitWarn(`TempVoiceManager: a tulajdonjog továbbadása sikertelen ${oldChannel.id}: ${error?.message ?? error}`);
       });
-      this.renewHold(oldChannel);
       this.scheduleChannelCleanup(oldChannel, {
         reason: 'voiceStateUpdate:leave',
       });
@@ -1279,32 +1278,26 @@ class TempVoiceManager {
     });
   }
 
-  // `holdKey`: ki tartja fenn (egy keresés vagy egy tag); más nem oldhatja fel. `sticky`: nem csak az első belépőt várja,
-  // hanem kiürülés után is ennyi ideig marad (renewHold). A törlés a fenntartás lejártakor, percre pontosan fut.
+  // `holdKey`: ki tartja fenn (egy keresés vagy egy tag); más nem oldhatja fel. Csak az első belépőt várja:
+  // kiürülés után a szoba szinte azonnal törlődik (a tulajdonos kérése, 2026-12-29), ezért ha már ül benne valaki, nincs mit
+  // fenntartani. A törlés a fenntartás lejártakor, percre pontosan fut.
   // Visszaad: igaz, ha a szoba a hívóé.
-  holdRoom(channelId, { holdMs, holdKey, sticky = false }) {
+  holdRoom(channelId, { holdMs, holdKey }) {
     const room = this.rooms.get(channelId);
     if (!room || (this.isRoomHeld(channelId) && room.holdKey !== holdKey)) return false;
-    Object.assign(room, { holdUntil: Date.now() + holdMs, holdMs, holdKey, holdSticky: sticky });
-    this.scheduleRoomsSave();
     const channel = this.client.channels.cache.get(channelId);
-    if (channel) this.scheduleChannelCleanup(channel, { delayMs: holdMs + HOLD_MARGIN_MS, reason: 'hold-expired' });
+    const occupied = Boolean(channel) && this.countHumanMembers(channel) > 0;
+    Object.assign(room, { holdUntil: occupied ? null : Date.now() + holdMs, holdKey: occupied ? null : holdKey });
+    this.scheduleRoomsSave();
+    if (channel && !occupied) this.scheduleChannelCleanup(channel, { delayMs: holdMs + HOLD_MARGIN_MS, reason: 'hold-expired' });
     return true;
-  }
-
-  renewHold(channel) {
-    const room = this.rooms.get(channel?.id);
-    if (room?.holdSticky && room.holdKey && room.holdMs > 0 && this.countHumanMembers(channel) === 0) {
-      room.holdUntil = Date.now() + room.holdMs;
-      this.scheduleRoomsSave();
-    }
   }
 
   // A fenntartás vége: ha a szoba üres, a szokásos módon törlődik.
   releaseRoom(channelId, holdKey) {
     const room = this.rooms.get(channelId);
     if (!room?.holdUntil || room.holdKey !== holdKey) return;
-    Object.assign(room, { holdUntil: null, holdKey: null, holdSticky: false });
+    Object.assign(room, { holdUntil: null, holdKey: null });
     this.scheduleRoomsSave();
     const channel = this.client.channels.cache.get(channelId);
     if (channel && this.countHumanMembers(channel) === 0) this.scheduleChannelCleanup(channel, { reason: 'hold-released' });
@@ -1312,11 +1305,11 @@ class TempVoiceManager {
 
   noteHeldRoomJoin(channelId) {
     const room = this.rooms.get(channelId);
-    if (room?.holdUntil && !room.holdSticky) this.releaseRoom(channelId, room.holdKey);
+    if (room?.holdUntil) this.releaseRoom(channelId, room.holdKey);
   }
 
   // Csapatszoba nyitása a kategóriában. Visszaad: a szoba, vagy null (nincs ilyen „létrehozás” szoba, vagy a létrehozás sikertelen).
-  async openTeamRoom(guild, categoryId, { ownerId, holdMs, holdKey, sticky = false }) {
+  async openTeamRoom(guild, categoryId, { ownerId, holdMs, holdKey }) {
     const config = this.getConfigByLobbyId(this.teamLobbyOf(categoryId));
     if (!guild || !config) return null;
     return this.queueGuildTask(`${guild.id}:${config.lobbyChannelId}`, async () => {
@@ -1324,7 +1317,7 @@ class TempVoiceManager {
       const own = this.teamRoomOf(guild, categoryId, ownerId);
       if (own) {
         this.rooms.get(own.id).holdUntil = null;
-        this.holdRoom(own.id, { holdMs, holdKey, sticky });
+        this.holdRoom(own.id, { holdMs, holdKey });
         return own;
       }
       const number = await this.computeNextChannelNumber(guild, config);
@@ -1354,7 +1347,7 @@ class TempVoiceManager {
       this.updateChannelStateSnapshot(channel, { reason: 'create', memberId: ownerId, ownerId, createdAt: Date.now() });
       this.trackRoom(channel, config, { ownerId, number, team: true });
       this.setChannelOwner(channel.id, ownerId);
-      this.holdRoom(channel.id, { holdMs, holdKey, sticky });
+      this.holdRoom(channel.id, { holdMs, holdKey });
       this.sendControlPanel(null, channel, { ping: false }).catch(() => {});
       this.logStructuredEvent('temp_voice_created', {
         guildId: guild.id,

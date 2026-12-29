@@ -165,13 +165,30 @@ const noTrouble = (world, label = '') => {
     const ad = adOf(channels.premier);
     await new Session(env, a).click('Csatlakozom', ad);
     const room = voiceRooms(world)[0];
+    const leave = (member) => world.client.emit('voiceStateUpdate', { id: member.id, channelId: room.id, guild: world.guild }, { id: member.id, channelId: null, guild: world.guild });
+    room.members.set(owner.id, owner); room.members.set(a.id, a);
+    world.advance(5 * 60 * 1000); await manager.sweep();
+    room.members.delete(a.id); leave(a); await sleep(80);
+    check('amíg bent van valaki, a szoba marad', world.guild.channels.cache.has(room.id));
+    room.members.clear(); leave(owner); room.members.set(owner.id, owner); await sleep(80);
+    check('aki rögtön visszalép, annak a szobája megmarad', world.guild.channels.cache.has(room.id));
+    room.members.clear(); leave(owner); await sleep(80);
+    check('kiürüléskor azonnal törlődik', !world.guild.channels.cache.has(room.id));
+    check('a hirdetésről eltűnt a hangszoba-link', !/Hangszoba/.test(ad.text()), ad.text());
+    noTrouble(world);
+  });
+
+  await section('E6c hangszoba: ha a kilépés eseménye kimaradt, a takarítás törli', async () => {
+    const { env, make, world, manager, channels } = await fresh();
+    const owner = make('Owner'); const a = make('A');
+    await postSearch(env, owner, { overrides: { wanted: ['1'] } });
+    await new Session(env, a).click('Csatlakozom', adOf(channels.premier));
+    const room = voiceRooms(world)[0];
     room.members.set(owner.id, owner);
     world.advance(60 * 1000); await manager.sweep();
     room.members.clear();
-    world.advance(59 * 1000); await manager.sweep();
-    check('a kiürülés utáni első körben még él', world.guild.channels.cache.has(room.id));
     world.advance(60 * 1000); await manager.sweep();
-    check('a következő körben (1–2 perc üresen) törlődött', !world.guild.channels.cache.has(room.id));
+    check('a következő percben törlődött', !world.guild.channels.cache.has(room.id));
   });
 
   // ---------- A PRIVÁT SZOBA JOGAI: az adminok kezelhetik ----------

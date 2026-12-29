@@ -106,15 +106,13 @@ const EXTEND_STEP_MS = HOUR_MS;
 // lejárat addigra elmúlt vagy közel van, ennyi ideje marad még (egy gyors újracsatlakozás így nem zárja le a keresést).
 const VOICE_LEAVE_GRACE_MS = 10 * MINUTE_MS;
 // Hangszoba-élettartam: a szobát, amelybe még senki nem lépett be, ennyi ideig tartjuk meg (időponthoz kötött csapatnál az
-// időpont után számítva, legfeljebb ROOM_UNUSED_SCHEDULED_MAX_MS-ig); a már használt szoba, amikor mindenki kilépett belőle,
-// ennyi türelmi idő (+ egy takarítási kör) után törlődik, hogy egy gyors újracsatlakozás ne nyissa újra a kérdést. Mindkettő 1 perc
-// (a tulajdonos kérése, 2026-12-29; korábban 15 és 3); a percenkénti takarítás miatt a törlés 1–2 perc után történik.
+// időpont után számítva, legfeljebb ROOM_UNUSED_SCHEDULED_MAX_MS-ig). A percenkénti takarítás miatt a törlés 1–2 perc után
+// történik. A már használt szoba viszont, amint mindenki kilépett belőle, szinte azonnal törlődik, mint a többi ideiglenes
+// hangszoba (a tulajdonos kérése, 2026-12-29).
 const ROOM_UNUSED_MS = MINUTE_MS;
 const ROOM_UNUSED_SCHEDULED_MAX_MS = 12 * HOUR_MS;
-const ROOM_EMPTY_GRACE_MS = MINUTE_MS;
-// A takarítás időzítője pár ezredmásodpercet csúszhat: e nélkül a törlés néha egy teljes körrel később történne.
-const SWEEP_JITTER_MS = 5 * 1000;
-// Gombos csapatkereső (lfgPanels.js): a kereséssel együtt nyíló szoba ennyi ideig maradhat üresen (a tulajdonos kérése, 2026-12-27);
+const ROOM_EMPTIED_DELAY_MS = 800;
+// Gombos csapatkereső (lfgPanels.js): a kereséssel együtt nyíló szoba ennyi ideig várja az első belépőt (a tulajdonos kérése, 2026-12-27);
 // a hirdetés marad, és a következő jelentkezőnek új szoba nyílik. A kész csapatot ROOM_UNUSED_MS-ig várja.
 const SEARCH_ROOM_HOLD_MS = MINUTE_MS;
 const KEEP_FINISHED_POSTS_MS = 45 * 24 * HOUR_MS;
@@ -277,7 +275,7 @@ function roomRuleNote(post) {
   const unused = post.meta?.whenKind === 'at' && startsAt && startsAt > Date.now()
     ? `Ha a megbeszélt időpont (<t:${Math.floor(startsAt / 1000)}:t>) után 1 percen belül senki nem lép be, a szoba törlődik`
     : 'Ha 1 percen belül senki nem lép be, a szoba törlődik';
-  return `-# 🔊 ${unused}; ha mindenki kilép belőle, 1 perc múlva törlődik.`;
+  return `-# 🔊 ${unused}; ha mindenki kilép belőle, azonnal törlődik.`;
 }
 
 // A keresés azonosítója a hirdetésre mutató linkkel (ha a hirdetés ki van írva): a tag innen éri el a Kezelés / Kilépek gombot.
@@ -300,6 +298,8 @@ class LfgManager {
     this.getDb = options.getDb ?? initDatabase;
     this.ranks = options.rankDirectory ?? new LfgRankDirectory(client);
     this.sweepIntervalMs = options.sweepIntervalMs ?? SWEEP_INTERVAL_MS;
+    this.roomEmptiedDelayMs = options.roomEmptiedDelayMs ?? ROOM_EMPTIED_DELAY_MS;
+    this.roomEmptiedTimers = new Map(); // szobaazonosító -> a kiürült privát szoba törlésének időzítője
     this.roomDebounceMs = options.roomDebounceMs ?? OWNER_ROOM_DEBOUNCE_MS;
     this.verifyFaceit = options.verifyFaceit ?? defaultVerifyFaceit;
     // Az adminisztrátori riasztás csatornája (pl. ha a privát hangszoba nem hozható létre): a hívó adja meg.
@@ -390,6 +390,8 @@ class LfgManager {
     this.roleLockTimers = [];
     for (const timer of this.roomRefreshTimers.values()) clearTimeout(timer);
     this.roomRefreshTimers.clear();
+    for (const timer of this.roomEmptiedTimers.values()) clearTimeout(timer);
+    this.roomEmptiedTimers.clear();
     for (const [event, handler] of this.listeners) this.client.off?.(event, handler);
     this.listeners = [];
   }
@@ -2164,6 +2166,31 @@ class LfgManager {
     const userId = newState?.id ?? oldState?.id;
     const postId = userId ? this.openOwners.get(userId) : null;
     if (postId) this.scheduleRoomRefresh(postId);
+    this.scheduleEmptiedRoom(oldState);
+  }
+
+  // A csapat privát szobája („Csapat · név”), amint kiürült, törlődik. A „Csapat N” szobákat a szobakezelő (tempVoiceManager) törli.
+  scheduleEmptiedRoom(oldState) {
+    const roomId = oldState?.channelId;
+    const room = roomId ? oldState.guild?.channels?.cache?.get?.(roomId) : null;
+    if (!room || room.type !== ChannelType.GuildVoice || (room.members?.size ?? 0) > 0) return;
+    if (this.client.tempVoiceManager?.isManagedChannel?.(room)) return;
+    clearTimeout(this.roomEmptiedTimers.get(roomId));
+    const timer = setTimeout(() => {
+      this.roomEmptiedTimers.delete(roomId);
+      this.closeEmptiedRoom(roomId).catch((error) => logError('a kiürült hangszoba törlése sikertelen', error));
+    }, this.roomEmptiedDelayMs);
+    timer.unref?.();
+    this.roomEmptiedTimers.set(roomId, timer);
+  }
+
+  async closeEmptiedRoom(roomId) {
+    const db = await this.getDb();
+    const row = await db.get('SELECT * FROM lfg_posts WHERE room_channel_id = ? AND room_deleted_at IS NULL', String(roomId));
+    const post = row ? toPost(row) : null;
+    if (!post || post.meta.roomShared) return;
+    post.meta.roomLastActiveAt = Date.now();
+    await this.sweepRoom(post); // ha közben visszalépett valaki, a szoba marad
   }
 
   scheduleRoomRefresh(postId) {
@@ -2253,7 +2280,6 @@ class LfgManager {
       ownerId: post.ownerId,
       holdMs: post.status === STATUS.FULL ? ROOM_UNUSED_MS : SEARCH_ROOM_HOLD_MS,
       holdKey: this.holdKeyOf(post),
-      sticky: post.status !== STATUS.FULL,
     })).catch((error) => {
       logError(`a kereséshez nem nyílt hangszoba (#${post.id})`, error);
       return null;
@@ -2609,7 +2635,7 @@ class LfgManager {
 
     const now = Date.now();
     if ((room.members?.size ?? 0) > 0) {
-      // Használatban van: megjegyezzük, mikor láttuk utoljára bent embert (innen számít a kiürülés utáni türelmi idő).
+      // Használatban van: megjegyezzük, mikor láttuk utoljára bent embert (ha egy kilépés eseménye kimaradt, a következő kör törli).
       await this.withPostLock(post.id, async () => {
         const current = await this.getPost(post.id);
         if (!current || current.roomChannelId !== post.roomChannelId || current.roomDeletedAt) return;
@@ -2620,9 +2646,7 @@ class LfgManager {
     }
 
     const lastActive = Number(post.meta?.roomLastActiveAt ?? 0);
-    const due = lastActive
-      ? now - lastActive >= ROOM_EMPTY_GRACE_MS + this.sweepIntervalMs - SWEEP_JITTER_MS
-      : now >= roomUnusedDeadline(post);
+    const due = lastActive > 0 || now >= roomUnusedDeadline(post);
     if (due) {
       await room.delete(lastActive ? 'Csapattárs-kereső: a hangszoba kiürült' : 'Csapattárs-kereső: senki nem lépett be a hangszobába').catch(() => {});
       this.staffCheckedRooms.delete(room.id);

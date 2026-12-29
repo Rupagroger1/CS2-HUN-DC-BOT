@@ -179,10 +179,16 @@ function canConnect(world, room, member, roles = [MEMBER_ROLE]) {
   world.advance(5 * 60 * 1000); await env.voice.runBackgroundSweep();
   check('S11 amíg bent van valaki, a szoba marad', rooms('premier').length === 1);
   world.moveToVoice(owner.member, null); await sleep(330);
-  check('S12 kilépéskor nem tűnik el azonnal (gyors visszalépés)', rooms('premier').length === 1);
-  const heldTimer = env.voice.rooms.get(room.id);
-  heldTimer.holdUntil = Date.now() + 100; env.voice.scheduleChannelCleanup(room, { delayMs: 0 }); await sleep(450);
-  check('S13 a törlés magától, a határidő lejártakor fut', rooms('premier').length === 0);
+  check('S12 kiürüléskor azonnal törlődik, a hirdetés marad', rooms('premier').length === 0 && adOf('premier') === ad);
+  await owner.click('Kezelés', ad);
+  await owner.click('Hangszoba nyitása');
+  [room] = rooms('premier');
+  world.moveToVoice(owner.member, room);
+  world.moveToVoice(visitor.member, room);
+  world.moveToVoice(owner.member, null); await sleep(330);
+  check('S13 amíg a nyitott keresés szobájában ül valaki, a szoba marad', rooms('premier').length === 1);
+  world.moveToVoice(visitor.member, null); await sleep(330);
+  check('S14 az utolsó kilépésekor törlődik', rooms('premier').length === 0);
   await owner.click('Kezelés', ad);
   await owner.click('Hangszoba nyitása');
   [room] = rooms('premier');
@@ -311,6 +317,7 @@ function canConnect(world, room, member, roles = [MEMBER_ROLE]) {
   check('C5 aki hangszobában ül, azt a bot átrakja', group.member.voice.channelId === room?.id, group.view?.text());
   await press(group, 'lock');
   await search(group, 'versengo');
+  check('C6a akinek a szobájában már ülnek, annál nincs üres várakozás', env.voice.isRoomHeld(room.id) === false);
   check('C6 a saját zárt szobájából indított keresés ugyanoda hív', rooms('versengo').length === 1 && adOf('versengo').text().includes(room.id), adOf('versengo')?.text());
   await other.click('Csatlakozom', adOf('versengo'));
   check('C7 és a jelentkező be is léphet', canConnect(world, room, other.member));
