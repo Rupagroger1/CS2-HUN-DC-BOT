@@ -150,10 +150,10 @@ const noTrouble = (world, label = '') => {
     check('privát szoba nyílt (a kereső nem volt hangcsatornában)', Boolean(room) && room.name.startsWith('Csapat · '), room?.name);
     check('a szoba privát', room.permissionOverwrites.cache.get(world.guild.id)?.deny?.has?.(1n << 20n));
     check('a tagok engedélyt kaptak', room.permissionOverwrites.cache.has(owner.id) && room.permissionOverwrites.cache.has(a.id));
-    world.advance(10 * 60 * 1000); await manager.sweep();
-    check('10 perc után még él', world.guild.channels.cache.has(room.id));
-    world.advance(6 * 60 * 1000); await manager.sweep();
-    check('16 perc után (üres) törlődött', !world.guild.channels.cache.has(room.id));
+    world.advance(50 * 1000); await manager.sweep();
+    check('50 mp után még él', world.guild.channels.cache.has(room.id));
+    world.advance(15 * 1000); await manager.sweep();
+    check('1 perc után (üres) törlődött', !world.guild.channels.cache.has(room.id));
     check('a hirdetésről eltűnt a hangszoba-link', !/Hangszoba/.test(ad.text()), ad.text());
     noTrouble(world);
   });
@@ -168,10 +168,10 @@ const noTrouble = (world, label = '') => {
     room.members.set(owner.id, owner);
     world.advance(60 * 1000); await manager.sweep();
     room.members.clear();
+    world.advance(59 * 1000); await manager.sweep();
+    check('a kiürülés utáni első körben még él', world.guild.channels.cache.has(room.id));
     world.advance(60 * 1000); await manager.sweep();
-    check('1 perc üresen: még él', world.guild.channels.cache.has(room.id));
-    world.advance(4 * 60 * 1000); await manager.sweep();
-    check('5 perc üresen: törlődött', !world.guild.channels.cache.has(room.id));
+    check('a következő körben (1–2 perc üresen) törlődött', !world.guild.channels.cache.has(room.id));
   });
 
   // ---------- A PRIVÁT SZOBA JOGAI: az adminok kezelhetik ----------
