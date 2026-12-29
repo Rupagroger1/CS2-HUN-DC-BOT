@@ -101,12 +101,12 @@
           {
             "@type": "Question",
             "name": "Ingyenes?",
-            "acceptedAnswer": { "@type": "Answer", "text": "Igen. A Discord-szerver és az 1v1 szerver is ingyenes: a Discordhoz egy (szintén ingyenes) Discord-fiók, a szerverhez csak a Counter-Strike 2 kell." }
+            "acceptedAnswer": { "@type": "Answer", "text": "Igen. A Discord-szerver ingyenes, csak egy (szintén ingyenes) Discord-fiók kell hozzá." }
           },
           {
             "@type": "Question",
             "name": "Hogyan csatlakozhatok az 1v1 szerverhez?",
-            "acceptedAnswer": { "@type": "Answer", "text": "Indítsd el a Counter-Strike 2-t, és kattints az 1v1 Aréna oldalán (cs2hun.hu/1v1) a Csatlakozás gombra: a Steam megnyitja a játékot, és egyből a szerverre visz. A szerver címét ugyanott egy kattintással kimásolhatod a konzolba (~ billentyű); a Discordon a magától frissülő 1v1-kártya is megmutatja." }
+            "acceptedAnswer": { "@type": "Answer", "text": "Fejlesztés alatt, jelenleg nem elérhető!" }
           }
         ]
       }
@@ -120,7 +120,7 @@
   <link rel="stylesheet" href="/community.css?v=34c9da8eae">
   <link rel="stylesheet" href="/lfg.css?v=bc0955503c">
   <link rel="stylesheet" href="/community-hub.css?v=a8fe02cdf7">
-  <script src="/site.js?v=339df97be3" defer></script>
+  <script src="/site.js?v=6e47a6b6eb" defer></script>
   <link rel="prefetch" href="/dots-worker.js?v=4de777d53c" data-dots-worker>
   <script src="/dots.js?v=707097ec95" defer></script>
   <script src="/community-hub.js?v=627d62bb19" defer></script>
@@ -187,7 +187,6 @@
         </div>
         <div class="nav__foot">
           <a class="btn btn--primary btn--lg" href="/discord?src=kozosseg-menu" rel="noopener"><svg class="icon icon--fill" aria-hidden="true"><use href="#i-discord"/></svg>Csatlakozom a Discordhoz</a>
-          <a class="btn btn--ghost btn--lg" href="/1v1#csatlakozas" data-connect data-connect-optional><svg class="icon icon--fill" aria-hidden="true"><use href="#i-steam"/></svg><span data-arena-connect-label>Csatlakozás a szerverhez</span></a>
         </div>
       </nav>
       <div class="topbar__actions">
@@ -356,7 +355,7 @@
             </article>
           </aside>
         </div>
-        <p class="cx-note">Az XP az üzenetekért és a hangban töltött percekért jár. Nem szeretnél szerepelni a weboldalon? Nyiss egy ticketet a Discordon. Az 1v1 Aréna ELO-toplistájával együtt: <a class="link" href="/toplista">cs2hun.hu/toplista</a>.</p>
+        <p class="cx-note">Az XP az üzenetekért és a hangban töltött percekért jár. Nem szeretnél szerepelni a weboldalon? Nyiss egy ticketet a Discordon.</p>
       </div>
     </section>
 
@@ -567,7 +566,7 @@
             <li><h3>Mindig van kivel</h3><p>A nap bármelyik órájában akad csapattárs, bármelyik módhoz.</p></li>
             <li><h3>Magyar közösség</h3><p>Magyar csatornák, CS2-hírek magyarul, közösségi programok és nyereményjátékok.</p></li>
             <li><h3>Tiszta játék</h3><p>Csalás és mérgező viselkedés nélkül. Többrétegű védelem és aktív adminisztrátorok vigyáznak a közösségre.</p></li>
-            <li><h3>Ingyenes</h3><p>A Discord-szerverhez egy Discord-fiók, az 1v1 szerverhez a Counter-Strike 2 kell.</p></li>
+            <li><h3>Ingyenes</h3><p>A Discord-szerverhez csak egy Discord-fiók kell.</p></li>
           </ul>
         </div>
         <div class="qa" id="gyik">
@@ -596,11 +595,11 @@
               </details>
               <details class="acc__item">
                 <summary>Ingyenes? <svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
-                <p>Igen. A Discord-szerver és az 1v1 szerver is ingyenes: a Discordhoz egy (szintén ingyenes) Discord-fiók, a szerverhez csak a Counter-Strike 2 kell.</p>
+                <p>Igen. A Discord-szerver ingyenes, csak egy (szintén ingyenes) Discord-fiók kell hozzá.</p>
               </details>
               <details class="acc__item">
                 <summary>Hogyan csatlakozhatok az 1v1 szerverhez? <svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
-                <p>Indítsd el a Counter-Strike 2-t, és kattints az 1v1 Aréna oldalán (<a class="textlink" href="/1v1">cs2hun.hu/1v1</a>) a Csatlakozás gombra: a Steam megnyitja a játékot, és egyből a szerverre visz. A szerver címét ugyanott egy kattintással kimásolhatod a konzolba (~ billentyű); a Discordon a magától frissülő 1v1-kártya is megmutatja.</p>
+                <p>Fejlesztés alatt, jelenleg nem elérhető!</p>
               </details>
             </div>
           </div>
@@ -638,12 +637,7 @@
               </details>
               <details class="acc__item">
                 <summary>Az 1v1 szerveren <svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
-                <ol>
-                  <li>Csalás, script és bármilyen külső segítség tilos. A szerver VAC-védett, a csalókat kitiltjuk.</li>
-                  <li>Tilos az ELO-farmolás: az előre megbeszélt eredményű párbaj, a szándékos vesztés és a második fiókkal gyűjtött ELO. Az így szerzett pontokat levonjuk, és kizárással járhat. Kihívni bárkit szabad.</li>
-                  <li>A Discord-szerver szabályzata a játékszerveren is érvényes: nincs sértegetés, és nincs spam a chatben.</li>
-                  <li>Ne rontsd el mások játékát: ne állj AFK-ba aréna közben (használd az <code class="code">!afk</code> parancsot), és ne húzd szándékosan a kört.</li>
-                </ol>
+                <p>Fejlesztés alatt, jelenleg nem elérhető!</p>
               </details>
               <p class="acc__terms">A szabályzat ismeretének hiánya nem mentesít a következmények alól. Tartsd be a <a class="textlink" href="https://discord.com/terms" rel="noopener" target="_blank">Discord</a> és a <a class="textlink" href="https://store.steampowered.com/online_conduct/" rel="noopener" target="_blank">Steam</a> feltételeit is.</p>
             </div>

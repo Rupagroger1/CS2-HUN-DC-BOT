@@ -1448,7 +1448,6 @@
         return a;
       };
       if (info?.slug) items.push(link(`/jatekos/${info.slug}`, 'Profilom'));
-      else items.push(el('p', 'account-menu__note', 'Profilod az első 1v1 párbajod után lesz (5 percen belül).'));
       items.push(link('/skins', 'Skinjeim'));
       const out = el('button', 'account-menu__item account-menu__item--out', 'Kilépés');
       out.type = 'button';

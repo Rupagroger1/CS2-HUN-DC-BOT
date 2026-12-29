@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Játékosprofilok – CS2 HUN | 1v1 Aréna</title>
-  <meta name="description" content="A CS2 HUN | 1v1 Aréna játékosainak profilja: ELO, rang, helyezés, ELO-görbe és az összes párbaj.">
+  <meta name="description" content="Fejlesztés alatt, jelenleg nem elérhető!">
   <meta name="robots" content="noindex, follow">
   <meta name="theme-color" content="#0b110e">
   <meta name="color-scheme" content="dark">
@@ -12,14 +12,11 @@
   <link rel="icon" type="image/png" href="/favicon.png">
   <link rel="apple-touch-icon" href="/img/apple-touch-icon.png?v=5c6f9a8561">
 
-  <!-- A sablon: magában a „Játékosprofilok” kezdőoldal; a /jatekos/<slug> címen a functions/jatekos/[slug].js írja bele a
-       játékos adatait (cím, megosztási címkék, a main data-profile attribútuma). A címkék alakját ne írd át: a függvény
-       ezekre cserél (website/lib/arenaApi.js, renderProfilePage). -->
   <meta property="og:type" content="profile">
   <meta property="og:locale" content="hu_HU">
   <meta property="og:url" content="https://cs2hun.hu/jatekos">
   <meta property="og:title" content="Játékosprofilok · CS2 HUN | 1v1 Aréna">
-  <meta property="og:description" content="A CS2 HUN | 1v1 Aréna játékosainak profilja: ELO, rang, helyezés, ELO-görbe és az összes párbaj.">
+  <meta property="og:description" content="Fejlesztés alatt, jelenleg nem elérhető!">
   <meta property="og:image" content="https://cs2hun.hu/img/og-1v1-10.jpg">
   <meta property="og:image:type" content="image/jpeg">
   <meta property="og:image:width" content="2400">
@@ -27,7 +24,7 @@
   <meta property="og:image:alt" content="CS2 HUN – 1v1 Aréna, két játékossal és az 1V1 logóval">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Játékosprofilok · CS2 HUN | 1v1 Aréna">
-  <meta name="twitter:description" content="A CS2 HUN | 1v1 Aréna játékosainak profilja: ELO, rang, helyezés, ELO-görbe és az összes párbaj.">
+  <meta name="twitter:description" content="Fejlesztés alatt, jelenleg nem elérhető!">
   <meta name="twitter:image" content="https://cs2hun.hu/img/og-1v1-10.jpg">
   <meta name="twitter:image:alt" content="CS2 HUN – 1v1 Aréna, két játékossal és az 1V1 logóval">
 
@@ -35,13 +32,9 @@
   <link rel="preload" href="/fonts/archivo-text.woff2" as="font" type="font/woff2" crossorigin>
   <script src="/boot.js?v=1f06dfe273"></script>
   <link rel="stylesheet" href="/styles.css?v=9f1f0c02b2">
-  <link rel="stylesheet" href="/arena.css?v=fb25ec7779">
-  <link rel="stylesheet" href="/player.css?v=4a2406a0d2">
-  <script src="/site.js?v=339df97be3" defer></script>
+  <script src="/site.js?v=6e47a6b6eb" defer></script>
   <link rel="prefetch" href="/dots-worker.js?v=4de777d53c" data-dots-worker>
   <script src="/dots.js?v=707097ec95" defer></script>
-  <script src="/duel-log.js?v=8238caa9e5" defer></script>
-  <script src="/player.js?v=60b6ec799d" defer></script>
 </head>
 <body data-tone="green">
   <a class="skip" href="#top">Ugrás a tartalomra</a>
@@ -105,7 +98,6 @@
         </div>
         <div class="nav__foot">
           <a class="btn btn--primary btn--lg" href="/discord?src=jatekos-menu" rel="noopener"><svg class="icon icon--fill" aria-hidden="true"><use href="#i-discord"/></svg>Csatlakozom a Discordhoz</a>
-          <a class="btn btn--ghost btn--lg" href="/1v1#csatlakozas" data-connect data-connect-optional><svg class="icon icon--fill" aria-hidden="true"><use href="#i-steam"/></svg><span data-arena-connect-label>Csatlakozás a szerverhez</span></a>
         </div>
       </nav>
       <div class="topbar__actions">
@@ -130,179 +122,16 @@
   </header>
   <!-- /layout:topbar -->
 
-  <!-- Játékosprofil (player.js). A fejlécben a pontok a játékos ELO-ját írják ki, egy pont egy párbaj; a /jatekos kezdőoldalon
-       és az ismeretlen játékosnál egy alak. -->
-  <main id="top" class="ppage" data-profile="">
-    <header class="band" data-field data-band="green" data-count="900" aria-labelledby="p-name">
-      <div class="container band__inner">
-        <div class="band__copy">
-          <nav class="crumbs" aria-label="Morzsamenü"><a href="/">CS2 HUN</a><span aria-hidden="true">/</span><a href="/1v1">1v1 Aréna</a><span aria-hidden="true">/</span><span>Profilok</span></nav>
-          <div class="phead">
-            <span class="phead__avatar" data-p-avatar aria-hidden="true"></span>
-            <h1 class="band__title phead__name" id="p-name" data-p-name>Játékosprofilok</h1>
-          </div>
-          <p class="phead__tier" data-p-tier></p>
-          <div class="band__actions" data-p-actions hidden>
-            <a class="btn btn--primary" href="/1v1#csatlakozas" data-connect><svg class="icon icon--fill" aria-hidden="true"><use href="#i-steam"/></svg><span data-arena-connect-label>Csatlakozás a szerverhez</span></a>
-            <button class="btn btn--ghost" type="button" data-p-share>
-              <svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span data-p-share-label>Profil linkje</span>
-            </button>
-          </div>
-        </div>
-        <figure class="pdots">
-          <div class="slot" data-dots="person" data-p-dots></div>
-          <figcaption data-p-numbers hidden><b><span data-p-elo>–</span> ELO</b><span data-p-dots-note></span></figcaption>
-        </figure>
+  <!-- Az 1v1 Aréna oldalai (/1v1, /1v1-toplista, /1v1-elo, /skins, /jatekos) a tulajdonos kérésére (2026-12-29) átmenetileg csak
+       ezt írják ki. Visszaállítás: website/README.md, „1v1 Aréna: fejlesztés alatt”. A data-arena-off jelre a
+       functions/jatekos/[slug].js is ezt adja vissza minden játékosprofil helyett. -->
+  <main class="band lost" id="top" data-field data-band="green" data-count="900" data-arena-off>
+    <div class="container lost__inner">
+      <div class="lost__copy">
+        <h1 class="band__title">Fejlesztés alatt, jelenleg nem elérhető!</h1>
       </div>
-    </header>
-
-    <!-- A saját profilon (Steammel belépve): a rangkártya-szerkesztő és a skinek. -->
-    <section class="pown" data-band="paper" data-p-own hidden aria-labelledby="own-title">
-      <div class="container pown__box">
-        <div>
-          <h2 class="pown__title" id="own-title">Ez a te profilod</h2>
-          <p class="pown__text" data-p-own-text aria-live="polite">A rangkártyádat a Discordon kapott privát linkkel szerkesztheted, a skinjeidet itt a weboldalon.</p>
-        </div>
-        <div class="pown__actions">
-          <button class="btn btn--primary" type="button" data-p-card>
-            <svg class="icon icon--fill" aria-hidden="true"><use href="#i-discord"/></svg><span data-p-card-label>Rangkártya szerkesztése</span>
-          </button>
-          <a class="btn btn--ghost" href="/skins">Skinjeim</a>
-        </div>
-      </div>
-    </section>
-
-    <div class="container pbody" data-p-body hidden>
-      <section class="pnums" aria-label="Helyezés és párbajok">
-        <dl class="nums">
-          <div class="nums__item"><dt>helyezés</dt><dd data-p-rank>–</dd></div>
-          <div class="nums__item"><dt>legjobb ELO</dt><dd data-p-best>–</dd></div>
-          <div class="nums__item"><dt>párbaj</dt><dd data-p-duels>–</dd></div>
-          <div class="nums__item"><dt>győzelmi arány</dt><dd data-p-stat="rate">–</dd></div>
-        </dl>
-        <p class="pnums__meta" data-p-meta></p>
-      </section>
-
-      <!-- A szezon számai (2026-12-07 óta küldi a bot: győzelem, vereség, fejlövés-arány, kedvenc fegyver, játékidő);
-           régi profilnál rejtve marad (player.js: renderStats). -->
-      <section class="pstats" data-p-stats hidden aria-label="A szezon számai">
-        <span class="pstats__bar" data-p-rate aria-hidden="true"></span>
-        <dl class="pstats__grid">
-          <div class="pstat"><dt>Győzelem</dt><dd data-p-stat="wins">–</dd></div>
-          <div class="pstat"><dt>Vereség</dt><dd data-p-stat="losses">–</dd></div>
-          <div class="pstat"><dt>Fejlövés</dt><dd data-p-stat="hs">–</dd></div>
-          <div class="pstat"><dt>Kedvenc fegyver</dt><dd data-p-stat="weapon">–</dd></div>
-          <div class="pstat"><dt>Játékidő</dt><dd data-p-stat="playtime">–</dd></div>
-        </dl>
-        <!-- Várható pont (ELO 4, 2026-12-15; player.js: renderStats): egyenlő erős ellenféllel most mennyit érne a győzelem
-             és mennyibe kerülne a vereség (a felzárkózással együtt). -->
-        <p class="pstats__even" data-p-even hidden title="Egy veled egyenlő erős, ismert ellenfél ellen, bónusz nélkül. Aki a tudása alatt áll (például szezonkezdés után), győzelemért többet kap, vereségért kevesebbet veszít."></p>
-      </section>
-
-      <section class="pchart" aria-labelledby="chart-title">
-        <header class="pchart__head">
-          <h2 class="ptitle" id="chart-title">ELO az elmúlt 90 napban</h2>
-          <p class="pchart__range" data-p-range></p>
-        </header>
-        <div class="pchart__plot" data-p-chart></div>
-        <div class="ptrack">
-          <div class="ptrack__bar" data-p-track aria-hidden="true"></div>
-          <p class="ptrack__next" data-p-next></p>
-        </div>
-      </section>
-
-      <!-- Egymás ellen (2026-12-22, a tulajdonos kérése; player.js: setupRivals): a szezon mérlege az ellenfelek ellen, és két
-           játékos összevetése. Régi profilnál (nincs benne rivals) vagy ellenfél nélkül rejtve marad. -->
-      <section class="privals" id="egymas-ellen" data-p-rivals hidden aria-labelledby="rivals-title">
-        <header class="pchart__head">
-          <h2 class="ptitle" id="rivals-title">Egymás ellen</h2>
-          <p class="pchart__range" data-p-rivals-count></p>
-        </header>
-        <dl class="ptops" data-p-rival-tops></dl>
-        <div class="pvs-grid">
-          <div>
-            <h3 class="pvs-grid__title">A leggyakoribb ellenfelek</h3>
-            <ol class="prival-list" data-p-rival-list></ol>
-          </div>
-          <div class="pvs" id="osszevetes" data-p-vs role="region" aria-labelledby="vs-title">
-            <h3 class="pvs-grid__title" id="vs-title">Összevetés</h3>
-            <form class="pvs__form" role="search" data-p-vs-form>
-              <label class="sr-only" for="vs-q">Kivel vessük össze?</label>
-              <input class="pvs__input" id="vs-q" type="search" name="q" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="40" placeholder="Játékos neve" aria-describedby="vs-status">
-              <button class="btn btn--ghost btn--sm" type="button" data-p-vs-me hidden>Velem</button>
-              <ul class="pvs__found" data-p-vs-found hidden></ul>
-            </form>
-            <p class="pvs__status" id="vs-status" data-p-vs-status aria-live="polite">Válassz a listából, vagy keress rá egy játékosra.</p>
-            <div class="pvs__result" data-p-vs-result hidden></div>
-          </div>
-        </div>
-      </section>
-
-      <section class="precent" id="parbajok" aria-labelledby="recent-title">
-        <h2 class="ptitle" id="recent-title" data-p-log-title>Legutóbbi párbajok</h2>
-        <!-- Párbajnapló (2026-12-24, a tulajdonos kérése; player.js: setupLog, duel-log.js): az „Összes párbaj” gombra a teljes
-             elérhető mérkőzéstörténet, ellenfél, eredmény és időszak szerint szűrhetően. -->
-        <div class="plog" data-p-log hidden>
-          <form class="plog__form" role="search" data-p-log-form>
-            <div class="plog__field plog__field--who">
-              <label for="log-who">Ellenfél</label>
-              <input class="pvs__input" id="log-who" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="40" placeholder="Bárki">
-              <ul class="pvs__found" data-p-log-found hidden></ul>
-            </div>
-            <div class="plog__field">
-              <label for="log-result">Eredmény</label>
-              <select class="pvs__input" id="log-result">
-                <option value="">Bármi</option>
-                <option value="win">Győzelem</option>
-                <option value="loss">Vereség</option>
-                <option value="off">Nem számított</option>
-              </select>
-            </div>
-            <div class="plog__field">
-              <label for="log-when">Időszak</label>
-              <select class="pvs__input" id="log-when"></select>
-            </div>
-          </form>
-          <dl class="plog__sum" data-p-log-sum aria-live="polite"></dl>
-        </div>
-        <ol class="feed" data-p-recent></ol>
-        <div class="plog__more">
-          <button class="btn btn--ghost" type="button" data-p-log-more hidden>Összes párbaj</button>
-          <p class="pvs__status" data-p-log-status role="status"></p>
-        </div>
-        <p class="precent__note">A „nem számított” párbajért nem jár pont: a pár túl egyoldalúan játszik egymás ellen. <a class="textlink textlink--inline" href="/1v1-elo">Így működik az ELO</a></p>
-      </section>
-
-      <section class="pseasons" data-p-seasons hidden aria-labelledby="seasons-title">
-        <h2 class="ptitle" id="seasons-title">Korábbi szezonok</h2>
-        <ul class="pseasons__list" data-p-seasons-list></ul>
-      </section>
+      <div class="slot" data-dots="rifle"></div>
     </div>
-
-    <!-- Kezdőoldal (/jatekos) és ismeretlen játékos. -->
-    <section class="pindex" data-p-index aria-labelledby="index-title">
-      <div class="container pindex__box">
-        <div>
-          <h2 class="section__title" id="index-title" data-p-index-title>Játékoskereső</h2>
-          <p class="section__sub" data-p-index-text>Profilja annak van, aki már párbajozott az 1v1 Arénában. Az első párbaj után 5 percen belül elkészül.</p>
-          <div class="pindex__actions">
-            <button class="btn btn--dark" type="button" data-account-login><svg class="icon icon--fill" aria-hidden="true"><use href="#i-steam"/></svg>Belépés a saját profilhoz</button>
-            <a class="btn btn--ghost" href="/1v1-toplista">ELO-toplista</a>
-          </div>
-        </div>
-        <!-- Játékoskereső (player.js: setupSearch; a lista: /api/arena/players, csak az első kattintáskor kéri le). JS nélkül
-             rejtve marad (a CSP a form küldését úgyis tiltja), a toplista linkje akkor is működik. -->
-        <form class="psearch" role="search" data-player-search hidden>
-          <label class="sr-only" for="player-q">Játékos keresése</label>
-          <div class="psearch__field">
-            <svg class="psearch__icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
-            <input class="psearch__input" id="player-q" type="search" name="q" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="40" placeholder="Játékos neve" aria-describedby="player-status" aria-controls="player-results">
-          </div>
-          <p class="psearch__status" id="player-status" data-player-status aria-live="polite"></p>
-          <ol class="psearch__results" id="player-results" data-player-results></ol>
-        </form>
-      </div>
-    </section>
   </main>
 
   <!-- layout:footer -->

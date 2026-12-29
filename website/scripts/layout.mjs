@@ -131,8 +131,8 @@ export function topbar(page) {
           ${ICON('heart', ' icon--fill support-btn__icon')}<span class="support-btn__label">Támogatás</span>
         </a>
 `;
-  // A fő gomb minden oldalon a Discordra visz (a tulajdonos döntése, 2026-12-21: a fejléc mindenhol egyforma). A szerverhez
-  // csatlakozás az aréna oldalain a fejléc gombjával, máshol a telefonos menü alján érhető el.
+  // A fő gomb minden oldalon a Discordra visz (a tulajdonos döntése, 2026-12-21: a fejléc mindenhol egyforma). Az 1v1
+  // szerverhez csatlakozás gombja átmenetileg nincs kint (2026-12-29: website/README.md, „1v1 Aréna: fejlesztés alatt”).
   return `<header class="topbar" data-topbar>
     <div class="container topbar__inner">
       <a class="brand" href="/" aria-label="${homeLabel}">
@@ -142,7 +142,6 @@ export function topbar(page) {
 ${groups}
         <div class="nav__foot">
           <a class="btn btn--primary btn--lg" href="${discordHref(page, 'menu')}" rel="noopener">${ICON('discord', ' icon--fill')}Csatlakozom a Discordhoz</a>
-          <a class="btn btn--ghost btn--lg" href="/1v1#csatlakozas" data-connect data-connect-optional>${ICON('steam', ' icon--fill')}<span data-arena-connect-label>Csatlakozás a szerverhez</span></a>
         </div>
       </nav>
       <div class="topbar__actions">

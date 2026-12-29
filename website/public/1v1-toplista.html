@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>1v1 Aréna toplista – CS2 HUN | ELO-rangsor élőben</title>
-  <meta name="description" content="A CS2 HUN | 1v1 Aréna ELO-toplistája élőben: az 50 legjobb játékos helyezése, rangja és ELO-pontja. A névre kattintva a játékos profilja.">
+  <title>1v1 Aréna toplista – CS2 HUN</title>
+  <meta name="description" content="Fejlesztés alatt, jelenleg nem elérhető!">
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
   <meta name="theme-color" content="#0b110e">
   <meta name="color-scheme" content="dark">
@@ -18,7 +18,7 @@
   <meta property="og:locale" content="hu_HU">
   <meta property="og:url" content="https://cs2hun.hu/1v1-toplista">
   <meta property="og:title" content="CS2 HUN | 1v1 Aréna toplista">
-  <meta property="og:description" content="A szerver legjobbjai ELO szerint, élőben frissítve.">
+  <meta property="og:description" content="Fejlesztés alatt, jelenleg nem elérhető!">
   <meta property="og:image" content="https://cs2hun.hu/img/og-1v1-10.jpg">
   <meta property="og:image:type" content="image/jpeg">
   <meta property="og:image:width" content="2400">
@@ -26,43 +26,19 @@
   <meta property="og:image:alt" content="CS2 HUN – 1v1 Aréna, két játékossal és az 1V1 logóval">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="CS2 HUN | 1v1 Aréna toplista">
-  <meta name="twitter:description" content="A szerver legjobbjai ELO szerint, élőben frissítve.">
+  <meta name="twitter:description" content="Fejlesztés alatt, jelenleg nem elérhető!">
   <meta name="twitter:image" content="https://cs2hun.hu/img/og-1v1-10.jpg">
   <meta name="twitter:image:alt" content="CS2 HUN – 1v1 Aréna, két játékossal és az 1V1 logóval">
-
-  <script type="application/ld+json">
-  {
-    "@context": "https://schema.org",
-    "@type": "CollectionPage",
-    "@id": "https://cs2hun.hu/1v1-toplista#page",
-    "url": "https://cs2hun.hu/1v1-toplista",
-    "name": "CS2 HUN | 1v1 Aréna toplista",
-    "inLanguage": "hu",
-    "description": "A CS2 HUN | 1v1 Aréna ELO-toplistája: az 50 legjobb játékos, élőben frissítve.",
-    "isPartOf": { "@type": "WebSite", "@id": "https://cs2hun.hu/#website", "url": "https://cs2hun.hu/", "name": "CS2 HUN" },
-    "breadcrumb": {
-      "@type": "BreadcrumbList",
-      "itemListElement": [
-        { "@type": "ListItem", "position": 1, "name": "CS2 HUN", "item": "https://cs2hun.hu/" },
-        { "@type": "ListItem", "position": 2, "name": "1v1 Aréna", "item": "https://cs2hun.hu/1v1" },
-        { "@type": "ListItem", "position": 3, "name": "Toplista", "item": "https://cs2hun.hu/1v1-toplista" }
-      ]
-    }
-  }
-  </script>
 
   <link rel="preload" href="/fonts/archivo-wide.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/fonts/archivo-text.woff2" as="font" type="font/woff2" crossorigin>
   <script src="/boot.js?v=1f06dfe273"></script>
   <link rel="stylesheet" href="/styles.css?v=9f1f0c02b2">
-  <link rel="stylesheet" href="/arena.css?v=fb25ec7779">
-  <link rel="stylesheet" href="/arena-hub.css?v=e6ad9b763c">
-  <script src="/site.js?v=339df97be3" defer></script>
+  <script src="/site.js?v=6e47a6b6eb" defer></script>
   <link rel="prefetch" href="/dots-worker.js?v=4de777d53c" data-dots-worker>
   <script src="/dots.js?v=707097ec95" defer></script>
-  <script src="/arena-hub.js?v=13fb7f5a49" defer></script>
 </head>
-<body class="page-hub" data-tone="green">
+<body data-tone="green">
   <a class="skip" href="#top">Ugrás a tartalomra</a>
   <!-- layout:sprite -->
   <svg class="sprite" aria-hidden="true" focusable="false">
@@ -124,7 +100,6 @@
         </div>
         <div class="nav__foot">
           <a class="btn btn--primary btn--lg" href="/discord?src=1v1-toplista-menu" rel="noopener"><svg class="icon icon--fill" aria-hidden="true"><use href="#i-discord"/></svg>Csatlakozom a Discordhoz</a>
-          <a class="btn btn--ghost btn--lg" href="/1v1#csatlakozas" data-connect data-connect-optional><svg class="icon icon--fill" aria-hidden="true"><use href="#i-steam"/></svg><span data-arena-connect-label>Csatlakozás a szerverhez</span></a>
         </div>
       </nav>
       <div class="topbar__actions">
@@ -149,69 +124,17 @@
   </header>
   <!-- /layout:topbar -->
 
-  <!-- Az 1v1 Aréna saját toplista-oldala (a Discord-kártya „Toplista” gombja ide visz). Az első 50 játékos ELO szerint, a
-       /1v1 oldallal közös sorokkal, keresővel és adatlappal (arena-hub.js, data-hub-rows="all"). A fejlécben egy pont egy
-       játékos, rangonként egy oszlop (data-hub-ranks: /api/arena/players). -->
-  <main id="top" data-hub>
-    <header class="band" data-field data-band="green" data-count="106" aria-labelledby="top-title">
-      <div class="container band__inner">
-        <div class="band__copy">
-          <nav class="crumbs" aria-label="Morzsamenü"><a href="/">CS2 HUN</a><span aria-hidden="true">/</span><a href="/1v1">1v1 Aréna</a><span aria-hidden="true">/</span><span>Toplista</span></nav>
-          <h1 class="band__title" id="top-title">ELO-toplista</h1>
-          <p class="band__lead">Az 1v1 Aréna első 50 játékosa. Az első párbaj után mindenki felkerül a rangsorba.</p>
-          <div class="band__actions">
-            <a class="btn btn--primary btn--lg" href="/1v1#csatlakozas" data-connect><svg class="icon icon--fill" aria-hidden="true"><use href="#i-steam"/></svg><span data-arena-connect-label>Csatlakozás a szerverhez</span></a>
-            <a class="btn btn--ghost btn--lg" href="/1v1-elo">Így működik az ELO</a>
-          </div>
-        </div>
-        <figure class="hub-ranks">
-          <div class="slot" data-dots="podium" data-hub-ranks></div>
-          <div class="hub-ranks__axis" aria-hidden="true"><span>Silver</span><span>Gold Nova</span><span>MG</span><span>Eagle</span><span>GE</span></div>
-          <figcaption data-hub-ranks-note>&nbsp;</figcaption>
-        </figure>
+  <!-- Az 1v1 Aréna oldalai (/1v1, /1v1-toplista, /1v1-elo, /skins, /jatekos) a tulajdonos kérésére (2026-12-29) átmenetileg csak
+       ezt írják ki. Visszaállítás: website/README.md, „1v1 Aréna: fejlesztés alatt”. A data-arena-off jelre a
+       functions/jatekos/[slug].js is ezt adja vissza minden játékosprofil helyett. -->
+  <main class="band lost" id="top" data-field data-band="green" data-count="900" data-arena-off>
+    <div class="container lost__inner">
+      <div class="lost__copy">
+        <h1 class="band__title">Fejlesztés alatt, jelenleg nem elérhető!</h1>
       </div>
-    </header>
-
-    <section class="toplist" id="arena" aria-labelledby="list-title">
-      <div class="container">
-        <h2 class="sr-only" id="list-title">Az első 50 játékos</h2>
-        <div class="toplist__bar">
-          <p class="toplist__live"><span class="live-dot" aria-hidden="true"></span><span data-arena-season>ELO-toplista</span></p>
-          <form class="hub-search" role="search" data-hub-search>
-            <label class="sr-only" for="hub-q">Játékos keresése</label>
-            <svg class="hub-search__icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
-            <input class="hub-search__input" id="hub-q" type="search" name="q" placeholder="Játékos keresése…" autocomplete="off" spellcheck="false" maxlength="40" data-hub-q>
-            <ul class="hub-search__list" data-hub-results hidden></ul>
-          </form>
-        </div>
-        <div class="season-cd" data-season-countdown hidden>
-          <p class="season-cd__left"><span class="sr-only">Hátralévő idő: </span><b data-season-left>–</b></p>
-          <p class="season-cd__text"><span>Indul az <b data-season-next>új szezon</b>: <time data-season-start></time></span><span class="season-cd__note">A <span data-season-current>mostani szezon</span> végeredménye a profilokon megmarad, utána mindenki 0 ELO&#8209;ról, Silver I-ről indul.</span></p>
-        </div>
-        <div class="lbx">
-          <div class="lbx__head" aria-hidden="true">
-            <span class="lbx__c lbx__c--rank">#</span><span class="lbx__c lbx__c--name">Játékos</span><span class="lbx__c lbx__c--elo">ELO</span>
-            <span class="lbx__c lbx__c--wl">Gy–V</span><span class="lbx__c lbx__c--wr">Arány</span><span class="lbx__c lbx__c--hs">HS</span><span class="lbx__c lbx__c--time">Játékidő</span>
-          </div>
-          <ol class="lbx__rows" data-hub-rows="all"><li class="hub-empty">A toplista betöltése…</li></ol>
-          <div class="lbx__foot">
-            <p class="lbx__legend">Egy sorra kattintva megnyílik a játékos adatlapja. A játékban: <code class="code">!top</code></p>
-            <p class="lbx__legend"><span class="mv mv--up">▲</span> 24 órás változás. Gy–V: győzelem–vereség. HS: fejlövéses győzelmek aránya.</p>
-          </div>
-        </div>
-      </div>
-    </section>
-  </main>
-
-  <!-- A játékos adatlapja (arena-hub.js): egy sorra vagy névre kattintva nyílik, a /api/arena/profile adataiból. -->
-  <dialog class="drawer" data-hub-drawer aria-labelledby="drawer-name">
-    <div class="drawer__panel" tabindex="-1" autofocus>
-      <button class="drawer__close icon-btn" type="button" data-hub-close aria-label="Bezárás">
-        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
-      </button>
-      <div class="drawer__body" data-hub-drawer-body></div>
+      <div class="slot" data-dots="rifle"></div>
     </div>
-  </dialog>
+  </main>
 
   <!-- layout:footer -->
   <footer class="footer">
