@@ -54,12 +54,13 @@ mind az öt módban ugyanaz az arculat, módonként egyetlen színnel (lásd *Ar
   (jelentkezés, kilépés, szerkesztés) soha nem pingelnek újra, és a kereső / jelentkezők említése sem küld értesítést.
 * **Állapotok:** nyitott (a mód színe), kész (zöld, **Belépés a hangszobába** gombbal; ha nincs szoba, **Kezelés** gombbal),
   lezárt / lejárt / lecserélt (szürke, gombok nélkül).
-* **Archívum (lezárás után, 2026-11-29 óta tömör):** a lejárt / lezárt / lecserélt keresés kártyája, és a kész csapaté a
-  szobája törlése után, egy kétsoros összefoglaló, hogy a csatornában az élő keresések legyenek elöl:
-  * első sor: a mód, mi történt, a kereső neve és a keresett rang, a jelentkezők száma (kész csapatnál a létszám és a csapat
-    nevei). A nevek a mentett adatból jönnek, így a szervert azóta elhagyó tag sem „ismeretlen-felhasználó”;
-  * második sor: mi történt és mennyi ideig volt kint („A keresés lejárt · 27 percig volt kint”), kész csapatnál, mennyi idő alatt
-    állt össze („4 perc alatt összeállt a csapat”);
+* **Archívum (lezárás után tömör):** a lejárt / lezárt / lecserélt keresés kártyája, és a kész csapaté a szobája törlése után,
+  hogy a csatornában az élő keresések legyenek elöl:
+  * keskeny képcsík (2026-12-29): a mód, mi lett a kereséssel, és a csapat kis képei. A nem összeállt keresés szürke, a kész
+    csapat színes;
+  * alatta a kereső neve, a keresett rang és a jelentkezők száma (kész csapatnál a létszám és a csapat nevei). A nevek a mentett
+    adatból jönnek, így a szervert azóta elhagyó tag sem „ismeretlen-felhasználó”;
+  * mi történt és mennyi ideig volt kint („A keresés lejárt · 27 percig volt kint”), kész csapatnál, mennyi idő alatt állt össze;
   * alul egy kattintható meghívó: „Te is csapattársat keresel? Használd: /csapattárs” (a parancs-említés egy koppintással
     elindítja a parancsot; az azonosítót a bot induláskor lekéri, és minden /csapattárs használatkor frissíti).
   * Elrendezés-váltáskor (`CARD_LAYOUT_VERSION`) a bot induláskor egyszer, lassan (kártyánként 1,5 másodpercet várva) a korábban

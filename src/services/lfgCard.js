@@ -19,8 +19,8 @@
 //
 // Díszítő (alap) emoji nincs a kártyán, a címkék magukért beszélnek; a gombokon a saját ikonkészlet van (lfgIcons.js).
 //
-// A lezárt kártya (lejárt, lezárt, lecserélt; a kész csapaté a szobája törlése után) egy tömör, kétsoros összefoglaló, hogy a
-// csatornában az élő keresések legyenek elöl (2026-11-29). A nevek a mentett adatból jönnek (a kilépett tag sem „ismeretlen”).
+// A lezárt kártya (lejárt, lezárt, lecserélt; a kész csapaté a szobája törlése után) tömör összefoglaló, hogy a csatornában az
+// élő keresések legyenek elöl (2026-11-29): keskeny képcsík, alatta a kereső vagy a csapat, és mennyi ideig volt kint. A nevek a mentett adatból jönnek (a kilépett tag sem „ismeretlen”).
 const {
   ActionRowBuilder,
   ButtonBuilder,
@@ -191,10 +191,12 @@ function lobbyData(post, { avatarFor = () => null } = {}) {
   };
 }
 
-// Kell-e lobbi-kép a kártyára: nyitott keresés, vagy kész csapat, amíg a szobája él (illetve ha nem jött létre: a Kezelés gomb
-// miatt a teljes kártya marad).
-function wantsLobby(post) {
-  return post.status === STATUS.OPEN || (post.status === STATUS.FULL && !post.roomDeletedAt);
+// A kártya képének adatai: nyitott keresésnél és élő szobájú kész csapatnál a felállás, utána a keskeny csík (lfgLobbyCard.js).
+function imageData(post, options) {
+  const data = lobbyData(post, options);
+  if (!isCompact(post)) return data;
+  const headline = HEADLINES[post.status] ?? 'lezárva';
+  return { ...data, archived: true, done: post.status === STATUS.FULL, headline: headline.charAt(0).toLocaleUpperCase('hu-HU') + headline.slice(1) };
 }
 
 // Tömör archív kártya: lezárt keresés, vagy kész csapat a szobája törlése után.
@@ -206,22 +208,29 @@ function plain(name, fallback) {
   return escapeMarkdown(clip(String(name ?? '').trim() || fallback, 32));
 }
 
-function compactCard(post, commandMention) {
+function compactCard(post, commandMention, imageUrl) {
   const mode = MODES[post.mode];
   const owner = post.members.find((member) => member.id === post.ownerId) ?? {};
   const ownerName = plain(post.meta?.ownerName ?? owner.name, 'Egy tag');
   const headline = HEADLINES[post.status] ?? 'lezárva';
+  // A csíkon látszik a mód és az, hogy mi lett a kereséssel: a szöveg ezeket csak kép nélkül írja ki.
+  const intro = imageUrl ? '' : `${mode.emoji} **${mode.label}** · ${headline} · `;
   let first;
   if (post.status === STATUS.FULL) {
     const names = post.members.map((member) => plain(member.id === post.ownerId ? (post.meta?.ownerName ?? member.name) : member.name, 'tag'));
-    first = `${mode.emoji} **${mode.label}** · ${headline} · ${filledSeats(post)}/${post.teamSize} · ${names.join(', ')}`;
+    first = `${intro}${filledSeats(post)}/${post.teamSize} · ${names.join(', ')}`;
   } else {
     const range = rangeText(post);
     const joined = joinerCount(post);
-    first = `${mode.emoji} **${mode.label}** · ${headline} · ${ownerName} keresése${range ? ` (${range})` : ''}${joined ? ` · ${joined} jelentkezővel` : ''}`;
+    first = `${intro}${imageUrl ? `**${ownerName} keresése**` : `${ownerName} keresése`}${range ? ` (${range})` : ''}${joined ? ` · ${joined} jelentkezővel` : ''}`;
   }
   const container = new ContainerBuilder().setAccentColor(STATUS_COLORS[post.status] ?? STATUS_COLORS[STATUS.CLOSED]);
-  container.addTextDisplayComponents(text(`${first}\n-# ${closedFooter(post)} · Te is csapattársat keresel? Használd: ${commandMention}`));
+  if (imageUrl) {
+    container.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(
+      new MediaGalleryItemBuilder().setURL(imageUrl).setDescription(clip(`${mode.label}: ${headline}`, 100)),
+    ));
+  }
+  container.addTextDisplayComponents(text(`${first}\n-# ${closedFooter(post)}\n-# Te is csapattársat keresel? Használd: ${commandMention}`));
   return { components: [container], flags: MessageFlags.IsComponentsV2 };
 }
 
@@ -339,7 +348,7 @@ function addPlain(container, post, withAvatar) {
 // említése (kattintható `</csapattars:azonosító>`, ha a bot ismeri az azonosítót).
 // `lobbyImageUrl`: a felállás képének címe (attachment://…); ha nincs, a szöveges változat készül.
 function buildAdCard(post, { withAvatar = true, commandMention = '`/csapattárs`', lobbyImageUrl = null } = {}) {
-  if (isCompact(post)) return compactCard(post, commandMention);
+  if (isCompact(post)) return compactCard(post, commandMention, lobbyImageUrl);
   const meta = post.meta ?? {};
   const open = post.status === STATUS.OPEN;
   const container = new ContainerBuilder().setAccentColor(open ? MODES[post.mode].color : STATUS_COLORS[post.status]);
@@ -361,4 +370,4 @@ function buildAdCard(post, { withAvatar = true, commandMention = '`/csapattárs`
   return { components, flags: MessageFlags.IsComponentsV2 };
 }
 
-module.exports = { buildAdCard, durationText, isCompact, leftJoiners, lobbyData, publicPost, voiceRoomId, wantsLobby };
+module.exports = { buildAdCard, durationText, imageData, isCompact, leftJoiners, lobbyData, publicPost, voiceRoomId };

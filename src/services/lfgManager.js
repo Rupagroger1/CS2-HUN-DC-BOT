@@ -66,7 +66,7 @@ const {
   roomUrlFor,
   stillNeeded,
 } = require('./lfgModes');
-const { buildAdCard, lobbyData, publicPost, wantsLobby } = require('./lfgCard');
+const { buildAdCard, imageData, publicPost } = require('./lfgCard');
 const { renderLobbyCard } = require('./lfgLobbyCard');
 const { ensureLfgIcons, withIcon } = require('./lfgIcons');
 const { ensurePremierPlates } = require('./premierPlates');
@@ -127,8 +127,8 @@ const OWNER_ROOM_DEBOUNCE_MS = 3000;
 const MOVE_TIMEOUT_MS = 4000;
 // A lezárt hirdetések kártyájának elrendezése. Ha változik, induláskor a bot egyszer, lassan (kártyánként várakozva) az új
 // elrendezésre frissíti a korábban lezárt hirdetéseket is (legfeljebb a legutóbbi ARCHIVE_REFRESH_LIMIT darabot).
-// 3: 2026-11-29, a lezárt kártya tömör összefoglaló lett (lfgCard.js).
-const CARD_LAYOUT_VERSION = 3;
+// 3: 2026-11-29, a lezárt kártya tömör összefoglaló lett (lfgCard.js). 4: 2026-12-29, keskeny képcsík a közös arculattal.
+const CARD_LAYOUT_VERSION = 4;
 // A lobbi-kép (lfgLobbyCard.js) neve a hirdetés csatolmányai között, és hogy legfeljebb mennyit várunk a rajzolására (utána a
 // szöveges létszámsáv marad, a hirdetés nem késik).
 const LOBBY_FILE = 'lobbi.png';
@@ -590,11 +590,11 @@ class LfgManager {
 
   // --- Megjelenítés ---
 
-  // A hirdetés üzenete: a kártya és (nyitott / kész csapatnál) a lobbi-kép csatolmányként. `withLobby: false`: kép nélkül (tartalék).
-  // Az `attachments: []` szerkesztéskor a régi képet cseréli (vagy a tömör kártyánál eltávolítja).
+  // A hirdetés üzenete: a kártya és a képe (felállás, lezárás után keskeny csík) csatolmányként. `withLobby: false`: kép nélkül (tartalék).
+  // Az `attachments: []` szerkesztéskor a régi képet cseréli.
   async buildPostPayload(post, options = {}) {
     const { withLobby = true, ...cardOptions } = options;
-    const image = withLobby && wantsLobby(post) ? await this.renderLobby(post) : null;
+    const image = withLobby ? await this.renderLobby(post) : null;
     const card = buildAdCard(post, {
       commandMention: this.commandMention(),
       ...cardOptions,
@@ -617,7 +617,7 @@ class LfgManager {
 
   async renderLobby(post) {
     const avatarFor = (userId) => this.client.users.cache.get(userId)?.displayAvatarURL?.({ size: 128, extension: 'png', forceStatic: true }) ?? null;
-    const image = await raceTimeout(renderLobbyCard(lobbyData(post, { avatarFor })), LOBBY_RENDER_TIMEOUT_MS);
+    const image = await raceTimeout(renderLobbyCard(imageData(post, { avatarFor })), LOBBY_RENDER_TIMEOUT_MS);
     if (image === TIMED_OUT || !image) {
       logError(`a lobbi-kép nem készült el (#${post.id}), szöveges létszámsáv`, new Error('időtúllépés vagy rajzolási hiba'));
       return null;
