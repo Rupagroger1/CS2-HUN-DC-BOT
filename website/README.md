@@ -111,6 +111,23 @@ megjelenik, az elrendezés nem ugrik (CLS 0–0,01), és betöltés után 5 mp-c
 - **Mérés újra**: egy helyi kamu szerver kell, ami a `public` mappát a valódi `_headers`-szel (CSP) szolgálja ki, és kamu
   `/api/stats` választ ad; a lassítást a Chrome DevTools protokoll `Emulation.setCPUThrottlingRate`-jével (4) érdemes mérni.
 
+## 1v1 Aréna: fejlesztés alatt (2026-12-29 óta, átmenetileg)
+
+A tulajdonos kérése (2026-12-29): a weboldalon minden, ami az 1v1 Arénához tartozik, csak ennyit írjon ki: „Fejlesztés alatt, jelenleg nem elérhető!”
+A lenti *Az 1v1 oldal*, *Játékosprofilok* és *Skinválasztó* szakaszok a kikapcsolt, teljes változatot írják le.
+
+- **Oldalak**: `/1v1`, `/1v1-toplista`, `/1v1-elo`, `/skins`, `/jatekos` – a `<main data-arena-off>` csak a mondat. A
+  `/jatekos/<slug>` függvénye a sablonban lévő `data-arena-off` jelre minden profil helyett ezt adja (a megosztási kártyán sincs adat).
+- **Részek más oldalakon**: a főoldal zöld fejezete és a `/kihívás` sora, a `/toplista` zöld oszlopa, a `/kozosseg` GYIK-ja és
+  szabályzata, a `/parositas` „Mire jó?” listája, a `/tamogatas` szerveres VIP-előnyei, a `/parancsok` `/kihívás` kártyája
+  (`data/commands.json`: `unavailable`), a telefonos menü „Csatlakozás a szerverhez” gombja (`layout.mjs`), `llms.txt`.
+- **Ami marad**: a menüpontok (az oldalak a mondatot mutatják), a `/biztonsag` adatkezelési táblázata (az adatok megvannak), a bot
+  feltöltései és az `/api/*` végpontok, valamint az aréna CSS- és JS-fájljai (most egyik aréna-oldal sem tölti be őket).
+- **Visszaállítás**: az utolsó teljes változat a `dc551c6` commitban van. Az öt aréna-oldal visszavehető
+  (`git checkout dc551c6 -- website/public/1v1.html …`), a többi helyen a kikapcsoló PR változásait kell visszaírni; a
+  `commands.json`-ból az `unavailable` sort kell törölni. Utána `node scripts/build-layout.mjs` és `node scripts/build-commands.mjs`,
+  és a `scripts/website-test/arena-site.mjs` újra a `public/jatekos.html`-t olvassa (addig a `jatekos-sablon.html` másolatot).
+
 ## A főoldal (`/`)
 
 - **Nyitókép**: „Magyarország CS2-közössége” és Magyarország térképe, pontosan annyi ponttal, ahány tagja a Discordnak

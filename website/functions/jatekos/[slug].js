@@ -33,6 +33,8 @@ export async function onRequestGet({ request, params, env, waitUntil }) {
   const slug = String(params.slug ?? '');
   const templateResponse = await env.ASSETS.fetch(new URL('/jatekos', request.url));
   const template = await templateResponse.text();
+  // Amíg az 1v1 Aréna fejlesztés alatt van, a sablon csak ezt írja ki (data-arena-off): minden profil címén ez jelenik meg.
+  if (template.includes('data-arena-off')) return html(template, 200, 0, templateResponse);
   if (!isSlug(slug) || !env.CARD_DB) return html(renderMissingPage(template), 404, 0, templateResponse);
 
   const cache = typeof caches === 'undefined' ? null : caches.default;

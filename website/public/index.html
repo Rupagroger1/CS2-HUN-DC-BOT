@@ -86,7 +86,7 @@
   <script src="/boot.js?v=1f06dfe273"></script>
   <link rel="stylesheet" href="/styles.css?v=9f1f0c02b2">
   <link rel="stylesheet" href="/home.css?v=f062e3fa29">
-  <script src="/site.js?v=339df97be3" defer></script>
+  <script src="/site.js?v=6e47a6b6eb" defer></script>
   <link rel="prefetch" href="/dots-worker.js?v=4de777d53c" data-dots-worker>
   <script src="/dots.js?v=707097ec95" defer></script>
 </head>
@@ -152,7 +152,6 @@
         </div>
         <div class="nav__foot">
           <a class="btn btn--primary btn--lg" href="/discord?src=home-menu" rel="noopener"><svg class="icon icon--fill" aria-hidden="true"><use href="#i-discord"/></svg>Csatlakozom a Discordhoz</a>
-          <a class="btn btn--ghost btn--lg" href="/1v1#csatlakozas" data-connect data-connect-optional><svg class="icon icon--fill" aria-hidden="true"><use href="#i-steam"/></svg><span data-arena-connect-label>Csatlakozás a szerverhez</span></a>
         </div>
       </nav>
       <div class="topbar__actions">
@@ -236,7 +235,7 @@
           <p class="chapter__lead">Saját fejlesztés, csak ennek a közösségnek. A Discordon egy&nbsp;<span class="nowrap">/&nbsp;jellel</span> hívod elő.</p>
           <ul class="cmdlist">
             <li><a href="/parancsok#csapattars"><b>/csapattárs</b><span>Csapatot keres a következő meccsre</span></a></li>
-            <li><a href="/parancsok#kihivas"><b>/kihívás</b><span>Párbajra hív valakit az 1v1 Arénába</span></a></li>
+            <li><a href="/parancsok#kihivas"><b>/kihívás</b><span>Fejlesztés alatt, jelenleg nem elérhető!</span></a></li>
             <li><a href="/parancsok#profil"><b>/profil</b><span>Szint, rang, XP és kredit egy kártyán</span></a></li>
             <li><a href="/parancsok#lada-nyitas"><b>/láda-nyitás</b><span>Skinek kreditért, saját raktárral</span></a></li>
           </ul>
@@ -251,31 +250,16 @@
       </div>
     </section>
 
-    <!-- 1v1 Aréna: a pontok egy AK-47 (a világosabb rész nagyobb pont). A szerver címe kiemelve (a tulajdonos kérése,
-         2026-12-01); a site.js a pillanatképből frissíti, JavaScript nélkül is látszik. Kattintásra a vágólapra másol. -->
+    <!-- 1v1 Aréna: a pontok egy AK-47. A tulajdonos kérésére (2026-12-29) átmenetileg csak ennyi (website/README.md,
+         „1v1 Aréna: fejlesztés alatt”). -->
     <section class="chapter" id="arena" data-band="green" aria-labelledby="ch-arena">
-      <div class="container chapter__inner" data-home-arena data-state="loading">
+      <div class="container chapter__inner">
         <div class="chapter__copy">
           <h2 class="chapter__title" id="ch-arena"><span class="nowrap">1v1 Aréna</span></h2>
-          <p class="chapter__lead">Egy az egy elleni párbajok a saját CS2&#8209;szerverünkön, ELO&#8209;rangsorral és saját skinekkel.</p>
-          <p class="bignum"><b data-home-arena-big>–</b><span data-home-arena-unit>&nbsp;</span></p>
-          <ol class="htop" data-home-top aria-label="Az ELO-toplista első három helye"><li class="live__empty">Betöltés…</li></ol>
-          <div class="chapter__actions">
-            <a class="btn btn--primary btn--lg" href="/1v1#csatlakozas" data-connect><svg class="icon icon--fill" aria-hidden="true"><use href="#i-steam"/></svg>Csatlakozás</a>
-            <a class="btn btn--ghost btn--lg" href="/1v1">Az aréna</a>
-          </div>
+          <p class="chapter__lead">Fejlesztés alatt, jelenleg nem elérhető!</p>
         </div>
         <figure class="chapter__art">
           <div class="slot" data-dots="rifle"></div>
-          <figcaption>
-            <p class="ammo" aria-hidden="true"><b data-ammo>30</b><span>Tartsd nyomva a fegyvert</span></p>
-            <button class="connect" type="button" data-arena-copy data-copy-ms="2000" title="A connect parancs másolása">
-              <span class="connect__text" data-arena-address>connect 136.243.151.176:60500</span>
-              <svg class="icon connect__copy" aria-hidden="true"><use href="#i-copy"/></svg>
-              <svg class="icon connect__done" aria-hidden="true"><use href="#i-check"/></svg>
-              <span class="sr-only" data-arena-copy-label aria-live="polite"></span>
-            </button>
-          </figcaption>
         </figure>
       </div>
     </section>

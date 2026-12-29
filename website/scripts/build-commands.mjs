@@ -138,8 +138,14 @@ function subcommandTable(command, doc) {
   return `<h4 class="cmd__label">Al-parancsok (${rows.length})</h4><div class="ctable-wrap"><table class="ctable ctable--subs"><thead><tr><th scope="col">Parancs</th><th scope="col">Mit csinál</th></tr></thead><tbody>${body}</tbody></table></div>`;
 }
 
+// Átmenetileg nem elérhető parancs („unavailable” a commands.json-ban): a kártyán csak a neve és ez az egy mondat látszik.
+function unavailableCard(doc, slug, command) {
+  return `<article class="cmd" id="${slug}" data-card data-cat="${doc.category}" data-search="${esc(fold(`${command.hu} ${command.name} ${slug}`))}" aria-labelledby="${slug}-nev"><header class="cmd__head"><h3 class="cmd__name" id="${slug}-nev"><a href="#${slug}" title="Közvetlen link ehhez a parancshoz"><span>/</span>${esc(command.hu)}</a></h3></header><p class="cmd__sum">${esc(doc.unavailable)}</p></article>`;
+}
+
 function cardHtml(key, doc, command) {
   const slug = slugOf(command);
+  if (doc.unavailable) return unavailableCard(doc, slug, command);
   const staff = doc.category === 'mod';
   const options = (command.options ?? []).filter((option) => option.type !== 'subcommand' && option.type !== 'group');
   const usage = `<div class="usage" role="group" aria-label="Használat"><span class="usage__cmd">/${esc(command.hu)}</span>${options.map(argChip).join('')}</div>`;
@@ -229,7 +235,7 @@ const chips = [`<button class="cmdfilter is-active" type="button" data-filter="a
 
 const itemList = [...cards.keys()].map((key, position) => {
   const command = byName.get(key);
-  return { '@type': 'ListItem', position: position + 1, name: `/${command.hu}`, url: `${ORIGIN}${PAGE_PATH}#${slugOf(command)}`, description: docs.commands[key].summary.replace(/`/g, '') };
+  return { '@type': 'ListItem', position: position + 1, name: `/${command.hu}`, url: `${ORIGIN}${PAGE_PATH}#${slugOf(command)}`, description: (docs.commands[key].unavailable ?? docs.commands[key].summary).replace(/`/g, '') };
 });
 const jsonLd = {
   '@context': 'https://schema.org',

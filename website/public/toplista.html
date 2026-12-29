@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Toplisták – CS2 HUN | Discord-aktivitás és 1v1 Aréna ELO</title>
-  <meta name="description" content="A CS2 HUN toplistái egy helyen, élőben: a Counter-Strike 2 Hungary Discord legaktívabb tagjai (összesítve és heti bontásban) és a CS2 HUN | 1v1 Aréna legerősebb játékosai ELO szerint.">
+  <title>Toplisták – CS2 HUN | Discord-aktivitás</title>
+  <meta name="description" content="A CS2 HUN toplistája élőben: a Counter-Strike 2 Hungary Discord legaktívabb tagjai, összesítve és heti bontásban.">
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
   <meta name="theme-color" content="#0b110e">
   <meta name="color-scheme" content="dark">
@@ -18,7 +18,7 @@
   <meta property="og:locale" content="hu_HU">
   <meta property="og:url" content="https://cs2hun.hu/toplista">
   <meta property="og:title" content="CS2 HUN toplisták">
-  <meta property="og:description" content="A Discord legaktívabb tagjai és az 1v1 Aréna legerősebb játékosai egy helyen, élőben frissítve.">
+  <meta property="og:description" content="A Discord legaktívabb tagjai, élőben frissítve.">
   <meta property="og:image" content="https://cs2hun.hu/img/og-toplista-9.jpg">
   <meta property="og:image:type" content="image/jpeg">
   <meta property="og:image:width" content="2400">
@@ -26,7 +26,7 @@
   <meta property="og:image:alt" content="CS2 HUN – Toplisták, dobogóval">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="CS2 HUN toplisták">
-  <meta name="twitter:description" content="A Discord legaktívabb tagjai és az 1v1 Aréna legerősebb játékosai egy helyen, élőben frissítve.">
+  <meta name="twitter:description" content="A Discord legaktívabb tagjai, élőben frissítve.">
   <meta name="twitter:image" content="https://cs2hun.hu/img/og-toplista-9.jpg">
   <meta name="twitter:image:alt" content="CS2 HUN – Toplisták, dobogóval">
 
@@ -38,7 +38,7 @@
     "url": "https://cs2hun.hu/toplista",
     "name": "CS2 HUN toplisták",
     "inLanguage": "hu",
-    "description": "A Counter-Strike 2 Hungary Discord aktivitási toplistája (összesítve és heti bontásban) és a CS2 HUN | 1v1 Aréna ELO-toplistája, élőben frissítve.",
+    "description": "A Counter-Strike 2 Hungary Discord aktivitási toplistája (összesítve és heti bontásban), élőben frissítve.",
     "isPartOf": { "@type": "WebSite", "@id": "https://cs2hun.hu/#website", "url": "https://cs2hun.hu/", "name": "CS2 HUN" },
     "breadcrumb": {
       "@type": "BreadcrumbList",
@@ -57,7 +57,7 @@
   <link rel="stylesheet" href="/community.css?v=34c9da8eae">
   <link rel="stylesheet" href="/arena.css?v=fb25ec7779">
   <link rel="stylesheet" href="/toplista.css?v=d2e535c0e0">
-  <script src="/site.js?v=339df97be3" defer></script>
+  <script src="/site.js?v=6e47a6b6eb" defer></script>
   <link rel="prefetch" href="/dots-worker.js?v=4de777d53c" data-dots-worker>
   <script src="/dots.js?v=707097ec95" defer></script>
 </head>
@@ -123,7 +123,6 @@
         </div>
         <div class="nav__foot">
           <a class="btn btn--primary btn--lg" href="/discord?src=toplista-menu" rel="noopener"><svg class="icon icon--fill" aria-hidden="true"><use href="#i-discord"/></svg>Csatlakozom a Discordhoz</a>
-          <a class="btn btn--ghost btn--lg" href="/1v1#csatlakozas" data-connect data-connect-optional><svg class="icon icon--fill" aria-hidden="true"><use href="#i-steam"/></svg><span data-arena-connect-label>Csatlakozás a szerverhez</span></a>
         </div>
       </nav>
       <div class="topbar__actions">
@@ -193,22 +192,8 @@
       <section class="tcol" id="arena" data-tone="green" aria-labelledby="arena-title">
         <header class="tcol__head">
           <h2 class="tcol__title" id="arena-title">1v1 Aréna, ELO</h2>
-          <p class="tcol__sub" data-arena-ranked>&nbsp;</p>
+          <p class="tcol__sub">Fejlesztés alatt, jelenleg nem elérhető!</p>
         </header>
-        <div class="season-cd" data-season-countdown hidden>
-          <p class="season-cd__left"><span class="sr-only">Hátralévő idő: </span><b data-season-left>–</b></p>
-          <p class="season-cd__text"><span>Indul az <b data-season-next>új szezon</b>: <time data-season-start></time></span><span class="season-cd__note">A <span data-season-current>mostani szezon</span> végeredménye a profilokon megmarad, utána mindenki 0 ELO&#8209;ról, Silver I-ről indul.</span></p>
-        </div>
-        <div class="lb">
-          <div class="lb__head" aria-hidden="true"><span>#</span><span>Játékos</span><span>Rang</span><span>ELO</span></div>
-          <ol class="lb__rows" data-arena-rows="full">
-            <li class="lb__empty">A toplista betöltése…</li>
-          </ol>
-        </div>
-        <div class="tcol__foot">
-          <p>Minden párbaj után frissül. A rangok és a pontozás: <a class="link" href="/1v1-elo">Így működik az ELO</a>.</p>
-          <a class="textlink" href="/1v1-toplista">Az első 50 <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
-        </div>
       </section>
     </div>
   </main>

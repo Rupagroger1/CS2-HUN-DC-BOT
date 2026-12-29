@@ -1,5 +1,5 @@
 {
-  "updated": "2026-11-18",
+  "updated": "2026-12-29",
   "categories": [
     {
       "id": "rang",
@@ -81,7 +81,7 @@
         }
       ],
       "notes": [
-        "A legjobb tagok a [weboldal toplistáján](/#toplista) is látszanak, élő adatokkal; az 1v1 Aréna teljes toplistája a [cs2hun.hu/1v1](/1v1#toplista) oldalon.",
+        "A legjobb tagok a [weboldal toplistáján](/#toplista) is látszanak, élő adatokkal.",
         "A korábbi /kredit-rangsor, /meghívó-toplista, /event-toplista és /1v1 toplista parancsok helyett (2026. november 18. óta)."
       ]
     },
@@ -1055,6 +1055,7 @@
     },
     "kihivas": {
       "category": "cs2",
+      "unavailable": "Fejlesztés alatt, jelenleg nem elérhető!",
       "summary": "1v1 párbaj-sorozat egy kiválasztott ellenfél ellen a CS2 szerveren, kreditre: aki előbb nyer, viszi mindkét tétet.",
       "details": [
         "Kihívsz egy tagot egy tétre; ha elfogadja, mindkettőtök tétje letétbe kerül. Lépjetek fel a szerverre (15 percetek van; aki nem jön fel, miközben a másik fent van, elveszíti a tétjét): amint mindketten játszotok, a szerver a következő szabad arénában egymás ellen párosít titeket, és a sorozat végéig mindig egymást kapjátok.",
