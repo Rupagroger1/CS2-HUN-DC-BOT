@@ -101,6 +101,8 @@ A tulajdonos kérése: ne álljanak kihasználatlan szobák, de mind az öt mód
 
 * **Bekapcsolás:** `/admin csatorna csapatkereso rendszer: Gombos` (főadmin). A módok kategóriái és szöveges szobái maradnak, a
   „➕ létrehozás” hangszobákat a tagok nem látják (nem törlődnek; az eredeti jogaik elmentve). A Társalgó ➕ szobája nem változik.
+  Ha egy mód ➕ szobáját valaki törli, a gombok ettől még nyitnak szobát, amíg a mód kategóriája megvan (2026-12-29); a régi
+  rendszerre visszaváltáshoz viszont a ➕ szoba kell.
 * **Visszaváltás:** ugyanez a parancs, `„Létrehozás” szobás`: a ➕ szobák az eredeti jogaikkal jönnek vissza, a kártyák törlődnek. A
   már nyitott csapatszobák kiürülésig maradnak.
 * **Állandó kártya** minden mód szobájának alján, két gombbal: **Társat keresek** (ugyanaz az űrlap, mint a `/csapattárs`) és **Csak

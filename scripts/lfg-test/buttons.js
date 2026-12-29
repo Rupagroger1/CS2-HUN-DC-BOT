@@ -50,6 +50,7 @@ async function setup() {
     ] });
     channel.parentId = category.id;
     lobbies[mode] = world.addVoiceChannel({ name: '➕ | létrehozás', parentId: category.id });
+    lobbies[mode].isVoiceBased = () => true;
     await lobbies[mode].permissionOverwrites.set([
       { id: world.guild.id, type: 0, allow: 0n, deny: F.ViewChannel },
       { id: MEMBER_ROLE, type: 0, allow: F.ViewChannel | F.Connect, deny: F.Speak },
@@ -311,6 +312,33 @@ function canConnect(world, room, member, roles = [MEMBER_ROLE]) {
   await manager.panels.init(world.guild);
   await sleep(330);
   check('U2 újraindítás után is bekapcsolt, módonként egy kártya', manager.panels.isEnabled(world.guild.id) && MODES.every((mode) => panelOf(mode).length === 1));
+
+  // --- 9/b. Törölt ➕ szobák (2026-12-29): induláskor a bot eldobta a beállításukat, és egy gomb sem nyitott szobát ---
+  const keptLobbies = { faceit: lobbies.faceit, rush: lobbies.rush };
+  const rushCategory = world.guild.channels.cache.get(lobbies.rush.parentId);
+  world.guild.channels.cache.delete(lobbies.faceit.id);
+  world.guild.channels.cache.delete(lobbies.rush.id);
+  world.guild.channels.cache.delete(rushCategory.id);
+  world.advance(2 * 60 * 1000);
+  const reborn = t.makeVoice();
+  await reborn.pruneInvalidConfigs();
+  await reborn.restoreRooms();
+  check('T1 törölt ➕ szobánál a mód szobabeállítása megmarad, a törölt kategóriáé nem',
+    Boolean(reborn.getConfigByLobbyId(keptLobbies.faceit.id)) && !reborn.getConfigByLobbyId(keptLobbies.rush.id));
+  const later2 = make('Törölt utáni', { roleIds: [MEMBER_ROLE] });
+  await later2.click('Csak hangszoba kell', panelOf('faceit')[0]);
+  const [reopened] = rooms('faceit');
+  check('T2 a „Csak hangszoba kell” a ➕ szoba nélkül is szobát nyit', reopened?.name === 'Csapat 1' && reopened.userLimit === 5, later2.view?.text());
+  world.advance(6 * 60 * 1000);
+  await env.voice.runBackgroundSweep();
+  check('T3 és üresen ugyanúgy törlődik', rooms('faceit').length === 0);
+  await search(later2, 'faceit');
+  check('T4 a keresés is nyit szobát', rooms('faceit').length === 1 && Boolean(linkOf(adOf('faceit'), 'Belépés a hangszobába')), adOf('faceit')?.text());
+  world.advance(2 * 60 * 1000);
+  await env.voice.runBackgroundSweep();
+  for (const lobby of Object.values(keptLobbies)) world.guild.channels.cache.set(lobby.id, lobby);
+  world.guild.channels.cache.set(rushCategory.id, rushCategory);
+  t.makeVoice();
 
   // --- 10. Visszaváltás ---
   outcome = await manager.panels.setEnabled(world.guild, false);

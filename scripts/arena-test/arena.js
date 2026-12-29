@@ -193,6 +193,30 @@ async function settle(promise) {
     check('érvénytelen cím: kikapcsolva marad', !invalid.configured && !invalid.timer && !invalid.firstRunTimer);
   });
 
+  await section('A4b induláskor nincs konzolsor, akkor sem, ha a szerver épp nem fut', async () => {
+    let up = false;
+    const quiet = new ArenaServerService(world.client, {
+      guildId: world.guild.id,
+      address: `127.0.0.1:${port}`,
+      queryInfo: async () => { if (!up) throw new a2s.A2SError('timeout', 'A szerver nem válaszolt időben.'); return { name: 'x', map: null, players: 0, bots: 0, maxPlayers: 10 }; },
+      queryPlayers: async () => [],
+    });
+    const before = env.consoleLines.length;
+    quiet.init();
+    quiet.stop();
+    await quiet.refresh();
+    check('a szerver offline', quiet.getStatus().state === 'offline');
+    up = true;
+    await quiet.refresh();
+    check('majd online', quiet.getStatus().state === 'online');
+    check('közben semmi nem került a konzolra', env.consoleLines.length === before, JSON.stringify(env.consoleLines.slice(before)));
+    up = false;
+    await quiet.refresh();
+    await quiet.refresh();
+    check('a futás közbeni leállás viszont igen', env.consoleLines.slice(before).filter((line) => line.text.includes('nem válaszol')).length === 1);
+    env.consoleLines.length = before; // a későbbi szakaszok a saját soraikat számolják
+  });
+
   const arena = new ArenaServerService(world.client, {
     guildId: world.guild.id,
     address: `127.0.0.1:${port}`,
