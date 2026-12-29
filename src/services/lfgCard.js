@@ -1,30 +1,26 @@
 // A csapatkereső nyilvános kártyája Components V2 formában (ugyanaz a megjelenés, mint a ticket- és hírkártyáknál): a hirdetés.
 // Csak megjelenítés: a működés az lfgManager.js-ben van, a privát nézetek (kezelés, megerősítések) az lfgViews.js-ben.
 //
-// A hirdetés felépítése (nyitott állapotban):
+// A hirdetés felépítése (2026-12-29, a tulajdonos kérése: egységes, letisztult, prémium megjelenés):
 //   [ping-sor: a keresett rangok]            (csak amíg nyitott)
-//   ┃ ## Mód · még N játékos kell     [kereső avatarja]
-//   ┃ kereső · rang
+//   ┃ [a csapat felállása: a mód neve, a létszám, a helyek avatarral, névvel, ranggal]   (kép, lfgLobbyCard.js)
+//   ┃ ### Még N játékos kell
 //   ┃ > megjegyzés
-//   ┃ ────────
-//   ┃ Keresett rang · Mikor · Steam · Hangszoba (ahol a kereső épp ül)
-//   ┃ ────────
-//   ┃ Csapat · 🟩🟩🟩🟩⬛ 4/5, a jelentkezők rangokkal
+//   ┃ Csapat (kattintható nevek) · Keresett rang · Mikor · Steam · Hangszoba
 //   ┃ -# Keresés #12 · lejár … (amíg a kereső hangcsatornában ül: „nem jár le”)
-//   ┃ [Csatlakozom] [Kilépek] [Kezelés]
+//   ┃ [Csatlakozom] [Belépés a hangszobába]      (amiért a kártya van)
+//   ┃ [Kilépek] [Kezelés] [Szólj, ha keresnek]   (a többi)
+// Ami a képen látszik (mód, létszám, rangok, ki a kereső), azt a szöveg nem ismétli. Ha a kép nem készül el, a szöveges változat
+// jelenik meg: fejléc a móddal és a kereső rangjával, alatta a részletek és a létszámsáv.
 //
 // Lezárás után (kész csapat, lejárt / lezárt / lecserélt keresés) a kártya archívum: aki visszagörget, lássa, mit kerestek, kik
 // csatlakoztak (és kik léptek ki közben), mennyi idő alatt állt össze a csapat, és egy kattintható /csapattárs hívja a
 // következő keresőt. A kész csapat kártyáján: „N perc alatt összeállt a csapat”.
 //
-// Díszítő (alap) emoji nincs a kártyán, a címkék magukért beszélnek; csak az informatív ikonok maradnak: a mód és a rangok egyedi
-// emojija, a létszámsáv és a ping-sor 🔔-je.
+// Díszítő (alap) emoji nincs a kártyán, a címkék magukért beszélnek; a gombokon a saját ikonkészlet van (lfgIcons.js).
 //
-// 2026-11-29 óta (a tulajdonos kérése, dizájn):
-//   - a nyitott és a kész (még élő szobás) kártyán a létszámsáv helyett lobbi-kép (lfgLobbyCard.js: a helyek avatarral, névvel,
-//     ranggal), alatta a jelentkezők kattintható listája; ha a kép nem készül el, marad a szöveges sáv;
-//   - a lezárt kártya (lejárt, lezárt, lecserélt; a kész csapaté a szobája törlése után) egy tömör, kétsoros összefoglaló, hogy a
-//     csatornában az élő keresések legyenek elöl. A nevek a mentett adatból jönnek (a kilépett tag sem „ismeretlen”).
+// A lezárt kártya (lejárt, lezárt, lecserélt; a kész csapaté a szobája törlése után) egy tömör, kétsoros összefoglaló, hogy a
+// csatornában az élő keresések legyenek elöl (2026-11-29). A nevek a mentett adatból jönnek (a kilépett tag sem „ismeretlen”).
 const {
   ActionRowBuilder,
   ButtonBuilder,
@@ -54,10 +50,10 @@ const {
   memberRankText,
   rangeText,
   roomUrlFor,
-  slotBar,
   stillNeeded,
   whenText,
 } = require('./lfgModes');
+const { slotBar, withIcon } = require('./lfgIcons');
 const { premierTier } = require('./premierTiers');
 
 const HEADLINES = {
@@ -165,14 +161,12 @@ function detailLines(post) {
 // adatban nincs (a régebbi jelentkezéseknél).
 function lobbyData(post, { avatarFor = () => null } = {}) {
   const mode = MODES[post.mode];
-  const premier = post.mode === 'premier';
   const owner = post.members.find((member) => member.id === post.ownerId) ?? { id: post.ownerId };
   const slots = [{
     kind: 'owner',
     name: post.meta?.ownerName ?? owner.name ?? 'Kereső',
     avatarUrl: post.meta?.ownerAvatar ?? null,
     rankLabel: owner.rankLabel ?? null,
-    premier,
     ranked: isRanked(post.mode),
   }];
   const friends = Math.max(0, post.teamSize - post.wanted - 1);
@@ -183,16 +177,14 @@ function lobbyData(post, { avatarFor = () => null } = {}) {
       name: member.name ?? 'Jelentkező',
       avatarUrl: member.avatar ?? avatarFor(member.id) ?? null,
       rankLabel: member.rankLabel ?? null,
-      premier,
       ranked: isRanked(post.mode),
     });
   }
   while (slots.length < post.teamSize) slots.push({ kind: 'empty' });
-  const open = post.status === STATUS.OPEN;
-  const need = stillNeeded(post);
   return {
+    mode: post.mode,
     modeLabel: mode.label,
-    headline: open ? `Még ${need} játékos kell` : 'Megvan a csapat!',
+    full: post.status !== STATUS.OPEN,
     filled: filledSeats(post),
     size: post.teamSize,
     slots: slots.slice(0, post.teamSize),
@@ -269,28 +261,62 @@ function publicPost(post, { avatarFor = () => null } = {}) {
   };
 }
 
-// A hirdetés kártyája. Visszaad: { components, flags } (küldéshez és szerkesztéshez is). A `withAvatar: false` a kereső
-// avatarja nélküli változat (tartalék, ha a Discord a bélyegképet nem fogadná el). A `commandMention` a /csapattárs parancs
-// említése (kattintható `</csapattars:azonosító>`, ha a bot ismeri az azonosítót).
-// `lobbyImageUrl`: a lobbi-kép csatolmányának címe (attachment://…); ha nincs, a szöveges létszámsáv marad.
-function buildAdCard(post, { withAvatar = true, commandMention = '`/csapattárs`', lobbyImageUrl = null } = {}) {
-  if (isCompact(post)) return compactCard(post, commandMention);
+// A kártya gombjai: elöl a csatlakozás és a hangszoba, külön sorban a ritkábban kellők.
+function addButtons(container, post) {
+  if (post.status === STATUS.OPEN) {
+    const primary = new ActionRowBuilder().addComponents(
+      withIcon(new ButtonBuilder().setCustomId(`${PREFIX}join:${post.id}`).setLabel('Csatlakozom').setStyle(ButtonStyle.Success), 'join'),
+    );
+    // Gombos csapatkereső: a nyitott hirdetésről is egy kattintás a hangszoba.
+    const room = voiceRoomId(post);
+    if (post.meta?.roomButton && room) {
+      primary.addComponents(withIcon(new ButtonBuilder().setLabel('Belépés a hangszobába').setStyle(ButtonStyle.Link)
+        .setURL(`https://discord.com/channels/${post.guildId}/${room}`), 'voice'));
+    }
+    container.addActionRowComponents(primary, new ActionRowBuilder().addComponents(
+      withIcon(new ButtonBuilder().setCustomId(`${PREFIX}leave:${post.id}`).setLabel('Kilépek').setStyle(ButtonStyle.Secondary), 'leave'),
+      withIcon(new ButtonBuilder().setCustomId(`${PREFIX}manage:${post.id}`).setLabel('Kezelés').setStyle(ButtonStyle.Secondary), 'manage'),
+      // „Szólj, ha keresnek” (lfgAlerts.js): feliratkozás a privát értesítésekre.
+      withIcon(new ButtonBuilder().setCustomId(`${PREFIX}alerts:${post.id}`).setLabel('Szólj, ha keresnek').setStyle(ButtonStyle.Secondary), 'bell', '🔔'),
+    ));
+  } else if (post.status === STATUS.FULL) {
+    // Kész csapatnál: hangszoba-link; ha nincs (nem jött létre vagy már törlődött), a Kezelés gomb (a kereső ott nyithat újat).
+    const roomUrl = roomUrlFor(post);
+    container.addActionRowComponents(new ActionRowBuilder().addComponents(
+      roomUrl
+        ? withIcon(new ButtonBuilder().setLabel('Belépés a hangszobába').setStyle(ButtonStyle.Link).setURL(roomUrl), 'voice')
+        : withIcon(new ButtonBuilder().setCustomId(`${PREFIX}manage:${post.id}`).setLabel('Kezelés').setStyle(ButtonStyle.Secondary), 'manage'),
+    ));
+  }
+}
+
+// A kép fölé-alá kerülő szöveg: csak az, ami a képen nem látszik.
+function addPictured(container, post, lobbyImageUrl) {
+  const open = post.status === STATUS.OPEN;
+  container.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(
+    new MediaGalleryItemBuilder().setURL(lobbyImageUrl).setDescription(clip(`${MODES[post.mode].label} csapat: ${filledSeats(post)}/${post.teamSize}`, 100)),
+  ));
+  const heading = [`### ${open ? `Még ${stillNeeded(post)} játékos kell` : 'Megvan a csapat!'}`];
+  if (post.note) heading.push(`> ${post.note}`);
+  container.addTextDisplayComponents(text(heading.join('\n')));
+  const team = [post.ownerId, ...post.members.map((member) => member.id).filter((id) => id !== post.ownerId)];
+  const lines = [`**Csapat:** ${team.map((id) => `<@${id}>`).join(', ')}`];
+  if (open) lines.push(...detailLines(post));
+  else if (roomUrlFor(post)) lines.push(`**Hangszoba:** <#${post.roomChannelId}>`);
+  container.addTextDisplayComponents(text(lines.join('\n')));
+}
+
+// A szöveges változat (tartalék, ha a felállás képe nem készült el).
+function addPlain(container, post, withAvatar) {
   const mode = MODES[post.mode];
   const meta = post.meta ?? {};
   const open = post.status === STATUS.OPEN;
-  const full = post.status === STATUS.FULL;
   const owner = post.members.find((member) => member.id === post.ownerId) ?? { id: post.ownerId };
-  const roomUrl = roomUrlFor(post);
-
-  const headline = open ? `még ${stillNeeded(post)} játékos kell` : (HEADLINES[post.status] ?? '');
   const headerLines = [
-    `## ${mode.emoji} ${mode.label} · ${headline}`,
+    `## ${mode.emoji} ${mode.label} · ${open ? `még ${stillNeeded(post)} játékos kell` : (HEADLINES[post.status] ?? '')}`,
     isRanked(post.mode) ? `<@${post.ownerId}> · ${memberRankText(owner)}` : `<@${post.ownerId}>`,
   ];
   if (post.note) headerLines.push(`> ${post.note}`);
-
-  const container = new ContainerBuilder().setAccentColor(open ? mode.color : (STATUS_COLORS[post.status] ?? STATUS_COLORS[STATUS.CLOSED]));
-
   if (meta.ownerAvatar && withAvatar) {
     container.addSectionComponents(new SectionBuilder()
       .addTextDisplayComponents(text(headerLines.join('\n')))
@@ -298,57 +324,33 @@ function buildAdCard(post, { withAvatar = true, commandMention = '`/csapattárs`
   } else {
     container.addTextDisplayComponents(text(headerLines.join('\n')));
   }
-
   if (open) {
     container.addSeparatorComponents(divider());
     container.addTextDisplayComponents(text(detailLines(post).join('\n')));
-  } else if (!full && rangeText(post)) {
-    // Az archívumban is látszik, kiket vártak.
-    container.addSeparatorComponents(divider());
-    container.addTextDisplayComponents(text(`**Keresett rang:** ${rangeText(post)}`));
   }
-
-  if (lobbyImageUrl && (open || full)) {
-    // A lobbi-kép a létszámot és a helyeket mutatja; alatta a jelentkezők kattintható listája.
-    container.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(
-      new MediaGalleryItemBuilder().setURL(lobbyImageUrl).setDescription(clip(`${mode.label} csapat: ${filledSeats(post)}/${post.teamSize}`, 100)),
-    ));
-    const joiners = post.members.filter((item) => item.id !== post.ownerId);
-    container.addTextDisplayComponents(text(joiners.length
-      ? `**Csapat** · ${filledSeats(post)}/${post.teamSize} · ${joiners.map((member) => `<@${member.id}>`).join(', ')}`
-      : `**Csapat** · ${filledSeats(post)}/${post.teamSize}\n-# Még senki nem jelentkezett.`));
-  } else if (open || full || joinerCount(post) > 0 || (isEnded(post) && leftJoiners(post).length > 0)) {
-    container.addSeparatorComponents(divider());
-    container.addTextDisplayComponents(text(teamBlock(post)));
-  }
-  if (full && roomUrl) container.addTextDisplayComponents(text(`**Hangszoba:** <#${post.roomChannelId}>`));
-
   container.addSeparatorComponents(divider());
+  container.addTextDisplayComponents(text(teamBlock(post)));
+  if (!open && roomUrlFor(post)) container.addTextDisplayComponents(text(`**Hangszoba:** <#${post.roomChannelId}>`));
+  container.addSeparatorComponents(divider());
+}
+
+// A hirdetés kártyája. Visszaad: { components, flags } (küldéshez és szerkesztéshez is). A `withAvatar: false` a kereső
+// avatarja nélküli változat (tartalék, ha a Discord a bélyegképet nem fogadná el). A `commandMention` a /csapattárs parancs
+// említése (kattintható `</csapattars:azonosító>`, ha a bot ismeri az azonosítót).
+// `lobbyImageUrl`: a felállás képének címe (attachment://…); ha nincs, a szöveges változat készül.
+function buildAdCard(post, { withAvatar = true, commandMention = '`/csapattárs`', lobbyImageUrl = null } = {}) {
+  if (isCompact(post)) return compactCard(post, commandMention);
+  const meta = post.meta ?? {};
+  const open = post.status === STATUS.OPEN;
+  const container = new ContainerBuilder().setAccentColor(open ? MODES[post.mode].color : STATUS_COLORS[post.status]);
+  if (lobbyImageUrl) addPictured(container, post, lobbyImageUrl);
+  else addPlain(container, post, withAvatar);
+
   const footer = open ? `Keresés #${post.id} · ${expiryText(post)}` : closedFooter(post);
-  // A lezárt kártya a következő keresőt is hívja: a parancs-említés egy kattintással elindítja a /csapattárs parancsot.
+  // A kész csapat kártyája a következő keresőt is hívja: a parancs-említés egy kattintással elindítja a /csapattárs parancsot.
   const invite = open ? '' : `\n-# Te is csapattársat keresel? Használd: ${commandMention}`;
   container.addTextDisplayComponents(text(`-# ${footer}${invite}`));
-
-  if (open) {
-    container.addActionRowComponents(new ActionRowBuilder().addComponents(
-      new ButtonBuilder().setCustomId(`${PREFIX}join:${post.id}`).setLabel('Csatlakozom').setStyle(ButtonStyle.Success),
-      // Gombos csapatkereső: a nyitott hirdetésről is egy kattintás a hangszoba.
-      ...(post.meta?.roomButton && voiceRoomId(post)
-        ? [new ButtonBuilder().setLabel('Belépés a hangszobába').setStyle(ButtonStyle.Link).setURL(`https://discord.com/channels/${post.guildId}/${voiceRoomId(post)}`)]
-        : []),
-      new ButtonBuilder().setCustomId(`${PREFIX}leave:${post.id}`).setLabel('Kilépek').setStyle(ButtonStyle.Secondary),
-      new ButtonBuilder().setCustomId(`${PREFIX}manage:${post.id}`).setLabel('Kezelés').setStyle(ButtonStyle.Secondary),
-      // „Szólj, ha keresnek” (lfgAlerts.js): feliratkozás a privát értesítésekre.
-      new ButtonBuilder().setCustomId(`${PREFIX}alerts:${post.id}`).setLabel('Szólj, ha keresnek').setEmoji('🔔').setStyle(ButtonStyle.Secondary),
-    ));
-  } else if (full) {
-    // Kész csapatnál: hangszoba-link; ha nincs (nem jött létre vagy már törlődött), a Kezelés gomb (a kereső ott nyithat újat).
-    container.addActionRowComponents(new ActionRowBuilder().addComponents(
-      roomUrl
-        ? new ButtonBuilder().setLabel('Belépés a hangszobába').setStyle(ButtonStyle.Link).setURL(roomUrl)
-        : new ButtonBuilder().setCustomId(`${PREFIX}manage:${post.id}`).setLabel('Kezelés').setStyle(ButtonStyle.Secondary),
-    ));
-  }
+  addButtons(container, post);
 
   const components = [];
   // A ping-sor csak amíg a keresés nyitott; utána a kártya egyedül marad (tisztább archívum).

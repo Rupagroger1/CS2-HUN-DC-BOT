@@ -68,6 +68,7 @@ const {
 } = require('./lfgModes');
 const { buildAdCard, lobbyData, publicPost, wantsLobby } = require('./lfgCard');
 const { renderLobbyCard } = require('./lfgLobbyCard');
+const { ensureLfgIcons, withIcon } = require('./lfgIcons');
 const { ensurePremierPlates } = require('./premierPlates');
 const {
   MEMBER_ALLOW,
@@ -275,7 +276,7 @@ function roomRuleNote(post) {
   const unused = post.meta?.whenKind === 'at' && startsAt && startsAt > Date.now()
     ? `Ha a megbeszélt időpont (<t:${Math.floor(startsAt / 1000)}:t>) után 1 percen belül senki nem lép be, a szoba törlődik`
     : 'Ha 1 percen belül senki nem lép be, a szoba törlődik';
-  return `-# 🔊 ${unused}; ha mindenki kilép belőle, azonnal törlődik.`;
+  return `-# ${unused}; ha mindenki kilép belőle, azonnal törlődik.`;
 }
 
 // A keresés azonosítója a hirdetésre mutató linkkel (ha a hirdetés ki van írva): a tag innen éri el a Kezelés / Kilépek gombot.
@@ -335,6 +336,7 @@ class LfgManager {
     this.alertGapMs = options.alertGapMs ?? ALERT_GAP_MS;
     // A Premier rangtábla-emojik feltöltője (premierPlates.js); null: kikapcsolva.
     this.premierPlatesLoader = options.premierPlatesLoader === undefined ? ensurePremierPlates : options.premierPlatesLoader;
+    this.iconsReady = Promise.resolve(); // a gombok saját ikonjai (lfgIcons.js) feltöltődtek-e
     // Gombos csapatkereső: állandó kártyák a módok szobáiban (lfgPanels.js), kikapcsolható.
     this.panels = options.panels ?? new LfgPanels(this);
     this.stopped = false;
@@ -361,6 +363,7 @@ class LfgManager {
         })
         .catch((error) => logError('a Premier rangtábla-emojik feltöltése sikertelen', error));
     }
+    this.iconsReady = ensureLfgIcons(this.client).catch((error) => logError('a gombok ikonjainak feltöltése sikertelen', error));
     this.startRoleLock();
     await this.panels.init(guild).catch((error) => logError('a gombos csapatkereső indítása sikertelen', error));
     await this.sweep().catch((error) => logError('indulási takarítás sikertelen', error));
@@ -924,7 +927,7 @@ class LfgManager {
     ]);
     if (limit !== TIMED_OUT && limit.error) {
       const components = limit.joined ? [new ActionRowBuilder().addComponents(
-        new ButtonBuilder().setCustomId(`${PREFIX}newsearch:${modeKey}`).setLabel('Kilépek és új keresést indítok').setEmoji('↪️').setStyle(ButtonStyle.Primary),
+        withIcon(new ButtonBuilder().setCustomId(`${PREFIX}newsearch:${modeKey}`).setLabel('Kilépek és új keresést indítok').setStyle(ButtonStyle.Primary), 'leave', '↪️'),
       )] : [];
       await interaction.reply(ephemeral(limit.error, { components }));
       return;
@@ -1196,21 +1199,21 @@ class LfgManager {
     }
 
     const notes = [];
-    if (outcome.left) notes.push(`↪️ Kiléptél a(z) ${adRef(outcome.left)} keresésből.`);
+    if (outcome.left) notes.push(`Kiléptél a(z) ${adRef(outcome.left)} keresésből.`);
     if (!rankEntry && isRanked(modeKey)) {
-      notes.push(`💡 Add meg a rangodat ${this.rankSetupHint()}: így a bot a hozzád hasonló rangúaknak tud szólni, és az űrlap is előre kitöltődik.`);
+      notes.push(`Add meg a rangodat ${this.rankSetupHint()}: így a bot a hozzád hasonló rangúaknak tud szólni, és az űrlap is előre kitöltődik.`);
     }
     const openedRoom = this.openedRoomOf(outcome.post, guild);
     if (openedRoom) {
       const moved = await this.moveJoinerToRoom(guild, interaction.user.id, openedRoom);
       notes.push(moved === 'moved' || moved === 'already'
-        ? `🔊 Átraktalak a csapatod hangszobájába: <#${openedRoom.id}>`
-        : `🔊 A csapatod hangszobája: <#${openedRoom.id}>. Lépj be, és várd ott a társaidat.`);
+        ? `Átraktalak a csapatod hangszobájába: <#${openedRoom.id}>`
+        : `A csapatod hangszobája: <#${openedRoom.id}>. Lépj be, és várd ott a társaidat.`);
       notes.push(`-# Ha 1 percig senki nincs bent, a szoba törlődik. A hirdetésed marad, és ha valaki jelentkezik, új szoba nyílik. ${ROOM_PANEL_HINT}`);
     } else if (outcome.post.meta.ownerRoomId) {
-      notes.push(`🔊 A hirdetésen látszik, hol találnak meg: <#${outcome.post.meta.ownerRoomId}>. Ha másik szobába lépsz, frissül.`);
+      notes.push(`A hirdetésen látszik, hol találnak meg: <#${outcome.post.meta.ownerRoomId}>. Ha másik szobába lépsz, frissül.`);
     } else {
-      notes.push('💡 Ha belépsz egy hangszobába, a hirdetésen megjelenik, hol találnak meg.');
+      notes.push('Ha belépsz egy hangszobába, a hirdetésen megjelenik, hol találnak meg.');
     }
     await this.present(interaction, buildCreatedView({
       post: outcome.post,
@@ -1381,8 +1384,8 @@ class LfgManager {
     const wanted = add ? [...(current?.modes ?? []), ...modes] : modes;
     const saved = await this.alerts.setModes(guildId, interaction.user.id, wanted.filter((mode) => Object.hasOwn(MODES, mode)));
     const notice = saved.length
-      ? `✅ Mentve. Szólok privátban, ha ${saved.map((mode) => `**${MODES[mode].label}**`).join(', ')} keresés indul, amely illik a rangodhoz.`
-      : '🔕 Kikapcsolva: nem kapsz több privát üzenetet a keresésekről.';
+      ? `Mentve. Szólok privátban, ha ${saved.map((mode) => `**${MODES[mode].label}**`).join(', ')} keresés indul, amely illik a rangodhoz.`
+      : 'Kikapcsolva: nem kapsz több privát üzenetet a keresésekről.';
     await this.present(interaction, await this.alertSettingsPayload(interaction, { notice }));
   }
 
@@ -1503,11 +1506,11 @@ class LfgManager {
     }
 
     const { post, becameFull, room, rank, released } = outcome;
-    const rankNote = rank || !isRanked(post.mode) ? '' : `\n💡 Nincs rangod beállítva ehhez a módhoz, így a kereső nem látja a rangodat (${this.rankSetupHint()} add meg).`;
+    const rankNote = rank || !isRanked(post.mode) ? '' : `\nNincs rangod beállítva ehhez a módhoz, így a kereső nem látja a rangodat (${this.rankSetupHint()} add meg).`;
     const releaseNote = !released ? ''
       : released.kind === 'close'
-        ? `\n🔁 A saját, jelentkező nélküli keresésedet (${adRef(released.post)}) lezártam.`
-        : `\n↪️ Kiléptél a(z) ${adRef(released.post)} keresésből.`;
+        ? `\nA saját, jelentkező nélküli keresésedet (${adRef(released.post)}) lezártam.`
+        : `\nKiléptél a(z) ${adRef(released.post)} keresésből.`;
     if (becameFull) {
       // A csapat a kereső szobájába hívódott (nem nyílt új szoba): a jelentkező oda kerül, ahol a kereső ül.
       const moved = room && post.meta.roomShared ? await this.moveJoinerToRoom(guild, user.id, room) : null;
@@ -1526,9 +1529,9 @@ class LfgManager {
     // Ha a kereső nem ül hangszobában, de a kereséssel szoba is nyílt, a jelentkező oda mehet.
     const joinRoom = ownerRoom ?? this.openedRoomOf(post, guild);
     const moved = joinRoom ? await this.moveJoinerToRoom(guild, user.id, joinRoom) : null;
-    const roomHint = joinRoom ? `\n🔊 ${this.roomMoveText(moved, joinRoom, { ownerInside: Boolean(ownerRoom) })}` : '';
+    const roomHint = joinRoom ? `\n${this.roomMoveText(moved, joinRoom, { ownerInside: Boolean(ownerRoom) })}` : '';
     await this.present(interaction, {
-      content: `✅ Csatlakoztál (${post.teamSize - post.wanted + joinerCount(post)}/${post.teamSize}). A keresőt értesítettük.${roomHint}${releaseNote}${rankNote}`,
+      content: `Csatlakoztál (${post.teamSize - post.wanted + joinerCount(post)}/${post.teamSize}). A keresőt értesítettük.${roomHint}${releaseNote}${rankNote}`,
       components: joinRoom && moved !== 'moved' && moved !== 'already' ? [roomLinkRow(joinRoom)] : [],
     }, { post });
     await this.notifyOwner(interaction, post, rank);
@@ -1698,7 +1701,7 @@ class LfgManager {
     const text = [
       `<@${interaction.user.id}> csatlakozott a keresésedhez (${post.teamSize - post.wanted + joinerCount(post)}/${post.teamSize}).`,
       rank ? `Rangja: ${rank.emoji ? `${rank.emoji} ` : ''}${rank.label}` : (isRanked(post.mode) ? 'Nincs megadott rangja.' : null),
-      room ? `🔊 A hangszobátok: <#${room.id}>` : null,
+      room ? `A hangszobátok: <#${room.id}>` : null,
       link,
     ].filter(Boolean).join('\n');
     const owner = this.client.users.cache.get(post.ownerId) ?? await this.client.users.fetch(post.ownerId).catch(() => null);
@@ -1783,7 +1786,7 @@ class LfgManager {
       await this.present(interaction, buildCloseConfirmView(outcome.post, joinerCount(outcome.post)), { post: outcome.post });
       return;
     }
-    await this.present(interaction, { content: outcome.error ?? '✅ A keresést lezártam.' }, { post: outcome.post });
+    await this.present(interaction, { content: outcome.error ?? 'A keresést lezártam.' }, { post: outcome.post });
   }
 
   async manage(interaction, postId) {
@@ -1858,7 +1861,7 @@ class LfgManager {
 
     const noteResult = sanitizeNote(interaction.fields.getTextInputValue('note'));
     if (!noteResult.ok) {
-      await this.presentManage(interaction, postId, '⚠️ A megjegyzésben nem lehet link vagy meghívó, ezért nem mentettem.');
+      await this.presentManage(interaction, postId, 'A megjegyzésben nem lehet link vagy meghívó, ezért nem mentettem.');
       return;
     }
 
@@ -1898,11 +1901,11 @@ class LfgManager {
       return;
     }
     if (outcome.becameFull) {
-      await this.present(interaction, { content: '✅ Mentve. Mivel már annyian vagytok, ahányan kellettek, a csapat kész.' });
+      await this.present(interaction, { content: 'Mentve. Mivel már annyian vagytok, ahányan kellettek, a csapat kész.' });
       await this.announceFull(interaction, outcome.post, outcome.room);
       return;
     }
-    await this.presentManage(interaction, postId, '✅ Mentve, a hirdetés frissült.');
+    await this.presentManage(interaction, postId, 'Mentve, a hirdetés frissült.');
   }
 
   async extend(interaction, postId) {
@@ -1922,10 +1925,10 @@ class LfgManager {
       interaction,
       postId,
       outcome.error
-        ? `⚠️ ${outcome.error}`
+        ? outcome.error
         : outcome.post.meta.voiceHold
-          ? `✅ Meghosszabbítva. Amíg a kereső hangcsatornában van, a keresés nem jár le; utána legkorábban <t:${Math.floor(outcome.post.expiresAt / 1000)}:R>.`
-          : `✅ Meghosszabbítva: a keresés most <t:${Math.floor(outcome.post.expiresAt / 1000)}:R> jár le.`,
+          ? `Meghosszabbítva. Amíg a kereső hangcsatornában van, a keresés nem jár le; utána legkorábban <t:${Math.floor(outcome.post.expiresAt / 1000)}:R>.`
+          : `Meghosszabbítva: a keresés most <t:${Math.floor(outcome.post.expiresAt / 1000)}:R> jár le.`,
     );
   }
 
@@ -1950,7 +1953,7 @@ class LfgManager {
     await this.presentManage(
       interaction,
       postId,
-      outcome.error ? `⚠️ ${outcome.error}` : `✅ ${outcome.name} eltávolítva a keresésből.`,
+      outcome.error ? outcome.error : `${outcome.name} eltávolítva a keresésből.`,
     );
   }
 
@@ -2013,7 +2016,7 @@ class LfgManager {
     await this.presentManage(
       interaction,
       postId,
-      outcome.error ? `⚠️ ${outcome.error}` : `🔔 Újra értesítve: ${outcome.roles.map((id) => `<@&${id}>`).join(' ')}`,
+      outcome.error ? outcome.error : `Újra értesítve: ${outcome.roles.map((id) => `<@&${id}>`).join(' ')}`,
     );
   }
 
@@ -2034,14 +2037,14 @@ class LfgManager {
       return { post, url: roomUrlFor(post), room };
     });
     if (outcome.error) {
-      await this.presentManage(interaction, postId, `⚠️ ${outcome.error}`);
+      await this.presentManage(interaction, postId, outcome.error);
       return;
     }
     const note = roomRuleNote(outcome.post);
     await this.presentManage(
       interaction,
       postId,
-      `🔊 ${outcome.existed ? 'A hangszoba' : 'A hangszoba elkészült'}: ${outcome.url}${note ? `\n${note}` : ''}`,
+      `${outcome.existed ? 'A hangszoba' : 'A hangszoba elkészült'}: ${outcome.url}${note ? `\n${note}` : ''}`,
     );
   }
 

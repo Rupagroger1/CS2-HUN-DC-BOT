@@ -84,13 +84,13 @@ const noTrouble = (world, label = '') => {
     const s = await postSearch(env, owner, { overrides: { wanted: ['2'], note: 'Mikrofon kell' } });
     check('a létrehozás-nézet: link-gomb + Kezelés', s.view.controls().some((c) => c.label === 'Hirdetés megnyitása' && c.url) && s.view.controls().some((c) => c.label === 'Kezelés'), JSON.stringify(s.view.controls()));
     const ad = adOf(channels.premier);
-    check('a hirdetés kint van', Boolean(ad) && /még 2 játékos kell/.test(ad.text()), ad?.text());
+    check('a hirdetés kint van', Boolean(ad) && /még 2 játékos kell/i.test(ad.text()), ad?.text());
     // Kezelés a létrehozás-nézetről (helyben frissül)
     await s.click('Kezelés');
     check('a kezelőpanel a helyén nyílt meg', /Keresés #/.test(s.view.text()) && s.view.controls().some((c) => c.label === 'Lezárás'), s.view.text());
     check('a menü megszűnt: nincs „Menü” gomb a kezelőpanelen', !s.view.controls().some((c) => c.label === 'Menü' || /hub/.test(c.customId ?? '')), JSON.stringify(s.view.controls().map((c) => c.label)));
     await new Session(env, a).click('Csatlakozom', ad);
-    check('1 jelentkező után még 1 kell', /még 1 játékos kell/.test(ad.text()), ad.text());
+    check('1 jelentkező után még 1 kell', /még 1 játékos kell/i.test(ad.text()), ad.text());
     noTrouble(world);
   });
 
@@ -495,7 +495,7 @@ const noTrouble = (world, label = '') => {
     const s = new Session(env, a);
     await s.click('Csatlakozom', ad);
     manager.getPostIn = realGet;
-    check('a nyilvános hirdetést a hibaüzenet nem írja felül', /még 2 játékos kell/.test(ad.text()) && ad.controls().length === 4, ad.text());
+    check('a nyilvános hirdetést a hibaüzenet nem írja felül', /még 2 játékos kell/i.test(ad.text()) && ad.controls().length === 4, ad.text());
     check('privát hibaüzenet ment', /félresikerült/.test(s.view?.text() ?? ''), s.view?.text());
     world.console.length = 0;
   });
@@ -901,7 +901,7 @@ const noTrouble = (world, label = '') => {
     check('a tartományon kívüli nem kap', far.user.dms.length === 0);
     check('akit a rangja miatt pingeltek, külön üzenetet nem kap', pinged.user.dms.length === 0);
     check('aki épp másik keresésben van, nem kap', busy.user.dms.length === 0);
-    check('a kereső nézete jelzi a privát üzeneteket', /📨 1 tag privát üzenetet kap/.test(os.view.text()), os.view.text());
+    check('a kereső nézete jelzi a privát üzeneteket', /1 tag privát üzenetet kap/.test(os.view.text()), os.view.text());
     const post = (await manager.listPosts(world.guild.id, { statuses: ['open'] })).find((item) => item.ownerId === owner.id);
     check('a címzett a hirdetéssel mentve', JSON.stringify(post.meta.alerted) === JSON.stringify([sub.id]), JSON.stringify(post.meta.alerted));
 
@@ -968,7 +968,7 @@ const noTrouble = (world, label = '') => {
 
   // ---------- PREMIER RANGTÁBLÁK (2026-11-29) ----------
   await section('R1 Premier rangtábla-emojik: csak a hiányzók kerülnek fel, a hirdetésen és az űrlapon a táblák', async () => {
-    const { env, make, world, channels } = await fresh();
+    const { env, make, world, manager, channels } = await fresh();
     const { ensurePremierPlates } = require(src('services/premierPlates.js'));
     const { Collection } = require('discord.js');
     const stored = new Collection();
@@ -1003,7 +1003,9 @@ const noTrouble = (world, label = '') => {
     check('az űrlap rangjainál a táblák', rankOptions.every((option) => String(option.emoji?.name ?? '').startsWith('cs2hun_premier_v1_')), JSON.stringify(rankOptions.map((o) => o.emoji)));
     await s.submitModal({ wanted: ['2'] });
     const t = adOf(channels.premier).text();
-    check('a hirdetésen a kereső rangja előtt a kék (10K) tábla', t.includes(`<:cs2hun_premier_v1_blue:${plates.get('blue').id}>`), t);
+    check('a hirdetésen a keresett rangok előtt a táblák', /\*\*Keresett rang:\*\* .*<:cs2hun_premier_v1_/.test(t), t);
+    const plain = JSON.stringify(require('../../src/services/lfgCard').buildAdCard((await manager.listPosts(world.guild.id, { statuses: ['open'] }))[0]).components[1].toJSON());
+    check('kép nélkül a kereső rangja előtt a kék (10K) tábla', plain.includes(`<:cs2hun_premier_v1_blue:${plates.get('blue').id}>`), plain);
     noTrouble(world);
   });
 
@@ -1055,7 +1057,7 @@ const noTrouble = (world, label = '') => {
       && s.lastModal.components[0].component.options.length === 2, JSON.stringify(fields));
     await s.submitModal({ wanted: ['2'] });
     const ad = [...rushChannel.messages.cache.values()].filter((m) => !m.ephemeral && m.v2).slice(-1)[0];
-    check('a hirdetés a Roham csatornájában, a @Roham rangot pingeli', ad && ad.text().includes(`<@&${rushRole.id}>`) && /Roham · még 2 játékos kell/.test(ad.text()), ad?.text());
+    check('a hirdetés a Roham csatornájában, a @Roham rangot pingeli', ad && ad.text().includes(`<@&${rushRole.id}>`) && /Még 2 játékos kell/.test(ad.text()), ad?.text());
     check('a kereső sora rang nélkül, nincs rangtipp', ad.text().includes(`<@${owner.id}>`) && !/nincs megadott rang/.test(ad.text()) && !/Add meg a rangodat/.test(s.view.text()), `${ad.text()} || ${s.view.text()}`);
     const post = (await manager.listPosts(world.guild.id, { statuses: ['open'] })).find((item) => item.mode === 'rush');
     const { lobbyData } = require(src('services/lfgCard.js'));
@@ -1066,7 +1068,7 @@ const noTrouble = (world, label = '') => {
     check('a jelentkezőnek nincs rangtipp', /Csatlakoztál \(2\/3\)/.test(as.view.text()) && !/Nincs rangod beállítva/.test(as.view.text()), as.view.text());
     await new Session(env, b).click('Csatlakozom', ad);
     const room = voiceRooms(world).slice(-1)[0];
-    check('3 fővel kész a csapat, 3 fős privát szoba', /megvan a csapat/.test(ad.text()) && room?.userLimit === 3, `${ad.text()} ${room?.userLimit}`);
+    check('3 fővel kész a csapat, 3 fős privát szoba', /megvan a csapat/i.test(ad.text()) && room?.userLimit === 3, `${ad.text()} ${room?.userLimit}`);
     const snapshot = await manager.publicSnapshot(world.guild.id);
     check('a weboldalra is rang nélkülinek megy', snapshot.every((item) => item.mode !== 'rush' || item.ranked === false));
     noTrouble(world);
@@ -1199,7 +1201,7 @@ const noTrouble = (world, label = '') => {
     check('az eredeti lejárat után is lehet jelentkezni', ad.text().includes(`<@${a.id}>`) && isOpenAd(ad), `${ad.text()} | ${as.view?.text()}`);
     const os = new Session(env, owner);
     await os.click('Kezelés', ad);
-    check('a kezelőpanel is jelzi', /Állapot: nyitott · amíg a kereső hangcsatornában van, nem jár le/.test(os.view.text()), os.view.text());
+    check('a kezelőpanel is jelzi', /Nyitott, amíg a kereső hangcsatornában van, nem jár le/.test(os.view.text()), os.view.text());
     // átlépés másik (nem mutatható, zárt) szobába: továbbra sem jár le
     const closedRoom = world.addVoiceChannel({ name: 'Zárt', parentId: '777', hidden: true });
     await closedRoom.permissionOverwrites.edit(world.guild.roles.everyone.id, { Connect: false });
@@ -1576,9 +1578,9 @@ const noTrouble = (world, label = '') => {
     await postSearch(env, owner, { overrides: { wanted: ['3'] } });
     const ad = adOf(channels.premier);
     const gallery = () => JSON.stringify(ad.components).includes('"type":12');
-    check('a nyitott kártyán lobbi-kép van, szöveges sáv nincs', gallery() && !/🟩|⬛/.test(ad.text()) && /\*\*Csapat\*\* · 2\/5/.test(ad.text()), ad.text());
+    check('a nyitott kártyán lobbi-kép van, szöveges sáv nincs', gallery() && !/🟩|⬛/.test(ad.text()) && /\*\*Csapat:\*\* <@\d+>\n/.test(ad.text()) && JSON.stringify(ad.components).includes('Premier csapat: 2/5'), ad.text());
     await new Session(env, a).click('Csatlakozom', ad);
-    check('jelentkezés után frissül: 3/5, a jelentkező kattintható', gallery() && /\*\*Csapat\*\* · 3\/5 · <@\d+>/.test(ad.text()) && ad.text().includes(`<@${a.id}>`), ad.text());
+    check('jelentkezés után frissül: 3/5, a jelentkező kattintható', gallery() && /\*\*Csapat:\*\* <@\d+>, <@\d+>/.test(ad.text()) && JSON.stringify(ad.components).includes('Premier csapat: 3/5') && ad.text().includes(`<@${a.id}>`), ad.text());
     const post = (await manager.listPosts(world.guild.id, { statuses: ['open'] }))[0];
     check('a jelentkező avatarja elmentve (a lobbi-képhez)', post.members.find((member) => member.id === a.id)?.avatar?.startsWith('https://'), JSON.stringify(post.members));
     // Ha a kép nem készül el, a hirdetés akkor is frissül, a szöveges létszámsávval.

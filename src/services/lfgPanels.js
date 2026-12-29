@@ -9,11 +9,15 @@
 //
 // Az állapot az app_state `lfg_buttons:<szerver>` kulcsán van:
 //   { enabled, version, panels: { mód: { channelId, messageId } }, hidden: { szobaazonosító: [az eredeti jogok] } }
+const path = require('path');
 const {
   ActionRowBuilder,
+  AttachmentBuilder,
   ButtonBuilder,
   ButtonStyle,
   ContainerBuilder,
+  MediaGalleryBuilder,
+  MediaGalleryItemBuilder,
   MessageFlags,
   OverwriteType,
   PermissionFlagsBits,
@@ -21,9 +25,16 @@ const {
 } = require('discord.js');
 const { getJsonState, setJsonState } = require('../database');
 const { MODES, PREFIX } = require('./lfgModes');
+const { withIcon } = require('./lfgIcons');
 
 // Ha a kártya kinézete változik, ez nő: induláskor a bot újra kirakja a kártyákat.
-const PANEL_VERSION = 1;
+// 2: 2026-12-29, mozgó banner a mód felállásával és saját ikonok a gombokon.
+const PANEL_VERSION = 2;
+// A módok mozgó bannerei (scripts/render-lfg-panels.js).
+const BANNER_DIR = path.join(__dirname, '..', 'assets', 'lfg');
+const BANNER_FILE = 'csapatkereso.gif';
+// Az első indulásnál a kártya legfeljebb ennyit vár a gombok ikonjainak feltöltésére.
+const ICONS_WAIT_MS = 20 * 1000;
 const SEEK_ACTION = 'seek';
 const VOICE_ACTION = 'voiceonly';
 const REASON = 'Gombos csapatkereső (/admin csatorna csapatkereso)';
@@ -51,15 +62,22 @@ function logError(scope, error) {
 function buildPanel(modeKey) {
   const mode = MODES[modeKey];
   const container = new ContainerBuilder().setAccentColor(mode.color);
+  container.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(
+    new MediaGalleryItemBuilder().setURL(`attachment://${BANNER_FILE}`).setDescription(`${mode.label} csapatkereső`),
+  ));
   container.addTextDisplayComponents(new TextDisplayBuilder().setContent([
-    `### ${mode.emoji} ${mode.label}: csapattársat keresel?`,
-    '-# **Társat keresek:** kiírom a keresésed, és nyitok hozzá hangszobát. **Csak hangszoba kell:** ha már megvan a csapatod.',
+    '**Társat keresek:** kiírom a keresésed, és nyitok hozzá hangszobát.',
+    '**Csak hangszoba kell:** ha már megvan a csapatod.',
   ].join('\n')));
   container.addActionRowComponents(new ActionRowBuilder().addComponents(
-    new ButtonBuilder().setCustomId(`${PREFIX}${SEEK_ACTION}:${modeKey}`).setLabel('Társat keresek').setStyle(ButtonStyle.Success),
-    new ButtonBuilder().setCustomId(`${PREFIX}${VOICE_ACTION}:${modeKey}`).setLabel('Csak hangszoba kell').setStyle(ButtonStyle.Secondary),
+    withIcon(new ButtonBuilder().setCustomId(`${PREFIX}${SEEK_ACTION}:${modeKey}`).setLabel('Társat keresek').setStyle(ButtonStyle.Success), 'search'),
+    withIcon(new ButtonBuilder().setCustomId(`${PREFIX}${VOICE_ACTION}:${modeKey}`).setLabel('Csak hangszoba kell').setStyle(ButtonStyle.Secondary), 'voice'),
   ));
-  return { components: [container], flags: MessageFlags.IsComponentsV2 };
+  return {
+    components: [container],
+    files: [new AttachmentBuilder(path.join(BANNER_DIR, `panel-${modeKey}.gif`), { name: BANNER_FILE })],
+    flags: MessageFlags.IsComponentsV2,
+  };
 }
 
 // A bot saját kártyája-e az üzenet (a kirakás eseménye megelőzheti az azonosítója elmentését).
@@ -70,8 +88,8 @@ function isPanelMessage(message) {
 
 function roomLinkRow(room) {
   return new ActionRowBuilder().addComponents(
-    new ButtonBuilder().setLabel('Belépés a hangszobába').setStyle(ButtonStyle.Link)
-      .setURL(`https://discord.com/channels/${room.guild?.id ?? room.guildId}/${room.id}`),
+    withIcon(new ButtonBuilder().setLabel('Belépés a hangszobába').setStyle(ButtonStyle.Link)
+      .setURL(`https://discord.com/channels/${room.guild?.id ?? room.guildId}/${room.id}`), 'voice'),
   );
 }
 
@@ -203,6 +221,7 @@ class LfgPanels {
     const guild = this.manager.client.guilds.cache.get(this.guildId);
     const channel = guild ? await this.manager.resolveModeChannel(guild, modeKey) : null;
     if (!channel) throw new Error('a mód szobája nem található');
+    await Promise.race([this.manager.iconsReady, new Promise((resolve) => { setTimeout(resolve, ICONS_WAIT_MS).unref?.(); })]);
     const payload = buildPanel(modeKey);
     const message = await channel.send({
       ...payload,
@@ -349,8 +368,8 @@ class LfgPanels {
       return;
     }
     const moved = await manager.moveJoinerToRoom(guild, user.id, room);
-    if (moved === 'moved' || moved === 'already') await answer(`🔊 Átraktalak a hangszobádba: <#${room.id}>\n-# ${ROOM_PANEL_HINT}`, room);
-    else await answer(`🔊 Kész a hangszobád: <#${room.id}>\n-# Ha 1 percen belül senki nem lép be, törlődik. ${ROOM_PANEL_HINT}`, room);
+    if (moved === 'moved' || moved === 'already') await answer(`Átraktalak a hangszobádba: <#${room.id}>\n-# ${ROOM_PANEL_HINT}`, room);
+    else await answer(`Kész a hangszobád: <#${room.id}>\n-# Ha 1 percen belül senki nem lép be, törlődik. ${ROOM_PANEL_HINT}`, room);
   }
 }
 

@@ -1,200 +1,200 @@
-// A csapatkereső hirdetésének lobbi-képe (a tulajdonos kérése, 2026-11-29: a zöld négyzetes létszámsáv helyett): a csapat
-// helyei egymás mellett – a kereső és a jelentkezők avatarral, névvel és ranggal (Premiernél a játék rangtáblájának színével),
-// a keresővel érkező haverok és a szabad helyek. A toplista képi családján (flatCard.js), 1100 px szélesen.
+// A csapatkereső hirdetésének képe: a csapat felállása (a tulajdonos kérése, 2026-12-29: teljesen újragondolt, egységes és prémium
+// megjelenés). Fent a mód neve és a létszám, alatta a csapat helyei dőlt játékoskártyákon: a tag avatarja, neve és rangtáblája; a
+// szabad helyen egy sisakos alak körvonala. A színek, a betű és a dőlés közös (lfgTheme.js), módonként csak a kiemelőszín más.
 //
-// renderLobbyCard(data): data = { modeLabel, headline, filled, size, slots: [{ kind: 'owner'|'member'|'friend'|'empty',
-// name?, avatarUrl?, rankLabel?, premier? }] }. A kész képet a tartalma szerint gyorsítótárazza (ugyanarra az állapotra nem
+// renderLobbyCard(data): data = { mode, modeLabel, headline, full, filled, size, slots: [{ kind: 'owner'|'member'|'friend'|'empty',
+// name?, avatarUrl?, rankLabel?, ranked? }] }. A kész képet a tartalma szerint gyorsítótárazza (ugyanarra az állapotra nem
 // rajzol újra).
+//
+// A Discord a képet gépen kb. felére, telefonon kb. harmadára kicsinyíti: a legkisebb betű ezért itt 26 képpontos.
 const { createCanvas } = require('@napi-rs/canvas');
-const { drawRoundedRect, fillRoundedRect, drawCardHeader, loadAvatarImage, drawCirclePath } = require('./leaderboardCard');
-const {
-  COLORS: BASE_COLORS,
-  ensureFont,
-  drawText,
-  fitSize,
-  centeredBaseline,
-  drawBackground,
-} = require('./flatCard');
+const { loadAvatarImage, truncateToWidth } = require('./leaderboardCard');
 const { toRenderableText } = require('./cardText');
-const { premierTier } = require('./premierTiers');
+const { COLORS, SLANT, displayFont, drawFigure, drawTricolor, ensureFonts, modeColor, rankPlate, slantPath } = require('./lfgTheme');
 
 const WIDTH = 1100;
-const PAD = 24;
-const GAP = 14;
-const OUTER_RADIUS = 26;
-const HEADER_HEIGHT = 72;
-// A hely függőleges rendje (2026-11-29, a tulajdonos kérése: „ne lógjanak egymásba a dolgok”): avatar, alatta külön sorban a
-// KERESŐ címke, a név, végül a rang – mindegyik a saját sávjában, köztük térközzel, minden helyen ugyanott.
-const SLOT_HEIGHT = 268;
-const AVATAR_RADIUS = 48;
-const AVATAR_TOP = 18;
-const TAG_TOP = AVATAR_TOP + AVATAR_RADIUS * 2 + 12;
-const TAG_HEIGHT = 26;
-const NAME_BASELINE = TAG_TOP + TAG_HEIGHT + 40;
-const PILL_HEIGHT = 40;
-const PILL_TOP = NAME_BASELINE + 18;
-const HEIGHT = PAD + HEADER_HEIGHT + GAP + SLOT_HEIGHT + PAD;
+const PAD = 28;
+const HEADER = 104;
+const TILE_HEIGHT = 312;
+const PORTRAIT_HEIGHT = 204;
+const GAP = 9;
+const HEIGHT = HEADER + TILE_HEIGHT + PAD;
+const NAME_SIZE = 38;
+const PLATE_HEIGHT = 38;
 const AVATAR_TIMEOUT_MS = 2500;
 const CACHE_LIMIT = 60;
 
-const COLORS = {
-  ...BASE_COLORS,
-  owner: '#f5c542',
-  member: '#4fe0a0',
-  friend: '#9fb3d6',
-  slotFill: '#0f1830',
-  emptyFill: 'rgba(15, 24, 48, 0.72)',
-  emptyLine: 'rgba(200, 214, 240, 0.7)',
-  neutralPill: '#33466a',
-  neutralInk: '#ffffff',
-  avatarFill: '#22324f',
-};
-
 const cache = new Map();
+
+// Nagyobb avatar a nagyobb kártyára (a mentett cím 128 képpontos).
+function portraitUrl(url) {
+  return typeof url === 'string' ? url.replace(/([?&]size=)\d+/, '$1256') : null;
+}
 
 function initials(name) {
   const letters = toRenderableText(name).split(/\s+/).filter(Boolean).map((part) => part[0]).join('');
   return (letters || '?').slice(0, 2).toUpperCase();
 }
 
-// Átlátszatlan, éles szélű hely-panel a szerepe színével (kereső: arany, jelentkező: zöld, társ: szürkéskék).
-function drawSlotPanel(ctx, x, y, width, accent) {
-  fillRoundedRect(ctx, x, y, width, SLOT_HEIGHT, 18, COLORS.slotFill);
-  ctx.save();
-  ctx.strokeStyle = accent;
-  ctx.lineWidth = 3;
-  drawRoundedRect(ctx, x + 1.5, y + 1.5, width - 3, SLOT_HEIGHT - 3, 17);
-  ctx.stroke();
-  // Felül egy vékony, erősebb sáv a szerep színével.
-  ctx.beginPath();
-  drawRoundedRect(ctx, x, y, width, SLOT_HEIGHT, 18);
-  ctx.clip();
-  ctx.fillStyle = accent;
-  ctx.fillRect(x, y, width, 6);
-  ctx.restore();
+// Szöveg a Saira betűvel; ha nem fér ki, előbb kisebb lesz, utána „…”-ra végződik. A nagybetűk közepe a `middle` vonalra kerül.
+function label(ctx, value, x, middle, { size, minSize = 26, color = COLORS.text, align = 'center', maxWidth = Infinity } = {}) {
+  let content = toRenderableText(value);
+  let current = size;
+  ctx.font = displayFont(current);
+  while (current > minSize && ctx.measureText(content).width > maxWidth) {
+    current -= 1;
+    ctx.font = displayFont(current);
+  }
+  if (ctx.measureText(content).width > maxWidth) content = truncateToWidth(ctx, content, maxWidth);
+  ctx.fillStyle = color;
+  ctx.textAlign = align;
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillText(content, x, middle + current * 0.35);
+  return ctx.measureText(content).width;
 }
 
-function drawAvatar(ctx, image, name, centerX, centerY, ringColor) {
-  ctx.save();
-  drawCirclePath(ctx, centerX, centerY, AVATAR_RADIUS);
-  ctx.fillStyle = COLORS.avatarFill;
+// Rangtábla: a CS2 Premier tábla formája (vékony csík, utána a tábla), minden módban a rang saját színével.
+function drawRankPlate(ctx, plate, centerX, top, maxWidth) {
+  const stripe = 10;
+  const padding = 16;
+  const shift = SLANT * PLATE_HEIGHT;
+  const room = maxWidth - stripe - shift - padding;
+  let size = 28;
+  ctx.font = displayFont(size);
+  while (size > 22 && ctx.measureText(plate.text).width > room) {
+    size -= 1;
+    ctx.font = displayFont(size);
+  }
+  const body = Math.min(room, ctx.measureText(plate.text).width) + padding;
+  const left = centerX - (stripe + body + shift) / 2;
+  ctx.fillStyle = plate.color;
+  slantPath(ctx, left, top, 5, PLATE_HEIGHT);
   ctx.fill();
+  slantPath(ctx, left + stripe, top, body, PLATE_HEIGHT, 3);
+  ctx.fill();
+  label(ctx, plate.text, left + stripe + (body + shift) / 2, top + PLATE_HEIGHT / 2, { size, minSize: 22, color: plate.ink, maxWidth: room });
+}
+
+function drawPortrait(ctx, slot, image, x, y, width, accent) {
+  const full = width + SLANT * TILE_HEIGHT;
+  const centerX = x + SLANT * (TILE_HEIGHT - PORTRAIT_HEIGHT / 2) + width / 2;
+  ctx.save();
+  slantPath(ctx, x, y, width, TILE_HEIGHT, 8);
+  ctx.clip();
+  ctx.beginPath();
+  ctx.rect(x, y, full, PORTRAIT_HEIGHT);
+  ctx.clip();
   if (image) {
-    ctx.clip();
-    ctx.drawImage(image, centerX - AVATAR_RADIUS, centerY - AVATAR_RADIUS, AVATAR_RADIUS * 2, AVATAR_RADIUS * 2);
+    // Kitölti a kártyát. Széles kártyán (két- és háromfős csapat) a teljes avatar középen áll, mögötte a saját, elmosott képe.
+    const side = width + SLANT * PORTRAIT_HEIGHT;
+    ctx.imageSmoothingQuality = 'high';
+    if (side <= PORTRAIT_HEIGHT * 1.25) {
+      ctx.drawImage(image, centerX - side / 2, y + (PORTRAIT_HEIGHT - side) / 2, side, side);
+    } else {
+      ctx.save();
+      ctx.filter = 'blur(22px) brightness(0.35)';
+      ctx.drawImage(image, centerX - side * 0.6, y + PORTRAIT_HEIGHT / 2 - side * 0.6, side * 1.2, side * 1.2);
+      ctx.restore();
+      const inner = PORTRAIT_HEIGHT * 1.12;
+      const visible = inner - SLANT * PORTRAIT_HEIGHT;
+      slantPath(ctx, centerX - inner / 2, y, visible, PORTRAIT_HEIGHT);
+      ctx.clip();
+      ctx.drawImage(image, centerX - inner / 2, y + (PORTRAIT_HEIGHT - inner) / 2, inner, inner);
+    }
+  } else if (slot.kind === 'friend' || slot.kind === 'empty') {
+    // A váll a kártya aljához, a dőlés miatt balrább igazodik.
+    drawFigure(ctx, centerX - SLANT * 52, y + PORTRAIT_HEIGHT, 150, slot.kind === 'friend' ? '#5a5b69' : COLORS.figure);
+  } else {
+    ctx.fillStyle = accent;
+    ctx.globalAlpha = 0.22;
+    ctx.fillRect(x, y, full, PORTRAIT_HEIGHT);
+    ctx.globalAlpha = 1;
+    label(ctx, initials(slot.name), centerX, y + PORTRAIT_HEIGHT / 2, { size: 96 });
   }
   ctx.restore();
-  if (!image) {
-    drawText(ctx, initials(name), centerX, centeredBaseline(centerY, 34), { size: 34, weight: 800, color: COLORS.text, align: 'center' });
-  }
-  ctx.save();
-  ctx.strokeStyle = ringColor;
-  ctx.lineWidth = 5;
-  drawCirclePath(ctx, centerX, centerY, AVATAR_RADIUS + 2);
-  ctx.stroke();
-  ctx.restore();
 }
 
-function textWidth(ctx, text, size, weight) {
-  ctx.save();
-  ctx.fontVariationSettings = `"wght" ${weight}`;
-  ctx.font = `${weight >= 600 ? 'bold' : 'normal'} ${size}px "Inter", "DejaVu Sans", sans-serif`;
-  const width = ctx.measureText(toRenderableText(text)).width;
-  ctx.restore();
-  return width;
-}
+function drawSlot(ctx, slot, image, x, y, width, { mode, accent }) {
+  const empty = slot.kind === 'empty';
+  slantPath(ctx, x, y, width, TILE_HEIGHT, 8);
+  ctx.fillStyle = empty ? COLORS.tileEmpty : COLORS.tile;
+  ctx.fill();
+  drawPortrait(ctx, slot, image, x, y, width, accent);
 
-// Rang-címke a saját sávjában: Premiernél a rangtábla színével, egyébként semleges.
-function drawRankPill(ctx, slot, centerX, top, maxWidth) {
-  if (!slot.rankLabel) {
-    drawText(ctx, 'rang nélkül', centerX, centeredBaseline(top + PILL_HEIGHT / 2, 20), { size: 20, weight: 600, color: COLORS.secondary, align: 'center', maxWidth });
-    return;
-  }
-  const tier = slot.premier ? premierTier(slot.rankLabel) : null;
-  const size = fitSize(ctx, slot.rankLabel, maxWidth - 24, 24, 18, 800);
-  const width = Math.min(maxWidth, textWidth(ctx, slot.rankLabel, size, 800) + 26);
-  fillRoundedRect(ctx, centerX - width / 2, top, width, PILL_HEIGHT, PILL_HEIGHT / 2, tier?.color ?? COLORS.neutralPill);
-  drawText(ctx, slot.rankLabel, centerX, centeredBaseline(top + PILL_HEIGHT / 2, size), {
-    size, weight: 800, color: tier?.ink ?? COLORS.neutralInk, align: 'center', maxWidth: maxWidth - 24,
-  });
-}
+  // A név és a rang a kártya aljának közepén; a dőlés miatt lejjebb balrább esik a közép.
+  const centerAt = (offset) => x + SLANT * (TILE_HEIGHT - offset) + width / 2;
+  const nameMiddle = PORTRAIT_HEIGHT + 32;
+  const plateTop = PORTRAIT_HEIGHT + 58;
+  const inner = width - 10;
 
-function drawTag(ctx, label, centerX, top, fill, ink) {
-  const size = 18;
-  const width = textWidth(ctx, label, size, 800) + 24;
-  fillRoundedRect(ctx, centerX - width / 2, top, width, TAG_HEIGHT, TAG_HEIGHT / 2, fill);
-  drawText(ctx, label, centerX, centeredBaseline(top + TAG_HEIGHT / 2, size), { size, weight: 800, color: ink, align: 'center' });
-}
-
-function drawName(ctx, name, centerX, y, width) {
-  const content = toRenderableText(name);
-  const size = fitSize(ctx, content, width - 28, 30, 20, 800);
-  drawText(ctx, content, centerX, y + NAME_BASELINE, { size, weight: 800, color: '#ffffff', align: 'center', maxWidth: width - 28 });
-}
-
-function drawSlot(ctx, slot, image, x, y, width) {
-  const centerX = x + width / 2;
-  const avatarY = y + AVATAR_TOP + AVATAR_RADIUS;
-  if (slot.kind === 'empty') {
-    fillRoundedRect(ctx, x, y, width, SLOT_HEIGHT, 18, COLORS.emptyFill);
+  if (empty) {
     ctx.save();
-    ctx.setLineDash([10, 8]);
-    ctx.strokeStyle = COLORS.emptyLine;
-    ctx.lineWidth = 3;
-    drawRoundedRect(ctx, x + 1.5, y + 1.5, width - 3, SLOT_HEIGHT - 3, 17);
-    ctx.stroke();
-    drawCirclePath(ctx, centerX, avatarY, AVATAR_RADIUS);
+    ctx.strokeStyle = COLORS.line;
+    ctx.lineWidth = 2;
+    slantPath(ctx, x + 1, y + 1, width - 2, TILE_HEIGHT - 2, 8);
     ctx.stroke();
     ctx.restore();
-    drawText(ctx, '+', centerX, centeredBaseline(avatarY, 48), { size: 48, weight: 700, color: '#dbe6ff', align: 'center' });
-    drawText(ctx, 'Szabad hely', centerX, y + NAME_BASELINE, { size: 26, weight: 700, color: '#dbe6ff', align: 'center' });
+    label(ctx, 'Szabad hely', centerAt(PORTRAIT_HEIGHT + 54), y + PORTRAIT_HEIGHT + 54, { size: 32, color: COLORS.muted, maxWidth: inner });
     return;
   }
-  const accent = slot.kind === 'owner' ? COLORS.owner : slot.kind === 'friend' ? COLORS.friend : COLORS.member;
-  drawSlotPanel(ctx, x, y, width, accent);
+
+  // A betöltött helyet a mód színe zárja le a kép alatt.
+  ctx.save();
+  slantPath(ctx, x, y, width, TILE_HEIGHT, 8);
+  ctx.clip();
+  ctx.fillStyle = accent;
+  ctx.fillRect(x, y + PORTRAIT_HEIGHT - 6, width + SLANT * TILE_HEIGHT, 6);
+  ctx.restore();
+
   if (slot.kind === 'friend') {
-    drawAvatar(ctx, null, '+1', centerX, avatarY, accent);
-    drawTag(ctx, 'TÁRS', centerX, y + TAG_TOP, COLORS.friend, '#0b1830');
-    drawName(ctx, 'A kereső társa', centerX, y, width);
-    drawText(ctx, 'már vele van', centerX, centeredBaseline(y + PILL_TOP + PILL_HEIGHT / 2, 22), { size: 22, weight: 600, color: COLORS.secondary, align: 'center' });
+    label(ctx, 'A kereső társa', centerAt(nameMiddle), y + nameMiddle, { size: 34, maxWidth: inner });
+    label(ctx, 'már vele van', centerAt(plateTop + 19), y + plateTop + 19, { size: 28, color: COLORS.muted, maxWidth: inner });
     return;
   }
-  drawAvatar(ctx, image, slot.name, centerX, avatarY, accent);
-  if (slot.kind === 'owner') drawTag(ctx, 'KERESŐ', centerX, y + TAG_TOP, COLORS.owner, '#2b2100');
-  drawName(ctx, slot.name, centerX, y, width);
-  // Rang nélküli módnál (Rush) nincs rang-címke.
-  if (slot.ranked !== false) drawRankPill(ctx, slot, centerX, y + PILL_TOP, width - 20);
+  const plate = slot.ranked === false ? null : rankPlate(mode, slot.rankLabel);
+  const alone = slot.ranked === false;
+  label(ctx, slot.name, centerAt(alone ? PORTRAIT_HEIGHT + 54 : nameMiddle), y + (alone ? PORTRAIT_HEIGHT + 54 : nameMiddle), { size: NAME_SIZE, minSize: 28, maxWidth: inner });
+  if (plate) drawRankPlate(ctx, plate, centerAt(plateTop + PLATE_HEIGHT / 2), y + plateTop, inner);
+  else if (slot.ranked !== false) label(ctx, 'rang nélkül', centerAt(plateTop + 19), y + plateTop + 19, { size: 28, color: COLORS.muted, maxWidth: inner });
+
+  if (slot.kind === 'owner') {
+    // „Kereső” jel a kártya bal alsó képsarkában, a mód színével.
+    const tagHeight = 36;
+    const tagTop = PORTRAIT_HEIGHT - 6 - tagHeight;
+    ctx.font = displayFont(26);
+    const tagWidth = ctx.measureText('Kereső').width + 24;
+    const tagLeft = x + SLANT * (TILE_HEIGHT - tagTop - tagHeight);
+    slantPath(ctx, tagLeft, y + tagTop, tagWidth, tagHeight);
+    ctx.fillStyle = accent;
+    ctx.fill();
+    label(ctx, 'Kereső', tagLeft + (tagWidth + SLANT * tagHeight) / 2, y + tagTop + tagHeight / 2, { size: 26, color: '#0d0d10' });
+  }
+}
+
+function drawHeader(ctx, data, accent) {
+  const middle = HEADER / 2 + 2;
+  drawTricolor(ctx, PAD, middle - 24, 48, 9, 6);
+  const right = `${data.filled}/${data.size}`;
+  ctx.font = displayFont(60);
+  const rightWidth = ctx.measureText(right).width;
+  label(ctx, String(data.modeLabel ?? '').toLocaleUpperCase('hu-HU'), PAD + 72, middle, { size: 60, align: 'left', maxWidth: WIDTH - PAD * 2 - 100 - rightWidth });
+  label(ctx, right, WIDTH - PAD, middle, { size: 60, align: 'right', color: data.full ? COLORS.green : accent });
 }
 
 async function render(data) {
-  ensureFont();
+  ensureFonts();
   const slots = data.slots ?? [];
-  const images = await Promise.all(slots.map((slot) => (slot.avatarUrl ? loadAvatarImage(slot.avatarUrl, AVATAR_TIMEOUT_MS).catch(() => null) : null)));
+  const images = await Promise.all(slots.map((slot) => (slot.avatarUrl ? loadAvatarImage(portraitUrl(slot.avatarUrl), AVATAR_TIMEOUT_MS).catch(() => null) : null)));
   const canvas = createCanvas(WIDTH, HEIGHT);
   const ctx = canvas.getContext('2d');
-  const contentWidth = WIDTH - PAD * 2;
+  const accent = modeColor(data.mode);
 
-  ctx.save();
-  drawRoundedRect(ctx, 0, 0, WIDTH, HEIGHT, OUTER_RADIUS);
-  ctx.clip();
-  drawBackground(ctx, WIDTH, HEIGHT);
-  drawCardHeader(ctx, {
-    title: data.headline,
-    leftLabel: String(data.modeLabel ?? '').toUpperCase(),
-    rightLabel: `${data.filled}/${data.size}`,
-    contentX: PAD,
-    contentWidth,
-    midY: PAD + HEADER_HEIGHT / 2,
-    baseSize: 44,
-    minSize: 30,
-  });
-  const top = PAD + HEADER_HEIGHT + GAP;
-  // Kétfős (szárnysegéd) csapatnál a két hely középen, nem túl szélesen.
-  const slotWidth = Math.min(300, Math.floor((contentWidth - GAP * (slots.length - 1)) / Math.max(1, slots.length)));
-  const rowWidth = slotWidth * slots.length + GAP * (slots.length - 1);
-  const left = PAD + Math.floor((contentWidth - rowWidth) / 2);
-  slots.forEach((slot, index) => drawSlot(ctx, slot, images[index], left + index * (slotWidth + GAP), top, slotWidth));
-  ctx.restore();
+  ctx.fillStyle = COLORS.bg;
+  ctx.fillRect(0, 0, WIDTH, HEIGHT);
+  drawHeader(ctx, data, data.full ? COLORS.green : accent);
+  const shift = SLANT * TILE_HEIGHT;
+  const width = (WIDTH - PAD * 2 - shift - GAP * (slots.length - 1)) / Math.max(1, slots.length);
+  slots.forEach((slot, index) => drawSlot(ctx, slot, images[index], PAD + index * (width + GAP), HEADER, width, { mode: data.mode, accent }));
   return canvas.encode('png');
 }
 
