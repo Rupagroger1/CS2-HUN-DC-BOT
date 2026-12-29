@@ -877,7 +877,8 @@ class ArenaServerService {
 // 2026-12-22 óta (kérése: letisztult, ne vágódjon le) „1v1 · 5/20 · <cím>”, üres vagy nem elérhető szervernél „1v1 Aréna · <cím>”.
 // A Discord taglistája egy sort mutat, kb. 187 képpontot: ennél hosszabb szövegnél (pl. „connect”, „15 online”) a cím vége
 // levágódna. A profilkártya két sorba töri: az első a létszám, a második a cím. Foglalt helyen lévőkkel is legfeljebb „20/20”.
-// Érvénytelen vagy hiányzó címnél null (ilyenkor marad az évszakos szöveg).
+// Érvénytelen vagy hiányzó címnél null.
+// 2026-12-29 óta nincs használatban: a tulajdonos kérésére a bot állapota csak „CS2HUN.HU”, amíg az aréna fejlesztés alatt áll.
 function arenaPromoText(rawAddress, status = null) {
   let address = null;
   try {

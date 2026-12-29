@@ -443,10 +443,11 @@ const COMMAND_INPUT_MAX_MARKS = Number.parseInt(process.env.COMMAND_INPUT_MAX_MA
 const WELCOME_TICKET_CHANNEL_ID = parseSnowflake(process.env.WELCOME_TICKET_CHANNEL_ID);
 // A bot állapotszövege (egyéni állapot a taglistában és a profilon): alapból a weboldalt hirdeti. Üresen az alapérték,
 // „off” = nincs állapotszöveg. A Discord legfeljebb 128 karaktert mutat.
-const DEFAULT_BOT_STATUS_TEXT = '🌐 cs2hun.hu';
+// 2026-12-29 óta csak „CS2HUN.HU” (a tulajdonos kérése); a korábbi alapszöveg a .env-ben is ezt jelenti.
+const DEFAULT_BOT_STATUS_TEXT = 'CS2HUN.HU';
 const BOT_STATUS_TEXT = (() => {
   const raw = (process.env.BOT_STATUS_TEXT ?? '').trim();
-  if (!raw) return DEFAULT_BOT_STATUS_TEXT;
+  if (!raw || raw === '🌐 cs2hun.hu') return DEFAULT_BOT_STATUS_TEXT;
   if (['off', 'false', '0', 'ki'].includes(raw.toLowerCase())) return null;
   return Array.from(raw).slice(0, 128).join('');
 })();

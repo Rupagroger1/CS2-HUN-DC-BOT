@@ -50,7 +50,6 @@ const CrateService = require('./services/crateService');
 const CreditAllocator = require('./services/creditAllocator');
 const { ensureVipReward, VIP_ROLE_ID } = require('./services/vipReward');
 const { handleVipRoleGain } = require('./services/vipWelcome');
-const { seasonalStatusText } = require('./services/seasonDecor');
 const { handleTeammateSearchMessage } = require('./services/teammateSearchRouter');
 const {
   collectMessageText,
@@ -76,7 +75,7 @@ const { AuditLogArchive, MessageSnapshots } = require('./services/auditArchive')
 const { BackupHealthMonitor } = require('./services/backupHealth');
 const { SelfRolesService } = require('./services/selfRoles');
 const { WebsiteSyncService } = require('./services/websiteSync');
-const { ArenaServerService, arenaPromoText } = require('./services/arenaServer');
+const { ArenaServerService } = require('./services/arenaServer');
 const { ArenaRatings } = require('./services/arenaRatings');
 const { ArenaLogIngest } = require('./services/arenaLog');
 const { ArenaLogReceiver } = require('./services/arenaLogReceiver');
@@ -213,7 +212,6 @@ const {
   LOGIN_TIMEOUT_RESTART,
   WELCOME_TICKET_CHANNEL_ID,
   BOT_STATUS_TEXT,
-  DEFAULT_BOT_STATUS_TEXT,
   REGISTER_GLOBAL_COMMANDS,
   GLOBAL_COMMAND_NAMES,
   RESTRICT_GUILD_ID,
@@ -1025,40 +1023,17 @@ function clearShardReconnectState(shardId, eventType) {
   console.log(`Discord shard ${eventType} (shard ${key}) ${existing.count} reconnect jelzes utan ${durationSec}s alatt stabilizalodott.${lastDisconnect ? ` Elozo ok: ${formatShardDiagnostics(lastDisconnect)}` : ''}`);
 }
 
-// A bot állapota: egyéni állapot („Játszik:” előtag nélkül), alapból „🌐 cs2hun.hu”. A kliens indítási beállításában
+// A bot állapota: egyéni állapot („Játszik:” előtag nélkül), alapból „CS2HUN.HU”. A kliens indítási beállításában
 // van, így a Discord minden bejelentkezéskor megkapja: egy teljes újracsatlakozás (új munkamenet) után sem tűnik el.
-// Télen (nov. 15. – jan. 6., seasonDecor.js) az alap szöveg helyett „❄️ Téli szezon · cs2hun.hu”, decemberben
-// „🎄 Boldog karácsonyt! · cs2hun.hu”, dec. 27-től „🎆 Boldog új évet! · cs2hun.hu”; saját BOT_STATUS_TEXT-hez nem nyúl.
-// 2026-12-01 óta (a tulajdonos kérése: az 1v1 aréna IP-címét kell promóznunk) ha az 1v1 szerver be van állítva
-// (ARENA_SERVER_ADDRESS), az évszakos szöveg helyett „1v1 Aréna · <cím>”, fent lévő játékosoknál „1v1 · 5/20 · <cím>”.
-let presenceArena = null;
+// 2026-12-29 óta (a tulajdonos kérése) mindig csak ennyi: sem az 1v1 szerver címe és létszáma, sem az évszakos szöveg.
 function buildBotPresence() {
-  const promo = BOT_STATUS_TEXT === DEFAULT_BOT_STATUS_TEXT
-    ? arenaPromoText(process.env.ARENA_SERVER_ADDRESS, presenceArena?.getStatus?.())
-    : null;
-  const text = promo ?? seasonalStatusText(BOT_STATUS_TEXT, DEFAULT_BOT_STATUS_TEXT);
   return {
     status: 'online',
-    activities: text
-      ? [{ type: ActivityType.Custom, name: 'Custom Status', state: text }]
+    activities: BOT_STATUS_TEXT
+      ? [{ type: ActivityType.Custom, name: 'Custom Status', state: BOT_STATUS_TEXT }]
       : [],
   };
 }
-
-// Az állapotszöveg percenként frissül (az 1v1 létszáma miatt), de csak akkor küldjük el, ha változott.
-let botPresenceText = buildBotPresence().activities[0]?.state ?? null;
-const botPresenceTimer = setInterval(() => {
-  const next = buildBotPresence();
-  const text = next.activities[0]?.state ?? null;
-  if (text === botPresenceText || !client?.user) return;
-  botPresenceText = text;
-  try {
-    client.user.setPresence(next);
-  } catch (error) {
-    console.warn(`Állapotszöveg frissítése nem sikerült: ${error.message}`);
-  }
-}, 60_000);
-botPresenceTimer.unref?.();
 
 const client = new Client({
   presence: buildBotPresence(),
@@ -1526,7 +1501,6 @@ const arenaServer = new ArenaServerService(client, {
 client.arenaServer = arenaServer;
 // A plugin pályaváltáskor elküldi a szerver pályalistáját (a weboldal pályalistájához).
 arenaLogReceiver.rotation = arenaServer;
-presenceArena = arenaServer;
 // A weboldal (cs2hun.pages.dev) élő számai és toplistája: néhány percenként feltöltött pillanatkép.
 const websiteSync = new WebsiteSyncService(client, {
   guildId: process.env.GUILD_ID ?? null,
