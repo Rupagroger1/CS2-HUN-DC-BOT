@@ -119,7 +119,8 @@ A tulajdonos kérése: ne álljanak kihasználatlan szobák, de mind az öt mód
 * **A szoba gazdája szabja meg, ki léphet be:** a szoba csevegőjében lévő kártyán **Lezárás / Megnyitás**, **Meghívás** (értesítést
   küld, zárt szobába is beenged), **Kirúgás** (kiteszi, és nem jöhet vissza, amíg a **Lista szerkesztése** le nem veszi; a keresésére
   sem jelentkezhet) és **Létszám**. A szoba neve nem módosítható. Zárt szobába a keresésre jelentkezettek is beléphetnek, és záráskor
-  a bent lévők meghívottá válnak. Az adminokat nem lehet kizárni.
+  a bent lévők meghívottá válnak. Az adminokat nem lehet kizárni: a FőAdmin, Admin és Próbaidős Admin rang zárt vagy betelt szobába
+  is beléphet, és kezelheti (áthelyezés, némítás, átnevezés, törlés), mint a csapatok privát szobáit (2026-12-29).
 * Az állapot az app_state `lfg_buttons:<szerver>` kulcsán van (kapcsoló, a kártyák azonosítói, a ➕ szobák eredeti jogai), a szobáké a
   szobakezelő nyilvántartásában; mindkettő túléli az újraindítást. Próba: `scripts/lfg-test/buttons.js`.
 

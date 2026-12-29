@@ -204,7 +204,15 @@ function canConnect(world, room, member, roles = [MEMBER_ROLE]) {
   world.moveToVoice(owner.member, room);
   const friend = make('Barát', { roleIds: [MEMBER_ROLE] });
   world.moveToVoice(friend.member, room);
+  // Az adminrangok a kategóriában nem kapnak külön belépési jogot (a rejtett @everyone miatt a jogot a zárásnak kell megadnia).
+  const { ADMIN_ROLE_IDS } = require(src('services/commandAccess.js'));
+  for (const id of ADMIN_ROLE_IDS) if (!world.guild.roles.cache.has(id)) world.addRole('Admin', { id });
   await press(owner, 'lock');
+  check('V3a lezárva minden adminrang beléphet (betelt szobába is), és kezelheti', ADMIN_ROLE_IDS.size === 3 && [...ADMIN_ROLE_IDS].every((id) => {
+    const allow = room.permissionOverwrites.cache.get(id)?.allow?.bitfield ?? 0n;
+    const wanted = F.Connect | F.MoveMembers | F.MuteMembers | F.DeafenMembers | F.ManageChannels;
+    return canConnect(world, room, { id: 'admin' }, [MEMBER_ROLE, id]) && (allow & wanted) === wanted;
+  }));
   check('V3 lezárva idegen nem léphet be', !canConnect(world, room, visitor.member));
   check('V4 a gazda, és aki már bent volt, visszajöhet', canConnect(world, room, owner.member) && canConnect(world, room, friend.member));
   check('V5 a pulton Megnyitás gomb van', roomPanel().controls().some((c) => c.label === 'Megnyitás'));
@@ -222,6 +230,7 @@ function canConnect(world, room, member, roles = [MEMBER_ROLE]) {
   await press(owner, 'reject', { kind: 'u', users: [visitor.member] });
   check('V9 a kirúgott kikerül, és nem jöhet vissza', visitor.member.voice.channelId === null && !canConnect(world, room, visitor.member));
   await press(owner, 'unlock');
+  check('V9a megnyitás után a szoba jogai közt nem marad külön adminjog', [...ADMIN_ROLE_IDS].every((id) => !room.permissionOverwrites.cache.has(id)));
   check('V10 megnyitás után a kirúgott továbbra sem, más igen', !canConnect(world, room, visitor.member) && canConnect(world, room, joiner.member));
   await visitor.click('Csatlakozom', ad);
   check('V11 a kirúgott a keresésre sem jelentkezhet', /kirúgott/.test(visitor.view.text()), visitor.view.text());

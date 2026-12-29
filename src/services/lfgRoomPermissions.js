@@ -138,8 +138,10 @@ module.exports = {
   STAFF_ALLOW,
   allowOptions,
   buildRoomOverwrites,
+  grantableBits,
   isRoomPrivate,
   missingStaffGrants,
   parentMemberOverwriteIds,
   resolveParent,
+  staffRolesIn,
 };
