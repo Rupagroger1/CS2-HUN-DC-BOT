@@ -146,8 +146,6 @@ class ArenaLogReceiver {
     if (!listening) return false;
     server.on('error', (error) => console.warn(`1v1 napló-fogadó hiba: ${error.message}`));
     this.server = server;
-    const allowed = this.allowed.size ? [...this.allowed].join(', ') : 'még egy sem (a cím nem oldható fel)';
-    console.log(`1v1 napló-fogadó: figyel a ${this.port}-es porton, a játékszerver címe(i): ${allowed}.`);
     return true;
   }
 

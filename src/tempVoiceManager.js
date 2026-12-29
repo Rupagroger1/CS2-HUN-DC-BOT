@@ -668,6 +668,11 @@ class TempVoiceManager {
       }
 
       if (!lobby || !lobby.isVoiceBased()) {
+        // Törölt „létrehozás” szoba: amíg a kategória megvan, a csapatkereső gombjai ebből a beállításból nyitják a „Csapat N”
+        // szobákat (openTeamRoom), ezért marad. (2026-12-29: az eldobása miatt újraindítás után egyik gomb sem nyitott szobát.)
+        if (!this.isVipConfig(config) && config.categoryId && guild.channels.cache.has(config.categoryId)) {
+          continue;
+        }
         toDelete.push(config.lobbyChannelId);
       }
     }

@@ -315,8 +315,6 @@ class ArenaServerService {
       console.log(`1v1 szerver: kikapcsolva (${reason}).`);
       return;
     }
-    const card = this.statusChannelId ? `állapotkártya: <#${this.statusChannelId}>` : 'állapotkártya nélkül (nincs ARENA_STATUS_CHANNEL_ID)';
-    console.log(`1v1 szerver: figyelés bekapcsolva (${this.displayAddress}, ${Math.round(this.intervalMs / 1000)} mp-enként, ${card}).`);
     this.firstRunTimer = setTimeout(() => {
       this.firstRunTimer = null;
       void this.tick();
@@ -356,7 +354,7 @@ class ArenaServerService {
       const info = await this.queryInfo(this.address, { timeoutMs: QUERY_TIMEOUT_MS });
       // A játékoslista hiánya nem jelenti, hogy a szerver offline: ilyenkor csak a létszám látszik.
       const players = await this.queryPlayers(this.address, { timeoutMs: QUERY_TIMEOUT_MS }).catch(() => null);
-      const wasOffline = this.status.state === 'offline';
+      const wasOffline = this.status.state === 'offline' && this.status.lastOnlineAt !== null;
       this.failures = 0;
       this.status = {
         state: 'online',
@@ -373,8 +371,9 @@ class ArenaServerService {
     } catch (error) {
       this.failures += 1;
       const goesOffline = this.failures >= OFFLINE_AFTER_FAILURES || this.status.state !== 'online';
-      // Csak az állapotváltás kerül a konzolra: online → offline, illetve ha már az első lekérdezés sem sikerül.
-      if (goesOffline && this.status.state !== 'offline') {
+      // Csak az állapotváltás kerül a konzolra. Ha a szerver már a bot indulásakor sem fut, az nem (a tulajdonos kérése,
+      // 2026-12-29: induláskor csak a „Bot készen áll” látszódjon).
+      if (goesOffline && this.status.state === 'online') {
         console.warn(`1v1 szerver: nem válaszol (${this.displayAddress}): ${error.message}`);
       }
       this.status = goesOffline

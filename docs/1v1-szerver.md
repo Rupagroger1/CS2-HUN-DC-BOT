@@ -1471,7 +1471,8 @@ szerverböngészője (A2S). Csak az kell, hogy a szerver UDP-portja (alapból 27
 | Csatlakozás gomb | A Discord link gombja `steam://` címet nem fogad el, ezért a gomb a `cs2hun.hu/1v1#csatlakozas` címre visz, ahonnan az oldal magától megnyitja a Steamet (ha a szerver online). |
 
 Offline-nak csak két egymás utáni sikertelen lekérdezés után számít a szerver (egy elveszett UDP-csomag még nem az). A
-konzolba csak az állapotváltás kerül (egy sor: „nem válaszol”, illetve „újra elérhető”).
+konzolba csak az állapotváltás kerül (egy sor: „nem válaszol”, illetve „újra elérhető”); ha a szerver már a bot
+indulásakor sem fut, arról nincs sor.
 
 ### Bekapcsolás (amikor a szerver fut)
 
@@ -1484,8 +1485,7 @@ A `.env` két beállítása kell (GitHub → Actions → **Env config (Cybrancee
 | `ARENA_STATUS_CHANNEL_ID` | `1234567890123456789` | Ebbe a csatornába kerül az állapotkártya. Érdemes egy külön, csak olvasható csatorna (pl. `#1v1-szerver`), ahol a botnak van üzenetküldési joga. |
 
 Opcionális: `ARENA_POLL_INTERVAL_MS` (alap 60 000 = 1 perc, legalább 20 000), `ARENA_SERVER_TITLE` (a kártya címe),
-`ARENA_PAGE_URL` és `ARENA_CONNECT_URL` (a két gomb címe). Indulás után a konzolban egy sor jelzi:
-`1v1 szerver: figyelés bekapcsolva (…)`. A kártya kb. 15 másodperccel az indulás után kerül ki.
+`ARENA_PAGE_URL` és `ARENA_CONNECT_URL` (a két gomb címe). Sikeres indulásról a konzolba nem kerül sor. A kártya kb. 15 másodperccel az indulás után kerül ki.
 
 **A kártya** (2026-12-04 óta kép nélkül, a tulajdonos kérése: „a kép mégsem kell, csak a fontos infók; legyen letisztult,
 egyedi és nagyon profi”): a cím a weboldalra mutat; alatta egy sorban az állapot, a pálya és a létszám („**Online** ·
@@ -1626,7 +1626,8 @@ egy ellen.
    jelszókezelő „jelszó generálása” funkciójával). Ez titok: ne írd a chatbe, a Discordra és a GitHubra.
 2. **A bot `.env`-jébe** (Cybrancee panel → a bot szervere → Files → `.env`, mert titkot az „Env config” munkafolyamat nem
    írhat): `ARENA_LOG_TOKEN=<a kulcs>`. Az `ARENA_SERVER_ADDRESS` is legyen kitöltve (2. rész): a bot csak erről a
-   címről fogad naplót. Újraindítás után a konzolban: `1v1 napló-fogadó: figyel a 5015-es porton, a játékszerver címe(i): …`.
+   címről fogad naplót. Sikeres indulásról a konzolba nem kerül sor, csak hibáról
+   (pl. ha a port nem nyitható meg).
 3. **A játékszerver `game/csgo/cfg/server.cfg` fájljába:**
 
    ```
