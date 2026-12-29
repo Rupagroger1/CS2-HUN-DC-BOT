@@ -36,8 +36,8 @@ const SOME_QUIET_MS = 5 * 1000;
 const BUSY_MESSAGES = 10;
 const MIN_GAP_MS = 20 * 1000;
 
-// A „Csak hangszoba kell” szobája ennyi ideig várja az első belépőt.
-const VOICE_ONLY_HOLD_MS = 5 * 60 * 1000;
+// A „Csak hangszoba kell” szobája ennyi ideig várja az első belépőt (a tulajdonos kérése, 2026-12-29: 5 helyett 1 perc).
+const VOICE_ONLY_HOLD_MS = 60 * 1000;
 const VOICE_ONLY_COOLDOWN_MS = 30 * 1000;
 
 const ROOM_PANEL_HINT = 'A szoba csevegőjében megszabhatod, ki léphet be.';
@@ -350,7 +350,7 @@ class LfgPanels {
     }
     const moved = await manager.moveJoinerToRoom(guild, user.id, room);
     if (moved === 'moved' || moved === 'already') await answer(`🔊 Átraktalak a hangszobádba: <#${room.id}>\n-# ${ROOM_PANEL_HINT}`, room);
-    else await answer(`🔊 Kész a hangszobád: <#${room.id}>\n-# Ha 5 percen belül senki nem lép be, törlődik. ${ROOM_PANEL_HINT}`, room);
+    else await answer(`🔊 Kész a hangszobád: <#${room.id}>\n-# Ha 1 percen belül senki nem lép be, törlődik. ${ROOM_PANEL_HINT}`, room);
   }
 }
 
