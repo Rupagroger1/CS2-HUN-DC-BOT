@@ -12,6 +12,14 @@ const path = require('node:path');
 const { Collection } = require('discord.js');
 const { boot, createRunner, src } = require('../economy-test/harness.js');
 
+// A weboldal egy aréna-oldala. Amíg az aréna fejlesztés alatt van (data-arena-off), az eredeti oldal, amely vissza fog kerülni
+// (website/arena-eredeti/): így a táblázatai addig sem maradnak le a valódi számoktól. Lásd website/README.md.
+const WEBSITE_DIR = path.join(__dirname, '..', '..', 'website');
+function arenaPageHtml(file) {
+  const live = fs.readFileSync(path.join(WEBSITE_DIR, 'public', file), 'utf8');
+  return live.includes('data-arena-off') ? fs.readFileSync(path.join(WEBSITE_DIR, 'arena-eredeti', file), 'utf8') : live;
+}
+
 const tickReal = () => new Promise((resolve) => { setImmediate(resolve); });
 async function settle(promise) {
   let done = false;
@@ -343,7 +351,7 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
       .concat(`${TIER_LIMITS[16]}-tól`);
     const fixSuffix = (text) => text.replace(/-t[óő]l$/, '-tól');
     for (const file of ['1v1.html', '1v1-elo.html']) {
-      const html = fs.readFileSync(path.join(__dirname, '..', '..', 'website', 'public', file), 'utf8');
+      const html = arenaPageHtml(file);
       const ranks = (html.match(/<ol class="ranks">([\s\S]*?)<\/ol>/) || [])[1] || '';
       const ranges = [...ranks.matchAll(/<em>([^<]*)<\/em>/g)].map((m) => fixSuffix(m[1].replace(' · kezdés', '')));
       check(`${file}: a 18 rang ELO-határa ugyanaz, mint a szerveren`, JSON.stringify(ranges) === JSON.stringify(expectedRanges), JSON.stringify(ranges));
@@ -1915,7 +1923,7 @@ const ID = { anna: '76561197960266729', bela: '76561197960266730', cili: '765611
         && rows.slice(1).every((r) => all.includes(`**${r.gap}** különbség (${r.chance}%) → favorit **±${formatPoints(r.favorite)}** · meglepetés **±${formatPoints(r.upset)}**`)),
         JSON.stringify(rows));
       // A weboldal (cs2hun.hu/1v1-elo) táblázata is ugyanezt mutassa: ha a pontozás változik, ez a próba szól.
-      const eloPage = fs.readFileSync(path.join(__dirname, '..', '..', 'website', 'public', '1v1-elo.html'), 'utf8');
+      const eloPage = arenaPageHtml('1v1-elo.html');
       const pageRows = [...eloPage.matchAll(/<tr><th scope="row">(\d+)<\/th><td>(\d+)%<\/td><td>±([\d,]+)<\/td><td>±([\d,]+)<\/td><\/tr>/g)]
         .map((m) => ({ gap: Number(m[1]), chance: Number(m[2]), favorite: m[3], upset: m[4] }));
       check('ELO-magyarázat: a weboldal táblázata egyezik a valódi pontozással (0–500 különbség)',

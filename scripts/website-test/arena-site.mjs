@@ -100,8 +100,9 @@ const advance = (ms) => { clock += ms; };
 const ORIGIN = 'https://cs2hun.hu';
 const TOKEN = 'proba-szinkron-kulcs';
 // Amíg az 1v1 Aréna fejlesztés alatt van (website/README.md), a public/jatekos.html csak ezt írja ki; a profilok próbája
-// az eredeti sablon másolatával fut, a kikapcsolt állapoté (P16) a valódi oldallal.
-const template = readFileSync(new URL('./jatekos-sablon.html', import.meta.url), 'utf8');
+// addig az eredeti sablonnal fut (website/arena-eredeti/), a kikapcsolt állapoté (P16) a valódi oldallal.
+const livePage = readFileSync(path.join(root, 'public', 'jatekos.html'), 'utf8');
+const template = livePage.includes('data-arena-off') ? readFileSync(path.join(root, 'arena-eredeti', 'jatekos.html'), 'utf8') : livePage;
 let kvSnapshot = null;
 const env = {
   SYNC_TOKEN: TOKEN,
@@ -245,9 +246,8 @@ section('Játékosprofilok (/api/arena/profiles, /jatekos/<slug>)');
     && unknown.headers.get('cache-control') === 'no-store');
   const invalid = await page.onRequestGet({ request: request('/jatekos/..%2Fadmin'), params: { slug: '../admin' }, env, waitUntil });
   check('P15 hibás cím: 404 adatbázis nélkül', invalid.status === 404);
-  const offPage = readFileSync(path.join(root, 'public', 'jatekos.html'), 'utf8');
-  if (offPage.includes('data-arena-off')) {
-    const offEnv = { ...env, ASSETS: { fetch: async () => new Response(offPage, { headers: { 'content-type': 'text/html' } }) } };
+  if (livePage.includes('data-arena-off')) {
+    const offEnv = { ...env, ASSETS: { fetch: async () => new Response(livePage, { headers: { 'content-type': 'text/html' } }) } };
     const off = await page.onRequestGet({ request: request(`/jatekos/${SLUG_A}`), params: { slug: SLUG_A }, env: offEnv, waitUntil });
     const offHtml = await off.text();
     check('P16 fejlesztés alatt: a profil címén csak a felirat, a játékos adatai nélkül (a gyorsítótárból sem)', off.status === 200

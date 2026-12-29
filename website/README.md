@@ -123,10 +123,12 @@ A lenti *Az 1v1 oldal*, *Játékosprofilok* és *Skinválasztó* szakaszok a kik
   (`data/commands.json`: `unavailable`), a telefonos menü „Csatlakozás a szerverhez” gombja (`layout.mjs`), `llms.txt`.
 - **Ami marad**: a menüpontok (az oldalak a mondatot mutatják), a `/biztonsag` adatkezelési táblázata (az adatok megvannak), a bot
   feltöltései és az `/api/*` végpontok, valamint az aréna CSS- és JS-fájljai (most egyik aréna-oldal sem tölti be őket).
-- **Visszaállítás**: az utolsó teljes változat a `dc551c6` commitban van. Az öt aréna-oldal visszavehető
-  (`git checkout dc551c6 -- website/public/1v1.html …`), a többi helyen a kikapcsoló PR változásait kell visszaírni; a
-  `commands.json`-ból az `unavailable` sort kell törölni. Utána `node scripts/build-layout.mjs` és `node scripts/build-commands.mjs`,
-  és a `scripts/website-test/arena-site.mjs` újra a `public/jatekos.html`-t olvassa (addig a `jatekos-sablon.html` másolatot).
+- **Az eredeti oldalak** a `website/arena-eredeti/` mappában vannak (nem kerülnek fel a webre). A próbák
+  (`scripts/arena-test/elo.js`, `scripts/website-test/arena-site.mjs`) addig ezeket vetik össze a bot számaival: ha közben a
+  pontozás vagy a rangok változnak, ezeket kell frissíteni.
+- **Visszaállítás**: az `arena-eredeti/*.html` vissza a `public/` mappába (és a mappa törlése), a többi helyen a kikapcsoló PR
+  változásait kell visszaírni (az utolsó teljes változat: `dc551c6` commit), a `commands.json`-ból az `unavailable` sort törölni.
+  Utána `node scripts/build-layout.mjs` és `node scripts/build-commands.mjs`. A próbák maguktól visszaállnak a valódi oldalakra.
 
 ## A főoldal (`/`)
 
