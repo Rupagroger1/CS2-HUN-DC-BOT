@@ -33,6 +33,7 @@ const {
   UserSelectMenuBuilder,
 } = require('discord.js');
 const { memberHasAnyRole, ADMIN_ROLE_IDS } = require('./services/commandAccess');
+const { iconText, withIcon } = require('./services/lfgIcons');
 const { STAFF_ALLOW, grantableBits, staffRolesIn } = require('./services/lfgRoomPermissions');
 
 const VIP_COLOR = 0x3b82f6;
@@ -166,29 +167,32 @@ function listLabel(ids) {
 
 // A gombbal nyitott csapatszoba vezérlőpultja (a tulajdonos kérése, 2026-12-26): a szoba nyitója szabja meg, ki léphet be;
 // a szoba neve nem módosítható. Csak ezek a műveletek engedélyezettek (TEAM_ACTIONS), a kezelő is ellenőrzi.
+// A kártya széle is mutatja: zöld, ha nyitva van, piros, ha zárva (a csapatkereső színei, lfgTheme.js).
+const TEAM_OPEN_COLOR = 0x2db56e;
+const TEAM_LOCKED_COLOR = 0xe5394a;
 const TEAM_ACTIONS = new Set(['lock', 'unlock', 'permit', 'reject', 'limit', 'undo']);
 
 function renderTeamPanel(channel, room) {
   const id = channel.id;
   const limit = Number(channel.userLimit) > 0 ? `${channel.userLimit} fő` : 'nincs korlát';
   const lines = [
-    `### 🔊 ${channel.name}`,
-    room.ownerId ? `A szoba gazdája: <@${room.ownerId}>` : null,
-    room.locked ? '🔒 **Zárva:** csak a meghívottak és a keresésre jelentkezettek léphetnek be.' : '🔓 **Nyitva:** bárki beléphet.',
-    `👥 Létszám: **${limit}**`,
-    room.permitted.length ? `✅ Meghívva: ${listLabel(room.permitted)}` : null,
-    room.rejected.length ? `⛔ Kirúgva: ${listLabel(room.rejected)}` : null,
+    `### ${channel.name}`,
+    `${room.locked ? iconText('lock', '🔒') : iconText('unlock', '🔓')} ${room.locked ? '**Zárva:** csak a meghívottak és a keresésre jelentkezettek léphetnek be.' : '**Nyitva:** bárki beléphet.'}`,
+    room.ownerId ? `**A szoba gazdája:** <@${room.ownerId}>` : null,
+    `**Létszám:** ${limit}`,
+    room.permitted.length ? `**Meghívva:** ${listLabel(room.permitted)}` : null,
+    room.rejected.length ? `**Kirúgva:** ${listLabel(room.rejected)}` : null,
   ];
-  const button = (action, emoji, label, style) => new ButtonBuilder().setCustomId(`tv:b:${action}:${id}`).setEmoji(emoji).setLabel(label).setStyle(style);
+  const button = (action, icon, emoji, label, style) => withIcon(new ButtonBuilder().setCustomId(`tv:b:${action}:${id}`).setLabel(label).setStyle(style), icon, emoji);
   const row = new ActionRowBuilder().addComponents(
-    room.locked ? button('unlock', '🔓', 'Megnyitás', ButtonStyle.Success) : button('lock', '🔒', 'Lezárás', ButtonStyle.Secondary),
-    button('permit', '✉️', 'Meghívás', ButtonStyle.Primary),
-    button('reject', '👢', 'Kirúgás', ButtonStyle.Danger),
-    button('limit', '👥', 'Létszám', ButtonStyle.Secondary),
+    room.locked ? button('unlock', 'unlock', '🔓', 'Megnyitás', ButtonStyle.Success) : button('lock', 'lock', '🔒', 'Lezárás', ButtonStyle.Secondary),
+    button('permit', 'join', '✉️', 'Meghívás', ButtonStyle.Primary),
+    button('reject', 'kick', '👢', 'Kirúgás', ButtonStyle.Danger),
+    button('limit', 'people', '👥', 'Létszám', ButtonStyle.Secondary),
   );
-  if (room.permitted.length || room.rejected.length) row.addComponents(button('undo', '↩️', 'Lista szerkesztése', ButtonStyle.Secondary));
+  if (room.permitted.length || room.rejected.length) row.addComponents(button('undo', 'list', '↩️', 'Lista szerkesztése', ButtonStyle.Secondary));
   return {
-    components: [new ContainerBuilder().setAccentColor(VIP_COLOR)
+    components: [new ContainerBuilder().setAccentColor(room.locked ? TEAM_LOCKED_COLOR : TEAM_OPEN_COLOR)
       .addTextDisplayComponents(new TextDisplayBuilder().setContent(lines.filter(Boolean).join('\n')))
       .addActionRowComponents(row)
       .addTextDisplayComponents(new TextDisplayBuilder().setContent('-# Csak a szoba gazdája és az adminok kezelhetik. Ha a szoba kiürül, törlődik.'))],

@@ -80,7 +80,7 @@ const LONG_NOTE = `${'Mikrofon kell, jó hangulat, nem toxic, kb. 2 óra játék
   await ns.start('Faceit');
   check('rang nélkül az űrlap érvényes', Boolean(ns.lastModal) && world.problems.length === 0, world.problems.join(' | '));
   await ns.submitModal({ wanted: ['2'] });
-  check('rang nélküli keresés kint van, a tipp megjelenik', /💡/.test(ns.view.text()), ns.view.text());
+  check('rang nélküli keresés kint van, a tipp megjelenik', /Add meg a rangodat/.test(ns.view.text()), ns.view.text());
 
   // Elakadt frissítés újrapróbálása
   const owner3 = make('Szerkeszto', 'Premier 10k');

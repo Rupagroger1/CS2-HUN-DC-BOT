@@ -1,6 +1,7 @@
 // A gombos csapatkereső (services/lfgPanels.js) próbája a valódi LfgManagerrel és a valódi TempVoiceManagerrel: be- és
 // kikapcsolás, a kártyák a szobák alján, a kereséssel nyíló hangszoba, „Csak hangszoba kell”, a szoba gazdájának vezérlőpultja.
 // Futtatás: node scripts/lfg-test/buttons.js (a csapatkereső próbakörnyezetében: ideiglenes SQLite).
+const fs = require('node:fs');
 const path = require('node:path');
 const { ChannelType, Collection, PermissionFlagsBits: F, PermissionsBitField } = require('discord.js');
 const { Session, boot, cleanup, src } = require('./harness.js');
@@ -18,7 +19,7 @@ async function setup() {
   const { world, manager } = env;
   const { getJsonState, setJsonState } = require(src('database.js'));
   const TempVoiceManager = require(src('tempVoiceManager.js'));
-  const { LfgPanels } = require(src('services/lfgPanels.js'));
+  const { LfgPanels, buildPanel } = require(src('services/lfgPanels.js'));
   world.addRole('Tag', { id: MEMBER_ROLE });
 
   // Módonként saját kategória (a tagrang külön belépést kap), benne a keresések szobája és a ➕ szoba.
@@ -90,7 +91,7 @@ async function setup() {
   const panelOf = (mode) => [...text[mode].messages.cache.values()].filter((m) => !m.deleted && m.controls().some((c) => c.customId?.startsWith('lfg2:seek')));
   const adOf = (mode) => [...text[mode].messages.cache.values()].filter((m) => !m.deleted && m.controls().some((c) => c.label === 'Csatlakozom')).at(-1);
   const rooms = (mode) => [...world.guild.channels.cache.values()].filter((c) => c.type === ChannelType.GuildVoice && c.parentId === text[mode].parentId && c.id !== lobbies[mode].id);
-  return { env, world, manager, text, lobbies, make, panelOf, adOf, rooms, makeVoice, getJsonState, setJsonState, LfgPanels };
+  return { env, world, manager, text, lobbies, make, panelOf, adOf, rooms, makeVoice, getJsonState, setJsonState, LfgPanels, buildPanel };
 }
 
 // A Discord szabálya szerint: beléphet-e a tag (a @everyone, a rangok, végül a tag saját joga dönt).
@@ -110,7 +111,7 @@ function canConnect(world, room, member, roles = [MEMBER_ROLE]) {
 
 (async () => {
   const t = await setup();
-  const { env, world, manager, text, lobbies, make, panelOf, adOf, rooms } = t;
+  const { env, world, manager, text, lobbies, make, panelOf, adOf, rooms, buildPanel } = t;
   const MODES = ['premier', 'versengo', 'szarnyseged', 'rush', 'faceit'];
   const linkOf = (message, label) => message.controls().find((c) => c.label === label)?.url ?? null;
   const search = async (session, mode, values = {}) => {
@@ -126,6 +127,10 @@ function canConnect(world, room, member, roles = [MEMBER_ROLE]) {
   const visitor = make('Látogató', { roleIds: [MEMBER_ROLE] });
   check('K3 a ➕ szobákat a tagok nem látják', MODES.every((mode) => !canConnect(world, lobbies[mode], visitor.member)));
   check('K4 a bot látja a ➕ szobákat', MODES.every((mode) => lobbies[mode].permissionOverwrites.cache.get('BOT')?.allow.has(F.ViewChannel)));
+  check('K2b minden kártyán a mód saját mozgó bannere van, a fájlja megvan', MODES.every((mode) => {
+    const { components, files } = buildPanel(mode);
+    return JSON.stringify(components[0].toJSON()).includes(`attachment://${files[0].name}`) && files[0].attachment.endsWith(`panel-${mode}.gif`) && fs.existsSync(files[0].attachment);
+  }));
   await manager.panels.setEnabled(world.guild, true);
   check('K5 ismételt bekapcsolás: továbbra is egy kártya', MODES.every((mode) => panelOf(mode).length === 1));
 

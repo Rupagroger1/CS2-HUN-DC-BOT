@@ -22,22 +22,34 @@ bekapcsolva, minden úgy működik, ahogy lent le van írva. Ami bekapcsolva má
   használható…”), és a bot induláskor egyszer törli a korábban kitett panelt.
 * A sikertelen műveletek is érthető üzenetet adnak (nincs „gondolkodik” állapotban elakadó kérés).
 
-### A hirdetés kártyája
-Az új hirdetések egy rendezett kártyaként jelennek meg (Components V2, mint a ticket- és hírkártyák):
+### Arculat
+Közös forrás: `services/lfgTheme.js` (színek, betű, a −12°-os dőlés, rangtáblák, sziluett). Az alapja a CS2 HUN paneljeinek nyelve.
 
-* **Fejléc:** a mód és „még N játékos kell”, a kereső (egyszer, a rangjával) és a megjegyzés idézetként; jobbra a kereső avatarja.
-* **Részletek:** keresett rang (a tartomány két végének emojijával), mikor (időponttal a pontos idő és a visszaszámlálás),
-  Faceit-ellenőrzés, hangszoba.
-* **Hangszoba:** ahol a kereső épp ül (lásd lent), kattintásra belép.
+* **Módok színe** (`lfgModes.js`): Premier lila, Versengő kék, Szárnysegéd sárga, Roham piros, Faceit narancs.
+* **Rangtáblák:** minden módban ugyanaz a tábla, a rang saját színével. A Faceit-szintnél a képen csak a szint áll, az ELO nem.
+* **Ikonok** (`services/lfgIcons.js`): a gombok egyforma vonalas ikonjai és a létszámsáv dőlt jelei. A bot induláskor a saját
+  alkalmazás-emojijaként tölti fel őket (nem foglalnak helyet a szerver emojijai közül). Ha nem érhetők el, a gombok nélkülük
+  vagy alap emojival jelennek meg. Ha egy rajz változik, a `NAME_PREFIX` változata nő.
+* **Mozgó bannerek** (`assets/lfg/panel-<mód>.gif`) az állandó kártyákon: annyi hely, ahány fős a csapat, és a helyek egymás után
+  telnek meg. Újrarajzolás: `node scripts/render-lfg-panels.js` (ffmpeg kell hozzá), utána a `PANEL_VERSION` növelése.
+* **Próba:** `node scripts/lfg-test/design.js` (része a `run-all.js`-nek).
+
+### A hirdetés kártyája
+Az új hirdetések egy rendezett kártyaként jelennek meg (Components V2, mint a ticket- és hírkártyák). A megjelenés 2026-12-29 óta
+mind az öt módban ugyanaz az arculat, módonként egyetlen színnel (lásd *Arculat*):
+
+* **A csapat felállása (kép, `services/lfgLobbyCard.js`):** fent a trikolór, a mód neve és a létszám (3/5), alatta minden hely egy
+  dőlt játékoskártya: avatar, név és rangtábla; a keresőé „Kereső” jelet kap, a keresővel érkező társ és a szabad hely
+  sziluettet. A kép minden változáskor frissül (ugyanarra az állapotra gyorsítótárból), a jelentkezők avatarja a jelentkezéskor
+  mentődik.
+* **Szöveg:** csak az, ami a képen nem látszik: „Még N játékos kell”, a megjegyzés idézetként, a csapat kattintható nevei, a
+  keresett rang (a tartomány két végének emojijával), mikor, Faceit-ellenőrzés, hangszoba (ahol a kereső ül, kattintásra belép).
 * **Lábléc:** a keresés száma és a lejárat visszaszámlálása; amíg a kereső hangcsatornában ül: „nem jár le” (lásd *Szabályok*).
-* **Csapat – lobbi-kép** (2026-11-29, `services/lfgLobbyCard.js`): a csapat helyei egymás mellett – a kereső („KERESŐ”
-  címkével) és a jelentkezők avatarral, névvel és ranggal (Premiernél a játék rangtáblájának színével), a keresővel érkező
-  társak és a szabad helyek; fent a mód, a „még N játékos kell” és a létszám (3/5). Alatta egy sorban a jelentkezők kattintható
-  említése. A kép minden változáskor frissül (ugyanarra az állapotra gyorsítótárból), a jelentkezők avatarja a jelentkezéskor
-  mentődik. Ha a kép 4 másodpercen belül nem készül el (vagy a Discord elutasítaná), a régi szöveges létszámsáv
-  (🟩🟩🟩⬛⬛ 3/5) és a jelentkezők listája jelenik meg.
-* **Gombok:** **Csatlakozom**, **Kilépek**, **Kezelés** (csak a keresőnek / adminisztrátornak). A lezárás, a szerkesztés, a +1 óra,
-  az újra értesítés és a jelentkező eltávolítása a **Kezelés** privát panelén van, így a hirdetés nem zsúfolt.
+* **Gombok két sorban:** elöl **Csatlakozom** és **Belépés a hangszobába**, alattuk **Kilépek**, **Kezelés** (csak a keresőnek /
+  adminisztrátornak) és **Szólj, ha keresnek**. A lezárás, a szerkesztés, a +1 óra, az újra értesítés és a jelentkező eltávolítása
+  a **Kezelés** privát panelén van, így a hirdetés nem zsúfolt.
+* **Kép nélkül:** ha a kép 4 másodpercen belül nem készül el (vagy a Discord elutasítaná), szöveges kártya jelenik meg a kereső
+  rangjával, a létszámsávval (3/5) és a jelentkezők listájával.
 * **Értesítés:** a kártya fölött egy 🔔 sor említi a keresett rangokat, de csak amíg a keresés nyitott; a kártya frissítései
   (jelentkezés, kilépés, szerkesztés) soha nem pingelnek újra, és a kereső / jelentkezők említése sem küld értesítést.
 * **Állapotok:** nyitott (a mód színe), kész (zöld, **Belépés a hangszobába** gombbal; ha nincs szoba, **Kezelés** gombbal),
@@ -141,7 +153,7 @@ meg (a rangválasztó csatornájában, a „Rangjaim beállítása” gombbal).
 * **Csendes csatorna (ping-védelem):** ugyanazt a rangot – a játékmód rangját is – 5 percen belül nem pingeli kétszer (rang szerinti
   keresésnél ilyenkor a következő legközelebbi jön helyette). Ha minden érintett rang várakozik, a hirdetés **ping nélkül** megy ki; a
   kereső megtudja, miért, és hány másik keresés fut most a módban. Az „Újra értesít” a kiírás / az előző értesítés után 5 perccel érhető el.
-* **„Szólj, ha keresnek”** (`services/lfgAlerts.js`): a hirdetés 🔔 gombjával bárki feliratkozhat egy vagy több játékmódra. Új
+* **„Szólj, ha keresnek”** (`services/lfgAlerts.js`): a hirdetés **Szólj, ha keresnek** gombjával bárki feliratkozhat egy vagy több játékmódra. Új
   keresésnél (és az „Újra értesít”-nél) a bot privát üzenetet küld azoknak a feliratkozóknak, akiknek a rangja a keresett
   tartományba esik („Bármilyet” keresésnél a rang nélkülieknek is), akik épp nincsenek keresésben, és akiket a rangjukon keresztül
   nem pingelt a hirdetés. Tagonként legfeljebb 20 percenként egy üzenet, éjjel (0–8 óra) nem megy, keresésenként legfeljebb 15 tag

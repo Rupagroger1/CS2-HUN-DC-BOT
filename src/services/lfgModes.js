@@ -22,27 +22,28 @@ const CLOSE_REASONS = {
   joined_other: 'A kereső csatlakozott egy másik kereséshez.',
 };
 
+// A `color` a mód ikonjának színe (2026-12-29, egységes arculat): a kártya szélén és a felállás képén ez az egy szín változik.
 const MODES = {
   premier: {
     label: 'Premier',
     emoji: '<:Premier:1470112246456652088>',
     channelId: '1112063360679293018',
     teamSize: 5,
-    color: 0xd4a72c,
+    color: 0x9b6bff,
   },
   versengo: {
     label: 'Versengő',
     emoji: '<:CS2:1444731345006755860>',
     channelId: '1268164921795809352',
     teamSize: 5,
-    color: 0x4f8ef7,
+    color: 0x5b8cff,
   },
   szarnyseged: {
     label: 'Szárnysegéd',
     emoji: '<:wingman:1470119816105824352>',
     channelId: '1268165013596672023',
     teamSize: 2,
-    color: 0xa06cd5,
+    color: 0xf2b84b,
   },
   // A CS2 Rush (2026. szeptember): 3v3, tornyok elfoglalása. Saját rangja nincs (a tulajdonos döntése, 2026-11-29: rang nélkül),
   // ezért az űrlapon nincs rangválasztás, és a keresés a @Rush rangot pingeli. A csatornát és a módrangot az
@@ -54,7 +55,7 @@ const MODES = {
     emoji: '🏰',
     channelId: null,
     teamSize: 3,
-    color: 0xe5484d,
+    color: 0xe5394a,
     ranked: false,
   },
   faceit: {
@@ -103,15 +104,6 @@ function memberRankText(member) {
 // Hány hely van már betöltve (a keresővel lévő haverokkal együtt).
 function filledSeats(post) {
   return Math.max(0, Math.min(post.teamSize, post.teamSize - post.wanted + joinerCount(post)));
-}
-
-function slotSquares(post) {
-  const filled = filledSeats(post);
-  return `${'🟩'.repeat(filled)}${'⬛'.repeat(post.teamSize - filled)}`;
-}
-
-function slotBar(post) {
-  return `${slotSquares(post)}  **${filledSeats(post)}/${post.teamSize}**`;
 }
 
 function roomUrlFor(post) {
@@ -166,8 +158,6 @@ module.exports = {
   memberRankText,
   messageUrlFor,
   roomUrlFor,
-  slotBar,
-  slotSquares,
   stillNeeded,
   rangeText,
   whenText,

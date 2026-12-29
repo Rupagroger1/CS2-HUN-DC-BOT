@@ -3,7 +3,7 @@
 //
 // Szabályok, hogy a nézetek tiszták és hibamentesek legyenek:
 //   - a tagok nevei sima, escape-elt szövegként állnak (az embedben lévő <@azonosító> említés sok kliensen nyers számként látszik);
-//   - egy sor (rövid, egyértelmű mondat) egy információ.
+//   - egy sor (rövid, egyértelmű mondat) egy információ; díszítő emoji nincs, a gombokon a saját ikonkészlet van (lfgIcons.js).
 // Menü, lista és kitett panel nincs: a keresést a `/csapattárs mód:…` indítja, a továbbiak a hirdetés gombjain történnek.
 const {
   ActionRowBuilder,
@@ -22,9 +22,9 @@ const {
   isRanked,
   messageUrlFor,
   roomUrlFor,
-  slotBar,
   stillNeeded,
 } = require('./lfgModes');
+const { slotBar, withIcon } = require('./lfgIcons');
 
 // Egy lekérdezés alapértelmezett és legfeljebb ennyi hirdetést ad vissza (lásd LfgManager.listPosts).
 const MAX_LIST_ENTRIES = 15;
@@ -42,32 +42,29 @@ function buildManageView(post, { notice = null, bumps = { used: 0, max: 3 } } = 
   const open = post.status === STATUS.OPEN;
   const roomUrl = roomUrlFor(post);
   const adUrl = messageUrlFor(post);
-  const lines = [
-    `${mode.emoji} **${mode.label}** · ${slotBar(post)}`,
-    open ? `Állapot: nyitott · ${expiryText(post)}` : 'Állapot: megvan a csapat',
-  ];
   const room = roomUrl ? post.roomChannelId : (open ? post.meta?.ownerRoomId : null);
-  if (room) lines.push(`Hangszoba: <#${room}>`);
-  else if (!open) lines.push('Hangszoba: jelenleg nincs');
-  if (open) lines.push(`Újra értesítés: ${bumps.used}/${bumps.max} felhasználva`);
-  if (adUrl) lines.push(`[A hirdetés megnyitása](${adUrl})`);
-
-  const embed = new EmbedBuilder().setColor(mode.color).setTitle(`⚙️ Keresés #${post.id}`).setDescription(lines.join('\n'));
+  const embed = new EmbedBuilder()
+    .setColor(mode.color)
+    .setTitle(`Keresés #${post.id}`)
+    .setDescription(`${mode.emoji} **${mode.label}**\n${slotBar(post)}${adUrl ? `\n[A hirdetés megnyitása](${adUrl})` : ''}`)
+    .addFields({ name: 'Állapot', value: open ? `Nyitott, ${expiryText(post)}` : 'Megvan a csapat', inline: true });
+  if (room || !open) embed.addFields({ name: 'Hangszoba', value: room ? `<#${room}>` : 'Jelenleg nincs', inline: true });
+  if (open) embed.addFields({ name: 'Újra értesítés', value: `${bumps.used}/${bumps.max} felhasználva`, inline: true });
 
   const components = [];
   if (open) {
     components.push(new ActionRowBuilder().addComponents(
-      new ButtonBuilder().setCustomId(`${PREFIX}edit:${post.id}`).setLabel('Szerkesztés').setEmoji('✏️').setStyle(ButtonStyle.Primary),
-      new ButtonBuilder().setCustomId(`${PREFIX}extend:${post.id}`).setLabel('+1 óra').setEmoji('⏱️').setStyle(ButtonStyle.Secondary),
-      new ButtonBuilder().setCustomId(`${PREFIX}bump:${post.id}`).setLabel('Újra értesít').setEmoji('🔔').setStyle(ButtonStyle.Secondary),
-      new ButtonBuilder().setCustomId(`${PREFIX}close:${post.id}`).setLabel('Lezárás').setEmoji('⛔').setStyle(ButtonStyle.Danger),
+      withIcon(new ButtonBuilder().setCustomId(`${PREFIX}edit:${post.id}`).setLabel('Szerkesztés').setStyle(ButtonStyle.Primary), 'edit', '✏️'),
+      withIcon(new ButtonBuilder().setCustomId(`${PREFIX}extend:${post.id}`).setLabel('+1 óra').setStyle(ButtonStyle.Secondary), 'clock', '⏱️'),
+      withIcon(new ButtonBuilder().setCustomId(`${PREFIX}bump:${post.id}`).setLabel('Újra értesít').setStyle(ButtonStyle.Secondary), 'bell', '🔔'),
+      withIcon(new ButtonBuilder().setCustomId(`${PREFIX}close:${post.id}`).setLabel('Lezárás').setStyle(ButtonStyle.Danger), 'close', '⛔'),
     ));
     // Gombos csapatkereső: az üresen törlődött szoba helyett a kereső bármikor nyithat újat.
     if (post.meta?.roomOpened) {
       components.push(new ActionRowBuilder().addComponents(
         roomUrl
-          ? new ButtonBuilder().setLabel('Belépés a hangszobába').setEmoji('🔊').setStyle(ButtonStyle.Link).setURL(roomUrl)
-          : new ButtonBuilder().setCustomId(`${PREFIX}room:${post.id}`).setLabel('Hangszoba nyitása').setEmoji('🔊').setStyle(ButtonStyle.Secondary),
+          ? withIcon(new ButtonBuilder().setLabel('Belépés a hangszobába').setStyle(ButtonStyle.Link).setURL(roomUrl), 'voice', '🔊')
+          : withIcon(new ButtonBuilder().setCustomId(`${PREFIX}room:${post.id}`).setLabel('Hangszoba nyitása').setStyle(ButtonStyle.Secondary), 'voice', '🔊'),
       ));
     }
     const joiners = post.members.filter((member) => member.id !== post.ownerId);
@@ -86,8 +83,8 @@ function buildManageView(post, { notice = null, bumps = { used: 0, max: 3 } } = 
   } else {
     components.push(new ActionRowBuilder().addComponents(
       roomUrl
-        ? new ButtonBuilder().setLabel('Belépés a hangszobába').setEmoji('🔊').setStyle(ButtonStyle.Link).setURL(roomUrl)
-        : new ButtonBuilder().setCustomId(`${PREFIX}room:${post.id}`).setLabel('Hangszoba nyitása').setEmoji('🔊').setStyle(ButtonStyle.Primary),
+        ? withIcon(new ButtonBuilder().setLabel('Belépés a hangszobába').setStyle(ButtonStyle.Link).setURL(roomUrl), 'voice', '🔊')
+        : withIcon(new ButtonBuilder().setCustomId(`${PREFIX}room:${post.id}`).setLabel('Hangszoba nyitása').setStyle(ButtonStyle.Primary), 'voice', '🔊'),
     ));
   }
   return { content: notice ?? '', embeds: [embed], components };
@@ -102,33 +99,33 @@ function buildManageView(post, { notice = null, bumps = { used: 0, max: 3 } } = 
 function buildCreatedView({ post, pings, replaced = null, notes = [], formatWait, alerted = 0, parallel = null, roomUrl = null }) {
   const mode = MODES[post.mode];
   const lines = [`${mode.emoji} **${mode.label}** · még ${stillNeeded(post)} játékos kell · ${expiryText(post, { self: true })}`];
-  if (pings.allowed.length) lines.push(`🔔 Értesítve: ${pings.allowed.map((id) => `<@&${id}>`).join(' ')}`);
+  if (pings.allowed.length) lines.push(`Értesítve: ${pings.allowed.map((id) => `<@&${id}>`).join(' ')}`);
   const waiting = pings.suppressed.filter((item) => item.reason === 'cooldown');
   if (!pings.allowed.length && waiting.length) {
     // Csendes csatorna: az elmúlt percekben már szóltunk ezeknek a rangoknak, ezért most ping nélkül ment ki.
     const wait = Math.min(...waiting.map((item) => item.remaining));
     const others = parallel ? ` Most még ${parallel} másik ${mode.label}-keresés fut.` : '';
-    lines.push(`🔕 Ping nélkül ment ki, mert az elmúlt percekben már szóltunk nekik: ${waiting.map((item) => `<@&${item.roleId}>`).join(' ')}.${others} ${formatWait(wait)} múlva a **Kezelés → Újra értesít** gombbal szólhatsz.`);
+    lines.push(`Ping nélkül ment ki, mert az elmúlt percekben már szóltunk nekik: ${waiting.map((item) => `<@&${item.roleId}>`).join(' ')}.${others} ${formatWait(wait)} múlva a **Kezelés → Újra értesít** gombbal szólhatsz.`);
   }
-  if (alerted > 0) lines.push(`📨 ${alerted} tag privát üzenetet kap, aki feliratkozott a „Szólj, ha keresnek” értesítésre.`);
+  if (alerted > 0) lines.push(`${alerted} tag privát üzenetet kap, aki feliratkozott a „Szólj, ha keresnek” értesítésre.`);
   for (const item of pings.allowed.length ? pings.suppressed : pings.suppressed.filter((entry) => entry.reason !== 'cooldown')) {
     const why = item.reason === 'cooldown'
       ? `nemrég már volt pingelve (${formatWait(item.remaining)} múlva lehet újra)`
       : 'a bot nem pingelheti';
-    lines.push(`ℹ️ <@&${item.roleId}> nem kapott értesítést: ${why}.`);
+    lines.push(`<@&${item.roleId}> nem kapott értesítést: ${why}.`);
   }
   if (!pings.allowed.length && !pings.suppressed.length && !alerted) {
-    lines.push('ℹ️ Rang szerinti értesítést nem tudtam küldeni, a hirdetés a csatornában látható.');
+    lines.push('Rang szerinti értesítést nem tudtam küldeni, a hirdetés a csatornában látható.');
   }
-  if (replaced) lines.push(`🔁 A korábbi keresésedet (#${replaced.id}) lezártam.`);
+  if (replaced) lines.push(`A korábbi keresésedet (#${replaced.id}) lezártam.`);
   lines.push(...notes);
 
-  const embed = new EmbedBuilder().setColor(mode.color).setTitle('✅ Kint van a keresésed').setDescription(lines.join('\n'));
+  const embed = new EmbedBuilder().setColor(mode.color).setTitle('Kint van a keresésed').setDescription(lines.join('\n'));
   const buttons = new ActionRowBuilder();
-  if (roomUrl) buttons.addComponents(new ButtonBuilder().setLabel('Belépés a hangszobába').setStyle(ButtonStyle.Link).setURL(roomUrl));
+  if (roomUrl) buttons.addComponents(withIcon(new ButtonBuilder().setLabel('Belépés a hangszobába').setStyle(ButtonStyle.Link).setURL(roomUrl), 'voice'));
   const url = messageUrlFor(post);
   if (url) buttons.addComponents(new ButtonBuilder().setLabel('Hirdetés megnyitása').setStyle(ButtonStyle.Link).setURL(url));
-  buttons.addComponents(new ButtonBuilder().setCustomId(`${PREFIX}manage:${post.id}`).setLabel('Kezelés').setEmoji('⚙️').setStyle(ButtonStyle.Secondary));
+  buttons.addComponents(withIcon(new ButtonBuilder().setCustomId(`${PREFIX}manage:${post.id}`).setLabel('Kezelés').setStyle(ButtonStyle.Secondary), 'manage', '⚙️'));
   return { content: '', embeds: [embed], components: [buttons] };
 }
 
@@ -136,7 +133,7 @@ function buildCreatedView({ post, pings, replaced = null, notes = [], formatWait
 
 function buildCloseConfirmView(post, joiners) {
   return {
-    content: `⚠️ A keresésen már **${joiners}** jelentkező van. Biztosan lezárod?`,
+    content: `A keresésen már **${joiners}** jelentkező van. Biztosan lezárod?`,
     embeds: [],
     components: [new ActionRowBuilder().addComponents(
       new ButtonBuilder().setCustomId(`${PREFIX}closeok:${post.id}`).setLabel('Igen, lezárom').setStyle(ButtonStyle.Danger),
@@ -148,7 +145,7 @@ function buildCloseConfirmView(post, joiners) {
 // `switching`: a tag egy másik keresésből jelentkezik át (a megerősítés után onnan kilép).
 function buildJoinConfirmView(post, range, rank, { switching = false } = {}) {
   return {
-    content: `⚠️ Ez a keresés **${range.label}** rangúaknak szól, te viszont **${rank.label}** vagy. Biztosan jelentkezel?`,
+    content: `Ez a keresés **${range.label}** rangúaknak szól, te viszont **${rank.label}** vagy. Biztosan jelentkezel?`,
     embeds: [],
     components: [new ActionRowBuilder().addComponents(
       new ButtonBuilder().setCustomId(`${PREFIX}${switching ? 'switchok' : 'joinok'}:${post.id}`).setLabel('Igen, csatlakozom').setStyle(ButtonStyle.Primary),
@@ -165,7 +162,7 @@ function buildSwitchConfirmView(post, otherRef) {
     content: `Már jelentkeztél egy másik keresésre (${otherRef}). Átjelentkezel ide (${mode.emoji} **${mode.label}**, még ${stillNeeded(post)} játékos kell)? A régiből kilépsz.`,
     embeds: [],
     components: [new ActionRowBuilder().addComponents(
-      new ButtonBuilder().setCustomId(`${PREFIX}switch:${post.id}`).setLabel('Átjelentkezem').setEmoji('↪️').setStyle(ButtonStyle.Primary),
+      withIcon(new ButtonBuilder().setCustomId(`${PREFIX}switch:${post.id}`).setLabel('Átjelentkezem').setStyle(ButtonStyle.Primary), 'join', '↪️'),
       new ButtonBuilder().setCustomId(`${PREFIX}cancel`).setLabel('Mégse').setStyle(ButtonStyle.Secondary),
     )],
   };
@@ -187,16 +184,16 @@ function buildAlertSettingsView({ modes = [], ranks = {}, suggestedMode = null, 
   ];
   const missingRank = Object.keys(MODES).filter((mode) => (subscribed ? modes.includes(mode) : mode === suggestedMode) && !ranks[mode] && isRanked(mode));
   if (missingRank.length) {
-    lines.push(`💡 ${missingRank.map((mode) => MODES[mode].label).join(', ')}: nincs rangod beállítva, így csak a „Bármilyet” keresésekről szólok. Add meg ${rankHint}.`);
+    lines.push(`${missingRank.map((mode) => MODES[mode].label).join(', ')}: nincs rangod beállítva, így csak a „Bármilyet” keresésekről szólok. Add meg ${rankHint}.`);
   }
-  const embed = new EmbedBuilder().setColor(0x5865f2).setTitle('🔔 Szólj, ha keresnek').setDescription(lines.join('\n'));
+  const embed = new EmbedBuilder().setColor(suggestedMode && MODES[suggestedMode] ? MODES[suggestedMode].color : 0x2db56e).setTitle('Szólj, ha keresnek').setDescription(lines.join('\n'));
   const components = [];
   const row = new ActionRowBuilder();
   if (suggestedMode && MODES[suggestedMode] && !modes.includes(suggestedMode)) {
-    row.addComponents(new ButtonBuilder().setCustomId(`${PREFIX}alerton:${suggestedMode}`).setLabel(`Kérem: ${MODES[suggestedMode].label}`).setEmoji('🔔').setStyle(ButtonStyle.Primary));
+    row.addComponents(withIcon(new ButtonBuilder().setCustomId(`${PREFIX}alerton:${suggestedMode}`).setLabel(`Kérem: ${MODES[suggestedMode].label}`).setStyle(ButtonStyle.Primary), 'bell', '🔔'));
   }
   if (subscribed) {
-    row.addComponents(new ButtonBuilder().setCustomId(`${PREFIX}alertsoff`).setLabel('Kikapcsolom').setEmoji('🔕').setStyle(ButtonStyle.Secondary));
+    row.addComponents(withIcon(new ButtonBuilder().setCustomId(`${PREFIX}alertsoff`).setLabel('Kikapcsolom').setStyle(ButtonStyle.Secondary), 'belloff', '🔕'));
   }
   components.push(new ActionRowBuilder().addComponents(new StringSelectMenuBuilder()
     .setCustomId(`${PREFIX}alertset`)
@@ -224,11 +221,11 @@ function buildAlertMessage(post) {
     post.whenLabel ? `Mikor: ${post.whenLabel}` : null,
   ].filter(Boolean).join(' · ');
   const lines = [
-    `🔔 **${mode.label}**: ${ownerName} csapattársat keres, még **${stillNeeded(post)}** játékos kell.`,
+    `**${mode.label}**: ${ownerName} csapattársat keres, még **${stillNeeded(post)}** játékos kell.`,
     details,
   ];
   if (post.note) lines.push(`> ${clip(post.note, 200)}`);
-  lines.push('-# Azért kaptad, mert feliratkoztál a „Szólj, ha keresnek” értesítésre. Kikapcsolni bármelyik hirdetés 🔔 gombjával tudod.');
+  lines.push('-# Azért kaptad, mert feliratkoztál a „Szólj, ha keresnek” értesítésre. Kikapcsolni bármelyik hirdetés „Szólj, ha keresnek” gombjával tudod.');
   const url = messageUrlFor(post);
   return {
     content: lines.join('\n'),

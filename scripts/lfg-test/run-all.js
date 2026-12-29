@@ -9,6 +9,7 @@ const { spawnSync } = require('child_process');
 
 const FILES = [
   ['main.js', 'élő út, szélsőséges esetek, hangszoba-követés, panel'],
+  ['design.js', 'arculat: a felállás képe, a rangtáblák és a gombok ikonjai mind az öt módban'],
   ['stress.js', 'méret- és szélsőérték-ellenőrzés'],
   ['router.js', 'ping-szűrő és AutoMod-minták'],
   ['soak.js', 'véletlenszerű terhelés'],

@@ -81,7 +81,7 @@ async function main() {
       if (!message || message.deleted) continue;
       const text = message.text();
       const needed = post.wanted - (post.members.length - 1);
-      if (post.status === 'open' && !text.includes(`még ${needed} játékos kell`)) note(`[${step} ${label}] #${post.id} hirdetése elavult: ${needed} kell, a kártyán: ${text.split('\n').find((l) => /játékos kell/.test(l))}`);
+      if (post.status === 'open' && !text.toLowerCase().includes(`még ${needed} játékos kell`)) note(`[${step} ${label}] #${post.id} hirdetése elavult: ${needed} kell, a kártyán: ${text.split('\n').find((l) => /játékos kell/.test(l))}`);
       // A kész csapat kártyája a szobája törlése után tömör összefoglaló (2026-11-29): ott a nevek látszanak, nem az említések.
       const compact = post.status === 'full' && post.roomDeletedAt;
       for (const member of post.members) {
