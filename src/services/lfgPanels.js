@@ -28,8 +28,8 @@ const { MODES, PREFIX } = require('./lfgModes');
 const { withIcon } = require('./lfgIcons');
 
 // Ha a kártya kinézete változik, ez nő: induláskor a bot újra kirakja a kártyákat.
-// 2: 2026-12-29, mozgó banner a mód felállásával és saját ikonok a gombokon.
-const PANEL_VERSION = 2;
+// 2: 2026-12-29, mozgó banner a mód felállásával és saját ikonok a gombokon. 3: 2027-01-01, a banneren csak a mód neve áll.
+const PANEL_VERSION = 3;
 // A módok mozgó bannerei (scripts/render-lfg-panels.js).
 const BANNER_DIR = path.join(__dirname, '..', 'assets', 'lfg');
 const BANNER_FILE = 'csapatkereso.gif';
