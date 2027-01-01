@@ -20,6 +20,9 @@
 - TikTok-videó vagy beküldött CS2-es klip: először olvasd el a `docs/CS2_TIKTOK_EDITING_GUIDE.md` tudásbázist, és külön kérés nélkül
   abból indulj ki (poén, mém, hang, zene, vágás, felirat, effekt, felépítés). Minden videó után írd bele a tanulságot, az új trendet
   és ötletet (PR-on át). A repó nyilvános: tag neve, személyes adata, klip és kész videó nem kerül bele.
+- **Nagyon fontos (a tulajdonos kérése, 2027-01-01): amit készítünk, soha ne hasson AI slopnak.** Ez mindenre igaz: videó, kép, szöveg,
+  bejelentés, weboldal, a bot kinézete. Átadás előtt nézd meg ebből a szemmel; ami annak hat, azt javítsd ki. Ha mégis olyan
+  hatása lehet, vagy a kérés maga vinne arra, szólj a tulajdonosnak még kirakás előtt, és mondd meg, mi miatt.
 - Előbb rákérdezel: adatbázis-séma módosításnál, adatok törlésénél, a package.json módosításánál,
   és ha a Cybrancee szerver vagy a GitHub secretek beállítását érinti a változtatás.
 - Titkokat (tokenek, API-kulcsok) nem kérsz el a chatben.
