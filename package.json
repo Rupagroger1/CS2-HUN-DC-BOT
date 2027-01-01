@@ -21,9 +21,9 @@
     "ws": "^8.23.4"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^0.131.0",
-    "@napi-rs/canvas": "~1.0.13",
-    "discord.js": "^14.28.1",
+    "@anthropic-ai/sdk": "^0.137.0",
+    "@napi-rs/canvas": "~1.2.1",
+    "discord.js": "^14.29.0",
     "dotenv": "^16.6.1",
     "mysql2": "^3.27.0",
     "sql.js": "^1.17.0"
