@@ -281,6 +281,14 @@ visszatérő sorozatok (heti top 3, „kikapcsolt az agya”). Ezeken csak a sz�
 - Betegséggel, származással, nemmel gúnyolódó formátum, akkor sem, ha sokan nézik.
 - A beküldőn csak akkor nevetünk, ha ő is nevet rajta. Ha valaki jelzi, hogy a nevét vagy az arcát nem szeretné, kivesszük.
 
+**Ne hasson AI slopnak** (a tulajdonos kérése, 2027-01-01, nagyon fontos: a dicséretek bemutató videójára az egyik első hozzászólás ez volt).
+Ami ott annak látszott, és helyette mi legyen:
+
+- Rajzolt Discord-felület, kitalált nevek → valódi képernyőfelvétel, valódi használat közben.
+- Géppel készült háttérzene → a felvétel saját hangja, emberi hang, vagy a tulajdonos választotta zene.
+- Reklámszerűen beúszó címek, számozott diák → egyszerű vágás, a felvétel vigye a videót.
+- Ha valódi felvétel nélkül készülne valami, a tulajdonos ezt még kirakás előtt tudja meg, azzal együtt, mi hathat rajta AI-osnak.
+
 ## 10. A magyar mezőny
 
 A keresésekben kevés magyar CS2-es humor jött elő, és abból is kevés a gondosan vágott, tehát van hely. A megnézett 31 magyar videóból 9 érte el
@@ -303,6 +311,7 @@ a 100 ezret, köztük: [@dr.skyy „Ezt meg kell tanulnod!”](https://www.tikto
 7. Nincs benne idegen vízjel? Aki kérte, annak a neve ki van véve?
 8. Ott a `discord.gg/cs2hun`?
 9. Méret, képkockaszám, hangerő, csúcs, kép és hang egyezése megmérve, a videó elejétől a végéig képkockákon átnézve?
+10. Mondaná rá bárki, hogy AI slop? Ha igen, javítsd, vagy szólj a tulajdonosnak, mielőtt kirakja (9. fejezet vége).
 
 ## 12. Műhely: technika és buktatók
 
@@ -451,7 +460,7 @@ A tulajdonos választotta ezt az irányt, miután a narrációs reklámot és a 
 | 2026-12-28 | Kiröhögte a csapattársát | 1 | 8 mp | – | – | – | a csapattárs kiront a kapun, azonnal fejest kap, a játékos nevet, és közben őt is meglövik. A beszédfelismerő a nevetést először kitalált szónak írta le: rövid szakaszonként újra kell futtatni, és a hangképet is megnézni. A felvételen a játékos túlélte, ezért az első változat a találatnál kimerevedett; a tulajdonos szerint így nem volt értelme: **a karma csak akkor ül, ha látszik is a halál.** A második változatban a saját képkockából készült az eldőlés: a fegyver eltűnik, a kamera 0,4 mp alatt 80 fokot fordul és a földre ér, piros szél, ugyanaz a fejeshang, mint a csapattársnál, és a kép a halott csapattárs arcánál áll meg |
 | 2026-12-29 | Another One Bites the Dust | 1 | 10,3 mp | – | – | – | a játékos az alagútból, AWP-val a kézben, lövés nélkül nézi végig három csapattársa halálát. A dal szavaihoz igazodik a felvétel: a két halál a klipben 0,3 mp-re volt egymástól, a dalban 1,1 mp-re, ezért köztük lassítás megy. A vége a negyedik csapattárs, aki ugyanoda áll be, a „hey, I’m gonna get you too” sorra kimerevítve |
 | 2027-01-01 | Az egér, akit pörgésért bannoltak | saját 3D-s rajzfilm | 53 mp | – | – | – | a tulajdonos teljesen általunk készített, érdekességet mesélő videót kért, humorral és a végén leleplezéssel. A valódi alap: 2023 októberében a CS2-ben a nagyon magas egérérzékenység és a gyors pörgés miatt VAC-bannokról számoltak be játékosok ([PC Gamer](https://www.pcgamer.com/au/counter-strike-2-is-banning-players-for-moving-their-mouse-too-fast/)), az AMD Anti-Lag+ miatti bannokat pedig a Valve visszavonta ([VAC wiki](https://developer.valvesoftware.com/wiki/Valve_Anti-Cheat)). Az egér végig a falat nézi: a végén kiderül, hogy látja mögötte a macskát, tehát a bann jogos volt. Az első képkockán már pörög, 0,6 mp-nél rázuhan a BAN; az egér már 6 mp-nél a falra pillant, ezért érdemes újranézni. Hogy a pörgésért kapott bannokat visszavonták-e, arra nem találtunk forrást, ezért nem állítjuk |
-| 2027-01-01 | Dicséretek bemutatója a bejelentésekbe (nem TikTok) | – | 38 mp | – | – | – | új funkció bemutatása a tagoknak, 16:9-ben, a Discordra: egy kérdés, három számozott lépés, a `/rep`, hol látszik, végül a szabályok. A képek a bot valódi kártyarajzolóival készültek, kitalált nevekkel, a feliratok szó szerint a boté. Ami bevált: az első képkocka kész kép (ez lesz a Discord előnézete), jelenetenként egy mondat, a gombra rá is közelítünk, 10 MB alatti fájl. A háttérzene és a hangok programmal készültek, idegen zene nincs benne |
+| 2027-01-01 | Dicséretek bemutatója a bejelentésekbe (nem TikTok) | – | 38 mp | – | – | – | új funkció bemutatása a tagoknak, 16:9-ben, a Discordra: egy kérdés, három számozott lépés, a `/rep`, hol látszik, végül a szabályok. A képek a bot valódi kártyarajzolóival készültek, kitalált nevekkel, a feliratok szó szerint a boté. Ami bevált: az első képkocka kész kép (ez lesz a Discord előnézete), jelenetenként egy mondat, a gombra rá is közelítünk, 10 MB alatti fájl. A háttérzene és a hangok programmal készültek, idegen zene nincs benne. **Az egyik első hozzászólás: „miért AI slop?”** A tulajdonos ezt akarta elkerülni, amikor komoly videót kért: bemutató videó legközelebb valódi felvételből készüljön |
 
 A számokat a tulajdonos küldi a TikTok Studióból, kirakás után 2–3 nappal. A legfontosabb a **végignézés** és a **megosztás / megtekintés**
 (a megnézett sikeres videóknál a középérték 3,4%). A megtekintést ugyanannyi idő után hasonlítsuk össze. Tíz videó után összevetjük a sablonokat: a legjobb kettőből készítünk többet.
