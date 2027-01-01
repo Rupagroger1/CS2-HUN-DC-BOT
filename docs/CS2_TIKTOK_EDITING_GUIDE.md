@@ -362,6 +362,14 @@ a 100 ezret, köztük: [@dr.skyy „Ezt meg kell tanulnod!”](https://www.tikto
   találat képkockájából vedd, ne a jobb felső ölésjelzőből, mert az késhet. Állóra vágásnál külön nézd meg minden halálnál, hogy az áldozat nem lóg-e ki a képből.
 - **Mém forrása:** a mémek felvétele nem a miénk, ezért csak rövid részlet kerül be, a saját klipünk poénjaként. A hírügynökségi vagy tévés logós felvételt kihagyjuk, nem a logót tüntetjük el róla. A névleg 1080p-s mém gyakran felfújt 480p: előbb kicsinyítsd vissza, és csak utána skálázd fel, így élesebb lesz.
 - **Rádiós hangszín:** 330–3900 Hz, enyhe torzítás, előtte és utána 0,25 mp-es, halk sípszó (2525 és 2475 Hz, magunk állítjuk elő). A tiszta hangú mondat ettől üt nagyobbat.
+- **Teljesen saját 3D-s rajzfilm** (ha a tulajdonos kéri; klip nem kell hozzá):
+  - **Kép:** three.js, fej nélküli Chromiumban, képkockánként. A figurák alakját távolságfüggvényekből (SDF) építjük, a szőr 11 egymásra tett réteg. Minden mozdulat az idő tiszta függvénye
+    legyen (véletlen nélkül), így a render bárhol folytatható, és több folyamatban is futhat: három párhuzamos folyamat kb. kétszer olyan gyors, mint egy.
+  - **Sorrend:** forgatókönyv → hangok → szószintű idők → mozgás → alacsony felbontású képsor fél másodpercenként → végső render. Amíg a hang nincs kész, kitalált időkkel is be lehet állítani a jeleneteket.
+  - **Szájmozgás:** a szereplő saját hangsávjának hangerejéből, 60 értékkel másodpercenként. Gyors pörgésnél és kamerasuhanásnál 3–6 részkép átlaga adja a mozgás elmosását.
+  - **Hang:** ElevenLabs v4, szereplőnként egyetlen kérés, a mondatok között `[long pause]`, aztán csendeknél vágva. Az ingyenes sor egyszerre egy kérést enged, utána pár perc várakozás kell. A suttogást
+    külön kell felhangosítani, telefonon különben nem hallatszik. Leirattal ellenőrizzük, hogy minden szó érthető-e.
+  - **Minden 3–5 mp-ben történjen valami látható** (új tárgy, vágás, esés): a beszélő fej egyedül hosszú.
 - A kész videó, a feltöltött klip és a részfájl nem kerül a repóba.
 
 ## 13. Trendnapló
@@ -402,6 +410,8 @@ Kész ötletek, amikhez még klip kell. A poén mindig a klipből jöjjön, ez c
 - **„Irányítóterem”** (sorozat lehet): bármilyen komolyan vett, de fölösleges bemondás ugyanazzal a NASA-teremmel; a poén mindig más, a terem ugyanaz.
 - **„Némafilm”** (sorozat lehet): a tagok valódi pánikja 1920-as évekbeli burleszk képeire, mindig más filmből.
 - **„A dal a pályáról szól”** (sorozat lehet): olyan ismert dalrészlet, aminek a szövege vagy a címe a pálya nevére vagy a jelenetre illik, a történés pedig pont a szavakra esik.
+- **„Az egér és a csirke”** (sorozat lehet): a pörgős gamer egér egy igaz, kevéssé ismert CS-történetet mesél az unott pályacsirkének. Az egér közben végig csinál valami furcsát, amire csak a végén derül fény.
+  A tényt mindig forrásból ellenőrizzük, és amit nem tudunk biztosan, azt nem mondjuk ki. A szereplők és a helyszín adottak, csak új történet kell.
 - **Heti top 3** a beküldött klipekből, a következő heti beküldés felhívásával a leírásban.
 
 ### Ha a szerverről kell videó: egy mondat, sok ordítás
@@ -440,6 +450,7 @@ A tulajdonos választotta ezt az irányt, miután a narrációs reklámot és a 
 | 2026-12-28 | „3 mid!”, Coffin Dance változat | 3–4 | 11 mp | – | – | – | ölés, kinézés, három ugrásos közelítés, „Úristen!”, és 3,4 mp-nél a koporsósok 16 ütemen át három jelenetben. A földön ülős jelenet kimaradt, mert állóra vágva nem látszik, hogy ülnek. Először zene nélkül ment ki, a tulajdonos kérésére került rá az Astronomia |
 | 2026-12-28 | Kiröhögte a csapattársát | 1 | 8 mp | – | – | – | a csapattárs kiront a kapun, azonnal fejest kap, a játékos nevet, és közben őt is meglövik. A beszédfelismerő a nevetést először kitalált szónak írta le: rövid szakaszonként újra kell futtatni, és a hangképet is megnézni. A felvételen a játékos túlélte, ezért az első változat a találatnál kimerevedett; a tulajdonos szerint így nem volt értelme: **a karma csak akkor ül, ha látszik is a halál.** A második változatban a saját képkockából készült az eldőlés: a fegyver eltűnik, a kamera 0,4 mp alatt 80 fokot fordul és a földre ér, piros szél, ugyanaz a fejeshang, mint a csapattársnál, és a kép a halott csapattárs arcánál áll meg |
 | 2026-12-29 | Another One Bites the Dust | 1 | 10,3 mp | – | – | – | a játékos az alagútból, AWP-val a kézben, lövés nélkül nézi végig három csapattársa halálát. A dal szavaihoz igazodik a felvétel: a két halál a klipben 0,3 mp-re volt egymástól, a dalban 1,1 mp-re, ezért köztük lassítás megy. A vége a negyedik csapattárs, aki ugyanoda áll be, a „hey, I’m gonna get you too” sorra kimerevítve |
+| 2027-01-01 | Az egér, akit pörgésért bannoltak | saját 3D-s rajzfilm | 53 mp | – | – | – | a tulajdonos teljesen általunk készített, érdekességet mesélő videót kért, humorral és a végén leleplezéssel. A valódi alap: 2023 októberében a CS2-ben a nagyon magas egérérzékenység és a gyors pörgés miatt VAC-bannokról számoltak be játékosok ([PC Gamer](https://www.pcgamer.com/au/counter-strike-2-is-banning-players-for-moving-their-mouse-too-fast/)), az AMD Anti-Lag+ miatti bannokat pedig a Valve visszavonta ([VAC wiki](https://developer.valvesoftware.com/wiki/Valve_Anti-Cheat)). Az egér végig a falat nézi: a végén kiderül, hogy látja mögötte a macskát, tehát a bann jogos volt. Az első képkockán már pörög, 0,6 mp-nél rázuhan a BAN; az egér már 6 mp-nél a falra pillant, ezért érdemes újranézni. Hogy a pörgésért kapott bannokat visszavonták-e, arra nem találtunk forrást, ezért nem állítjuk |
 | 2027-01-01 | Dicséretek bemutatója a bejelentésekbe (nem TikTok) | – | 38 mp | – | – | – | új funkció bemutatása a tagoknak, 16:9-ben, a Discordra: egy kérdés, három számozott lépés, a `/rep`, hol látszik, végül a szabályok. A képek a bot valódi kártyarajzolóival készültek, kitalált nevekkel, a feliratok szó szerint a boté. Ami bevált: az első képkocka kész kép (ez lesz a Discord előnézete), jelenetenként egy mondat, a gombra rá is közelítünk, 10 MB alatti fájl. A háttérzene és a hangok programmal készültek, idegen zene nincs benne |
 
 A számokat a tulajdonos küldi a TikTok Studióból, kirakás után 2–3 nappal. A legfontosabb a **végignézés** és a **megosztás / megtekintés**
