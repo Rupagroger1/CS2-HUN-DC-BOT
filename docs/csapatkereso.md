@@ -30,7 +30,8 @@ Közös forrás: `services/lfgTheme.js` (színek, betű, a −12°-os dőlés, r
 * **Ikonok** (`services/lfgIcons.js`): a gombok egyforma vonalas ikonjai és a létszámsáv dőlt jelei. A bot induláskor a saját
   alkalmazás-emojijaként tölti fel őket (nem foglalnak helyet a szerver emojijai közül). Ha nem érhetők el, a gombok nélkülük
   vagy alap emojival jelennek meg. Ha egy rajz változik, a `NAME_PREFIX` változata nő.
-* **Mozgó bannerek** (`assets/lfg/panel-<mód>.gif`) az állandó kártyákon: annyi hely, ahány fős a csapat, és a helyek egymás után
+* **Mozgó bannerek** (`assets/lfg/panel-<mód>.gif`) az állandó kártyákon: csak a mód neve (az „5 az 5 ellen” sort a tulajdonos
+  2027-01-01-jén levetette, mindenki tudja) és annyi hely, ahány fős a csapat, és a helyek egymás után
   telnek meg. Újrarajzolás: `node scripts/render-lfg-panels.js` (ffmpeg kell hozzá), utána a `PANEL_VERSION` növelése.
 * **Próba:** `node scripts/lfg-test/design.js` (része a `run-all.js`-nek).
 
@@ -63,6 +64,11 @@ mind az öt módban ugyanaz az arculat, módonként egyetlen színnel (lásd *Ar
   * mi történt és mennyi ideig volt kint („A keresés lejárt · 27 percig volt kint”), kész csapatnál, mennyi idő alatt állt össze;
   * alul egy kattintható meghívó: „Te is csapattársat keresel? Használd: /csapattárs” (a parancs-említés egy koppintással
     elindítja a parancsot; az azonosítót a bot induláskor lekéri, és minden /csapattárs használatkor frissíti).
+  * **Törlés (a tulajdonos kérése, 2027-01-01):** hogy a szobában az maradjon, amihez csatlakozni lehet, a lejárt / lezárt /
+    lecserélt keresés kártyája **5 perc** után törlődik, a kész csapaté a hangszobája vége után **1 órával** (élő szoba mellett és
+    a megbeszélt időpont előtt soha). Csak az üzenet tűnik el, a keresés adatai az adatbázisban maradnak. A bot egyesével,
+    másfél másodpercenként töröl; a percenkénti takarítás indítja. Az adatbázisból már kikerült, régi kártyákat egyszer, indulás
+    után törli (`lfg_orphan_cards` kulcs); tagok üzenetéhez, élő kereséshez és a gombos kártyához nem nyúl.
   * Elrendezés-váltáskor (`CARD_LAYOUT_VERSION`) a bot induláskor egyszer, lassan (kártyánként 1,5 másodpercet várva) a korábban
     lezárt hirdetéseket is az új kártyára frissíti (a legutóbbi 300-at; az állapot az app_state `lfg_card_layout` kulcsán).
 * **Ikonok:** díszítő (alap) emoji nincs a kártyán, a címkék magukért beszélnek; csak a mód és a rangok egyedi emojija, a

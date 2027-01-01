@@ -204,7 +204,12 @@ async function main() {
     } else if (roll < 0.95) {
       label = 'tag kilép'; counters.other += 1;
       const member = pick(members);
-      if (world.guild.members.cache.has(member.id)) { world.removeMember(member); await sleep(30); }
+      if (world.guild.members.cache.has(member.id)) {
+        world.removeMember(member);
+        await sleep(30);
+        // A kártya újrarajzolása terhelt gépen tovább tarthat: megvárjuk a futó műveleteket (legfeljebb 2 másodpercig).
+        for (let i = 0; i < 40 && manager.postLocks.size; i += 1) await sleep(50);
+      }
     } else {
       label = 'elavult gomb'; counters.other += 1;
       const session = randomSession();

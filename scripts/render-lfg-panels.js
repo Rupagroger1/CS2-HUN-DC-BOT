@@ -20,7 +20,6 @@ const FADE = 10;
 const PAUSE = 6;
 const STEP = 7; // két hely megtelése között
 const RISE = 8; // egy hely megtelése
-const SUBTITLES = { 2: '2 a 2 ellen', 3: '3 a 3 ellen', 5: '5 az 5 ellen' };
 
 const ease = (t) => 1 - (1 - Math.min(1, Math.max(0, t))) ** 3;
 
@@ -48,10 +47,8 @@ function drawFrame(ctx, modeKey, frame) {
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = COLORS.text;
   ctx.font = displayFont(84);
-  ctx.fillText(mode.label.toLocaleUpperCase('hu-HU'), 36, 122);
-  ctx.fillStyle = COLORS.muted;
-  ctx.font = displayFont(36);
-  ctx.fillText(SUBTITLES[mode.teamSize], 38, 174);
+  // Csak a mód neve, függőlegesen középen: az „5 az 5 ellen” sort a tulajdonos levetette (2027-01-01), mindenki tudja.
+  ctx.fillText(mode.label.toLocaleUpperCase('hu-HU'), 36, HEIGHT / 2 + 84 * 0.35);
 
   drawTricolor(ctx, 490, 0, HEIGHT, 22, 12);
 
@@ -73,6 +70,11 @@ function drawFrame(ctx, modeKey, frame) {
     // A szín alulról tölti fel a helyet.
     ctx.fillStyle = accent;
     ctx.fillRect(x, top + height * (1 - level), width + SLANT * height, height * level);
+    ctx.restore();
+    // Az alak vágása hajszálnyival tágabb, különben a hely széléből halvány csík maradna a válla körül.
+    ctx.save();
+    slantPath(ctx, x - 1.5, top, width + 3, height + 1.5, 6);
+    ctx.clip();
     const figure = Math.min(112, width * 1.05);
     drawFigure(ctx, x + width / 2 + SLANT * figure * 0.3, top + height, figure, mix('#3a3a45', COLORS.bg, level));
     ctx.restore();

@@ -119,6 +119,7 @@ async function boot({ withPanel = false, verifyFaceit = null, rankDirectory = nu
     sweepIntervalMs: 60 * 1000,
     roomDebounceMs: 20,
     roomEmptiedDelayMs: 20,
+    cardRemoveDelayMs: 0,
   });
   world.client.lfgManager = manager;
   // „Szólj, ha keresnek”: a próbák napszaktól függetlenek (az éjszakai csendet külön próba nézi), az üzenetek várakozás nélkül.

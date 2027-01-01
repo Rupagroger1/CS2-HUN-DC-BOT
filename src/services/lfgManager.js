@@ -95,7 +95,7 @@ const { buildRoleRouting } = require('./lfgRouting');
 const { applyRoleMentionLock, parseLockMode, roleEditMode } = require('./lfgRoleLock');
 const { syncAutoModRule } = require('./lfgAutoMod');
 const { LfgAlerts, MAX_ALERTS_PER_SEARCH } = require('./lfgAlerts');
-const { LfgPanels, ROOM_PANEL_HINT, SEEK_ACTION, VOICE_ACTION, roomLinkRow } = require('./lfgPanels');
+const { LfgPanels, ROOM_PANEL_HINT, SEEK_ACTION, VOICE_ACTION, isPanelMessage, roomLinkRow } = require('./lfgPanels');
 
 const SWEEP_INTERVAL_MS = MINUTE_MS;
 const NEW_SEARCH_COOLDOWN_MS = 2 * MINUTE_MS;
@@ -141,6 +141,15 @@ const ARCHIVE_REFRESH_DELAY_MS = 1500;
 // A parancs belső neve: a kártyán ezzel lesz kattintható a /csapattárs (</csapattars:azonosító>).
 const COMMAND_NAME = 'csapattars';
 const CONFIG_CACHE_MS = 30 * 1000;
+// A lezárt kártyák törlése (a tulajdonos kérése, 2027-01-01: a szobában az maradjon, amihez csatlakozni lehet). A lejárt, lezárt és
+// lecserélt keresés ennyi ideig látszik még; az összeállt csapat kártyája a hangszobája végétől számítva.
+const CLOSED_CARD_KEEP_MS = 5 * MINUTE_MS;
+const FULL_CARD_KEEP_MS = HOUR_MS;
+const CARD_REMOVE_DELAY_MS = 1500; // két törlés között, hogy a Discord korlátait ne terhelje
+const CARD_REMOVE_ATTEMPTS = 5; // ennyi sikertelen próba után a következő indulásig békén hagyja
+// Az adatbázisban már nem szereplő, régi kártyák egyszeri törlése: csak a biztosan régi üzenetekhez nyúl.
+const ORPHAN_CARD_MIN_AGE_MS = 24 * HOUR_MS;
+const ORPHAN_SCAN_MAX_PAGES = 200;
 const NOTICE_DELETE_MS = 20 * 1000;
 const REJOIN_COOLDOWN_MS = MINUTE_MS;
 const BUMP_COOLDOWN_MS = 20 * MINUTE_MS;
@@ -279,6 +288,17 @@ function roomRuleNote(post) {
   return `-# ${unused}; ha mindenki kilép belőle, azonnal törlődik.`;
 }
 
+// Mikortól törölhető a hirdetés üzenete (null: még nem; nyitott keresés, vagy kész csapat élő hangszobával).
+function cardRemovalAt(post) {
+  if (post.status === STATUS.OPEN) return null;
+  const closedAt = Number(post.closedAt) || Number(post.expiresAt) || Number(post.createdAt);
+  if (post.status !== STATUS.FULL) return closedAt + CLOSED_CARD_KEEP_MS;
+  if (post.roomChannelId && !post.roomDeletedAt) return null;
+  // Időpontra szerveződött csapatnál a kártya az időpont előtt nem tűnik el (a Kezelés gombjával nyithatnak szobát).
+  const startsAt = post.meta?.whenKind === 'at' ? Number(post.meta.startsAt) || 0 : 0;
+  return Math.max(closedAt, Number(post.roomDeletedAt) || 0, startsAt) + FULL_CARD_KEEP_MS;
+}
+
 // A keresés azonosítója a hirdetésre mutató linkkel (ha a hirdetés ki van írva): a tag innen éri el a Kezelés / Kilépek gombot.
 function adRef(post) {
   const url = messageUrlFor(post);
@@ -331,6 +351,10 @@ class LfgManager {
     this.commandId = options.commandId ?? null;
     this.archiveRefreshDelayMs = options.archiveRefreshDelayMs ?? ARCHIVE_REFRESH_DELAY_MS;
     this.archiveRefreshStartMs = options.archiveRefreshStartMs ?? ARCHIVE_REFRESH_START_MS;
+    // A lezárt kártyák törlése a takarítás után, a háttérben fut (hirdetés-azonosító -> a sikertelen próbák száma).
+    this.cardRemoveDelayMs = options.cardRemoveDelayMs ?? CARD_REMOVE_DELAY_MS;
+    this.cardRemoveFailures = new Map();
+    this.cardRemoval = null;
     // „Szólj, ha keresnek” (lfgAlerts.js): a feliratkozott tagok privát üzenetet kapnak a hozzájuk illő keresésekről.
     this.alerts = options.alerts ?? new LfgAlerts({ modeKeys: Object.keys(MODES) });
     this.alertGapMs = options.alertGapMs ?? ALERT_GAP_MS;
@@ -375,7 +399,9 @@ class LfgManager {
     await this.resolveCommandId().catch(() => {});
     // A korábban lezárt hirdetések frissítése az új kártyára (egyszer, kicsivel az indulás után, a háttérben).
     const refresh = setTimeout(() => {
-      this.refreshArchivedCards().catch((error) => logError('a lezárt hirdetések frissítése sikertelen', error));
+      this.refreshArchivedCards().catch((error) => logError('a lezárt hirdetések frissítése sikertelen', error))
+        .then(() => this.removeOrphanCards())
+        .catch((error) => logError('a régi kártyák törlése sikertelen', error));
     }, this.archiveRefreshStartMs);
     refresh.unref?.();
     this.roleLockTimers.push(refresh);
@@ -673,6 +699,121 @@ class LfgManager {
     if (this.stopped) return { status: 'stopped', processed };
     await setJsonState(stateKey, { version: CARD_LAYOUT_VERSION, refreshedAt: Date.now(), processed });
     return { status: 'done', processed };
+  }
+
+  // --- A lezárt kártyák törlése ---
+
+  async pauseBetweenRemovals() {
+    if (this.cardRemoveDelayMs > 0) await new Promise((resolve) => { setTimeout(resolve, this.cardRemoveDelayMs).unref?.(); });
+  }
+
+  // A lejárt türelmi idejű kártyák törlése, egyesével. A keresés adatai (statisztika, előtöltött űrlap) megmaradnak, csak az
+  // üzenet tűnik el. Visszaad: hány kártya törlődött.
+  async removeClosedCards() {
+    const db = await this.getDb();
+    const rows = await db.all(
+      'SELECT * FROM lfg_posts WHERE status <> ? AND message_id IS NOT NULL AND closed_at <= ? ORDER BY id',
+      STATUS.OPEN,
+      Date.now() - CLOSED_CARD_KEEP_MS,
+    );
+    let removed = 0;
+    for (const row of rows) {
+      if (this.stopped) break;
+      const removeAt = cardRemovalAt(toPost(row));
+      const postId = Number(row.id);
+      if (removeAt === null || Date.now() < removeAt || (this.cardRemoveFailures.get(postId) ?? 0) >= CARD_REMOVE_ATTEMPTS) continue;
+      try {
+        if (await this.removeClosedCard(postId)) removed += 1;
+        this.cardRemoveFailures.delete(postId);
+      } catch (error) {
+        const attempts = (this.cardRemoveFailures.get(postId) ?? 0) + 1;
+        this.cardRemoveFailures.set(postId, attempts);
+        if (attempts === 1) logError(`a lezárt kártya törlése sikertelen (#${postId})`, error);
+      }
+      await this.pauseBetweenRemovals();
+    }
+    return removed;
+  }
+
+  async removeClosedCard(postId) {
+    return this.withPostLock(postId, async () => {
+      // Friss adatból: közben a csapat új szobát nyithatott.
+      const post = await this.getPost(postId);
+      const removeAt = post?.messageId ? cardRemovalAt(post) : null;
+      if (removeAt === null || Date.now() < removeAt) return false;
+      let removed = false;
+      try {
+        const channel = this.client.channels.cache.get(post.channelId) ?? await this.client.channels.fetch(post.channelId);
+        // Előbb lekérjük: így a törlés naplózása is tudja, hogy a bot saját üzenete volt, és nem ír róla bejegyzést.
+        const message = channel?.messages ? await channel.messages.fetch(post.messageId) : null;
+        if (message && message.author?.id === this.client.user?.id) {
+          await message.delete();
+          removed = true;
+        }
+      } catch (error) {
+        // 10008: az üzenet, 10003: a csatorna már nincs meg.
+        if (![10008, 10003].includes(Number(error?.code))) throw error;
+      }
+      post.messageId = null;
+      await this.savePost(post);
+      this.pendingEdits.delete(post.id);
+      return removed;
+    });
+  }
+
+  // Egyszer fut (az állapot az app_state `lfg_orphan_cards` kulcsán): a módok szobáiban a bot azon keresés-kártyáit törli,
+  // amelyek keresése az adatbázisból már kikerült (KEEP_FINISHED_POSTS_MS-nál régebbiek), így a rendes törlés nem látja őket.
+  async removeOrphanCards() {
+    const stateKey = 'lfg_orphan_cards';
+    const doneAt = { ...(await getJsonState(stateKey))?.doneAt };
+    const guild = this.primaryGuild();
+    const pendingModes = Object.keys(MODES).filter((modeKey) => !doneAt[modeKey]);
+    if (!guild || !pendingModes.length) return { status: guild ? 'up_to_date' : 'missing_guild', removed: 0, pending: pendingModes };
+    let removed = 0;
+    const pending = [];
+    for (const modeKey of pendingModes) {
+      const channel = await this.resolveModeChannel(guild, modeKey);
+      const result = channel ? await this.removeOrphanCardsIn(channel) : null;
+      removed += result?.removed ?? 0;
+      if (this.stopped) return { status: 'stopped', removed, pending };
+      // Ha a szoba nem érhető el, vagy egy törlés nem sikerült, a következő induláskor újra sorra kerül.
+      if (!result || result.failed) {
+        pending.push(modeKey);
+        continue;
+      }
+      doneAt[modeKey] = Date.now();
+      await setJsonState(stateKey, { doneAt });
+    }
+    return { status: pending.length ? 'incomplete' : 'done', removed, pending };
+  }
+
+  async removeOrphanCardsIn(channel) {
+    const db = await this.getDb();
+    const result = { removed: 0, failed: 0 };
+    let before;
+    for (let page = 0; page < ORPHAN_SCAN_MAX_PAGES; page += 1) {
+      const messages = [...(await channel.messages.fetch({ limit: 100, ...(before ? { before } : {}) })).values()];
+      for (const message of messages) {
+        if (this.stopped) return result;
+        if (!this.isOldSearchCard(message)) continue;
+        if (await db.get('SELECT id FROM lfg_posts WHERE message_id = ?', String(message.id))) continue;
+        const ok = await message.delete().then(() => true).catch((error) => Number(error?.code) === 10008);
+        result[ok ? 'removed' : 'failed'] += 1;
+        await this.pauseBetweenRemovals();
+      }
+      if (messages.length < 100) break;
+      before = messages.at(-1).id;
+      await this.pauseBetweenRemovals();
+    }
+    return result;
+  }
+
+  // A bot saját, biztosan régi keresés-kártyája: a láblécében „Keresés #N” áll.
+  isOldSearchCard(message) {
+    if (!this.client.user?.id || message.author?.id !== this.client.user.id) return false;
+    if (isPanelMessage(message) || Date.now() - message.createdTimestamp < ORPHAN_CARD_MIN_AGE_MS) return false;
+    const toData = (items) => (items ?? []).map((item) => item.toJSON?.() ?? item);
+    return /Keresés #\d+/.test(JSON.stringify([toData(message.components), toData(message.embeds)]));
   }
 
   // --- A megszűnt panel ---
@@ -2531,6 +2672,10 @@ class LfgManager {
         STATUS.OPEN,
         now - KEEP_FINISHED_POSTS_MS,
       );
+      // A háttérben, hogy a sok régi kártya lassú törlése a takarítást (és az indulást) ne tartsa fel.
+      this.cardRemoval ??= this.removeClosedCards()
+        .catch((error) => logError('a lezárt kártyák törlése sikertelen', error))
+        .finally(() => { this.cardRemoval = null; });
     } finally {
       this.sweeping = false;
     }

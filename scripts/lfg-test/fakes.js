@@ -36,6 +36,7 @@ class FakeMessage {
     this.channelId = channel?.id ?? null;
     this.guildId = world.guild.id;
     this.author = author ?? world.client.user;
+    this.createdTimestamp = Date.now();
     this.deleted = false;
     this.replyTo = replyTo;
     this.history = [];
@@ -135,7 +136,9 @@ class FakeChannel {
           if (!message || message.deleted) throw new DiscordLikeError('Unknown Message', 10008);
           return message;
         }
-        return new Collection([...this.messages.cache].filter(([, m]) => !m.deleted).reverse());
+        const all = [...this.messages.cache].filter(([, m]) => !m.deleted).reverse();
+        const start = arg?.before ? all.findIndex(([id]) => id === arg.before) + 1 : 0;
+        return new Collection(all.slice(start, start + (arg?.limit ?? all.length)));
       },
       delete: async (id) => { await this.messages.cache.get(id)?.delete(); },
     };
