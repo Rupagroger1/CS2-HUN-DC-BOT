@@ -529,7 +529,7 @@ const noTrouble = (world, label = '') => {
     check('a csapat kész, a hiba érthetően jelezve', /Megvan a csapat/.test(as.view?.text() ?? '') && /nem sikerült/.test(as.view?.text() ?? '') && /Kezelés/.test(as.view?.text() ?? ''), as.view?.text());
     check('az üzenet nem említi a megszűnt menüt', !/menü|A keresésem/i.test(as.view?.text() ?? ''), as.view?.text());
     check('riasztás ment az adminoknak', publicOf(alertRoom).length === 1, `${publicOf(alertRoom).length}`);
-    check('a kész hirdetésen szoba nélkül csak a Kezelés gomb van', ad.controls().length === 1 && ad.controls()[0].label === 'Kezelés', JSON.stringify(ad.controls().map((c) => c.label)));
+    check('a kész hirdetésen szoba nélkül a Kezelés gomb van (és a Dicséret)', ad.controls().map((c) => c.label).join() === 'Kezelés,Dicséret', JSON.stringify(ad.controls().map((c) => c.label)));
     const other = new Session(env, a);
     await other.click('Kezelés', ad);
     check('a jelentkező nem kezelheti a hirdetést', /csak a kereső/i.test(other.view?.text() ?? '') && !other.view.controls().some((c) => /Hangszoba/.test(c.label)), other.view?.text());
@@ -539,7 +539,7 @@ const noTrouble = (world, label = '') => {
     check('a kezelőpanelen van „Hangszoba nyitása”', Boolean(roomBtn), os.view.text());
     await os.click('Hangszoba nyitása');
     check('a hangszoba újranyílt', voiceRooms(world).length === 1 && /elkészült/.test(os.view.text()), os.view.text());
-    check('a hirdetés megkapta a szoba-linket (a Kezelés gomb helyén)', ad.controls().length === 1 && /hangszob/i.test(ad.controls()[0].label) && ad.controls()[0].url, JSON.stringify(ad.controls()));
+    check('a hirdetés megkapta a szoba-linket (a Kezelés gomb helyén)', ad.controls().length === 2 && /hangszob/i.test(ad.controls()[0].label) && ad.controls()[0].url && ad.controls()[1].label === 'Dicséret', JSON.stringify(ad.controls()));
     world.console.length = 0;
   });
 
@@ -1544,7 +1544,7 @@ const noTrouble = (world, label = '') => {
       await manager.sweep();
       const after = ad.text();
       check('a szoba törlése után tömör: képcsík és a csapat nevei', !world.guild.channels.cache.has(room.id) && /^5\/5 · Owner, A/.test(after) && JSON.stringify(ad.components).includes('Premier: megvan a csapat!')
-        && after.split('\n').length === 3 && JSON.stringify(ad.components).includes('"type":12'), after);
+        && after.split('\n').length === 4 && /Dicséret/.test(after) && JSON.stringify(ad.components).includes('"type":12'), after);
       noTrouble(world, 'kész: ');
     }
     {

@@ -41,7 +41,7 @@ const count = (json) => 1 + (json.components ?? []).reduce((sum, item) => sum + 
   const measure = createCanvas(10, 10).getContext('2d');
   for (const [mode, info] of Object.entries(MODES)) {
     for (const [status, joiners] of [['open', 0], ['open', 1], ['full', info.teamSize - 1]]) {
-      const post = postFor(mode, status, joiners);
+      const post = { ...postFor(mode, status, joiners), closedAt: status === 'full' ? Date.now() : null };
       const data = lobbyData(post);
       // eslint-disable-next-line no-await-in-loop
       const image = await loadImage(await renderLobbyCard(data));
@@ -51,7 +51,7 @@ const count = (json) => 1 + (json.components ?? []).reduce((sum, item) => sum + 
         if (url && ranksOf(mode).length) check(`${mode} (${status}): a rangok a képre kerülnek`, data.slots[0].rankLabel === ranksOf(mode)[2]);
         const labels = buttonRows(container).map((row) => row.map((button) => button.label).join(',')).join(' | ');
         check(`${mode} (${status}, ${url ? 'képpel' : 'kép nélkül'}): a gombok változatlanok`, status === 'open'
-          ? labels === 'Csatlakozom,Belépés a hangszobába | Kilépek,Kezelés,Szólj, ha keresnek' : labels === 'Belépés a hangszobába', labels);
+          ? labels === 'Csatlakozom,Belépés a hangszobába | Kilépek,Kezelés,Szólj, ha keresnek' : labels === 'Belépés a hangszobába,Dicséret', labels);
         check(`${mode} (${status}, ${url ? 'képpel' : 'kép nélkül'}): a Discord határain belül`, count(container) <= 38, count(container));
       }
     }
@@ -61,7 +61,9 @@ const count = (json) => 1 + (json.components ?? []).reduce((sum, item) => sum + 
       // eslint-disable-next-line no-await-in-loop
       const strip = await loadImage(await renderLobbyCard(imageData(post)));
       const [pictured, plain] = ['attachment://lobbi.png', null].map((url) => JSON.stringify(buildAdCard(post, { lobbyImageUrl: url }).components[0].toJSON()));
-      check(`${mode} (${status}): lezárva keskeny képcsík, gombok nélkül`, strip.width === 1100 && strip.height < 150 && pictured.includes('"type":12') && !pictured.includes('"type":1,')
+      // A kész csapat csíkja alatt egyetlen gomb marad, egy hétig: a Dicséret (praiseFlow.js). A többin nincs gomb.
+      const buttons = (buttonRows(JSON.parse(pictured)).flat()).map((button) => button.label).join(',');
+      check(`${mode} (${status}): lezárva keskeny képcsík, ${status === 'full' ? 'csak a Dicséret gombbal' : 'gombok nélkül'}`, strip.width === 1100 && strip.height < 150 && pictured.includes('"type":12') && buttons === (status === 'full' ? 'Dicséret' : '')
         && !plain.includes('"type":12') && plain.includes(info.label), pictured);
     }
     // Minden rang neve kifér a legkeskenyebb (ötfős) kártya tábláján is, a legkisebb betűmérettel.

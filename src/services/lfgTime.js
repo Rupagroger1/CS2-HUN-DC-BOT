@@ -104,6 +104,7 @@ module.exports = {
   NOW_TTL_MS,
   TIME_ZONE,
   buildWhenOptions,
+  dayKey,
   describeMoment,
   formatClock,
   resolveWhen,

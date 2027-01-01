@@ -53,7 +53,8 @@ mind az öt módban ugyanaz az arculat, módonként egyetlen színnel (lásd *Ar
   rangjával, a létszámsávval (3/5) és a jelentkezők listájával.
 * **Értesítés:** a kártya fölött egy 🔔 sor említi a keresett rangokat, de csak amíg a keresés nyitott; a kártya frissítései
   (jelentkezés, kilépés, szerkesztés) soha nem pingelnek újra, és a kereső / jelentkezők említése sem küld értesítést.
-* **Állapotok:** nyitott (a mód színe), kész (zöld, **Belépés a hangszobába** gombbal; ha nincs szoba, **Kezelés** gombbal),
+* **Állapotok:** nyitott (a mód színe), kész (zöld, **Belépés a hangszobába** gombbal; ha nincs szoba, **Kezelés** gombbal; mellette
+  **Dicséret**, lásd *Dicséretek*),
   lezárt / lejárt / lecserélt (szürke, gombok nélkül).
 * **Archívum (lezárás után tömör):** a lejárt / lezárt / lecserélt keresés kártyája, és a kész csapaté a szobája törlése után,
   hogy a csatornában az élő keresések legyenek elöl:
@@ -114,6 +115,23 @@ mind az öt módban ugyanaz az arculat, módonként egyetlen színnel (lásd *Ar
     hangszoba (a tulajdonos kérése, 2026-12-29).
   * Törölt szobát a kereső a hirdetés **Kezelés → Hangszoba nyitása** gombjával újra megnyithat (a csapat tagjai kapnak belépési jogot).
   * Ha a szobát kézzel törlik, a bot ezt rögzíti, és eltávolítja a hivatkozást a hirdetésről.
+
+### Dicséretek (`/rep`)
+A tulajdonos kérése (2026-12-31, egy tag ötlete nyomán): legyen látható, kivel jó játszani. Csak dicséret van, mínusz pont nincs;
+akivel gond volt, azt ticketben kell jelenteni. Kód: `services/praiseFlow.js` (szabályok, panel), `praiseStore.js` (adatbázis),
+`praiseCard.js` (a kártya képe), `praiseBadge.js` (a `/profil` jele), `commands/rep.js`.
+
+* **Két út, ugyanaz a privát panel:** a kész csapat kártyáján a **Dicséret** gomb (a szoba törlése utáni tömör kártyán is, amíg a kártya le nem törlődik: a hangszoba vége után 1 óráig),
+  és a `/rep` parancs 7 napig (`tag` nélkül a saját kártya és a megdicsérhető társak listája, `tag`-gal rögtön az indokok).
+* **Három lépés egy üzenetben:** kit → miért (**Jó kommunikáció**, **Csapatjátékos**, **Jó hangulat**) → kész, és innen a következő
+  társ. Egyetlen csapattársnál (Szárnysegéd) az első lépés kimarad. Az állapot a gombok azonosítójában van: újraindítás után is működik.
+* **Ki adhat:** aki az elmúlt 7 napban egy lezárult keresésben egy csapatban volt az illetővel (kész csapat, vagy jelentkezőkkel lezárt
+  keresés). 15 perccel a csapat összeállása, illetve a megbeszélt időpont után. Timeout és felfüggesztés alatt nem lehet.
+* **Korlátok:** ugyanannak 7 naponta egyszer, naponta (budapesti idő) legfeljebb 5. Dupla kattintás is csak egyet ad.
+* **Hol látszik:** a `/profil` kártyán (zöld jel a helyezés mellett), a hirdetés képén a tag avatarjának sarkában, és indokonként a
+  `/rep` kártyáján. Dicséret nélkül nincs jel. A hirdetés képe a következő frissülésekor veszi át az új számot.
+* **Tárolás:** `player_praises` tábla (ki, kit, miért, melyik keresés után, mikor); az adatbázis-mentés része.
+* **Próba:** `node scripts/lfg-test/praise.js` (része a `run-all.js`-nek).
 
 ### Gombos csapatkereső (próbaüzem)
 A tulajdonos kérése: ne álljanak kihasználatlan szobák, de mind az öt mód látszódjon. Kód: `services/lfgPanels.js`, a szobanyitás a

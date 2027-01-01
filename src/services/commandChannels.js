@@ -6,9 +6,10 @@ const { STAFF_LEVELS, resolveMemberStaffLevel } = require('./commandAccess');
 
 const BOT_COMMANDS_CHANNEL_ID = '1112084191794958356';
 
-// A /nyereményjáték posztja mindig a nyereményjáték-szobába kerül, a válasza privát, ezért bárhol kiadható. (A /event
+// A /nyereményjáték posztja mindig a nyereményjáték-szobába kerül, a válasza privát, ezért bárhol kiadható; a /rep válasza is
+// privát. (A /event
 // kártyája nyilvános, ezért az, mint a /rank, a #bot-parancsok szobában fut.)
-const ANYWHERE = new Set(['help', 'csapattars', 'admin', 'nyeremenyjatek']);
+const ANYWHERE = new Set(['help', 'csapattars', 'admin', 'nyeremenyjatek', 'rep']);
 // Ami itt nem szerepel, az csak a #bot-parancsok szobában fut (az új parancsok is). (A 2026-11-18-án megszűnt /pug
 // futott itt a csapatkereső szobákban is.)
 const CHANNELS_BY_COMMAND = new Map();

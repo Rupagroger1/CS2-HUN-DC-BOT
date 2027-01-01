@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-29",
+  "updated": "2027-01-01",
   "categories": [
     {
       "id": "rang",
@@ -48,7 +48,8 @@
       "notes": [
         "Szintlépéskor kreditet kapsz, minden 5. szintnél nagyobbat.",
         "A szinted alapján a SZINT-rangot is automatikusan megkapod.",
-        "Óránként a szerver egy kreditkeretet oszt szét az aktív tagok között, az üzeneteik és a hangszobában töltött idejük arányában. Ehhez nem kell parancsot írnod, elég, ha aktív vagy."
+        "Óránként a szerver egy kreditkeretet oszt szét az aktív tagok között, az üzeneteik és a hangszobában töltött idejük arányában. Ehhez nem kell parancsot írnod, elég, ha aktív vagy.",
+        "Ha a csapattársaid megdicsértek (`/rep`), a dicséreteid száma is ott van a kártyádon."
       ]
     },
     "toplista": {
@@ -1050,7 +1051,36 @@
         "„Szólj, ha keresnek”: a hirdetés 🔔 gombjával feliratkozhatsz egy vagy több játékmódra, és privát üzenetet kapsz, ha a rangodhoz illő keresés indul (legfeljebb 20 percenként egy, éjjel 0–8 óra között nem).",
         "A Rush (a CS2 3v3 módja) rang nélküli: az űrlapon nincs rangválasztás, a keresés a @Rush rangot értesíti, a kész csapat 3 fős hangszobát kap.",
         "A játékmódok és a rangok csak ezzel a paranccsal pingelhetők: kézzel begépelve a Discord blokkolja az üzenetet.",
-        "A megjegyzésben nem lehet link vagy meghívó."
+        "A megjegyzésben nem lehet link vagy meghívó.",
+        "Jó csapattársaid voltak? A kész csapat hirdetésén a **Dicséret** gombbal (vagy a `/rep` paranccsal) a meccs után megdicsérheted őket."
+      ]
+    },
+    "rep": {
+      "category": "cs2",
+      "summary": "Dicsérd meg a csapattársadat, akivel jó volt játszani, és nézd meg, te hány dicséretet kaptál.",
+      "details": [
+        "Ha a `/csapattárs` hirdetésén át összeállt egy csapatod, a meccs után megdicsérheted a társaidat. Írd be, hogy `/rep`, válaszd ki a listából, kit dicsérsz meg, és koppints arra, ami a legjobban illik rá: **Jó kommunikáció**, **Csapatjátékos** vagy **Jó hangulat**. Ugyanez megy a kész csapat hirdetésén lévő **Dicséret** gombbal is.",
+        "A kapott dicséreteid száma a `/profil` kártyádon és a csapatkereső hirdetéseinek képén is látszik a neved mellett, így aki melléd ülne, látja, hogy jó veled játszani. A `/rep` a saját kártyádat is megmutatja, indokonkénti bontásban.",
+        "Csak dicsérni lehet, pontot levonni nem. Ha valakivel gond volt, azt egy ticketben jelezd a stábnak."
+      ],
+      "options": {
+        "tag": "Kit dicsérsz meg. Ha üresen hagyod, a legutóbbi csapattársaid listájából választhatsz."
+      },
+      "examples": [
+        {
+          "cmd": "/rep",
+          "text": "A saját dicséreteid, és a megdicsérhető csapattársaid listája."
+        },
+        {
+          "cmd": "/rep tag:@Csapattársad",
+          "text": "Rögtön a kiválasztott csapattársad jön, csak az indokot kell megadnod."
+        }
+      ],
+      "notes": [
+        "Azt dicsérheted meg, akivel az elmúlt 7 napban a csapatkeresőn át egy csapatban voltál.",
+        "Az első dicséretet 15 perccel a csapat összeállása (vagy a megbeszélt időpont) után adhatod.",
+        "Ugyanazt a tagot hetente egyszer dicsérheted meg, és naponta legfeljebb 5 dicséretet adhatsz.",
+        "A panelt csak te látod, a parancs bárhol használható."
       ]
     },
     "kihivas": {

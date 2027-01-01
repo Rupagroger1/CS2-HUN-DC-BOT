@@ -4,6 +4,9 @@ const PREFIX = 'lfg2:';
 // A legelső (régi) csapatkereső gombjainak azonosító-előtagja.
 const LEGACY_PREFIX = 'lfg:';
 
+// A csapattársat a csapat összeállása után ennyi ideig lehet megdicsérni (praiseFlow.js).
+const PRAISE_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+
 const STATUS = Object.freeze({
   OPEN: 'open',
   FULL: 'full',
@@ -147,6 +150,7 @@ module.exports = {
   isRanked,
   LEGACY_PREFIX,
   MODES,
+  PRAISE_WINDOW_MS,
   PREFIX,
   STATUS,
   STATUS_COLORS,
