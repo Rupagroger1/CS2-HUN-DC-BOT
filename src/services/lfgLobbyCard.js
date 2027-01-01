@@ -2,7 +2,7 @@
 // megjelenés). Fent a mód neve és a létszám, alatta a csapat helyei dőlt játékoskártyákon: a tag avatarja, neve és rangtáblája; a
 // szabad helyen egy sisakos alak körvonala. A színek, a betű és a dőlés közös (lfgTheme.js), módonként csak a kiemelőszín más.
 //
-// renderLobbyCard(data): data = { mode, modeLabel, full, filled, size, slots: [{ kind: 'owner'|'member'|'friend'|'empty',
+// renderLobbyCard(data): data = { mode, modeLabel, full, filled, size, slots: [{ kind: 'owner'|'member'|'mate'|'friend'|'empty',
 // name?, avatarUrl?, rankLabel?, ranked?, praises? }] }. A kész képet a tartalma szerint gyorsítótárazza (ugyanarra az állapotra nem
 // rajzol újra). `archived: true`, `headline`, `done`: a lezárt keresés keskeny csíkja.
 //
@@ -170,7 +170,7 @@ function drawSlot(ctx, slot, image, x, y, width, { mode, accent }) {
 
   if (slot.kind === 'friend') {
     label(ctx, 'A kereső társa', centerAt(nameMiddle), y + nameMiddle, { size: 34, maxWidth: inner });
-    label(ctx, 'már vele van', centerAt(plateTop + 19), y + plateTop + 19, { size: 28, color: COLORS.muted, maxWidth: inner });
+    label(ctx, 'foglalt hely', centerAt(plateTop + 19), y + plateTop + 19, { size: 28, color: COLORS.muted, maxWidth: inner });
     return;
   }
   const plate = slot.ranked === false ? null : rankPlate(mode, slot.rankLabel);

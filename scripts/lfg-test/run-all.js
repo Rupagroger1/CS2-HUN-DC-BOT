@@ -14,6 +14,7 @@ const FILES = [
   ['router.js', 'ping-szűrő és AutoMod-minták'],
   ['soak.js', 'véletlenszerű terhelés'],
   ['buttons.js', 'gombos csapatkereső a valódi szobakezelővel'],
+  ['room-mates.js', 'a kereső szobájában ülők a hirdetésen: valódi kép és név, a betelt szoba'],
   ['praise.js', 'dicséretek: a kész csapat gombja és a /rep parancs, a szabályok, a képek'],
   ['mode-setup.js', 'a Rush mód egykattintásos beállítása (/admin rush-beallitas)'],
 ];

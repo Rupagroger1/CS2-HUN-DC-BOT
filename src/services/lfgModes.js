@@ -91,8 +91,28 @@ function joinerCount(post) {
   return post.members.filter((member) => member.id !== post.ownerId).length;
 }
 
+// A kereső által megadott foglalt helyek: akiket ő maga hoz, tehát nem jelentkeznek.
+function friendSeats(post) {
+  return Math.max(0, post.teamSize - post.wanted - 1);
+}
+
+// Jelentkező, aki a kereső társaként eleve egy foglalt helyen ült (nem fogyaszt szabad helyet).
+function isFriendJoiner(member) {
+  return member?.seat === 'friend';
+}
+
+// A kereső csapatszobájában ülők, akik nem nyomtak Csatlakozom gombot (lfgRoomMates.js), legfeljebb ahányan a csapatba férnek.
+function seatedMates(post) {
+  return (post.meta?.mates ?? []).slice(0, Math.max(0, post.teamSize - 1 - joinerCount(post)));
+}
+
+// A szabad helyekre jelentkezettek megvannak-e (a szobában ülőktől függetlenül): ekkor áll össze végleg a csapat.
+function joinersFull(post) {
+  return post.members.filter((member) => member.id !== post.ownerId && !isFriendJoiner(member)).length >= post.wanted;
+}
+
 function stillNeeded(post) {
-  return Math.max(0, post.wanted - joinerCount(post));
+  return Math.max(0, post.teamSize - filledSeats(post));
 }
 
 function isActive(post) {
@@ -104,9 +124,13 @@ function memberRankText(member) {
   return `${member.rankEmoji ? `${member.rankEmoji} ` : ''}${member.rankLabel}`;
 }
 
-// Hány hely van már betöltve (a keresővel lévő haverokkal együtt).
+// Hány hely van már betöltve: a kereső, a jelentkezők, és akik vele vannak. Utóbbiból a megadott szám és a szobában ülők közül a
+// nagyobb számít: aki belép a szobába, előbb a kereső által foglalt helyekre ül, a többiek szabad helyet töltenek be.
 function filledSeats(post) {
-  return Math.max(0, Math.min(post.teamSize, post.teamSize - post.wanted + joinerCount(post)));
+  const joiners = post.members.filter((member) => member.id !== post.ownerId);
+  const friendJoiners = joiners.filter(isFriendJoiner).length;
+  const withOwner = Math.max(friendSeats(post), (post.meta?.mates ?? []).length + friendJoiners);
+  return Math.max(0, Math.min(post.teamSize, 1 + withOwner + joiners.length - friendJoiners));
 }
 
 function roomUrlFor(post) {
@@ -157,11 +181,15 @@ module.exports = {
   clip,
   expiryText,
   filledSeats,
+  friendSeats,
   isActive,
+  isFriendJoiner,
   joinerCount,
+  joinersFull,
   memberRankText,
   messageUrlFor,
   roomUrlFor,
+  seatedMates,
   stillNeeded,
   rangeText,
   whenText,
