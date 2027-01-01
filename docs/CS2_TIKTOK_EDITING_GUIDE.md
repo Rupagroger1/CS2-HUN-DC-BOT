@@ -380,6 +380,7 @@ a 100 ezret, köztük: [@dr.skyy „Ezt meg kell tanulnod!”](https://www.tikto
     külön kell felhangosítani, telefonon különben nem hallatszik. Leirattal ellenőrizzük, hogy minden szó érthető-e.
   - **Minden 3–5 mp-ben történjen valami látható** (új tárgy, vágás, esés): a beszélő fej egyedül hosszú.
 - A kész videó, a feltöltött klip és a részfájl nem kerül a repóba.
+- **Valódi CS2-es fegyver 3D-ben:** a Valve hivatalos műhelycsomagjában (counter-strike.net, Workshop Resources) minden fegyver modellje benne van. A skin mintáját nekünk kell ráfesteni, ezért előbb nézz valódi képeket több kopottságról: az Asiimovon előbb a távcsőtartó kopik, aztán a cső, a távcső csak a végén. A modell és a minta a Valve-é, a fájl ne kerüljön a repóba.
 
 ## 13. Trendnapló
 
@@ -434,6 +435,15 @@ A tulajdonos választotta ezt az irányt, miután a narrációs reklámot és a 
 - Az eredeti felvételek hangja menjen, hozzáadott effekt nélkül. A részek hangját hozzuk egy szintre, a bekiabálás alatt a többi legyen kb. 12 dB-lel halkabb.
 - Ritkán, legfeljebb havonta egyszer, új klipekkel.
 
+### Hasznos infó, részenként egy
+
+A tulajdonos kérése (2027-01-01): TikTokra és YouTube Shortsra is sok olyan videó, amiből a játékos tanul valamit. Ami eddig kiderült:
+
+- **Egy videó, egy infó.** Nem kell mindig társalgás. A két visszatérő szereplő (a csirke és a zsémbes, 1.6-os veterán) más részekben jöhet.
+- Az infó legyen ellenőrzött, legalább két független forrásból, és a végén legyen belőle teendő („nézd meg a tiédet, mielőtt eladod”).
+- Amiről szó van, az legyen végig a képen. Egy elvont taktikai párbeszédet (sarok, szög) a tulajdonos elvetett: „Ez nem jó irány.”
+- A skines témát ő kérte. Új témánál is előbb a tényeknek nézünk utána, csak aztán írunk szöveget.
+
 ## 15. Saját videók és tanulságok
 
 | Dátum | Videó | Sablon | Hossz | Megtekintés | Végignézés | Megosztás | Tanulság |
@@ -461,6 +471,7 @@ A tulajdonos választotta ezt az irányt, miután a narrációs reklámot és a 
 | 2026-12-29 | Another One Bites the Dust | 1 | 10,3 mp | – | – | – | a játékos az alagútból, AWP-val a kézben, lövés nélkül nézi végig három csapattársa halálát. A dal szavaihoz igazodik a felvétel: a két halál a klipben 0,3 mp-re volt egymástól, a dalban 1,1 mp-re, ezért köztük lassítás megy. A vége a negyedik csapattárs, aki ugyanoda áll be, a „hey, I’m gonna get you too” sorra kimerevítve |
 | 2027-01-01 | Az egér, akit pörgésért bannoltak | saját 3D-s rajzfilm | 53 mp | – | – | – | a tulajdonos teljesen általunk készített, érdekességet mesélő videót kért, humorral és a végén leleplezéssel. A valódi alap: 2023 októberében a CS2-ben a nagyon magas egérérzékenység és a gyors pörgés miatt VAC-bannokról számoltak be játékosok ([PC Gamer](https://www.pcgamer.com/au/counter-strike-2-is-banning-players-for-moving-their-mouse-too-fast/)), az AMD Anti-Lag+ miatti bannokat pedig a Valve visszavonta ([VAC wiki](https://developer.valvesoftware.com/wiki/Valve_Anti-Cheat)). Az egér végig a falat nézi: a végén kiderül, hogy látja mögötte a macskát, tehát a bann jogos volt. Az első képkockán már pörög, 0,6 mp-nél rázuhan a BAN; az egér már 6 mp-nél a falra pillant, ezért érdemes újranézni. Hogy a pörgésért kapott bannokat visszavonták-e, arra nem találtunk forrást, ezért nem állítjuk |
 | 2027-01-01 | Dicséretek bemutatója a bejelentésekbe (nem TikTok) | – | 38 mp | – | – | – | új funkció bemutatása a tagoknak, 16:9-ben, a Discordra: egy kérdés, három számozott lépés, a `/rep`, hol látszik, végül a szabályok. A képek a bot valódi kártyarajzolóival készültek, kitalált nevekkel, a feliratok szó szerint a boté. Ami bevált: az első képkocka kész kép (ez lesz a Discord előnézete), jelenetenként egy mondat, a gombra rá is közelítünk, 10 MB alatti fájl. A háttérzene és a hangok programmal készültek, idegen zene nincs benne. **Az egyik első hozzászólás: „miért AI slop?”** A tulajdonos ezt akarta elkerülni, amikor komoly videót kért: bemutató videó legközelebb valódi felvételből készüljön |
+| 2027-01-01 | Rongyos Asiimov: egy hasznos infó | saját 3D-s jelenet | 40 mp | – | – | – | a tulajdonos olyan videót kért, amiből a CS2-es játékos tanul valamit: egyetlen infó, társalgás nélkül. Az infó: a float a nyitáskor eldől és soha nem változik, az AWP Asiimov 0,95 fölött pedig teljesen fekete távcsövet kap („Blackiimov”), és a gyűjtők többet adnak érte, mint egy szép állapotúért ([float-útmutató](https://pricempire.com/guides/cs2-float-value-guide), [fekete távcső képekkel](https://steamcommunity.com/sharedfiles/filedetails?id=1084244413)). Az első mondat a nézőnek szól („el ne add, amíg…”), az utolsó kérdés, amire kommentben lehet felelni. A szám nem felirat, hanem gravírozott fémtábla a fegyver mellett. Összeget nem mondunk: a források nagyon eltérnek, és gyorsan változik |
 
 A számokat a tulajdonos küldi a TikTok Studióból, kirakás után 2–3 nappal. A legfontosabb a **végignézés** és a **megosztás / megtekintés**
 (a megnézett sikeres videóknál a középérték 3,4%). A megtekintést ugyanannyi idő után hasonlítsuk össze. Tíz videó után összevetjük a sablonokat: a legjobb kettőből készítünk többet.
