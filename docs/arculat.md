@@ -56,6 +56,19 @@ a Search Console-ban lehet: URL-ellenőrzés → `https://cs2hun.hu/` → Indexe
 Elvetett irányok: a „pajzs-H” (2026-12-24-én pár óráig kint volt, a tulajdonosnak nem tetszett, és nem kötődött a Discord-ikonhoz),
 a katona a feliratban (C, katona, S, 2 HUN: „nem jo”), a katona egyedül a zászló színeiben, a holló, a csodaszarvas és a huszárzsinór.
 
+## A /profil kártya (2027-01-01)
+
+A tulajdonos kérése: a régi kártya „túl zsúfolt, túl sok az info rajta”, legyen „letisztult, prémium, komoly”. A terveket képen
+kapta meg, és ezt választotta. Rajzoló: `src/rankCard.js` (`drawRankCard`, 1100×430).
+
+- **Ami rajta van:** avatar, név, a nagy szintszám, egyetlen sáv, alatta helyezés, kredit, dicséret. Ami még nincs (dicséret), annak a
+  helye sem látszik. Lekerült az üzenetszám, a hangidő, az XP-számok és a külön chat- és hangszint.
+- **A sáv** a chat- és a hangszint közül azt mutatja, amelyikben a tag előrébb jár (a profilszint a kettő összege).
+- **Alap háttér:** a csapatkereső nyelve (szénfekete lap, −12°-os sávok, trikolór). Téli dísz nincs rajta.
+- **A boltban vett** háttér, keret és fény, meg a saját kiemelőszín érvényesül.
+- **A weboldal szerkesztője** (`/kartya`) ugyanezt a rajzolót futtatja: módosítás után `node website/scripts/build-card-renderer.mjs`.
+- **Próba:** `node scripts/economy-test/profile.js`.
+
 ## Discord-arculat: a tulipánkés (2026-12-21, este)
 
 A tulajdonos a szerverprofil 3D-s bannerét és a C4-es ikont élőben látva teljesen tiszta lapot kért: új ikon és új, álló

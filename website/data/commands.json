@@ -25,9 +25,9 @@
   "commands": {
     "profil": {
       "category": "rang",
-      "summary": "A profilod egy kártyán: helyezés, szint, chat- és hangszint, és a kreditegyenleged.",
+      "summary": "A profilod egy letisztult kártyán: szint, helyezés, kredit és a kapott dicséretek.",
       "details": [
-        "Balra az avatarod, a helyezésed a szerveren, az üzeneteid és a hangban töltött idő, alattuk a chat- és a hangszint sávja a következő szintig. Jobbra egymás alatt a profilszinted és a kreditegyenleged. A profilszintedet az üzenetírás és a hangszobákban töltött idő építi.",
+        "A kártyán az avatarod, a neved és nagyban a profilszinted látszik. A sáv azt mutatja, mennyire vagy közel a következő szinthez. Alatta a helyezésed a szerveren, a kreditegyenleged és a csapattársaidtól kapott dicséretek száma. A profilszintedet az üzenetírás és a hangszobákban töltött idő építi: a chat- és a hangszinted összege, a sáv pedig azt követi, amelyikben előrébb jársz.",
         "A kredit a szerver saját pénze. Gyűjthetsz belőle az aktivitásoddal, szintlépésekkel és nyereményjátékokkal, és elkölthetsz a `/bolt`-ban, a ládákban (`/láda-nyitás`) vagy a játékokban.",
         "A kártya kinézetét te alakíthatod: a kártya alatti „Rangkártya szerkesztése” gombra a bot egy személyes, 15 percig érvényes linket küld, amellyel a weboldalon élő előnézettel választhatsz hátteret, keretet, fényt és saját kiemelőszínt. A témákat és az avatárdíszeket a `/bolt`-ban is megveheted.",
         "Ez volt korábban a /rank és a /kredit (2026. november 18. óta egy parancs)."
@@ -49,7 +49,7 @@
         "Szintlépéskor kreditet kapsz, minden 5. szintnél nagyobbat.",
         "A szinted alapján a SZINT-rangot is automatikusan megkapod.",
         "Óránként a szerver egy kreditkeretet oszt szét az aktív tagok között, az üzeneteik és a hangszobában töltött idejük arányában. Ehhez nem kell parancsot írnod, elég, ha aktív vagy.",
-        "Ha a csapattársaid megdicsértek (`/rep`), a dicséreteid száma is ott van a kártyádon."
+        "Dicséretet a csapattársaidtól kaphatsz (`/rep`). Amíg nincs, a helye sem látszik a kártyán."
       ]
     },
     "toplista": {

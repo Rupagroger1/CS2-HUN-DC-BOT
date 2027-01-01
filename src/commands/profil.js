@@ -1,7 +1,7 @@
-// /profil – a tag profilkártyája (a tulajdonos kérése, 2026-11-18: a /rank és a /kredit egy parancsban, a mostani
-// méretben). A rangkártya (avatar, #helyezés, üzenet és hangidő, chat- és hangszint sáv) jobb oszlopában egymás alatt
-// a SZINT és a KREDIT. Alatta a Rangkártya szerkesztése gomb. A Részletes profil gomb a tulajdonos kérésére 2026-11-29-én
-// megszűnt; a régi üzeneteken maradt gombja érthető választ kap (RETIRED_PROFILE_PREFIX, index.js).
+// /profil – a tag profilkártyája (a tulajdonos kérése, 2026-11-18: a /rank és a /kredit egy parancsban; 2027-01-01: letisztult,
+// prémium kártya, kevés adattal). Avatar, név, a nagy szintszám, egy sáv a következő szintig, alatta a helyezés, a kredit és a
+// dicséretek. Alatta a Rangkártya szerkesztése gomb. A Részletes profil gomb a tulajdonos kérésére 2026-11-29-én megszűnt; a régi
+// üzeneteken maradt gombja érthető választ kap (RETIRED_PROFILE_PREFIX, index.js).
 const {
   SlashCommandBuilder,
   ActionRowBuilder,
@@ -16,6 +16,7 @@ const {
 const { computeProfileProgress } = require('../progression');
 const { generateRankCard } = require('../rankCard');
 const { withTimeout } = require('../services/asyncUtils');
+const { pickCompactDisplayName } = require('../services/leaderboardCard');
 const { getMemberProfileRankPosition } = require('../services/memberRankings');
 const { getLevelTier } = require('../services/levelRoles');
 const { praiseCounts } = require('../services/praiseStore');
@@ -109,68 +110,21 @@ function setCachedCard(guildId, userId, signature, buffer) {
   }
 }
 
-function pickShortestName(...candidates) {
-  const valid = candidates.filter(Boolean);
-  if (!valid.length) return '';
-  return valid.reduce((shortest, current) => {
-    const shortestLen = Array.from(shortest).length;
-    const currentLen = Array.from(current).length;
-    return currentLen < shortestLen ? current : shortest;
-  });
-}
-
 function formatNumber(value) {
   return Number(value ?? 0).toLocaleString('hu-HU');
 }
 
-function buildRankFallbackEmbed({
-  targetUser,
-  displayName,
-  combinedRank,
-  profileXP,
-  profileLevel,
-  textXP,
-  textLevel,
-  voiceXP,
-  voiceLevel,
-  extraStats,
-}) {
+// Ha a kép nem készül el, ugyanazok az adatok szövegként.
+function buildRankFallbackEmbed({ targetUser, displayName, combinedRank, level, creditBalance, praises }) {
   return new EmbedBuilder()
     .setColor(0x60a5fa)
-    .setTitle(`Rank - ${displayName}`)
+    .setTitle(displayName)
     .setThumbnail(targetUser.displayAvatarURL({ size: 256, extension: 'png', forceStatic: true }))
     .addFields(
-      {
-        name: 'Profil',
-        value: `Szint **${formatNumber(profileLevel)}** (${formatNumber(textLevel.level)} + ${formatNumber(voiceLevel.level)})\n${formatNumber(profileXP)} XP`,
-        inline: true,
-      },
-      {
-        name: 'Helyezés',
-        value: `**#${formatNumber(combinedRank)}**`,
-        inline: true,
-      },
-      {
-        name: 'Beszédidő',
-        value: `**${formatNumber(extraStats.voiceMinutes ?? 0)} perc**`,
-        inline: true,
-      },
-      {
-        name: 'Chat',
-        value: `Szint **${formatNumber(textLevel.level)}**\n${formatNumber(textXP)} XP`,
-        inline: true,
-      },
-      {
-        name: 'Hang',
-        value: `Szint **${formatNumber(voiceLevel.level)}**\n${formatNumber(voiceXP)} XP`,
-        inline: true,
-      },
-      {
-        name: 'Üzenetek',
-        value: `**${formatNumber(extraStats.totalMessages ?? 0)}**`,
-        inline: true,
-      },
-      ...(extraStats.praises > 0 ? [{ name: 'Dicséretek', value: `**${formatNumber(extraStats.praises)}**`, inline: true }] : []),
+      { name: 'Szint', value: `**${formatNumber(level)}**`, inline: true },
+      { name: 'Helyezés', value: `**#${formatNumber(combinedRank)}**`, inline: true },
+      { name: 'Kredit', value: `**${formatNumber(creditBalance)}**`, inline: true },
+      ...(praises > 0 ? [{ name: 'Dicséret', value: `**${formatNumber(praises)}**`, inline: true }] : []),
     );
 }
 
@@ -210,23 +164,17 @@ async function collectRankCardData(guild, targetUser, resolvedMember = null) {
   const textXP = stats.textXP ?? 0;
   const voiceXP = stats.voiceXP ?? 0;
 
-  const displayName = pickShortestName(
+  const displayName = pickCompactDisplayName(
     member?.displayName,
     targetUser.globalName,
     targetUser.username,
   ) || targetUser.username;
 
-  // Profilszint = chatszint + hangszint, a kártyán a három szám mindig összeadódik.
+  // Profilszint = chatszint + hangszint.
   const progress = computeProfileProgress(textXP, voiceXP);
   const textLevel = progress.text;
   const voiceLevel = progress.voice;
 
-  const extraStats = {
-    totalMessages: stats.totalMessages ?? 0,
-    voiceMinutes: Math.round((stats.voiceSeconds ?? 0) / 60),
-    joinDate: member?.joinedAt ? member.joinedAt.toISOString() : null,
-    praises,
-  };
   const tier = getLevelTier(guild, progress.level);
 
   return {
@@ -234,7 +182,7 @@ async function collectRankCardData(guild, targetUser, resolvedMember = null) {
     displayName,
     combinedRank,
     progress,
-    extraStats,
+    praises,
     signature: `${cardSignature(stats)}|${praises}`,
     avatarUrl: targetUser.displayAvatarURL({ size: 256, extension: 'png', forceStatic: true }),
     cardOptions: {
@@ -261,14 +209,13 @@ async function collectRankCardData(guild, targetUser, resolvedMember = null) {
         nextLevelTotalXP: voiceLevel.xpForNextLevel,
         rank: combinedRank,
       },
-      extraStats,
+      extraStats: { praises },
       // A kiemelőszín a SZINT-rang színe, mint a szintlépés-kártyán (ha a tag nem választott sajátot).
       levelTier: tier ? { color: tier.color ?? null } : null,
       equippedThemeId: stats.equippedCardThemeId ?? null,
       equippedAvatarFrameId: stats.equippedAvatarFrameId ?? null,
       equippedAvatarGlowId: stats.equippedAvatarGlowId ?? null,
       accentColor: stats.cardAccentColor ?? null,
-      // A /profil jobb oszlopában a SZINT alatt (2026-11-18, a /kredit helyett).
       creditBalance: Math.max(0, Math.round(Number(stats.creditBalance) || 0)),
     },
   };
@@ -285,7 +232,7 @@ module.exports = {
   replyRetiredProfileButton,
   data: new SlashCommandBuilder()
     .setName('profil')
-    .setDescription('A profilod egy kártyán: helyezés, szint, chat- és hangszint, kredit.')
+    .setDescription('A profilod egy kártyán: szint, helyezés, kredit és a kapott dicséretek.')
     .addUserOption((option) => option
       .setName('tag')
       .setDescription('Kinek a profilját néznéd meg? (alapból a sajátod)')
@@ -311,7 +258,6 @@ module.exports = {
         ?? guild.members.cache.get(targetUser.id)
         ?? null;
       const card = await collectRankCardData(guild, targetUser, resolvedMember);
-      const { progress } = card;
 
       const fallbackPayload = {
         embeds: [
@@ -319,13 +265,9 @@ module.exports = {
             targetUser,
             displayName: card.displayName,
             combinedRank: card.combinedRank,
-            profileXP: progress.profileXP,
-            profileLevel: progress.level,
-            textXP: card.stats.textXP ?? 0,
-            textLevel: progress.text,
-            voiceXP: card.stats.voiceXP ?? 0,
-            voiceLevel: progress.voice,
-            extraStats: card.extraStats,
+            level: card.progress.level,
+            creditBalance: card.cardOptions.creditBalance,
+            praises: card.praises,
           }),
         ],
       };

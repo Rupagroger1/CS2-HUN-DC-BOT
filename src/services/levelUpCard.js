@@ -228,20 +228,19 @@ function drawTrack(ctx, x, y, width, { level, blockStart, goal }, accent, goalCo
   }
 }
 
-// Jobb oldali blokk: „SZINT” felirat, alatta a nagy szám a rang színével és halvány fénnyel. A kreditkártya ugyanitt
-// a „KREDIT” feliratot és az egyenleget mutatja (caption, text, minSize).
-function drawLevelNumber(ctx, level, centerX, layout, accent, maxWidth, { caption = 'SZINT', text = null, minSize = 90 } = {}) {
-  drawSpacedText(ctx, caption, centerX, layout.numberCaption, {
+// Jobb oldali blokk: „SZINT” felirat, alatta a nagy szám a rang színével és halvány fénnyel.
+function drawLevelNumber(ctx, level, centerX, layout, accent, maxWidth) {
+  drawSpacedText(ctx, 'SZINT', centerX, layout.numberCaption, {
     font: `900 30px ${DISPLAY_FONT}`,
     color: 'rgba(255, 255, 255, 0.72)',
     spacing: 8,
     align: 'center',
   });
-  text = text ?? formatNumber(level);
+  const text = formatNumber(level);
   const fit = fitTextToWidth(ctx, text, {
     maxWidth,
     baseSize: layout.numberSize,
-    minSize,
+    minSize: 90,
     weight: 900,
     fontFamily: DISPLAY_FONT,
   });
@@ -260,23 +259,20 @@ function drawLevelNumber(ctx, level, centerX, layout, accent, maxWidth, { captio
   ctx.restore();
 }
 
-// A szintlépés- és a /rank kártya közös váza (a hívó vágja le a lekerekített sarkokat): háttér és sötétítés,
-// a rang színű fények, bal oldalt az avatar, jobb oldalt elválasztó, „SZINT” és a nagy szám (number: { caption, text,
-// width, minSize } a kreditkártyának). A háttér alapból a közös sötét hangulat; a /rank és a /kredit a megvásárolt
-// kártyatémát rajzolja ide. Visszaadja a középső szövegoszlop bal szélét és szélességét.
+// A szintlépés-kártya váza (a hívó vágja le a lekerekített sarkokat): háttér és sötétítés, a rang színű fények, bal oldalt az
+// avatar, jobb oldalt elválasztó, „SZINT” és a nagy szám. Visszaadja a középső szövegoszlop bal szélét és szélességét.
 function drawLevelCardFrame(ctx, {
-  layout, level, accent, avatarImage, displayName, userId, decorations, drawBackground = drawAmbientBackground,
-  seasonDecor = false, number = {},
+  layout, level, accent, avatarImage, displayName, userId, decorations,
 }) {
   const { height } = layout;
-  drawBackground(ctx, WIDTH, height);
+  drawAmbientBackground(ctx, WIDTH, height);
   // Sötétítés: a háttér csak hangulat, a kiemelőszín a rangé.
   ctx.fillStyle = 'rgba(6, 10, 22, 0.48)';
   ctx.fillRect(0, 0, WIDTH, height);
-  // Télen a közös téli-karácsonyi dísz (seasonDecor.js); a megvásárolt kártyatémát a /rank és a /kredit nem díszíti.
-  if (seasonDecor) drawSeasonDecor(ctx, WIDTH, height);
+  // Télen a közös téli-karácsonyi dísz (seasonDecor.js).
+  drawSeasonDecor(ctx, WIDTH, height);
 
-  const numberWidth = number.width ?? 220;
+  const numberWidth = 220;
   const numberCenterX = WIDTH - PADDING - numberWidth / 2;
   const avatarCx = PADDING + 10 + layout.avatarSize / 2;
   const avatarCy = height / 2;
@@ -295,11 +291,10 @@ function drawLevelCardFrame(ctx, {
   divider.addColorStop(1, 'rgba(255, 255, 255, 0)');
   ctx.fillStyle = divider;
   ctx.fillRect(dividerX, 40, 2, height - 80);
-  // number.hidden: a hívó maga rajzolja a jobb oszlopot (a /profil kártyáján a SZINT és a KREDIT egymás alatt).
-  if (!number.hidden) drawLevelNumber(ctx, level, numberCenterX, layout, accent, numberWidth - 20, number);
+  drawLevelNumber(ctx, level, numberCenterX, layout, accent, numberWidth - 20);
 
   const textX = avatarCx + layout.avatarSize / 2 + 48;
-  return { textX, textWidth: dividerX - 36 - textX, numberCenterX, numberWidth };
+  return { textX, textWidth: dividerX - 36 - textX };
 }
 
 async function renderLevelUpCard({
@@ -325,7 +320,7 @@ async function renderLevelUpCard({
   drawRoundedRect(ctx, 0, 0, WIDTH, height, 26);
   ctx.clip();
   const { textX, textWidth } = drawLevelCardFrame(ctx, {
-    layout, level, accent, avatarImage, displayName, userId, decorations, seasonDecor: true,
+    layout, level, accent, avatarImage, displayName, userId, decorations,
   });
 
   if (milestone) {
@@ -362,14 +357,11 @@ async function renderLevelUpCard({
 
 module.exports = {
   renderLevelUpCard,
-  drawLevelNumber,
-  // A /rank kártya ugyanebből az alapból épül.
+  // A /profil kártya (rankCard.js) és az 1v1 profilkártya ugyanezt a betűt és alapértékeket használja.
   WIDTH,
   DEFAULT_ACCENT,
   DISPLAY_FONT,
   ensureDisplayFont,
   rgba,
   drawSpacedText,
-  drawName,
-  drawLevelCardFrame,
 };

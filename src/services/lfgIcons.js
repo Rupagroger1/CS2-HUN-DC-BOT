@@ -7,7 +7,6 @@
 const { createCanvas, Path2D } = require('@napi-rs/canvas');
 const { filledSeats } = require('./lfgModes');
 const { COLORS, slantPath } = require('./lfgTheme');
-const { THUMB_PATH } = require('./praiseBadge');
 
 // A név része a változat: ha egy rajz változik, új néven kerül fel.
 const NAME_PREFIX = 'cs2hun_lfg_v1_';
@@ -30,7 +29,7 @@ const ICONS = {
   kick: 'M9 4a4 4 0 1 0 0 8a4 4 0 1 0 0-8 M2 20.500v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1 M16 10h6',
   people: 'M9 4a4 4 0 1 0 0 8a4 4 0 1 0 0-8 M2 20.500v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1 M16 4.300a4 4 0 0 1 0 7.400 M19 14.900a5 5 0 0 1 3 4.600v1',
   // Dicséret (/rep): a gomb és a három indok jele.
-  praise: THUMB_PATH,
+  praise: 'M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.3a2 2 0 0 0 2-1.700l1.400-9a2 2 0 0 0-2-2.300z M7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3',
   comms: 'M4 14v-2a8 8 0 0 1 16 0v2 M4 13.500h3v6H5.500A1.500 1.500 0 0 1 4 18z M20 13.500h-3v6h1.500A1.500 1.500 0 0 0 20 18z M18.500 19.500c0 1.500-2 2-4.500 2',
   mood: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18 M8 14c1 1.800 2.400 2.700 4 2.700s3-.9 4-2.700 M9 9.500h.01 M15 9.500h.01',
   list: 'M9 6h12 M9 12h12 M9 18h12 M4 6h.01 M4 12h.01 M4 18h.01',

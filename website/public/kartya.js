@@ -213,7 +213,7 @@
       if (themeId) R.drawThemeBackground(ctx, R.getThemeById(themeId), R.width, R.height);
       else R.drawDefaultBackground(ctx, R.width, R.height);
     });
-    // A kártyán a háttér erősebben sötétített (0,48); a csempén enyhébben, hogy a témák jobban megkülönböztethetők legyenek.
+    // A kártyán a háttér erősebben sötétített (0,42); a csempén enyhébben, hogy a témák jobban megkülönböztethetők legyenek.
     ctx.fillStyle = 'rgba(6, 10, 22, 0.22)';
     ctx.fillRect(0, 0, R.width, R.height);
     ctx.restore();
@@ -291,7 +291,7 @@
     for (const item of themeItems) {
       const canvas = el('canvas', 'editor__thumb');
       canvas.width = 330;
-      canvas.height = 105;
+      canvas.height = 129;
       canvas.setAttribute('aria-hidden', 'true');
       themeBox.append(buildTile('theme', item, canvas));
       queueThumb(() => drawThemeThumb(canvas, item.id));
@@ -389,7 +389,7 @@
     hex.placeholder = R.normalizeAccentColor(tierColor()) ?? '#9cc8ff';
     $('[data-accent-note]').textContent = data.state.owned.accent
       ? 'A saját kiemelőszín fel van oldva: bármikor ingyen cserélheted, vagy visszaállhatsz a rangod színére.'
-      : `Saját kiemelőszín a helyezéshez, a csíkokhoz és a szinthez. Egyszeri ${credits(data.catalog.accent.price)}, utána bármikor ingyen cserélheted. A rangod színe ingyenes.`;
+      : `Saját kiemelőszín a szintedhez, a sávhoz és az avatarod gyűrűjéhez. Egyszeri ${credits(data.catalog.accent.price)}, utána bármikor ingyen cserélheted. A rangod színe ingyenes.`;
   }
 
   // --- Kosár, mentés -------------------------------------------------------------------------------------

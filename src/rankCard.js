@@ -4,18 +4,14 @@ const fs = require('fs');
 const path = require('path');
 const { fetchWithTimeout } = require('./services/asyncUtils');
 const { normalizeAccentColor, isReadableAccentColor } = require('./services/cardAccent');
-const { drawPraiseBadge } = require('./services/praiseBadge');
-// A /profil (korábban /rank) kártya a szintlépés-kártya vázára épül.
+const { toRenderableText } = require('./services/cardText');
+const { drawAvatar } = require('./services/leaderboardCard');
+// A betű, a szélesség és az alap kiemelőszín közös a szintlépés-kártyával.
 const {
   WIDTH: LEVEL_CARD_WIDTH,
   DEFAULT_ACCENT,
   DISPLAY_FONT,
   ensureDisplayFont,
-  rgba: levelCardRgba,
-  drawSpacedText,
-  drawName: drawLevelCardName,
-  drawLevelCardFrame,
-  drawLevelNumber,
 } = require('./services/levelUpCard');
 
 const CARD_INLINE_SIZE = 1000;
@@ -1805,54 +1801,11 @@ function normalizeDisplayText(text) {
 
 // A hu-HU alapból csak 5 jegytől tagol („1840”, de „12 040”); az 'always' egységesen tagol.
 const NUMBER_FORMAT = new Intl.NumberFormat('hu-HU', { useGrouping: 'always' });
-const COMPACT_NUMBER_FORMAT = new Intl.NumberFormat('hu-HU', { notation: 'compact', maximumFractionDigits: 1 });
-const COMPACT_NUMBER_THRESHOLD = 1_000_000;
-
 function formatNumber(value) {
   if (!Number.isFinite(value)) {
     return '0';
   }
   return NUMBER_FORMAT.format(value);
-}
-
-// Millió felett rövidítünk („355,8 Mrd”), különben az exponenciális szintgörbénél a
-// 12-15 jegyű XP-számok olvashatatlanok lennének a kártyán.
-function formatXpAmount(value) {
-  if (!Number.isFinite(value)) {
-    return '0';
-  }
-  return Math.abs(value) >= COMPACT_NUMBER_THRESHOLD
-    ? COMPACT_NUMBER_FORMAT.format(value)
-    : NUMBER_FORMAT.format(Math.round(value));
-}
-
-function formatExtraStatsDuration(minutes) {
-  if (!Number.isFinite(minutes) || minutes <= 0) {
-    return '0 perc';
-  }
-
-  const totalMinutes = Math.max(0, Math.round(minutes));
-  if (totalMinutes < 60) {
-    return `${formatNumber(totalMinutes)} perc`;
-  }
-
-  const totalHours = Math.floor(totalMinutes / 60);
-  const remainingMinutes = totalMinutes % 60;
-
-  if (totalHours < 24) {
-    if (remainingMinutes > 0) {
-      return `${formatNumber(totalHours)} óra ${formatNumber(remainingMinutes)} perc`;
-    }
-    return `${formatNumber(totalHours)} óra`;
-  }
-
-  const days = Math.floor(totalHours / 24);
-  const remainingHours = totalHours % 24;
-
-  if (remainingHours > 0) {
-    return `${formatNumber(days)} nap ${formatNumber(remainingHours)} óra`;
-  }
-  return `${formatNumber(days)} nap`;
 }
 
 function drawRoundedRect(ctx, x, y, rectInlineSize, rectBlockSize, radius) {
@@ -2190,18 +2143,6 @@ function drawFrostBorder(ctx, border) {
 }
 
 
-function formatTotalXpLabel(total, nextTotal) {
-  const currentDisplay = formatXpAmount(Number(total ?? 0));
-  const nextValue = Number(nextTotal ?? 0);
-  if (!Number.isFinite(nextValue) || nextValue <= 0) {
-    return `${currentDisplay}`;
-  }
-  return `${currentDisplay} / ${formatXpAmount(nextValue)}`;
-}
-
-
-
-
 function drawHoloGrid(ctx, config = HOLO_GRID_CONFIG) {
   if (!ctx) {
     return;
@@ -2312,33 +2253,56 @@ function applyNoiseOverlay(ctx) {
   ctx.restore();
 }
 
-// --- /profil kártya (2026-11-18-ig /rank) ---
-// A tulajdonos kérése (2026-11-18): a /rank és a /kredit egy parancsban (/profil), a mostani méretben. Ha a kártya
-// kreditet is kap (creditBalance), a jobb oszlopban egymás alatt a SZINT (a rang színével) és a KREDIT (arannyal);
-// e nélkül (pl. régi hívó) marad az egy nagy SZINT.
-// Ugyanaz a váz, mint a szintlépés-kártyán (levelUpCard.drawLevelCardFrame): bal oldalt az avatar, jobb
-// oldalt „SZINT” és a nagy profilszint, a kiemelőszín a tag SZINT-rangjáé. Középen felül a helyezés és a név,
-// alatta az üzenetszám és a beszédidő, legalul a chat- és a hangszint sávja. A megvásárolt kártyatéma a
-// háttérbe kerül, egyébként a szintlépés-kártya sötét háttere.
+// --- /profil kártya ---
+// 2027-01-01-jén a tulajdonos kérésére újratervezve: „túl zsúfolt, túl sok az info rajta”, legyen „letisztult, prémium,
+// komoly”. Ami rajta van: avatar, név, a nagy szintszám, egyetlen sáv a következő szintig, alatta a helyezés, a kredit és a
+// dicséretek. Az üzenetszám, a hangidő, az XP-számok és a külön chat- és hangszint lekerült róla.
+// Az alap háttér a csapatkereső nyelve (lfgTheme.js): szénfekete lap, −12°-ban dőlő sávok és a trikolór; téli dísz nincs rajta.
+// A boltban vett téma, keret és fény, meg a saját kiemelőszín ugyanúgy érvényesül, mint korábban.
 const RANK_CARD = {
-  height: 350,
-  avatarSize: 196,
-  numberCaption: 92,
-  numberMid: 202,
-  numberSize: 200,
-  glow: 0.18,
-  glowRadius: 260,
-  label: 61,
-  name: 111,
-  nameSize: 46,
-  stats: 159,
-  // A szintsorok feliratának függőleges közepe; a sáv teteje ennyivel lejjebb van.
-  sectionLabels: [209, 271],
-  barOffset: 18,
-  barHeight: 12,
+  height: 430,
+  radius: 30,
+  margin: 54,
+  avatarRadius: 82,
+  name: { size: 96, minSize: 46 },
+  level: { size: 168, caption: 34, captionBaseline: 76, baseline: 222 },
+  bar: { y: 258, height: 10 },
+  facts: { value: 60, label: 30, valueBaseline: 346, labelBaseline: 386, step: 300, maxWidth: 272 },
 };
-const RANK_CARD_MUTED = '#c9d6ee';
-const RANK_CARD_FONT = '"DejaVu Sans", "Noto Sans", "Arial", sans-serif';
+const RANK_CARD_MUTED = '#b4b8c4';
+const CARD_SLANT = Math.tan((12 * Math.PI) / 180);
+const TRICOLOR = ['#e5394a', '#eef2f7', '#2db56e'];
+
+function displayFont(size) {
+  return `900 ${size}px ${DISPLAY_FONT}`;
+}
+
+// −12°-ban dőlő sáv: az alja x-től indul.
+function fillSlanted(ctx, x, y, width, height, fillStyle) {
+  const shift = CARD_SLANT * height;
+  ctx.beginPath();
+  ctx.moveTo(x + shift, y);
+  ctx.lineTo(x + shift + width, y);
+  ctx.lineTo(x + width, y + height);
+  ctx.lineTo(x, y + height);
+  ctx.closePath();
+  ctx.fillStyle = fillStyle;
+  ctx.fill();
+}
+
+// Az alap háttér (megvett téma nélkül): szénfekete lap, rajta a trikolór formájának három alig látható sávja.
+function drawDefaultCardBackground(ctx, width, height) {
+  const base = ctx.createLinearGradient(0, 0, width, height);
+  base.addColorStop(0, '#1b1c21');
+  base.addColorStop(0.5, '#111216');
+  base.addColorStop(1, '#16171b');
+  ctx.fillStyle = base;
+  ctx.fillRect(0, 0, width, height);
+  const sheen = ctx.createLinearGradient(0, 0, 0, height);
+  sheen.addColorStop(0, 'rgba(255, 255, 255, 0.05)');
+  sheen.addColorStop(1, 'rgba(255, 255, 255, 0.008)');
+  for (let index = 0; index < 3; index += 1) fillSlanted(ctx, 610 + index * 158, 0, 104, height, sheen);
+}
 
 // A témák az eredeti 1000 px-es kártyára készültek, abszolút koordinátákkal: egyenletes nagyítással, középre
 // igazítva rajzoljuk őket a nagyobb vászonra (vektorosan, torzítás nélkül).
@@ -2352,87 +2316,41 @@ function drawThemeBackground(ctx, theme, width, height) {
   ctx.restore();
 }
 
-// „1 213 üzenet · 27 nap 21 óra hangban”: a számok fehéren, a szavak halványan. Ha nem fér ki, kisebb betűvel
-// (legfeljebb 20 px-ig) íródik.
-function drawRankStats(ctx, x, midY, maxWidth, parts) {
-  const separator = '  ·  ';
-  const pieces = [];
-  parts.forEach(({ value, unit }, index) => {
-    if (index > 0) pieces.push({ text: separator, weight: 400, color: 'rgba(183, 199, 232, 0.6)' });
-    pieces.push({ text: value, weight: 700, color: '#ffffff' });
-    pieces.push({ text: unit, weight: 400, color: RANK_CARD_MUTED });
-  });
+// Egysoros szöveg a megadott szélességbe: előbb kisebb betűvel, a legkisebbnél „…” végződéssel.
+function drawFittedText(ctx, text, x, baseline, { size, minSize, maxWidth, color, align = 'left', middle = false }) {
+  let fitted = size;
+  let shown = text;
   ctx.save();
-  ctx.textBaseline = 'middle';
-  const measure = (size) => pieces.reduce((sum, piece) => {
-    ctx.font = `${piece.weight} ${size}px ${RANK_CARD_FONT}`;
-    return sum + ctx.measureText(piece.text).width;
-  }, 0);
-  let size = 24;
-  while (size > 20 && measure(size) > maxWidth) size -= 1;
-  let cursor = x;
-  for (const piece of pieces) {
-    ctx.font = `${piece.weight} ${size}px ${RANK_CARD_FONT}`;
-    ctx.fillStyle = piece.color;
-    ctx.fillText(piece.text, cursor, midY);
-    cursor += ctx.measureText(piece.text).width;
+  ctx.font = displayFont(fitted);
+  while (fitted > minSize && ctx.measureText(shown).width > maxWidth) {
+    fitted = Math.max(minSize, fitted - 2);
+    ctx.font = displayFont(fitted);
   }
+  if (ctx.measureText(shown).width > maxWidth) {
+    const chars = Array.from(text);
+    while (chars.length > 1 && ctx.measureText(`${chars.join('').trimEnd()}…`).width > maxWidth) chars.pop();
+    shown = `${chars.join('').trimEnd()}…`;
+  }
+  ctx.fillStyle = color;
+  ctx.textAlign = align;
+  ctx.textBaseline = 'alphabetic';
+  // `middle`: a baseline a sor közepe (a betűméret a hosszú névnél kisebb, a közepe ugyanott marad).
+  ctx.fillText(shown, x, middle ? baseline + fitted * 0.35 : baseline);
+  const { width } = ctx.measureText(shown);
   ctx.restore();
+  return width;
 }
 
-const RANK_SECTION_CAPTION = { font: `900 28px ${DISPLAY_FONT}`, spacing: 5 };
-
-// A szintsorok „SZINT N” szövege egy oszlopban indul: a hosszabbik felirat (CHAT/HANG) után.
-function rankSectionLevelOffset(ctx, labels) {
-  ctx.save();
-  ctx.font = RANK_SECTION_CAPTION.font;
-  const widths = labels.map((label) => {
-    const chars = Array.from(label);
-    return chars.reduce((sum, char) => sum + ctx.measureText(char).width, 0)
-      + RANK_SECTION_CAPTION.spacing * (chars.length - 1);
-  });
-  ctx.restore();
-  return Math.max(...widths) + 14;
+// A szint a chat- és a hangszint összege: a következő ott jön, amelyikben a tag előrébb jár, a sáv ezt mutatja (0–1).
+function levelProgress(...sources) {
+  return Math.max(0, ...sources.map((stats) => {
+    const needed = Number(stats?.xpForNextLevel);
+    const ratio = needed > 0 ? Number(stats.xpIntoLevel) / needed : 0;
+    return Number.isFinite(ratio) ? Math.min(1, ratio) : 0;
+  }));
 }
 
-// Egy szintsor: balra „CHAT” (a „SZINT” felirat stílusában) és „SZINT 11”, jobbra az XP, alatta a sáv a rang
-// színével. Ha az XP nem férne el, kisebb betűvel íródik.
-function drawRankSection(ctx, x, labelY, width, levelOffset, label, stats, accent) {
-  const { barOffset, barHeight } = RANK_CARD;
-  drawSpacedText(ctx, label, x, labelY, { ...RANK_SECTION_CAPTION, color: 'rgba(255, 255, 255, 0.72)' });
-  ctx.save();
-  ctx.textBaseline = 'middle';
-  ctx.font = `700 24px ${RANK_CARD_FONT}`;
-  ctx.fillStyle = '#ffffff';
-  const levelText = `SZINT ${formatNumber(stats.level ?? 0)}`;
-  ctx.fillText(levelText, x + levelOffset, labelY);
-  const xpRoom = width - levelOffset - ctx.measureText(levelText).width - 20;
-  const xpText = `${formatTotalXpLabel(stats.xpIntoLevel, stats.nextLevelTotalXP ?? stats.xpForNextLevel)} XP`;
-  let xpSize = 22;
-  ctx.font = `400 ${xpSize}px ${RANK_CARD_FONT}`;
-  while (xpSize > 18 && ctx.measureText(xpText).width > xpRoom) {
-    xpSize -= 1;
-    ctx.font = `400 ${xpSize}px ${RANK_CARD_FONT}`;
-  }
-  ctx.textAlign = 'right';
-  ctx.fillStyle = RANK_CARD_MUTED;
-  ctx.fillText(xpText, x + width, labelY);
-  ctx.restore();
-
-  const barY = labelY + barOffset;
-  fillRoundedRect(ctx, x, barY, width, barHeight, barHeight / 2, 'rgba(255, 255, 255, 0.10)');
-  const progress = stats.xpForNextLevel > 0 ? stats.xpIntoLevel / stats.xpForNextLevel : 1;
-  const clamped = Math.min(1, Math.max(0, Number.isFinite(progress) ? progress : 0));
-  if (clamped > 0) {
-    ctx.save();
-    ctx.shadowColor = levelCardRgba(accent, 0.45);
-    ctx.shadowBlur = 12;
-    fillRoundedRect(ctx, x, barY, Math.max(barHeight, width * clamped), barHeight, barHeight / 2, accent);
-    ctx.restore();
-  }
-}
-
-// A /rank kártya kirajzolása egy kész vászonra (LEVEL_CARD_WIDTH × RANK_CARD.height). Nincs benne letöltés vagy
+// A /profil kártya kirajzolása egy kész vászonra (LEVEL_CARD_WIDTH × RANK_CARD.height). Nincs benne letöltés vagy
 // fájlművelet: a weboldal rangkártya-szerkesztője ugyanezt a függvényt futtatja a böngészőben az élő előnézethez.
 function drawRankCard(ctx, {
   username,
@@ -2450,89 +2368,81 @@ function drawRankCard(ctx, {
   accentColor = null,
   creditBalance = null,
 }) {
+  const { height, radius, margin, avatarRadius, name, level: levelLayout, bar, facts } = RANK_CARD;
+  const width = LEVEL_CARD_WIDTH;
+  const right = width - margin;
   const level = profileStats?.level ?? ((textStats?.level ?? 0) + (voiceStats?.level ?? 0));
-  const showCredit = Number.isFinite(Number(creditBalance)) && creditBalance !== null;
   const customAccent = isReadableAccentColor(accentColor) ? normalizeAccentColor(accentColor) : null;
   const accent = customAccent || levelTier?.color || DEFAULT_ACCENT;
-  const displayName = normalizeDisplayText(username ?? '');
+  // Díszbetűk helyett sima betű, a kirajzolhatatlan jelek (emoji, díszek) kimaradnak.
+  const displayName = toRenderableText(normalizeDisplayText(username ?? '')) || 'Játékos';
   const theme = equippedThemeId ? getThemeById(equippedThemeId) : null;
 
   ctx.save();
-  drawRoundedRect(ctx, 0, 0, LEVEL_CARD_WIDTH, RANK_CARD.height, CARD_RADIUS);
+  drawRoundedRect(ctx, 0, 0, width, height, radius);
   ctx.clip();
-  const { textX, textWidth, numberCenterX, numberWidth } = drawLevelCardFrame(ctx, {
-    layout: RANK_CARD,
-    level,
-    accent,
-    ...(showCredit ? { number: { hidden: true, width: PROFILE_NUMBER_WIDTH } } : {}),
-    avatarImage,
-    displayName,
-    userId: userId ?? displayName,
-    decorations: {
-      frameId: equippedAvatarFrameId,
-      glowId: equippedAvatarGlowId,
-    },
-    // Téma nélkül télen a közös téli-karácsonyi dísz; a megvásárolt témát nem díszítjük (az a tag választása).
-    seasonDecor: !theme,
-    ...(theme ? { drawBackground: (context, width, height) => drawThemeBackground(context, theme, width, height) } : {}),
-  });
-
-  // Helyezés ezres tagolás nélkül: a „#1 240” úgy olvasható, mintha „#1” és „240” lenne.
-  const rank = Number.isFinite(overallRank) ? Math.max(1, Math.floor(overallRank)) : null;
-  const labelWidth = drawSpacedText(ctx, rank ? `#${rank} A TOPLISTÁN` : 'PROFIL', textX, RANK_CARD.label, {
-    font: `900 32px ${DISPLAY_FONT}`,
-    color: accent,
-    spacing: 4,
-  });
-  // A csapattársaktól kapott dicséretek (/rep) a helyezés sorában, jobbra; dicséret nélkül a kártya változatlan.
-  if (extraStats.praises > 0) {
-    drawPraiseBadge(ctx, {
-      right: textX + textWidth,
-      middle: RANK_CARD.label - 6,
-      count: formatNumber(extraStats.praises),
-      maxWidth: textWidth - labelWidth - 20,
-      font: DISPLAY_FONT,
-    });
+  if (theme) {
+    drawThemeBackground(ctx, theme, width, height);
+    // Sötétítés: a téma a hangulat, a szöveg minden háttéren olvasható.
+    ctx.fillStyle = 'rgba(10, 11, 14, 0.42)';
+    ctx.fillRect(0, 0, width, height);
+  } else {
+    drawDefaultCardBackground(ctx, width, height);
   }
-  drawLevelCardName(ctx, displayName, textX, RANK_CARD.name, textWidth, RANK_CARD.nameSize);
-  drawRankStats(ctx, textX, RANK_CARD.stats, textWidth, [
-    { value: formatNumber(extraStats.totalMessages ?? 0), unit: ' üzenet' },
-    { value: formatExtraStatsDuration(extraStats.voiceMinutes ?? 0), unit: ' hangban' },
-  ]);
-  const [textLabelY, voiceLabelY] = RANK_CARD.sectionLabels;
-  const levelOffset = rankSectionLevelOffset(ctx, ['CHAT', 'HANG']);
-  drawRankSection(ctx, textX, textLabelY, textWidth, levelOffset, 'CHAT', textStats ?? {}, accent);
-  drawRankSection(ctx, textX, voiceLabelY, textWidth, levelOffset, 'HANG', voiceStats ?? {}, accent);
-  if (showCredit) drawProfileNumbers(ctx, numberCenterX, numberWidth, level, creditBalance, accent);
+  drawRoundedRect(ctx, 1.5, 1.5, width - 3, height - 3, radius - 1.5);
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.13)';
+  ctx.lineWidth = 3;
+  ctx.stroke();
 
-  ctx.restore();
-}
+  // Az avatar: megvett fény mögé, keret elé; keret nélkül a kiemelőszín vékony gyűrűje.
+  const avatarX = margin + avatarRadius + 6;
+  const avatarY = margin + avatarRadius + 2;
+  const decorations = { frameId: equippedAvatarFrameId, glowId: equippedAvatarGlowId };
+  drawAvatarDecorations(ctx, avatarX, avatarY, avatarRadius, decorations, 'behind');
+  drawAvatar(ctx, avatarX - avatarRadius, avatarY - avatarRadius, avatarRadius * 2, avatarImage, displayName, userId ?? displayName);
+  if (getAvatarFrameById(equippedAvatarFrameId)) {
+    drawAvatarDecorations(ctx, avatarX, avatarY, avatarRadius, decorations, 'front');
+  } else {
+    ctx.beginPath();
+    ctx.arc(avatarX, avatarY, avatarRadius + 7, 0, Math.PI * 2);
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 4;
+    ctx.stroke();
+  }
 
-// A /profil jobb oszlopa: fent a SZINT (a rang színével), egy halvány vonal, alatta a KREDIT (arannyal). A kredit
-// betűmérete a szélességhez igazodik (milliós egyenleg is kifér).
-const PROFILE_NUMBER_WIDTH = 250;
-const PROFILE_LEVEL = { numberCaption: 58, numberMid: 124, numberSize: 112 };
-const PROFILE_CREDIT = { numberCaption: 218, numberMid: 276, numberSize: 78 };
-const CREDIT_ACCENT = '#ffd166';
-
-function drawProfileNumbers(ctx, centerX, width, level, creditBalance, accent) {
-  const maxWidth = width - 20;
-  drawLevelNumber(ctx, level, centerX, PROFILE_LEVEL, accent, maxWidth, { minSize: 64 });
-  const lineY = Math.round((PROFILE_LEVEL.numberMid + PROFILE_CREDIT.numberCaption) / 2) + 6.5;
-  const line = ctx.createLinearGradient(centerX - width / 2, 0, centerX + width / 2, 0);
-  line.addColorStop(0, 'rgba(255, 255, 255, 0)');
-  line.addColorStop(0.5, 'rgba(255, 255, 255, 0.18)');
-  line.addColorStop(1, 'rgba(255, 255, 255, 0)');
-  ctx.save();
-  ctx.fillStyle = line;
-  ctx.fillRect(centerX - width / 2 + 10, lineY, width - 20, 1.5);
-  ctx.restore();
-  const balance = Math.max(0, Math.round(Number(creditBalance) || 0));
-  drawLevelNumber(ctx, 0, centerX, PROFILE_CREDIT, CREDIT_ACCENT, maxWidth, {
-    caption: 'KREDIT',
-    text: formatNumber(balance),
-    minSize: 40,
+  drawFittedText(ctx, 'Szint', right, levelLayout.captionBaseline, {
+    size: levelLayout.caption, minSize: levelLayout.caption, maxWidth: 200, color: RANK_CARD_MUTED, align: 'right',
   });
+  const levelWidth = drawFittedText(ctx, formatNumber(level), right, levelLayout.baseline, {
+    size: levelLayout.size, minSize: 90, maxWidth: 330, color: accent, align: 'right',
+  });
+  const nameX = avatarX + avatarRadius + 44;
+  drawFittedText(ctx, displayName, nameX, avatarY, {
+    ...name, maxWidth: right - levelWidth - 40 - nameX, color: '#ffffff', middle: true,
+  });
+
+  fillRoundedRect(ctx, margin, bar.y, right - margin, bar.height, bar.height / 2, 'rgba(255, 255, 255, 0.13)');
+  const progress = levelProgress(textStats, voiceStats);
+  if (progress > 0) {
+    fillRoundedRect(ctx, margin, bar.y, Math.max(bar.height, (right - margin) * progress), bar.height, bar.height / 2, accent);
+  }
+
+  // Helyezés ezres tagolás nélkül: a „#1 240” úgy olvasható, mintha „#1” és „240” lenne. Ami nem ismert (helyezés), vagy még
+  // nincs (dicséret), annak a helye sem látszik.
+  const rank = Number.isFinite(overallRank) ? Math.max(1, Math.floor(overallRank)) : null;
+  const showCredit = creditBalance !== null && Number.isFinite(Number(creditBalance));
+  [
+    rank ? ['Helyezés', `#${rank}`] : null,
+    showCredit ? ['Kredit', formatNumber(Math.max(0, Math.round(Number(creditBalance))))] : null,
+    extraStats?.praises > 0 ? ['Dicséret', formatNumber(extraStats.praises)] : null,
+  ].filter(Boolean).forEach(([label, value], index) => {
+    const x = margin + index * facts.step;
+    drawFittedText(ctx, value, x, facts.valueBaseline, { size: facts.value, minSize: 40, maxWidth: facts.maxWidth, color: '#ffffff' });
+    drawFittedText(ctx, label, x, facts.labelBaseline, { size: facts.label, minSize: facts.label, maxWidth: facts.maxWidth, color: RANK_CARD_MUTED });
+  });
+  TRICOLOR.forEach((color, index) => fillSlanted(ctx, right - 58 + index * 20, 334, 11, 48, color));
+
+  ctx.restore();
 }
 
 async function generateRankCard({ avatarUrl, ...options }) {
@@ -2548,6 +2458,7 @@ module.exports = {
   generateRankCard,
   drawRankCard,
   drawThemeBackground,
+  drawDefaultCardBackground,
   normalizeAccentColor,
   isReadableAccentColor,
   RANK_CARD_HEIGHT: RANK_CARD.height,
