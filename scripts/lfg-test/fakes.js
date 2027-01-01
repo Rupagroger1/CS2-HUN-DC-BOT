@@ -39,6 +39,7 @@ class FakeMessage {
     this.createdTimestamp = Date.now();
     this.deleted = false;
     this.replyTo = replyTo;
+    this.reference = replyTo ? { messageId: replyTo } : null;
     this.history = [];
     this.apply(payload, { initial: true, ephemeral });
   }

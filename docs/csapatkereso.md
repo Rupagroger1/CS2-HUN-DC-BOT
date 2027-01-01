@@ -70,6 +70,8 @@ mind az öt módban ugyanaz az arculat, módonként egyetlen színnel (lásd *Ar
     a megbeszélt időpont előtt soha). Csak az üzenet tűnik el, a keresés adatai az adatbázisban maradnak. A bot egyesével,
     másfél másodpercenként töröl; a percenkénti takarítás indítja. Az adatbázisból már kikerült, régi kártyákat egyszer, indulás
     után törli (`lfg_orphan_cards` kulcs); tagok üzenetéhez, élő kereséshez és a gombos kártyához nem nyúl.
+    A keresésről szóló nyilvános értesítések („🎉 Megvan a csapat!”, „🔔 … még N játékos kell!”) a kártyával együtt törlődnek
+    (`meta.noticeIds`), a régiek az egyszeri átnézéskor.
   * Elrendezés-váltáskor (`CARD_LAYOUT_VERSION`) a bot induláskor egyszer, lassan (kártyánként 1,5 másodpercet várva) a korábban
     lezárt hirdetéseket is az új kártyára frissíti (a legutóbbi 300-at; az állapot az app_state `lfg_card_layout` kulcsán).
 * **Ikonok:** díszítő (alap) emoji nincs a kártyán, a címkék magukért beszélnek; csak a mód és a rangok egyedi emojija, a
