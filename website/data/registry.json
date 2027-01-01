@@ -1524,6 +1524,21 @@
       ]
     },
     {
+      "name": "rep",
+      "hu": "rep",
+      "description": "Dicsérd meg a csapattársadat, és nézd meg, te hány dicséretet kaptál.",
+      "staffOnly": false,
+      "options": [
+        {
+          "name": "tag",
+          "hu": "tag",
+          "type": "user",
+          "description": "Kit dicsérsz meg? (elhagyható: a listából is választhatsz)",
+          "required": false
+        }
+      ]
+    },
+    {
       "name": "rulett",
       "hu": "rulett",
       "description": "Közös rulettasztal kreditért: 30 másodperc fogadás, egy pörgetés mindenkinek.",

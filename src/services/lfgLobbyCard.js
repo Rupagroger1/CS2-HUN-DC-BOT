@@ -3,13 +3,14 @@
 // szabad helyen egy sisakos alak körvonala. A színek, a betű és a dőlés közös (lfgTheme.js), módonként csak a kiemelőszín más.
 //
 // renderLobbyCard(data): data = { mode, modeLabel, full, filled, size, slots: [{ kind: 'owner'|'member'|'friend'|'empty',
-// name?, avatarUrl?, rankLabel?, ranked? }] }. A kész képet a tartalma szerint gyorsítótárazza (ugyanarra az állapotra nem
+// name?, avatarUrl?, rankLabel?, ranked?, praises? }] }. A kész képet a tartalma szerint gyorsítótárazza (ugyanarra az állapotra nem
 // rajzol újra). `archived: true`, `headline`, `done`: a lezárt keresés keskeny csíkja.
 //
 // A Discord a képet gépen kb. felére, telefonon kb. harmadára kicsinyíti: a legkisebb betű ezért itt 26 képpontos.
 const { createCanvas } = require('@napi-rs/canvas');
-const { loadAvatarImage, truncateToWidth } = require('./leaderboardCard');
+const { formatNumber, loadAvatarImage, truncateToWidth } = require('./leaderboardCard');
 const { toRenderableText } = require('./cardText');
+const { drawIcon } = require('./lfgIcons');
 const { COLORS, SLANT, displayFont, drawFigure, drawTricolor, ensureFonts, modeColor, rankPlate, slantPath } = require('./lfgTheme');
 
 const WIDTH = 1100;
@@ -114,6 +115,27 @@ function drawPortrait(ctx, slot, image, x, y, width, accent) {
   ctx.restore();
 }
 
+// A tag dicséreteinek száma (/rep) a kép jobb felső sarkában; dicséret nélkül nincs jel.
+function drawPraises(ctx, count, x, y, width) {
+  const height = 42;
+  const iconSize = 26;
+  const text = formatNumber(count);
+  ctx.font = displayFont(30);
+  const textWidth = ctx.measureText(text).width;
+  const chipWidth = iconSize + textWidth + 26;
+  const left = x + SLANT * (TILE_HEIGHT - height) + width - chipWidth;
+  ctx.save();
+  slantPath(ctx, x, y, width, TILE_HEIGHT, 8);
+  ctx.clip();
+  slantPath(ctx, left, y, chipWidth, height);
+  ctx.fillStyle = COLORS.green;
+  ctx.fill();
+  ctx.restore();
+  const content = left + (chipWidth + SLANT * height - iconSize - 7 - textWidth) / 2;
+  drawIcon(ctx, 'praise', content, y + height / 2 - iconSize / 2 - 1, iconSize, '#ffffff');
+  label(ctx, text, content + iconSize + 7, y + height / 2, { size: 30, align: 'left', color: '#ffffff' });
+}
+
 function drawSlot(ctx, slot, image, x, y, width, { mode, accent }) {
   const empty = slot.kind === 'empty';
   slantPath(ctx, x, y, width, TILE_HEIGHT, 8);
@@ -157,6 +179,7 @@ function drawSlot(ctx, slot, image, x, y, width, { mode, accent }) {
   if (plate) drawRankPlate(ctx, plate, centerAt(plateTop + PLATE_HEIGHT / 2), y + plateTop, inner);
   else if (slot.ranked !== false) label(ctx, 'rang nélkül', centerAt(plateTop + 19), y + plateTop + 19, { size: 28, color: COLORS.muted, maxWidth: inner });
 
+  if (slot.praises > 0) drawPraises(ctx, slot.praises, x, y, width);
   if (slot.kind === 'owner') {
     // „Kereső” jel a kártya bal alsó képsarkában, a mód színével.
     const tagHeight = 36;

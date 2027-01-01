@@ -73,6 +73,11 @@ const COMMAND_NAME_ALIASES = new Map([
   ['steam', 'parositas'],
   ['osszekotes', 'parositas'],
   ['link', 'parositas'],
+  // A /rep (csapattárs dicsérete) a magyar és az ismert angol szavakra is előjön.
+  ['dicseret', 'rep'],
+  ['dicser', 'rep'],
+  ['karma', 'rep'],
+  ['reputacio', 'rep'],
 ]);
 
 function normalizeText(value, fallback = '') {

@@ -680,6 +680,7 @@ class World {
       getString: (name) => options[name] ?? null,
       getInteger: (name) => options[name] ?? null,
       getChannel: (name) => options[name] ?? null,
+      getUser: (name) => options[name] ?? null,
     };
     return interaction;
   }

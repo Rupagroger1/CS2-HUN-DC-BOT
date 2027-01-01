@@ -66,8 +66,10 @@ const {
   roomUrlFor,
   stillNeeded,
 } = require('./lfgModes');
-const { buildAdCard, imageData, publicPost } = require('./lfgCard');
+const { buildAdCard, imageData, isCompact, publicPost } = require('./lfgCard');
 const { renderLobbyCard } = require('./lfgLobbyCard');
+const { PraiseFlow } = require('./praiseFlow');
+const { praiseCounts } = require('./praiseStore');
 const { ensureLfgIcons, withIcon } = require('./lfgIcons');
 const { ensurePremierPlates } = require('./premierPlates');
 const {
@@ -363,6 +365,8 @@ class LfgManager {
     this.iconsReady = Promise.resolve(); // a gombok saját ikonjai (lfgIcons.js) feltöltődtek-e
     // Gombos csapatkereső: állandó kártyák a módok szobáiban (lfgPanels.js), kikapcsolható.
     this.panels = options.panels ?? new LfgPanels(this);
+    // Dicséretek (praiseFlow.js): a kész csapat kártyájának „Dicséret” gombja és a /rep parancs.
+    this.praise = options.praise ?? new PraiseFlow(this);
     this.stopped = false;
   }
 
@@ -594,6 +598,21 @@ class LfgManager {
     return posts.filter((post) => post.members.some((member) => member.id === userId));
   }
 
+  // A tag legutóbbi csapatai (a dicséretekhez): a `since` óta lezárult keresések, amelyekben a kereső vagy jelentkező volt, és
+  // volt rajta kívül más is. A legfrissebb elöl.
+  async recentTeamsOf(guildId, userId, since) {
+    const db = await this.getDb();
+    const rows = await db.all(
+      `SELECT * FROM lfg_posts WHERE guild_id = ? AND status <> ? AND closed_at > ? AND members_json LIKE ?
+       ORDER BY closed_at DESC LIMIT 100`,
+      String(guildId),
+      STATUS.OPEN,
+      since,
+      `%"${userId}"%`,
+    );
+    return rows.map(toPost).filter((post) => post.members.length > 1 && post.members.some((member) => member.id === userId));
+  }
+
   async withLock(map, key, task) {
     const previous = map.get(key) ?? Promise.resolve();
     const run = previous.catch(() => {}).then(task);
@@ -643,7 +662,11 @@ class LfgManager {
 
   async renderLobby(post) {
     const avatarFor = (userId) => this.client.users.cache.get(userId)?.displayAvatarURL?.({ size: 128, extension: 'png', forceStatic: true }) ?? null;
-    const image = await raceTimeout(renderLobbyCard(imageData(post, { avatarFor })), LOBBY_RENDER_TIMEOUT_MS);
+    // A tagok dicséreteinek száma a felállás képére; ha nem olvasható ki, a kép nélküle készül.
+    const counts = isCompact(post) ? new Map()
+      : await praiseCounts(post.guildId, post.members.map((member) => member.id)).catch(() => new Map());
+    const praiseFor = (userId) => counts.get(userId) ?? 0;
+    const image = await raceTimeout(renderLobbyCard(imageData(post, { avatarFor, praiseFor })), LOBBY_RENDER_TIMEOUT_MS);
     if (image === TIMED_OUT || !image) {
       logError(`a lobbi-kép nem készült el (#${post.id}), szöveges létszámsáv`, new Error('időtúllépés vagy rajzolási hiba'));
       return null;
@@ -878,6 +901,11 @@ class LfgManager {
 
     const [action, arg, extra] = customId.slice(PREFIX.length).split(':');
     const postId = Number(arg);
+
+    if (this.praise.handles(action)) {
+      await this.praise.handle(interaction, customId.slice(PREFIX.length).split(':'));
+      return;
+    }
 
     if (interaction.isModalSubmit?.()) {
       // `form:<mód>:leave`: a „Kilépek és újat indítok” gombról nyílt űrlap (lásd startSearch).

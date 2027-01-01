@@ -1195,6 +1195,27 @@ const SQLITE_SCHEMA_STATEMENTS = [
     CREATE INDEX IF NOT EXISTS idx_lfg_posts_status_expiry
     ON lfg_posts (status, expires_at)
   `,
+  // Dicséretek (/rep, services/praiseStore.js): ki kit, miért és melyik csapatkeresés után dicsért meg. Sor csak hozzáadódik.
+  `
+    CREATE TABLE IF NOT EXISTS player_praises (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      guild_id TEXT NOT NULL,
+      from_user_id TEXT NOT NULL,
+      to_user_id TEXT NOT NULL,
+      reason TEXT NOT NULL,
+      post_id INTEGER NOT NULL,
+      mode TEXT NOT NULL,
+      created_at INTEGER NOT NULL
+    )
+  `,
+  `
+    CREATE INDEX IF NOT EXISTS idx_player_praises_to
+    ON player_praises (guild_id, to_user_id)
+  `,
+  `
+    CREATE INDEX IF NOT EXISTS idx_player_praises_from
+    ON player_praises (guild_id, from_user_id, created_at)
+  `,
   `
     CREATE TABLE IF NOT EXISTS pug_lobbies (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -1693,6 +1714,19 @@ const MYSQL_SCHEMA_STATEMENTS = [
     )${mysqlEngineSuffix()}
   `,
   `
+    CREATE TABLE IF NOT EXISTS player_praises (
+      id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+      guild_id VARCHAR(32) NOT NULL,
+      from_user_id VARCHAR(32) NOT NULL,
+      to_user_id VARCHAR(32) NOT NULL,
+      reason VARCHAR(16) NOT NULL,
+      post_id BIGINT NOT NULL,
+      mode VARCHAR(32) NOT NULL,
+      created_at BIGINT NOT NULL,
+      PRIMARY KEY (id)
+    )${mysqlEngineSuffix()}
+  `,
+  `
     CREATE TABLE IF NOT EXISTS pug_lobbies (
       id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
       guild_id VARCHAR(32) NOT NULL,
@@ -1850,6 +1884,8 @@ const MYSQL_INDEX_DEFINITIONS = [
   { table: 'command_usage', name: 'idx_command_usage_guild_command_used', definition: '(guild_id, command_name, used_at)' },
   { table: 'lfg_posts', name: 'idx_lfg_posts_owner_status', definition: '(guild_id, owner_id, status)' },
   { table: 'lfg_posts', name: 'idx_lfg_posts_status_expiry', definition: '(status, expires_at)' },
+  { table: 'player_praises', name: 'idx_player_praises_to', definition: '(guild_id, to_user_id)' },
+  { table: 'player_praises', name: 'idx_player_praises_from', definition: '(guild_id, from_user_id, created_at)' },
   { table: 'pug_lobbies', name: 'idx_pug_lobbies_status_expiry', definition: '(status, expires_at)' },
   { table: 'pug_players', name: 'idx_pug_players_guild_user', definition: '(guild_id, user_id)' },
   { table: 'arena_players', name: 'idx_arena_players_guild_elo', definition: '(guild_id, elo)' },

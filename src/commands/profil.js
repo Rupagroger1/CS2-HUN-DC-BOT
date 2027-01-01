@@ -18,6 +18,7 @@ const { generateRankCard } = require('../rankCard');
 const { withTimeout } = require('../services/asyncUtils');
 const { getMemberProfileRankPosition } = require('../services/memberRankings');
 const { getLevelTier } = require('../services/levelRoles');
+const { praiseCounts } = require('../services/praiseStore');
 
 // A megszűnt „Részletes profil” gomb azonosító-előtagja (a régi /profil üzeneteken még ott lehet).
 const RETIRED_PROFILE_PREFIX = 'profil:open:';
@@ -169,6 +170,7 @@ function buildRankFallbackEmbed({
         value: `**${formatNumber(extraStats.totalMessages ?? 0)}**`,
         inline: true,
       },
+      ...(extraStats.praises > 0 ? [{ name: 'Dicséretek', value: `**${formatNumber(extraStats.praises)}**`, inline: true }] : []),
     );
 }
 
@@ -198,10 +200,12 @@ async function replyWithRankCardOrFallback(interaction, buffer, fallbackPayload,
 // A rangkártya összes adata egy taghoz: a /rank és a weboldalas szerkesztő (élő előnézet) is ebből dolgozik, így a
 // kettő ugyanazt a kártyát mutatja. A cardOptions a rankCard.js drawRankCard/generateRankCard bemenete (kép nélkül).
 async function collectRankCardData(guild, targetUser, resolvedMember = null) {
-  const [stats, member, combinedRank] = await Promise.all([
+  const [stats, member, combinedRank, praises] = await Promise.all([
     getUserStats(guild.id, targetUser.id),
     Promise.resolve(resolvedMember ?? guild.members.cache.get(targetUser.id) ?? null),
     resolveRankPosition(guild, targetUser.id),
+    // A csapattársaktól kapott dicséretek (/rep); ha nem olvasható ki, a kártya nélküle készül el.
+    praiseCounts(guild.id, [targetUser.id]).then((counts) => counts.get(String(targetUser.id)) ?? 0).catch(() => 0),
   ]);
   const textXP = stats.textXP ?? 0;
   const voiceXP = stats.voiceXP ?? 0;
@@ -221,6 +225,7 @@ async function collectRankCardData(guild, targetUser, resolvedMember = null) {
     totalMessages: stats.totalMessages ?? 0,
     voiceMinutes: Math.round((stats.voiceSeconds ?? 0) / 60),
     joinDate: member?.joinedAt ? member.joinedAt.toISOString() : null,
+    praises,
   };
   const tier = getLevelTier(guild, progress.level);
 
@@ -230,7 +235,7 @@ async function collectRankCardData(guild, targetUser, resolvedMember = null) {
     combinedRank,
     progress,
     extraStats,
-    signature: cardSignature(stats),
+    signature: `${cardSignature(stats)}|${praises}`,
     avatarUrl: targetUser.displayAvatarURL({ size: 256, extension: 'png', forceStatic: true }),
     cardOptions: {
       username: displayName,

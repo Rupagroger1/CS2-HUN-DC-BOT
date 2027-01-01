@@ -51,6 +51,19 @@ const { boot, createRunner } = require('./harness.js');
     const viewed = await runProfil(other, owner);
     check('más tag profilja is megnézhető', viewed.replyMessage?.attachments?.size === 1);
     check('a parancs semmilyen egyenleget nem változtat', (await balances()) === before);
+
+    // A csapattársaktól kapott dicséretek (/rep): a kártyán megjelennek, és a gyorsítótárazott kép sem marad régi.
+    const { addPraise } = require(src('services/praiseStore.js'));
+    check('dicséret nélkül nincs jel a kártyán', card.cardOptions.extraStats.praises === 0);
+    for (const reason of ['comms', 'mood']) {
+      // eslint-disable-next-line no-await-in-loop
+      await addPraise({ guildId: world.guild.id, fromUserId: other.id, toUserId: owner.id, reason, postId: 1, mode: 'premier', createdAt: Date.now() });
+    }
+    const praised = await collectRankCardData(world.guild, owner, world.guild.members.cache.get(owner.id));
+    check('a kapott dicséretek száma a kártya adataiban', praised.cardOptions.extraStats.praises === 2, String(praised.cardOptions.extraStats.praises));
+    check('új dicséret után a kártya újrarajzolódik', praised.signature !== card.signature, praised.signature);
+    const image = (command2) => [...command2.replyMessage.attachments.values()][0];
+    check('a dicsért tag kártyája is kimegy képként', Boolean(image(await runProfil(owner))));
   });
 
   await section('PR2 a régi üzeneteken maradt Részletes profil gomb érthető választ kap', async () => {

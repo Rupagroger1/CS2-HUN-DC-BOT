@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const { fetchWithTimeout } = require('./services/asyncUtils');
 const { normalizeAccentColor, isReadableAccentColor } = require('./services/cardAccent');
+const { drawPraiseBadge } = require('./services/praiseBadge');
 // A /profil (korábban /rank) kártya a szintlépés-kártya vázára épül.
 const {
   WIDTH: LEVEL_CARD_WIDTH,
@@ -2478,11 +2479,21 @@ function drawRankCard(ctx, {
 
   // Helyezés ezres tagolás nélkül: a „#1 240” úgy olvasható, mintha „#1” és „240” lenne.
   const rank = Number.isFinite(overallRank) ? Math.max(1, Math.floor(overallRank)) : null;
-  drawSpacedText(ctx, rank ? `#${rank} A TOPLISTÁN` : 'PROFIL', textX, RANK_CARD.label, {
+  const labelWidth = drawSpacedText(ctx, rank ? `#${rank} A TOPLISTÁN` : 'PROFIL', textX, RANK_CARD.label, {
     font: `900 32px ${DISPLAY_FONT}`,
     color: accent,
     spacing: 4,
   });
+  // A csapattársaktól kapott dicséretek (/rep) a helyezés sorában, jobbra; dicséret nélkül a kártya változatlan.
+  if (extraStats.praises > 0) {
+    drawPraiseBadge(ctx, {
+      right: textX + textWidth,
+      middle: RANK_CARD.label - 6,
+      count: formatNumber(extraStats.praises),
+      maxWidth: textWidth - labelWidth - 20,
+      font: DISPLAY_FONT,
+    });
+  }
   drawLevelCardName(ctx, displayName, textX, RANK_CARD.name, textWidth, RANK_CARD.nameSize);
   drawRankStats(ctx, textX, RANK_CARD.stats, textWidth, [
     { value: formatNumber(extraStats.totalMessages ?? 0), unit: ' üzenet' },

@@ -1,5 +1,5 @@
 // GENERÁLT FÁJL, ne szerkeszd kézzel: node website/scripts/build-card-renderer.mjs
-// A bot rangkártya-rajzolója (src/rankCard.js, src/services/asyncUtils.js, src/services/cardAccent.js, src/services/levelUpCard.js, src/services/seasonDecor.js, src/services/leaderboardCard.js, src/services/cardText.js) a böngészőben. Forrás-ujjlenyomat: 7314842103a8
+// A bot rangkártya-rajzolója (src/rankCard.js, src/services/asyncUtils.js, src/services/cardAccent.js, src/services/praiseBadge.js, src/services/levelUpCard.js, src/services/seasonDecor.js, src/services/leaderboardCard.js, src/services/cardText.js) a böngészőben. Forrás-ujjlenyomat: 2d3d9879ccc4
 (function () {
   var defs = {
   "src/rankCard.js": function (module, exports, require, __filename, __dirname, process) {
@@ -9,6 +9,7 @@ const fs = require("shim:fs");
 const path = require("shim:path");
 const { fetchWithTimeout } = require("src/services/asyncUtils.js");
 const { normalizeAccentColor, isReadableAccentColor } = require("src/services/cardAccent.js");
+const { drawPraiseBadge } = require("src/services/praiseBadge.js");
 // A /profil (korábban /rank) kártya a szintlépés-kártya vázára épül.
 const {
   WIDTH: LEVEL_CARD_WIDTH,
@@ -2483,11 +2484,21 @@ function drawRankCard(ctx, {
 
   // Helyezés ezres tagolás nélkül: a „#1 240” úgy olvasható, mintha „#1” és „240” lenne.
   const rank = Number.isFinite(overallRank) ? Math.max(1, Math.floor(overallRank)) : null;
-  drawSpacedText(ctx, rank ? `#${rank} A TOPLISTÁN` : 'PROFIL', textX, RANK_CARD.label, {
+  const labelWidth = drawSpacedText(ctx, rank ? `#${rank} A TOPLISTÁN` : 'PROFIL', textX, RANK_CARD.label, {
     font: `900 32px ${DISPLAY_FONT}`,
     color: accent,
     spacing: 4,
   });
+  // A csapattársaktól kapott dicséretek (/rep) a helyezés sorában, jobbra; dicséret nélkül a kártya változatlan.
+  if (extraStats.praises > 0) {
+    drawPraiseBadge(ctx, {
+      right: textX + textWidth,
+      middle: RANK_CARD.label - 6,
+      count: formatNumber(extraStats.praises),
+      maxWidth: textWidth - labelWidth - 20,
+      font: DISPLAY_FONT,
+    });
+  }
   drawLevelCardName(ctx, displayName, textX, RANK_CARD.name, textWidth, RANK_CARD.nameSize);
   drawRankStats(ctx, textX, RANK_CARD.stats, textWidth, [
     { value: formatNumber(extraStats.totalMessages ?? 0), unit: ' üzenet' },
@@ -2659,6 +2670,56 @@ module.exports = {
   accentLuminance,
   isReadableAccentColor,
 };
+
+  },
+  "src/services/praiseBadge.js": function (module, exports, require, __filename, __dirname, process) {
+// A dicséretek zöld, dőlt jele a /profil kártyán (ugyanaz a jel, mint a csapatkereső hirdetésének képén). Külön fájl, mert a
+// rangkártya rajzolója a weboldal szerkesztőjében is fut (website/scripts/build-card-renderer.mjs): csak a vásznat használja.
+const { Path2D } = require("shim:canvas");
+
+// Felfelé mutató hüvelykujj, 24×24-es rácson (a csapatkereső ikonkészletében is ez a „praise” jel).
+const THUMB_PATH = 'M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.3a2 2 0 0 0 2-1.700l1.400-9a2 2 0 0 0-2-2.300z M7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3';
+const SLANT = Math.tan((12 * Math.PI) / 180);
+const COLOR = '#2db56e';
+const HEIGHT = 40;
+const ICON = 24;
+
+// A jobb széle az `right`, a függőleges közepe a `middle` vonalon. `count`: a kiírt szám; a „dicséret” szó csak akkor kerül mellé,
+// ha a `maxWidth` szélességbe belefér.
+function drawPraiseBadge(ctx, { right, middle, count, maxWidth, font }) {
+  ctx.save();
+  ctx.font = `900 27px ${font}`;
+  const shift = SLANT * HEIGHT;
+  const widthOf = (text) => shift + 14 + ICON + 8 + ctx.measureText(text).width + 14;
+  const text = widthOf(`${count} dicséret`) <= maxWidth ? `${count} dicséret` : String(count);
+  const width = widthOf(text);
+  const left = right - width;
+  const top = middle - HEIGHT / 2;
+  ctx.beginPath();
+  ctx.moveTo(left + shift, top);
+  ctx.lineTo(right, top);
+  ctx.lineTo(right - shift, top + HEIGHT);
+  ctx.lineTo(left, top + HEIGHT);
+  ctx.closePath();
+  ctx.fillStyle = COLOR;
+  ctx.fill();
+
+  const contentLeft = left + shift / 2 + 14;
+  ctx.fillStyle = '#ffffff';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillText(text, contentLeft + ICON + 8, middle + 27 * 0.35);
+  ctx.translate(contentLeft, middle - ICON / 2 - 1);
+  ctx.scale(ICON / 24, ICON / 24);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 2.2;
+  ctx.strokeStyle = '#ffffff';
+  ctx.stroke(new Path2D(THUMB_PATH));
+  ctx.restore();
+}
+
+module.exports = { THUMB_PATH, drawPraiseBadge };
 
   },
   "src/services/levelUpCard.js": function (module, exports, require, __filename, __dirname, process) {
@@ -4261,6 +4322,7 @@ module.exports = {
   function dirnameOf(id) { var i = id.lastIndexOf('/'); return i > 0 ? id.slice(0, i) : '.'; }
   var shims = {
     'shim:canvas': {
+      Path2D: window.Path2D,
       createCanvas: function (w, h) { var c = document.createElement('canvas'); c.width = w; c.height = h; return c; },
       loadImage: function (src) {
         return new Promise(function (resolve, reject) {
@@ -4304,7 +4366,7 @@ module.exports = {
   var accent = req('src/services/cardAccent.js');
   var base = req('src/services/leaderboardCard.js');
   window.CS2RankCard = {
-    version: "7314842103a8",
+    version: "2d3d9879ccc4",
     width: card.RANK_CARD_WIDTH,
     height: card.RANK_CARD_HEIGHT,
     drawRankCard: card.drawRankCard,

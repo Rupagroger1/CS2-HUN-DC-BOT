@@ -10,6 +10,7 @@
 //   ┃ -# Keresés #12 · lejár … (amíg a kereső hangcsatornában ül: „nem jár le”)
 //   ┃ [Csatlakozom] [Belépés a hangszobába]      (amiért a kártya van)
 //   ┃ [Kilépek] [Kezelés] [Szólj, ha keresnek]   (a többi)
+// A kész csapat kártyáján (a tömör változaton is, a kártya törléséig): [Dicséret] (praiseFlow.js).
 // Ami a képen látszik (mód, létszám, rangok, ki a kereső), azt a szöveg nem ismétli. Ha a kép nem készül el, a szöveges változat
 // jelenik meg: fejléc a móddal és a kereső rangjával, alatta a részletek és a létszámsáv.
 //
@@ -39,6 +40,7 @@ const {
 const {
   CLOSE_REASONS,
   MODES,
+  PRAISE_WINDOW_MS,
   PREFIX,
   STATUS,
   STATUS_COLORS,
@@ -159,7 +161,8 @@ function detailLines(post) {
 
 // A lobbi-kép adatai (lfgLobbyCard.renderLobbyCard bemenete). `avatarFor(id)`: a jelentkező avatarjának címe, ha a mentett
 // adatban nincs (a régebbi jelentkezéseknél).
-function lobbyData(post, { avatarFor = () => null } = {}) {
+// `praiseFor(id)`: a tag dicséreteinek száma (praiseStore.js), a felállás képére.
+function lobbyData(post, { avatarFor = () => null, praiseFor = () => 0 } = {}) {
   const mode = MODES[post.mode];
   const owner = post.members.find((member) => member.id === post.ownerId) ?? { id: post.ownerId };
   const slots = [{
@@ -168,6 +171,7 @@ function lobbyData(post, { avatarFor = () => null } = {}) {
     avatarUrl: post.meta?.ownerAvatar ?? null,
     rankLabel: owner.rankLabel ?? null,
     ranked: isRanked(post.mode),
+    praises: praiseFor(post.ownerId),
   }];
   const friends = Math.max(0, post.teamSize - post.wanted - 1);
   for (let index = 0; index < friends; index += 1) slots.push({ kind: 'friend' });
@@ -178,6 +182,7 @@ function lobbyData(post, { avatarFor = () => null } = {}) {
       avatarUrl: member.avatar ?? avatarFor(member.id) ?? null,
       rankLabel: member.rankLabel ?? null,
       ranked: isRanked(post.mode),
+      praises: praiseFor(member.id),
     });
   }
   while (slots.length < post.teamSize) slots.push({ kind: 'empty' });
@@ -193,7 +198,8 @@ function lobbyData(post, { avatarFor = () => null } = {}) {
 
 // A kártya képének adatai: nyitott keresésnél és élő szobájú kész csapatnál a felállás, utána a keskeny csík (lfgLobbyCard.js).
 function imageData(post, options) {
-  const data = lobbyData(post, options);
+  // A keskeny csíkon a dicséretek nem látszanak: ott nem is kellenek (a kép így gyorsítótárból jöhet).
+  const data = lobbyData(post, isCompact(post) ? { ...options, praiseFor: undefined } : options);
   if (!isCompact(post)) return data;
   const headline = HEADLINES[post.status] ?? 'lezárva';
   return { ...data, archived: true, done: post.status === STATUS.FULL, headline: headline.charAt(0).toLocaleUpperCase('hu-HU') + headline.slice(1) };
@@ -202,6 +208,15 @@ function imageData(post, options) {
 // Tömör archív kártya: lezárt keresés, vagy kész csapat a szobája törlése után.
 function isCompact(post) {
   return isEnded(post) || (post.status === STATUS.FULL && Boolean(post.roomDeletedAt));
+}
+
+// A kész csapat kártyáján addig van „Dicséret” gomb, ameddig dicséretet lehet adni (praiseFlow.js).
+function canPraise(post) {
+  return post.status === STATUS.FULL && post.members.length > 1 && Date.now() - Number(post.closedAt ?? 0) < PRAISE_WINDOW_MS;
+}
+
+function praiseButton(post) {
+  return withIcon(new ButtonBuilder().setCustomId(`${PREFIX}praise:${post.id}`).setLabel('Dicséret').setStyle(ButtonStyle.Success), 'praise', '👍');
 }
 
 function plain(name, fallback) {
@@ -230,7 +245,10 @@ function compactCard(post, commandMention, imageUrl) {
       new MediaGalleryItemBuilder().setURL(imageUrl).setDescription(clip(`${mode.label}: ${headline}`, 100)),
     ));
   }
-  container.addTextDisplayComponents(text(`${first}\n-# ${closedFooter(post)}\n-# Te is csapattársat keresel? Használd: ${commandMention}`));
+  const praise = canPraise(post);
+  const hint = praise ? '\nJó csapattársaid voltak? A **Dicséret** gombbal megdicsérheted őket, később pedig a `/rep` paranccsal.' : '';
+  container.addTextDisplayComponents(text(`${first}${hint}\n-# ${closedFooter(post)}\n-# Te is csapattársat keresel? Használd: ${commandMention}`));
+  if (praise) container.addActionRowComponents(new ActionRowBuilder().addComponents(praiseButton(post)));
   return { components: [container], flags: MessageFlags.IsComponentsV2 };
 }
 
@@ -291,11 +309,13 @@ function addButtons(container, post) {
   } else if (post.status === STATUS.FULL) {
     // Kész csapatnál: hangszoba-link; ha nincs (nem jött létre vagy már törlődött), a Kezelés gomb (a kereső ott nyithat újat).
     const roomUrl = roomUrlFor(post);
-    container.addActionRowComponents(new ActionRowBuilder().addComponents(
+    const row = new ActionRowBuilder().addComponents(
       roomUrl
         ? withIcon(new ButtonBuilder().setLabel('Belépés a hangszobába').setStyle(ButtonStyle.Link).setURL(roomUrl), 'voice')
         : withIcon(new ButtonBuilder().setCustomId(`${PREFIX}manage:${post.id}`).setLabel('Kezelés').setStyle(ButtonStyle.Secondary), 'manage'),
-    ));
+    );
+    if (canPraise(post)) row.addComponents(praiseButton(post));
+    container.addActionRowComponents(row);
   }
 }
 
