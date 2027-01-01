@@ -89,6 +89,19 @@ mind az öt módban ugyanaz az arculat, módonként egyetlen színnel (lásd *Ar
   Csak olyan szoba jelenik meg, amelybe mások is beléphetnek: a nyilvános szoba, vagy a mód kategóriájában lévő, nem zárt ideiglenes
   csapat-szoba (ez akkor is, ha a hozzáférés rangokhoz kötött); az „➕ létrehozás” csatorna, az AFK-csatorna, a zárt és a privát szobák
   nem. A létrehozás után a kereső visszajelzést kap, ha a szobája látszik, illetve tippet, ha nem ül hangcsatornában.
+* **Akik a kereső szobájában ülnek (a tulajdonos kérése, 2027-01-01, `services/lfgRoomMates.js`):** a kártyán a valódi képük,
+  nevük és rangjuk látszik, és a létszámba is beleszámítanak, akkor is, ha nem nyomták meg a **Csatlakozom** gombot. Sisakos alak
+  csak a szabad helyen van, és a kereső olyan társánál, aki még nincs a szobában („A kereső társa, foglalt hely”).
+  * Csak a mód csapatszobája számít (zárva is), a nyilvános társalgó nem; a botok sem. Későbbre szóló
+    keresésnél a mostani szobatársak nem számítanak, csak a megbeszélt időponttól. Ha a kereső kilép, a többiek lekerülnek.
+  * Aki belép, előbb a kereső által megadott foglalt helyekre ül, a többiek szabad helyet töltenek be. Ki- és belépéskor a kártya
+    3 másodperc után frissül.
+  * **Teli szoba:** a kártya 5/5 lesz („Most teli a csapat”), a Csatlakozom gomb nem nyomható. Ha valaki kilép, a hely újra
+    szabad. Ha **2 percig** teli marad (a percenkénti takarítás nézi), a csapat kész, és a szobájában marad; a bent ülők is a
+    csapat tagjai lesznek, tehát egymást megdicsérhetik. Értesítés csak akkor megy ki, ha egy jelentkező még nincs bent.
+  * Ha a kereső teli szobából keres, vagy szerkesztéskor új számot ad meg, az ő szava számít: legalább egy hely szabad marad.
+  * Aki kilép a keresésből, de a szobában marad, nem számít, amíg ki nem megy és vissza nem jön.
+  * A weboldalra a szobában ülők neve és képe nem kerül ki (ott „A kereső társa”), és a teli keresés sem látszik.
 * **Átrakás csatlakozáskor:** ha a jelentkező a **Csatlakozom** gomb megnyomásakor már ül egy hangcsatornában, a bot átrakja
   abba a szobába, ahol a kereső épp van (a pillanatnyi szobába, akkor is, ha a hirdetés még a 3 másodperces késleltetés miatt a
   régit mutatja). Csak a hirdetésen is mutatható szobába rak át (lásd fent: a zárt vagy privát szobába nem), és a tele szobába
@@ -226,7 +239,8 @@ A játékmódokat (@Premier, @Versengő, @Szárnysegéd, @Faceit) és a rangsáv
 * Egyszerre egy aktív keresés (a jelentkező nélküli régit az új lecseréli, de csak az új sikeres kiírása után); új keresés 2 percenként indítható
   (a sikertelenül kiírt keresés nem számít bele). A létrehozás zárolt lépés, így a dupla kattintás sem hoz létre két hirdetést.
 * Egy játékos egyszerre egy keresésben szerepelhet (kereső vagy jelentkező).
-* A „hány társat keresel” alapján telik be a hirdetés (a keresővel együtt lévő haverokat nem kell jelentkeztetni).
+* A „hány társat keresel” alapján telik be a hirdetés (a keresővel együtt lévő haverokat nem kell jelentkeztetni);
+  a szobájában ülők gombnyomás nélkül is számítanak (lásd *Hangszobák*).
 * A megjegyzésben nem lehet link/meghívó (a hirdetést a bot teszi ki, így a spamszűrő nem látná); az említések semlegesítve vannak.
 * Timeout alatt és felfüggesztett fiókkal nem használható.
 * A hirdetés alapból 20 percig él (időponttal: az időpont után 45 percig, „ma este” / „később”: 3 óráig), +1 órával

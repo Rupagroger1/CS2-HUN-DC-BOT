@@ -218,6 +218,9 @@ function canConnect(world, room, member, roles = [MEMBER_ROLE]) {
   // Az adminrangok a kategóriában nem kapnak külön belépési jogot (a rejtett @everyone miatt a jogot a zárásnak kell megadnia).
   const { ADMIN_ROLE_IDS } = require(src('services/commandAccess.js'));
   for (const id of ADMIN_ROLE_IDS) if (!world.guild.roles.cache.has(id)) world.addRole('Admin', { id });
+  do await sleep(60); while (manager.roomRefreshTimers.size || manager.postLocks.size);
+  const seated = await manager.getPost(manager.openOwners.get(owner.member.id));
+  check('V2b a szobába belépő barát a hirdetésre is felkerül', seated?.meta.mates.map((mate) => mate.name).join() === 'Barát' && ad.text().includes(friend.member.id), JSON.stringify(seated?.meta.mates));
   await press(owner, 'lock');
   check('V3a lezárva minden adminrang beléphet (betelt szobába is), és kezelheti', ADMIN_ROLE_IDS.size === 3 && [...ADMIN_ROLE_IDS].every((id) => {
     const allow = room.permissionOverwrites.cache.get(id)?.allow?.bitfield ?? 0n;

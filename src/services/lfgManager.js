@@ -61,9 +61,13 @@ const {
   clip,
   isActive,
   isRanked,
+  filledSeats,
+  friendSeats,
   joinerCount,
+  joinersFull,
   messageUrlFor,
   roomUrlFor,
+  seatedMates,
   stillNeeded,
 } = require('./lfgModes');
 const { buildAdCard, imageData, isCompact, publicPost } = require('./lfgCard');
@@ -92,6 +96,7 @@ const {
   buildSwitchConfirmView,
   plainName,
 } = require('./lfgViews');
+const { absorbMates, applyMates, declineMate, keepOneSeatOpen, matesChanged, noteRoomFull, roomFullDue } = require('./lfgRoomMates');
 const { ROLE_PING_COOLDOWN_MS, rolePingLedger } = require('./rolePingLedger');
 const { buildRoleRouting } = require('./lfgRouting');
 const { applyRoleMentionLock, parseLockMode, roleEditMode } = require('./lfgRoleLock');
@@ -234,6 +239,7 @@ function parseState(raw) {
       joinedAt: Number(member.joinedAt) || null,
       name: member.name ?? null,
       avatar: typeof member.avatar === 'string' ? member.avatar : null,
+      ...(member.seat === 'friend' ? { seat: 'friend' } : {}),
     }));
   const meta = parsed?.meta && typeof parsed.meta === 'object' ? parsed.meta : {};
   return { members, meta };
@@ -548,6 +554,7 @@ class LfgManager {
   }
 
   async savePost(post) {
+    noteRoomFull(post);
     const db = await this.getDb();
     await db.run(
       `UPDATE lfg_posts
@@ -660,7 +667,7 @@ class LfgManager {
     const avatarFor = (userId) => this.client.users.cache.get(userId)?.displayAvatarURL?.({ size: 128, extension: 'png', forceStatic: true }) ?? null;
     const posts = await this.listPosts(guildId, { statuses: [STATUS.OPEN], limit: PUBLIC_LIMIT });
     return posts
-      .filter((post) => post.messageId && (post.expiresAt > now || post.meta?.voiceHold))
+      .filter((post) => post.messageId && stillNeeded(post) > 0 && (post.expiresAt > now || post.meta?.voiceHold))
       .map((post) => publicPost(post, { avatarFor }));
   }
 
@@ -668,7 +675,7 @@ class LfgManager {
     const avatarFor = (userId) => this.client.users.cache.get(userId)?.displayAvatarURL?.({ size: 128, extension: 'png', forceStatic: true }) ?? null;
     // A tagok dicséreteinek száma a felállás képére; ha nem olvasható ki, a kép nélküle készül.
     const counts = isCompact(post) ? new Map()
-      : await praiseCounts(post.guildId, post.members.map((member) => member.id)).catch(() => new Map());
+      : await praiseCounts(post.guildId, [...post.members, ...seatedMates(post)].map((member) => member.id)).catch(() => new Map());
     const praiseFor = (userId) => counts.get(userId) ?? 0;
     const image = await raceTimeout(renderLobbyCard(imageData(post, { avatarFor, praiseFor })), LOBBY_RENDER_TIMEOUT_MS);
     if (image === TIMED_OUT || !image) {
@@ -1477,6 +1484,10 @@ class LfgManager {
 
     // Gombos csapatkeresőnél az azonnali kereséshez rögtön hangszoba nyílik. Ha nem sikerül, a keresés szoba nélkül megy ki.
     await this.openSearchRoom(post, guild, channel);
+    // Akik már most a keresővel ülnek a csapatszobájában: ők a társai.
+    await this.syncRoomMates(post, guild);
+    keepOneSeatOpen(post);
+    post.meta.friendIds = post.meta.mates.slice(0, friendSeats(post)).map((mate) => mate.id);
 
     const pings = this.computePings(guild, modeData, range, rankEntry?.key ?? null);
     post.meta.pinged = pings.allowed;
@@ -1740,7 +1751,7 @@ class LfgManager {
     const moved = joinRoom ? await this.moveJoinerToRoom(guild, user.id, joinRoom) : null;
     const roomHint = joinRoom ? `\n${this.roomMoveText(moved, joinRoom, { ownerInside: Boolean(ownerRoom) })}` : '';
     await this.present(interaction, {
-      content: `Csatlakoztál (${post.teamSize - post.wanted + joinerCount(post)}/${post.teamSize}). A keresőt értesítettük.${roomHint}${releaseNote}${rankNote}`,
+      content: `Csatlakoztál (${filledSeats(post)}/${post.teamSize}). A keresőt értesítettük.${roomHint}${releaseNote}${rankNote}`,
       components: joinRoom && moved !== 'moved' && moved !== 'already' ? [roomLinkRow(joinRoom)] : [],
     }, { post });
     await this.notifyOwner(interaction, post, rank);
@@ -1766,6 +1777,12 @@ class LfgManager {
     const leftAgo = Date.now() - Number(post.meta.leftAt?.[user.id] ?? 0);
     if (leftAgo < REJOIN_COOLDOWN_MS) {
       return { error: `Nemrég léptél ki ebből a keresésből, ${formatDuration(REJOIN_COOLDOWN_MS - leftAgo)} múlva jelentkezhetsz újra.`, post };
+    }
+
+    // Élőben nézzük, kik ülnek a kereső szobájában: a teli csapatba csak az jelentkezhet, aki már bent van.
+    await this.syncRoomMates(post, guild);
+    if (stillNeeded(post) === 0 && !post.meta.mates.some((mate) => mate.id === user.id)) {
+      return { error: 'Most teli a csapat: a többiek már a kereső hangszobájában ülnek. Ha valaki kilép, újra lehet csatlakozni.', post };
     }
 
     const member = await this.memberOf(interaction);
@@ -1805,11 +1822,15 @@ class LfgManager {
       rankEmoji: rank?.emoji ?? null,
       rankIndex: rank?.index ?? null,
       joinedAt: Date.now(),
+      // Aki már a kiíráskor a keresővel ült, a saját (foglalt) helyén marad, nem vesz el szabad helyet.
+      ...(post.meta.friendIds?.includes(user.id) ? { seat: 'friend' } : {}),
     });
+    post.meta.mates = post.meta.mates.filter((mate) => mate.id !== user.id);
 
     let room = null;
-    const becameFull = joinerCount(post) >= post.wanted;
+    const becameFull = joinersFull(post);
     if (becameFull) {
+      absorbMates(post);
       post.status = STATUS.FULL;
       post.closedAt = Date.now();
       room = await this.ensureRoom(post, guild);
@@ -1886,6 +1907,8 @@ class LfgManager {
   async removeJoinerLocked(post, userId, guild) {
     post.members = post.members.filter((member) => member.id !== userId);
     post.meta.leftAt = { ...(post.meta.leftAt ?? {}), [userId]: Date.now() };
+    // Ha még a kereső szobájában ül, attól nem kerül vissza a csapatba.
+    if (this.mateRoom(post, guild)?.members?.has?.(userId)) declineMate(post, userId);
     if (post.roomChannelId && !post.roomDeletedAt) await this.syncRoomPermissions(post, guild);
     await this.savePost(post);
     await this.editPostMessage(post);
@@ -1908,7 +1931,7 @@ class LfgManager {
     const link = messageUrlFor(post) ?? '';
     const room = this.openedRoomOf(post, interaction.guild);
     const text = [
-      `<@${interaction.user.id}> csatlakozott a keresésedhez (${post.teamSize - post.wanted + joinerCount(post)}/${post.teamSize}).`,
+      `<@${interaction.user.id}> csatlakozott a keresésedhez (${filledSeats(post)}/${post.teamSize}).`,
       rank ? `Rangja: ${rank.emoji ? `${rank.emoji} ` : ''}${rank.label}` : (isRanked(post.mode) ? 'Nincs megadott rangja.' : null),
       room ? `A hangszobátok: <#${room.id}>` : null,
       link,
@@ -1918,7 +1941,7 @@ class LfgManager {
     if (!sent) {
       // Ha a kereső tiltja a privát üzeneteket, a csatornában szólunk neki (rövid ideig látszik).
       const notice = await interaction.channel?.send({
-        content: `<@${post.ownerId}> ${interaction.user.username} csatlakozott a keresésedhez (${post.teamSize - post.wanted + joinerCount(post)}/${post.teamSize}).`,
+        content: `<@${post.ownerId}> ${interaction.user.username} csatlakozott a keresésedhez (${filledSeats(post)}/${post.teamSize}).`,
         allowedMentions: { users: [post.ownerId] },
       }).catch(() => null);
       if (notice) {
@@ -2080,6 +2103,7 @@ class LfgManager {
       if (!this.canManage(interaction, post)) return { error: 'A keresést csak a kereső (vagy egy adminisztrátor) szerkesztheti.' };
 
       const wantedRaw = post.teamSize - 1 > 1 ? Number(this.readSelect(interaction, 'wanted')[0]) : post.wanted;
+      const wantedBefore = post.wanted;
       if (Number.isInteger(wantedRaw)) post.wanted = Math.max(1, Math.min(post.teamSize - 1, wantedRaw));
       post.note = noteResult.text;
 
@@ -2094,8 +2118,11 @@ class LfgManager {
 
       let room = null;
       let becameFull = false;
-      if (joinerCount(post) >= post.wanted) {
+      await this.syncRoomMates(post, interaction.guild);
+      if (post.wanted !== wantedBefore) keepOneSeatOpen(post);
+      if (joinersFull(post)) {
         becameFull = true;
+        absorbMates(post);
         post.status = STATUS.FULL;
         post.closedAt = Date.now();
         room = await this.ensureRoom(post, interaction.guild);
@@ -2174,6 +2201,7 @@ class LfgManager {
       const post = await this.getPostIn(interaction.guildId, postId);
       if (!post || post.status !== STATUS.OPEN) return { error: 'Ez a keresés már lezárult.', post };
       if (!this.canManage(interaction, post)) return { error: 'Újra értesíteni csak a kereső (vagy egy adminisztrátor) tud.', post };
+      if (stillNeeded(post) === 0) return { error: 'Most teli a csapat, nincs kit keresni. Ha valaki kilép a szobából, újra értesíthetsz.', post };
       const now = Date.now();
       const sinceLast = now - Number(post.meta.lastBumpAt ?? 0);
       if (post.meta.lastBumpAt && sinceLast < BUMP_COOLDOWN_MS) {
@@ -2379,7 +2407,57 @@ class LfgManager {
     const userId = newState?.id ?? oldState?.id;
     const postId = userId ? this.openOwners.get(userId) : null;
     if (postId) this.scheduleRoomRefresh(postId);
+    this.scheduleMatesRefresh(oldState, newState, userId);
     this.scheduleEmptiedRoom(oldState);
+  }
+
+  // Valaki belépett egy kereső szobájába, vagy kilépett onnan: a hirdetés képén és létszámában is ott lesz (vagy lekerül).
+  scheduleMatesRefresh(oldState, newState, userId) {
+    if (!this.openOwners.size) return;
+    const channels = (newState?.guild ?? oldState?.guild)?.channels?.cache;
+    for (const channelId of [oldState?.channelId, newState?.channelId]) {
+      const members = channelId ? channels?.get?.(channelId)?.members : null;
+      if (!members?.size) continue;
+      for (const [ownerId, postId] of this.openOwners) {
+        if (ownerId !== userId && members.has(ownerId)) this.scheduleRoomRefresh(postId);
+      }
+    }
+  }
+
+  // A kereső csapatszobája, ha épp benne ül: a mód kategóriájának ideiglenes szobája, vagy a kereséssel nyílt szoba (zárva is).
+  // A nyilvános társalgóban ülők nem a csapat tagjai, ezért az nem számít; későbbre szóló keresésnél a mostani szobatársak sem.
+  mateRoom(post, guild) {
+    const { whenKind, startsAt } = post.meta;
+    if (whenKind && whenKind !== 'now' && !(whenKind === 'at' && Number(startsAt) > 0 && Date.now() >= startsAt)) return null;
+    const channel = guild ? this.ownerVoiceChannel(guild, post.ownerId) : null;
+    const tempVoice = this.client.tempVoiceManager;
+    if (!channel || channel.type !== ChannelType.GuildVoice || channel.id === guild.afkChannelId) return null;
+    if (!tempVoice?.isManagedChannel?.(channel) || tempVoice.isLobbyChannelId?.(channel.id)) return null;
+    const adChannel = guild.channels.cache.get(post.channelId) ?? this.client.channels.cache.get(post.channelId);
+    const inModeCategory = Boolean(adChannel?.parentId) && channel.parentId === adChannel.parentId;
+    return inModeCategory || (post.meta.roomOpened && channel.id === post.roomChannelId) ? channel : null;
+  }
+
+  // A kereső szobájában ülők átvétele a nyitott hirdetésbe (lfgRoomMates.js); a mentés a hívóé. Visszaad: igaz, ha változott.
+  async syncRoomMates(post, guild) {
+    const directory = await this.ranks.get(guild).catch(() => null);
+    return applyMates(post, this.mateRoom(post, guild), directory?.modes?.[post.mode]?.ladder ?? []);
+  }
+
+  // Zárolt környezetben hívandó: a szobában ülőkkel együtt tartósan megvan a csapat, a keresés lezárul, a csapat ott marad, ahol ül.
+  async finishInRoom(post, guild, room) {
+    absorbMates(post);
+    post.status = STATUS.FULL;
+    post.closedAt = Date.now();
+    if (post.meta.roomOpened && post.roomChannelId === room.id) {
+      await this.ensureRoom(post, guild);
+    } else {
+      this.releaseSearchRoom(post);
+      post.meta.roomOpened = false;
+      this.useSharedRoom(post, room);
+    }
+    await this.savePost(post);
+    await this.editPostMessage(post);
   }
 
   // A csapat privát szobája („Csapat · név”), amint kiürült, törlődik. A „Csapat N” szobákat a szobakezelő (tempVoiceManager) törli.
@@ -2417,20 +2495,33 @@ class LfgManager {
   }
 
   async refreshOwnerRoom(postId) {
-    await this.withPostLock(postId, async () => {
+    const finished = await this.withPostLock(postId, async () => {
       const post = await this.getPost(postId);
-      if (!post || post.status !== STATUS.OPEN) return;
+      if (!post || post.status !== STATUS.OPEN) return null;
       const guild = this.client.guilds.cache.get(post.guildId);
-      if (!guild) return;
+      if (!guild) return null;
       const adChannel = guild.channels.cache.get(post.channelId) ?? this.client.channels.cache.get(post.channelId);
       const roomId = this.currentOwnerRoomId(guild, post.ownerId, adChannel);
       const roomChanged = (post.meta.ownerRoomId ?? null) !== roomId;
       const holdChanged = this.updateVoiceHold(post, this.ownerInVoice(guild, post.ownerId));
-      if (!roomChanged && !holdChanged) return;
+      const mates = await this.syncRoomMates(post, guild);
+      const mateRoom = this.mateRoom(post, guild);
+      if (mateRoom && roomFullDue(post) && stillNeeded(post) === 0) {
+        post.meta.ownerRoomId = roomId;
+        await this.finishInRoom(post, guild, mateRoom);
+        return { post, room: mateRoom };
+      }
+      if (!roomChanged && !holdChanged && !mates) return null;
       post.meta.ownerRoomId = roomId;
       await this.savePost(post);
       await this.editPostMessage(post);
+      return null;
     });
+    // Akik bent ülnek, látják, hogy megvannak: csak akkor szólunk, ha egy jelentkező még nincs a szobában. A zároláson kívül, mert
+    // az értesítés feljegyzése is zárol.
+    if (finished && finished.post.members.some((member) => !finished.room.members?.has?.(member.id))) {
+      await this.announceFull({ channel: null }, finished.post, finished.room);
+    }
   }
 
   // --- Hangszoba ---
@@ -2451,7 +2542,10 @@ class LfgManager {
   // hívódik: ők már ott vannak együtt, új szobát nem nyitunk. A szoba nem a botté (nem védjük és nem töröljük).
   adoptOwnerRoom(post, guild) {
     const channel = this.ownerTeamRoom(post, guild);
-    if (!channel) return null;
+    return channel ? this.useSharedRoom(post, channel) : null;
+  }
+
+  useSharedRoom(post, channel) {
     post.roomChannelId = channel.id;
     post.roomCreatedAt = Date.now();
     post.roomDeletedAt = null;
@@ -2777,6 +2871,8 @@ class LfgManager {
       if (guild && (
         this.currentOwnerRoomId(guild, post.ownerId, this.client.channels.cache.get(post.channelId)) !== (post.meta.ownerRoomId ?? null)
         || this.ownerInVoice(guild, post.ownerId) !== Boolean(post.meta.voiceHold)
+        || matesChanged(post, this.mateRoom(post, guild))
+        || roomFullDue(post)
       )) {
         this.scheduleRoomRefresh(post.id);
       }

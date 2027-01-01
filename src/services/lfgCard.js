@@ -47,11 +47,14 @@ const {
   clip,
   expiryText,
   filledSeats,
+  friendSeats,
+  isFriendJoiner,
   joinerCount,
   isRanked,
   memberRankText,
   rangeText,
   roomUrlFor,
+  seatedMates,
   stillNeeded,
   whenText,
 } = require('./lfgModes');
@@ -99,15 +102,22 @@ function leftJoiners(post) {
   return Object.keys(post.meta?.leftAt ?? {}).filter((id) => id !== post.ownerId && !present.has(id) && !removed.has(id));
 }
 
+// A kereső által foglalt helyek, amelyeken még nem tudjuk, ki ül (nincs a csapat szobájában, és nem is jelentkezett).
+function absentFriends(post) {
+  return Math.max(0, friendSeats(post) - seatedMates(post).length - post.members.filter(isFriendJoiner).length);
+}
+
 // A csapat: létszámsáv, a jelentkezők rangokkal, a keresővel lévő haverok; lezárt keresésnél a közben kilépők is.
 function teamBlock(post) {
   const lines = [`**Csapat** · ${slotBar(post)}`];
   for (const member of post.members.filter((item) => item.id !== post.ownerId)) {
     lines.push(isRanked(post.mode) ? `<@${member.id}> · ${memberRankText(member)}` : `<@${member.id}>`);
   }
-  const friends = Math.max(0, post.teamSize - post.wanted - 1);
+  const mates = seatedMates(post);
+  if (mates.length) lines.push(`A szobában vannak: ${mates.map((mate) => `<@${mate.id}>`).join(', ')}`);
+  const friends = absentFriends(post);
   if (friends > 0) lines.push(`+${friends} fő már a keresővel van`);
-  if (post.status === STATUS.OPEN && joinerCount(post) === 0) lines.push('-# Még senki nem jelentkezett.');
+  if (post.status === STATUS.OPEN && joinerCount(post) === 0 && stillNeeded(post) > 0) lines.push('-# Még senki nem jelentkezett.');
   if (isEnded(post)) {
     const left = leftJoiners(post);
     if (left.length) {
@@ -173,23 +183,32 @@ function lobbyData(post, { avatarFor = () => null, praiseFor = () => 0 } = {}) {
     ranked: isRanked(post.mode),
     praises: praiseFor(post.ownerId),
   }];
-  const friends = Math.max(0, post.teamSize - post.wanted - 1);
-  for (let index = 0; index < friends; index += 1) slots.push({ kind: 'friend' });
-  for (const member of post.members.filter((item) => item.id !== post.ownerId)) {
-    slots.push({
-      kind: 'member',
-      name: member.name ?? 'Jelentkező',
-      avatarUrl: member.avatar ?? avatarFor(member.id) ?? null,
-      rankLabel: member.rankLabel ?? null,
-      ranked: isRanked(post.mode),
-      praises: praiseFor(member.id),
-    });
-  }
+  // Elöl, akik a keresővel vannak (a jelentkezett társak, a szobában ülők, majd a még ismeretlen foglalt helyek), utánuk a
+  // jelentkezők, végül akik szabad helyre ültek be a szobába.
+  const seat = (kind, member) => ({
+    kind,
+    name: member.name ?? 'Jelentkező',
+    avatarUrl: member.avatar ?? avatarFor(member.id) ?? null,
+    rankLabel: member.rankLabel ?? null,
+    ranked: isRanked(post.mode),
+    praises: praiseFor(member.id),
+  });
+  const joiners = post.members.filter((item) => item.id !== post.ownerId);
+  const friendJoiners = joiners.filter(isFriendJoiner);
+  const mates = seatedMates(post);
+  const reserved = Math.max(0, friendSeats(post) - friendJoiners.length);
+  slots.push(
+    ...friendJoiners.map((member) => seat('member', member)),
+    ...mates.slice(0, reserved).map((mate) => seat('mate', mate)),
+    ...Array.from({ length: absentFriends(post) }, () => ({ kind: 'friend' })),
+    ...joiners.filter((member) => !isFriendJoiner(member)).map((member) => seat('member', member)),
+    ...mates.slice(reserved).map((mate) => seat('mate', mate)),
+  );
   while (slots.length < post.teamSize) slots.push({ kind: 'empty' });
   return {
     mode: post.mode,
     modeLabel: mode.label,
-    full: post.status !== STATUS.OPEN,
+    full: post.status !== STATUS.OPEN || stillNeeded(post) === 0,
     filled: filledSeats(post),
     size: post.teamSize,
     slots: slots.slice(0, post.teamSize),
@@ -271,8 +290,9 @@ function publicPost(post, { avatarFor = () => null } = {}) {
     need: stillNeeded(post),
     filled: lobby.filled,
     size: lobby.size,
+    // Aki csak a hangszobában ül, annak a neve és a képe nem kerül ki a weboldalra: ott „A kereső társa”.
     slots: lobby.slots.map((slot) => ({
-      kind: slot.kind,
+      kind: slot.kind === 'mate' ? 'friend' : slot.kind,
       ...(slot.kind === 'owner' || slot.kind === 'member' ? {
         name: clip(String(slot.name ?? ''), 32),
         avatar: avatar(slot.avatarUrl),
@@ -292,7 +312,8 @@ function publicPost(post, { avatarFor = () => null } = {}) {
 function addButtons(container, post) {
   if (post.status === STATUS.OPEN) {
     const primary = new ActionRowBuilder().addComponents(
-      withIcon(new ButtonBuilder().setCustomId(`${PREFIX}join:${post.id}`).setLabel('Csatlakozom').setStyle(ButtonStyle.Success), 'join'),
+      withIcon(new ButtonBuilder().setCustomId(`${PREFIX}join:${post.id}`).setLabel('Csatlakozom').setStyle(ButtonStyle.Success)
+        .setDisabled(stillNeeded(post) === 0), 'join'),
     );
     // Gombos csapatkereső: a nyitott hirdetésről is egy kattintás a hangszoba.
     const room = voiceRoomId(post);
@@ -319,16 +340,24 @@ function addButtons(container, post) {
   }
 }
 
+// A kártya főcíme. A szobában ülőkkel betelt csapat még nem végleges (lfgRoomMates.js).
+function needText(post) {
+  if (post.status !== STATUS.OPEN) return 'Megvan a csapat!';
+  const need = stillNeeded(post);
+  return need > 0 ? `Még ${need} játékos kell` : 'Most teli a csapat';
+}
+
 // A kép fölé-alá kerülő szöveg: csak az, ami a képen nem látszik.
 function addPictured(container, post, lobbyImageUrl) {
   const open = post.status === STATUS.OPEN;
   container.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(
     new MediaGalleryItemBuilder().setURL(lobbyImageUrl).setDescription(clip(`${MODES[post.mode].label} csapat: ${filledSeats(post)}/${post.teamSize}`, 100)),
   ));
-  const heading = [`### ${open ? `Még ${stillNeeded(post)} játékos kell` : 'Megvan a csapat!'}`];
+  const heading = [`### ${needText(post)}`];
+  if (open && stillNeeded(post) === 0) heading.push('-# Ha valaki kilép a szobából, újra lehet csatlakozni.');
   if (post.note) heading.push(`> ${post.note}`);
   container.addTextDisplayComponents(text(heading.join('\n')));
-  const team = [post.ownerId, ...post.members.map((member) => member.id).filter((id) => id !== post.ownerId)];
+  const team = [...new Set([post.ownerId, ...[...post.members, ...seatedMates(post)].map((member) => member.id)])];
   const lines = [`**Csapat:** ${team.map((id) => `<@${id}>`).join(', ')}`];
   if (open) lines.push(...detailLines(post));
   else if (roomUrlFor(post)) lines.push(`**Hangszoba:** <#${post.roomChannelId}>`);
@@ -342,7 +371,7 @@ function addPlain(container, post, withAvatar) {
   const open = post.status === STATUS.OPEN;
   const owner = post.members.find((member) => member.id === post.ownerId) ?? { id: post.ownerId };
   const headerLines = [
-    `## ${mode.emoji} ${mode.label} · ${open ? `még ${stillNeeded(post)} játékos kell` : (HEADLINES[post.status] ?? '')}`,
+    `## ${mode.emoji} ${mode.label} · ${open ? needText(post).toLocaleLowerCase('hu-HU') : (HEADLINES[post.status] ?? '')}`,
     isRanked(post.mode) ? `<@${post.ownerId}> · ${memberRankText(owner)}` : `<@${post.ownerId}>`,
   ];
   if (post.note) headerLines.push(`> ${post.note}`);
