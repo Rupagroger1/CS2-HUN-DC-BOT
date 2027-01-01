@@ -152,6 +152,10 @@ const CARD_REMOVE_ATTEMPTS = 5; // ennyi sikertelen próba után a következő i
 // Az adatbázisban már nem szereplő, régi kártyák egyszeri törlése: csak a biztosan régi üzenetekhez nyúl.
 const ORPHAN_CARD_MIN_AGE_MS = 24 * HOUR_MS;
 const ORPHAN_SCAN_MAX_PAGES = 200;
+// 2: 2027-01-01, a kártyák mellett a régi értesítések is törlődnek (a módok szobáit újra végignézi).
+const ORPHAN_SCAN_VERSION = 2;
+// A bot nyilvános értesítései egy keresésről: „🎉 Megvan a csapat!” és „🔔 … még N játékos kell!”.
+const NOTICE_PATTERN = /^(🎉 \*\*Megvan a csapat!\*\*|🔔 [^\n]*: még \*\*\d+\*\* játékos kell!)/u;
 const NOTICE_DELETE_MS = 20 * 1000;
 const REJOIN_COOLDOWN_MS = MINUTE_MS;
 const BUMP_COOLDOWN_MS = 20 * MINUTE_MS;
@@ -768,8 +772,13 @@ class LfgManager {
       try {
         const channel = this.client.channels.cache.get(post.channelId) ?? await this.client.channels.fetch(post.channelId);
         // Előbb lekérjük: így a törlés naplózása is tudja, hogy a bot saját üzenete volt, és nem ír róla bejegyzést.
-        const message = channel?.messages ? await channel.messages.fetch(post.messageId) : null;
-        if (message && message.author?.id === this.client.user?.id) {
+        // A keresésről szóló értesítések (noticeIds) a kártyával együtt tűnnek el.
+        for (const id of channel?.messages ? [...(post.meta.noticeIds ?? []), post.messageId] : []) {
+          const message = await channel.messages.fetch(id).catch((error) => {
+            if (Number(error?.code) === 10008) return null;
+            throw error;
+          });
+          if (message?.author?.id !== this.client.user?.id) continue;
           await message.delete();
           removed = true;
         }
@@ -778,6 +787,7 @@ class LfgManager {
         if (![10008, 10003].includes(Number(error?.code))) throw error;
       }
       post.messageId = null;
+      delete post.meta.noticeIds;
       await this.savePost(post);
       this.pendingEdits.delete(post.id);
       return removed;
@@ -785,10 +795,12 @@ class LfgManager {
   }
 
   // Egyszer fut (az állapot az app_state `lfg_orphan_cards` kulcsán): a módok szobáiban a bot azon keresés-kártyáit törli,
-  // amelyek keresése az adatbázisból már kikerült (KEEP_FINISHED_POSTS_MS-nál régebbiek), így a rendes törlés nem látja őket.
+  // amelyek keresése az adatbázisból már kikerült (KEEP_FINISHED_POSTS_MS-nál régebbiek), így a rendes törlés nem látja őket,
+  // és azokat az értesítéseit, amelyeknek a kártyája már nincs kint.
   async removeOrphanCards() {
     const stateKey = 'lfg_orphan_cards';
-    const doneAt = { ...(await getJsonState(stateKey))?.doneAt };
+    const state = await getJsonState(stateKey);
+    const doneAt = state?.version === ORPHAN_SCAN_VERSION ? { ...state.doneAt } : {};
     const guild = this.primaryGuild();
     const pendingModes = Object.keys(MODES).filter((modeKey) => !doneAt[modeKey]);
     if (!guild || !pendingModes.length) return { status: guild ? 'up_to_date' : 'missing_guild', removed: 0, pending: pendingModes };
@@ -805,7 +817,7 @@ class LfgManager {
         continue;
       }
       doneAt[modeKey] = Date.now();
-      await setJsonState(stateKey, { doneAt });
+      await setJsonState(stateKey, { version: ORPHAN_SCAN_VERSION, doneAt });
     }
     return { status: pending.length ? 'incomplete' : 'done', removed, pending };
   }
@@ -818,8 +830,12 @@ class LfgManager {
       const messages = [...(await channel.messages.fetch({ limit: 100, ...(before ? { before } : {}) })).values()];
       for (const message of messages) {
         if (this.stopped) return result;
-        if (!this.isOldSearchCard(message)) continue;
-        if (await db.get('SELECT id FROM lfg_posts WHERE message_id = ?', String(message.id))) continue;
+        if (this.isSearchNotice(message)) {
+          if (!(await this.isOrphanNotice(message))) continue;
+        } else if (!this.isOldSearchCard(message)
+          || await db.get('SELECT id FROM lfg_posts WHERE message_id = ?', String(message.id))) {
+          continue;
+        }
         const ok = await message.delete().then(() => true).catch((error) => Number(error?.code) === 10008);
         result[ok ? 'removed' : 'failed'] += 1;
         await this.pauseBetweenRemovals();
@@ -829,6 +845,30 @@ class LfgManager {
       await this.pauseBetweenRemovals();
     }
     return result;
+  }
+
+  isSearchNotice(message) {
+    return Boolean(this.client.user?.id) && message.author?.id === this.client.user.id && NOTICE_PATTERN.test(message.content ?? '');
+  }
+
+  // Igaz, ha az értesítés kártyája már nincs kint. Ha még kint van, az értesítést a kereséshez jegyzi, így azzal együtt törlődik.
+  async isOrphanNotice(message) {
+    const cardId = message.reference?.messageId ?? /\/channels\/\d+\/\d+\/(\d+)/.exec(message.content)?.[1];
+    if (!cardId) return Date.now() - message.createdTimestamp >= ORPHAN_CARD_MIN_AGE_MS;
+    const db = await this.getDb();
+    const row = await db.get('SELECT id FROM lfg_posts WHERE message_id = ?', String(cardId));
+    return !row || !(await this.rememberNotice(Number(row.id), message));
+  }
+
+  // Az értesítés azonosítója a kereséshez kerül (removeClosedCard). Hamis, ha a keresés kártyája közben eltűnt.
+  async rememberNotice(postId, message) {
+    return this.withPostLock(postId, async () => {
+      const post = await this.getPost(postId);
+      if (!post?.messageId) return false;
+      post.meta.noticeIds = [...new Set([...(post.meta.noticeIds ?? []), String(message.id)])];
+      await this.savePost(post);
+      return true;
+    });
   }
 
   // A bot saját, biztosan régi keresés-kártyája: a láblécében „Keresés #N” áll.
@@ -1898,8 +1938,8 @@ class LfgManager {
     };
     const channel = this.client.channels.cache.get(post.channelId) ?? interaction.channel;
     const original = post.messageId ? await channel?.messages?.fetch(post.messageId).catch(() => null) : null;
-    const sent = original?.reply ? await original.reply(payload).then(() => true).catch(() => false) : false;
-    if (!sent) await channel?.send(payload).catch(() => {});
+    const sent = (await original?.reply?.(payload).catch(() => null)) ?? (await channel?.send(payload).catch(() => null));
+    if (sent) await this.rememberNotice(post.id, sent).catch((error) => logError(`az értesítés feljegyzése sikertelen (#${post.id})`, error));
   }
 
   // --- Kezelés (kereső / adminisztrátor) ---
@@ -2168,13 +2208,14 @@ class LfgManager {
         content: `🔔 ${pings.allowed.map((id) => `<@&${id}>`).join(' ')} · **${MODES[post.mode].label}**: még **${stillNeeded(post)}** játékos kell! ${messageUrlFor(post) ?? ''}`.trim(),
         allowedMentions: { roles: pings.allowed },
       };
-      const sent = original?.reply ? await original.reply(payload).then(() => true).catch(() => false) : false;
-      if (!sent && !(await channel?.send(payload).then(() => true).catch(() => false))) {
+      const sent = (await original?.reply?.(payload).catch(() => null)) ?? (await channel?.send(payload).catch(() => null));
+      if (!sent) {
         return { error: 'Az értesítést nem sikerült kiküldeni.', post };
       }
       this.pingLedger.markPinged(pings.allowed);
       post.meta.lastBumpAt = now;
       post.meta.bumps = Number(post.meta.bumps ?? 0) + 1;
+      post.meta.noticeIds = [...(post.meta.noticeIds ?? []), String(sent.id)];
       // A még nem értesített feliratkozók is szólást kapnak (akik már kaptak üzenetet erről a keresésről, nem kapnak újat).
       const alertIds = await this.pickAlertRecipients(guild, post, directory.modes[post.mode], channel, pings.allowed).catch(() => []);
       post.meta.alerted = [...(post.meta.alerted ?? []), ...alertIds];

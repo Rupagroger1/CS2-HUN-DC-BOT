@@ -944,6 +944,10 @@ const noTrouble = (world, label = '') => {
     await os.click('Újra értesít');
     await flush(manager);
     check('az újra értesítés a még nem értesített feliratkozónak szól', sub.user.dms.length === 1, `${sub.user.dms.length} ${os.view?.content}`);
+    const bump = [...channels.premier.messages.cache.values()].find((m) => /^🔔 .*játékos kell!/u.test(m.content ?? ''));
+    await os.click('Kezelés', adOf(channels.premier)); await os.click('Lezárás');
+    world.advance(6 * 60 * 1000); await manager.removeClosedCards();
+    check('az újra értesítés üzenete a kártyával együtt törlődik', bump?.deleted === true, String(bump?.content));
     check('akinek a DM-je tiltva, arról a feliratkozás lekerül', !(await manager.alerts.get(world.guild.id, closed.id)));
     world.console.length = 0;
     noTrouble(world);
@@ -1660,6 +1664,8 @@ const noTrouble = (world, label = '') => {
     const full = adOf(channels.premier);
     await new Session(env, a).click('Csatlakozom', full);
     const room = voiceRooms(world).slice(-1)[0];
+    const notice = [...channels.premier.messages.cache.values()].find((m) => m.replyTo === full.id);
+    check('a „Megvan a csapat!” értesítés kint van', /Megvan a csapat!/.test(notice?.content ?? ''));
     world.join?.(a, room);
     const post = await manager.getPost(Number(/Keresés #(\d+)/.exec(full.text())[1]));
     check('a kész csapatnak él a szobája', post.status === 'full' && Boolean(post.roomChannelId) && !post.roomDeletedAt);
@@ -1669,9 +1675,9 @@ const noTrouble = (world, label = '') => {
     await sweep(); // üres szoba: a takarítás törli
     check('a szoba törlése után még látszik', !world.guild.channels.cache.has(room.id) && !full.deleted);
     world.advance(55 * MINUTE); await sweep();
-    check('55 perc múlva is', !full.deleted);
+    check('55 perc múlva is, az értesítéssel együtt', !full.deleted && !notice.deleted);
     world.advance(6 * MINUTE); await sweep();
-    check('1 óra után törlődik', full.deleted);
+    check('1 óra után törlődik, az értesítés is', full.deleted && notice.deleted);
     noTrouble(world);
   });
 
@@ -1708,9 +1714,16 @@ const noTrouble = (world, label = '') => {
     const member = await channels.premier.send({ content: 'x', embeds: [{ description: 'Keresés #5' }] });
     member.author = make('Tag').user;
     const other = await channels.premier.send({ content: '🎉 Megvan a csapat!' });
+    // Régi értesítések: a kártyájuk már nincs meg (válaszként, illetve csak linkkel), és egy tag ugyanilyen szövegű üzenete.
+    const bell = '🔔 <@&1> <@&2> · **Premier**: még **1** játékos kell!';
+    const oldFull = await channels.premier.send({ content: '🎉 **Megvan a csapat!** <@1> <@2>.' }, { replyTo: '999' });
+    const oldBump = await channels.premier.send({ content: `${bell} https://discord.com/channels/1/2/999` });
+    const memberBell = await channels.premier.send({ content: bell }, { replyTo: '999' });
+    memberBell.author = member.author;
     world.advance(25 * 60 * MINUTE);
-    await postSearch(env, make('Nyitott'), { overrides: { wanted: ['1'] } });
+    const opener = await postSearch(env, make('Nyitott'), { overrides: { wanted: ['1'] } });
     const open = adOf(channels.premier);
+    const openBell = await channels.premier.send({ content: bell }, { replyTo: open.id });
     await setJsonState('lfg_orphan_cards', null);
     const realResolve = manager.resolveModeChannel.bind(manager);
     manager.resolveModeChannel = async (guild, mode) => (mode === 'premier' ? null : realResolve(guild, mode));
@@ -1718,9 +1731,12 @@ const noTrouble = (world, label = '') => {
     check('elérhetetlen szobánál nem jelöli késznek', missed.pending.includes('premier') && !orphan.deleted, JSON.stringify(missed));
     manager.resolveModeChannel = realResolve;
     const first = await manager.removeOrphanCards();
-    check('csak az árva kártya törlődik', !first.pending.includes('premier') && first.removed === 1 && orphan.deleted && !member.deleted && !other.deleted && !open.deleted, JSON.stringify(first));
+    check('csak az árva kártya törlődik', !first.pending.includes('premier') && first.removed === 3 && orphan.deleted && oldFull.deleted && oldBump.deleted && !member.deleted && !memberBell.deleted && !other.deleted && !open.deleted && !openBell.deleted, JSON.stringify(first));
     const second = await manager.removeOrphanCards();
     check('másodszor az átnézett szobát kihagyja', second.removed === 0 && !second.pending.includes('premier'), JSON.stringify(second));
+    await opener.click('Kezelés', open); await opener.click('Lezárás');
+    world.advance(6 * MINUTE); await manager.removeClosedCards();
+    check('az élő keresés korábbi értesítése a kártyájával együtt törlődik', open.deleted && openBell.deleted && !memberBell.deleted);
     noTrouble(world);
 
     // Későbbi időpontra összeállt csapat: az időpont előtt nem tűnik el a kártya.
