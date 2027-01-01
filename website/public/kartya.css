@@ -165,7 +165,7 @@
   display: block;
   width: 100%;
   height: auto;
-  aspect-ratio: 1100 / 350;
+  aspect-ratio: 1100 / 430;
 }
 
 .editor__hint {
@@ -332,7 +332,7 @@
   display: block;
   width: 100%;
   height: auto;
-  aspect-ratio: 330 / 105;
+  aspect-ratio: 330 / 129;
   margin-bottom: 4px;
   border-radius: 3px;
   background: var(--panel-2);

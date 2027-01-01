@@ -119,7 +119,7 @@ mind az öt módban ugyanaz az arculat, módonként egyetlen színnel (lásd *Ar
 ### Dicséretek (`/rep`)
 A tulajdonos kérése (2026-12-31, egy tag ötlete nyomán): legyen látható, kivel jó játszani. Csak dicséret van, mínusz pont nincs;
 akivel gond volt, azt ticketben kell jelenteni. Kód: `services/praiseFlow.js` (szabályok, panel), `praiseStore.js` (adatbázis),
-`praiseCard.js` (a kártya képe), `praiseBadge.js` (a `/profil` jele), `commands/rep.js`.
+`praiseCard.js` (a kártya képe), `commands/rep.js`.
 
 * **Két út, ugyanaz a privát panel:** a kész csapat kártyáján a **Dicséret** gomb (a szoba törlése utáni tömör kártyán is, amíg a kártya le nem törlődik: a hangszoba vége után 1 óráig),
   és a `/rep` parancs 7 napig (`tag` nélkül a saját kártya és a megdicsérhető társak listája, `tag`-gal rögtön az indokok).
@@ -128,7 +128,7 @@ akivel gond volt, azt ticketben kell jelenteni. Kód: `services/praiseFlow.js` (
 * **Ki adhat:** aki az elmúlt 7 napban egy lezárult keresésben egy csapatban volt az illetővel (kész csapat, vagy jelentkezőkkel lezárt
   keresés). 15 perccel a csapat összeállása, illetve a megbeszélt időpont után. Timeout és felfüggesztés alatt nem lehet.
 * **Korlátok:** ugyanannak 7 naponta egyszer, naponta (budapesti idő) legfeljebb 5. Dupla kattintás is csak egyet ad.
-* **Hol látszik:** a `/profil` kártyán (zöld jel a helyezés mellett), a hirdetés képén a tag avatarjának sarkában, és indokonként a
+* **Hol látszik:** a `/profil` kártyán (a helyezés és a kredit mellett), a hirdetés képén a tag avatarjának sarkában, és indokonként a
   `/rep` kártyáján. Dicséret nélkül nincs jel. A hirdetés képe a következő frissülésekor veszi át az új számot.
 * **Tárolás:** `player_praises` tábla (ki, kit, miért, melyik keresés után, mikor); az adatbázis-mentés része.
 * **Próba:** `node scripts/lfg-test/praise.js` (része a `run-all.js`-nek).

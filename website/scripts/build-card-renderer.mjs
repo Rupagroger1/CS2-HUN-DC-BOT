@@ -62,7 +62,6 @@ const RUNTIME = `
   function dirnameOf(id) { var i = id.lastIndexOf('/'); return i > 0 ? id.slice(0, i) : '.'; }
   var shims = {
     'shim:canvas': {
-      Path2D: window.Path2D,
       createCanvas: function (w, h) { var c = document.createElement('canvas'); c.width = w; c.height = h; return c; },
       loadImage: function (src) {
         return new Promise(function (resolve, reject) {
@@ -127,7 +126,7 @@ ${RUNTIME}
     height: card.RANK_CARD_HEIGHT,
     drawRankCard: card.drawRankCard,
     drawThemeBackground: card.drawThemeBackground,
-    drawDefaultBackground: base.drawAmbientBackground,
+    drawDefaultBackground: card.drawDefaultCardBackground,
     drawAvatar: base.drawAvatar,
     getThemeById: card.getThemeById,
     drawAvatarDecorations: card.drawAvatarDecorations,

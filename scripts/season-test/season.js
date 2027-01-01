@@ -112,11 +112,11 @@ check('jégkék gyűrű: a kör mentén rajzol, a közepén nem', liftAt(ring.da
   const rankInput = {
     avatarUrl: null, username: 'Próba', userId: '1', overallRank: 3, profileStats: { level: 12 },
     textStats: { level: 7, xpIntoLevel: 50, xpForNextLevel: 100 }, voiceStats: { level: 5, xpIntoLevel: 10, xpForNextLevel: 100 },
-    extraStats: { totalMessages: 1200, voiceMinutes: 300 },
+    extraStats: { praises: 4 },
   };
   const rankOn = await render('on', () => generateRankCard(rankInput));
   const rankOff = await render('off', () => generateRankCard(rankInput));
-  check('/rank kártya: alap témával télen díszítve, kikapcsolva a régi kép', !rankOn.equals(rankOff));
+  check('/profil kártya: télen sincs rajta dísz (a tulajdonos kérése, 2027-01-01: letisztult kártya)', rankOn.equals(rankOff));
   const themeId = require(src('services/cardThemeShop.js')).CARD_THEME_CATALOG
     .map((entry) => entry.themeId).find((id) => getThemeById(id));
   if (themeId && getThemeById(themeId)) {
@@ -133,14 +133,13 @@ check('jégkék gyűrű: a kör mentén rajzol, a közepén nem', liftAt(ring.da
   } else {
     check('/rank kártya: van megvásárolható téma a próbához', false, 'nem találtam témát');
   }
-  // 2026-11-18 óta a /kredit a /profil kártyáján: a jobb oszlopban a SZINT alatt a KREDIT (ugyanaz a méret).
   const profileOn = await render('on', () => generateRankCard({ ...rankInput, creditBalance: 128450 }));
   const profileOff = await render('off', () => generateRankCard({ ...rankInput, creditBalance: 128450 }));
   const { loadImage } = require('@napi-rs/canvas');
   const profileImage = await loadImage(profileOn);
-  check('/profil kártya kredittel: ugyanaz a méret (1100 × /rank magasság), télen díszítve, más, mint kredit nélkül',
+  check('/profil kártya kredittel: ugyanaz a méret, télen sincs dísz, más, mint kredit nélkül',
     profileImage.width === 1100 && profileImage.height === require(src('rankCard.js')).RANK_CARD_HEIGHT
-      && !profileOn.equals(profileOff) && !profileOn.equals(rankOn), `${profileImage.width}×${profileImage.height}`);
+      && profileOn.equals(profileOff) && !profileOn.equals(rankOn), `${profileImage.width}×${profileImage.height}`);
   const hugeCredit = await render('off', () => generateRankCard({ ...rankInput, creditBalance: 987654321, username: 'Nagyon hosszú nevű játékos a szerveren' }));
   check('/profil kártya: kilencjegyű egyenleggel és hosszú névvel is elkészül', hugeCredit.length > 10_000);
 

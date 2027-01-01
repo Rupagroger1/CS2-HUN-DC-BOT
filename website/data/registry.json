@@ -1465,7 +1465,7 @@
     {
       "name": "profil",
       "hu": "profil",
-      "description": "A profilod egy kártyán: helyezés, szint, chat- és hangszint, kredit.",
+      "description": "A profilod egy kártyán: szint, helyezés, kredit és a kapott dicséretek.",
       "staffOnly": false,
       "options": [
         {
