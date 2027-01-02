@@ -378,6 +378,9 @@ a 100 ezret, köztük: [@dr.skyy „Ezt meg kell tanulnod!”](https://www.tikto
   - **Szájmozgás:** a szereplő saját hangsávjának hangerejéből, 60 értékkel másodpercenként. Gyors pörgésnél és kamerasuhanásnál 3–6 részkép átlaga adja a mozgás elmosását.
   - **Hang:** ElevenLabs v4, szereplőnként egyetlen kérés, a mondatok között `[long pause]`, aztán csendeknél vágva. Az ingyenes sor egyszerre egy kérést enged, utána pár perc várakozás kell. A suttogást
     külön kell felhangosítani, telefonon különben nem hallatszik. Leirattal ellenőrizzük, hogy minden szó érthető-e.
+  - **Kiejtés:** az idegen neveket hangzás szerint írjuk a hangnak. Az Asiimov nálunk „Aszimov” (a tulajdonos választotta, 2027-01-02); az „Ázimov” írásmódból hosszú, elnyújtott á lett, ezt ő vette észre.
+    Új névnél előbb egy rövid mondat készüljön, és fonémafelismerővel (`facebook/wav2vec2-lv-60-espeak-cv-ft`) nézzük meg, mit mond: a beszédleirat ilyenkor nem elég, mert a rossz ejtést is jól írja le.
+    Ha egy szó rossz, elég a mondatát újravenni, és a régi helyére, ugyanakkora hosszra beilleszteni: a kép nem változik.
   - **Minden 3–5 mp-ben történjen valami látható** (új tárgy, vágás, esés): a beszélő fej egyedül hosszú.
 - A kész videó, a feltöltött klip és a részfájl nem kerül a repóba.
 - **Valódi CS2-es fegyver 3D-ben:** a Valve hivatalos műhelycsomagjában (counter-strike.net, Workshop Resources) minden fegyver modellje benne van. A skin mintáját nekünk kell ráfesteni, ezért előbb nézz valódi képeket több kopottságról: az Asiimovon előbb a távcsőtartó kopik, aztán a cső, a távcső csak a végén. A modell és a minta a Valve-é, a fájl ne kerüljön a repóba.
